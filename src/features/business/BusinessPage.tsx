@@ -276,7 +276,14 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   // A payment's store is its order's store; anything without one (taken
   // before stores, other-chain receipts, plain transfers) is the main store's.
   const mainStoreId = stores.find(s => s.isDefault)?.id ?? stores[0]?.id ?? null
-  const storeOf = useCallback((p: MerchantPayment) => (p.intentId ? intentStore.get(p.intentId) : p.orderNumber ? orderStore.get(p.orderNumber) : null) ?? mainStoreId, [intentStore, orderStore, mainStoreId])
+  // Paid to the business's username or address (28 Nov, like Paytm): the
+  // business's, not one store's - with several stores it counts in the
+  // business's total, in no store's (a store's sales come from its own QR).
+  const multiStore = stores.length > 1
+  const businessWide = useCallback((p: MerchantPayment) => multiStore && p.method !== 'own_transfer'
+    && (p.direct || (!p.intentId && !p.orderNumber)), [multiStore])
+  const storeOf = useCallback((p: MerchantPayment) => businessWide(p) ? null
+    : (p.intentId ? intentStore.get(p.intentId) : p.orderNumber ? orderStore.get(p.orderNumber) : null) ?? mainStoreId, [intentStore, orderStore, mainStoreId, businessWide])
   const inStore = (i: MerchantIntent, id: string) => (i.storeId ?? mainStoreId) === id
   const storeRaw = useMemo(() => activeStore ? raw.filter(p => storeOf(p) === activeStore.id) : raw, [raw, activeStore, storeOf])
   const paymentsByStore = useMemo(() => {
@@ -297,6 +304,12 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     const list = netOf(raw.filter(p => storeOf(p) === st.id && inPeriod(p.createdAt, period)))
     return { id: st.id, name: st.name, isDefault: st.isDefault, total: list.reduce((t, p) => t + p.amount, 0), count: list.length }
   }), [stores, raw, storeOf, netOf, period])
+  // Viewing one store: the business-wide payments of the period, shown on their own.
+  const businessWideNow = useMemo(() => {
+    if (!multiStore) return null
+    const list = netOf(raw.filter(p => businessWide(p) && inPeriod(p.createdAt, period)))
+    return list.length ? { total: list.reduce((t, p) => t + p.amount, 0), count: list.length } : null
+  }, [multiStore, raw, businessWide, netOf, period])
 
   // ── Settlements ───────────────────────────────────────────────────────
   const settle = useSettlement()
@@ -313,7 +326,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const storeNameOf = (p: MerchantPayment) => stores.length > 1 ? stores.find(st => st.id === storeOf(p))?.name ?? null : null
   const viaOf = (p: MerchantPayment): PaymentVia => {
     const counter = p.counterId ? counters.find(c => c.id === p.counterId)?.name ?? null : null
-    const st = counter ?? storeNameOf(p)
+    const st = counter ?? (businessWide(p) ? 'Business' : storeNameOf(p))
     if (p.linkId) return { kind: 'link', tag: 'Link', detail: payLinks.find(l => l.id === p.linkId)?.title ?? p.purpose }
     switch (p.orderKind) {
       // Paid to the business's username or wallet address: no QR, still a sale.
@@ -325,7 +338,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     }
   }
   const toRow = (p: MerchantPayment): Payment => ({
-    via: viaOf(p), store: (p.counterId ? counters.find(c => c.id === p.counterId)?.name : null) ?? stores.find(st => st.id === storeOf(p))?.name ?? null,
+    via: viaOf(p), store: (p.counterId ? counters.find(c => c.id === p.counterId)?.name : null) ?? (businessWide(p) ? 'Business' : stores.find(st => st.id === storeOf(p))?.name ?? null),
     staff: p.staffUid ? staffNames.get(p.staffUid) ?? 'Staff' : null, reference: p.reference ? displayOrderNumber(p.reference) : null,
     avatar: p.customerUsername ? avatars.get(p.customerUsername.toLowerCase().replace(/\.arc$/, '')) ?? null : null,
     id: p.id, from: !p.customerUsername && p.payerName ? p.payerName : who(p), amount: money(p.amount), chainLabel: chainLabel(p.chain), chainLogo: chainLogoSrc(p.chain),
@@ -788,6 +801,11 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               total={money(today.total)} trend={<TrendChip pct={trend} compare={period.compareLabel} />}
               net={today.charges > 0 ? `Net ${money(today.total - today.charges)} · after ${smallUsd(today.charges)} payment charges` : undefined}
               stats={{ count: today.count, average: money(today.average), openOrders: pending ? pending.count : null }}
+              businessWide={businessWideNow ? {
+                text: `Paid to the business · ${money(businessWideNow.total)} · ${businessWideNow.count} payment${businessWideNow.count === 1 ? '' : 's'}`,
+                hint: 'By username or address - not counted in a store',
+                onClick: () => navigate('/biz/payments?counter=Business'),
+              } : undefined}
               // Like Paytm's Home (27 Nov): Today / Yesterday / 7 days on the sales
               // card, then titled groups of four with View all.
               periodTabs={(['today', 'yesterday', 'week'] as const).map(id => ({ id, label: id === 'today' ? 'Today' : id === 'yesterday' ? 'Yesterday' : '7 days',

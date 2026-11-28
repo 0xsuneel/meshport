@@ -26,6 +26,8 @@ export interface BizHomeViewProps {
   total: string
   /** "Net $3.98 · after $0.02 charges" (payment charges, like Paytm's Net Settled). */
   net?: string
+  /** Several stores: payments to the business's username or address, which count in no store. */
+  businessWide?: { text: string; hint: string; onClick: () => void }
   trend?: ReactNode
   stats: { count: number; average: string; openOrders: number | null }
   onOpenOrders?: () => void
@@ -120,6 +122,16 @@ export function BizHomeView(p: BizHomeViewProps) {
               </button>
             )}
           </div>
+          {!p.loading && p.businessWide && (
+            <button type="button" onClick={p.businessWide.onClick}
+              className="mt-3 w-full flex items-center gap-2 rounded-xl bg-bg px-3 py-2.5 text-left active:opacity-70">
+              <span className="flex-1 min-w-0">
+                <span className="block text-[13px] font-semibold text-text-primary tabular-nums truncate">{p.businessWide.text}</span>
+                <span className="block text-[11.5px] text-text-muted truncate">{p.businessWide.hint}</span>
+              </span>
+              <span aria-hidden className="text-text-muted">›</span>
+            </button>
+          )}
         </div>
       </div>
 

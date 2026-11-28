@@ -121,11 +121,13 @@ export function CountersScreen({ open, onBack, counters, stores, staff, payments
             <input className={input} value={view.c.name} maxLength={40} placeholder="e.g. Counter 2, Takeaway window" aria-label="Counter name"
               onChange={e => setView({ kind: 'edit', c: { ...view.c, name: e.target.value } })} /></div>
           {stores.length > 1 && <div><span className={label}>Store</span>
-            <div className="flex flex-wrap gap-2">{stores.map(s => <Chip key={s.id} on={view.c.storeId === s.id} onClick={() => setView({ kind: 'edit', c: { ...view.c, storeId: s.id } })}>{s.name}</Chip>)}</div></div>}
+            <div className="flex flex-wrap gap-2">{stores.map(s => <Chip key={s.id} on={view.c.storeId === s.id} onClick={() => setView({ kind: 'edit', c: { ...view.c, storeId: s.id,
+              // A counter's staff work at its store (or at every store).
+              staffUids: view.c.staffUids.filter(u => { const m = staff.find(x => x.authUid === u); return !m || !m.storeId || m.storeId === s.id }) } })}>{s.name}</Chip>)}</div></div>}
           <div><span className={label}>Staff at this counter</span>
-            {staff.filter(s => s.authUid && s.status === 'active').length === 0
+            {staff.filter(s => s.authUid && s.status === 'active' && (stores.length < 2 || !s.storeId || s.storeId === view.c.storeId)).length === 0
               ? <p className="text-[13px] text-text-muted px-0.5">Invite staff in Stores &amp; staff, then add them here.</p>
-              : <div className="flex flex-wrap gap-2">{staff.filter(s => s.authUid && s.status === 'active').map(s => {
+              : <div className="flex flex-wrap gap-2">{staff.filter(s => s.authUid && s.status === 'active' && (stores.length < 2 || !s.storeId || s.storeId === view.c.storeId)).map(s => {
                   const on = view.c.staffUids.includes(s.authUid!)
                   return <Chip key={s.id} on={on} onClick={() => setView({ kind: 'edit', c: { ...view.c, staffUids: on ? view.c.staffUids.filter(x => x !== s.authUid) : [...view.c.staffUids, s.authUid!] } })}>{s.username}.arc</Chip>
                 })}</div>}
