@@ -14,7 +14,7 @@ import { useLatched } from '@/hooks/useLatched'
 import { DesktopTwoColumn } from '@/components/layout/DesktopTwoColumn'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { DESKTOP_QUERY, PUSH_OPEN_MS } from '@/lib/motion'
+import { DESKTOP_QUERY } from '@/lib/motion'
 import { useStatusBarTint } from '@/lib/statusBarTint'
 import { useThemeStore, resolveTheme } from '@/store/themeStore'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -97,9 +97,6 @@ const inWords = (ms: number) => {
 const bizCache = new Map<string, { raw: MerchantPayment[]; intents: MerchantIntent[] | null; stores: Store[]; refunds: MerchantRefund[] }>()
 
 /** Business accounts get their Business tab; staff of a business get staff mode. */
-/** Which business tab this page is (27 Nov: a business account's app is the
- *  business - Home, Payments, Collect, Customers and Account are its tabs). */
-const TAB_PATHS = new Set(['/', '/chat', '/scanner', '/rewards', '/business', '/activity', '/biz/payments', '/biz/balance', '/biz/customers', '/biz/account'])
 export type BusinessRoot = 'home' | 'payments' | 'balance' | 'customers' | 'account'
 const ROOT_SCREEN: Partial<Record<BusinessRoot, ScreenId>> = { customers: 'customers', account: 'tools' }
 
@@ -124,11 +121,10 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const unreadCount = useNotificationStore(s => s.unreadCount)
   const chatsUnread = useChatUnreadStore(s => s.unreadChats)
   // Phone Home: the status bar takes the band's teal, as on personal Home -
-  // held through a page slide, dropped at once for a tab switch.
+  // and changes the moment you leave or come back (29 Nov).
   const homeTint = typeof window !== 'undefined' && !window.matchMedia(DESKTOP_QUERY).matches && root === 'home'
   const themeMode = useThemeStore(t => t.mode)
-  useStatusBarTint(homeTint ? (resolveTheme(themeMode) === 'dark' ? '#0E4F49' : '#12665F') : null,
-    () => (TAB_PATHS.has(window.location.pathname.replace(/\/$/, '') || '/') ? 0 : PUSH_OPEN_MS))
+  useStatusBarTint(homeTint ? (resolveTheme(themeMode) === 'dark' ? '#0E4F49' : '#12665F') : null)
   // This tab's own screen (Collect, Customers, Account): the bottom of the
   // stack, shown as the page itself - never closed, no back arrow.
   const rootScreen = ROOT_SCREEN[root] ?? null

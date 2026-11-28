@@ -7,10 +7,9 @@
 // top colour; when it goes, the page's colour comes back. Inside the Median
 // app shell the native bar is set through its bridge instead (lib/median.ts).
 //
-// No flicker (27 Nov): the tint goes on before the screen's first paint
-// (layout effect), and when a screen leaves its tint stays until the page
-// slide has finished, so the bar never changes colour while the old screen
-// is still on view. The theme (light / dark) goes through refreshStatusBar
+// Instant (29 Nov): the tint goes on before the screen's first paint
+// (layout effect) and comes off the moment the screen goes - no hold through
+// the page slide, which read as the bar lagging / animating behind the page. The theme (light / dark) goes through refreshStatusBar
 // too, so it never writes over a tint that is up.
 import { useLayoutEffect } from 'react'
 import { setMedianStatusBarColor } from './median'

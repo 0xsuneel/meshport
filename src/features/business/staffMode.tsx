@@ -20,7 +20,7 @@ import { logBusiness } from '@/lib/businessActivity'
 import { StaffBanner, StaffModeHeader, PaymentsView, BizHomeView, PaymentRow, Skeleton, BusinessScreen, useHubShift, type Payment } from './ui'
 import { chainLabel } from './settlement'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { DESKTOP_QUERY, PUSH_OPEN_MS } from '@/lib/motion'
+import { DESKTOP_QUERY } from '@/lib/motion'
 import { useStatusBarTint } from '@/lib/statusBarTint'
 import { useThemeStore, resolveTheme } from '@/store/themeStore'
 import { DesktopHistoryPanel, DesktopHistoryEmpty } from '@/components/ui/DesktopHistoryPanel'
@@ -49,7 +49,7 @@ export function StaffModePage() {
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const themeMode = useThemeStore(t => t.mode)
   const bandTint = !isDesktop && !!activeId ? (resolveTheme(themeMode) === 'dark' ? '#0E4F49' : '#12665F') : null
-  useStatusBarTint(bandTint, () => PUSH_OPEN_MS)
+  useStatusBarTint(bandTint)
 
   const load = () => {
     if (import.meta.env.VITE_E2E === '1') {
