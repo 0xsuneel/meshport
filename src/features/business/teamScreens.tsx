@@ -7,7 +7,7 @@ import { useUIStore } from '@/store'
 import { listStores, saveStore, uploadStoreLogo, deleteStore, setDefaultStore, listStaff, inviteStaff, updateStaff, removeStaff, type Store, type StaffMember, type StaffRole, type StoreTax } from '@/lib/businessTeam'
 
 const NO_TAX: StoreTax = { enabled: false, name: 'VAT', rate: 0, inclusive: false }
-import { BUSINESS_CATEGORIES, toCategory, useBizTerms } from '@/lib/businessCategories'
+import { toCategory, useBizTerms, categoryLabel } from '@/lib/businessCategories'
 import { useMerchant } from '@/lib/merchant'
 import {
   BusinessScreen, StoresView, StoreForm, StaffView, StaffForm, Skeleton,
@@ -18,7 +18,6 @@ const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigi
 
 // ── Stores & outlets ─────────────────────────────────────────────────────
 
-const STORE_TYPES: string[] = [...BUSINESS_CATEGORIES]
 
 type Editing = { title: string; back: () => void } | null
 
@@ -71,7 +70,7 @@ function StoresBody({ open, onEditing, onChanged, onQr, paymentsByStore, addLock
   return (
       <div className="px-5 pt-4 pb-6">
         {edit ? (
-          <StoreForm name={edit.name} onName={v => setEdit({ ...edit, name: v })} type={edit.type} types={STORE_TYPES} onType={v => setEdit({ ...edit, type: v })}
+          <StoreForm name={edit.name} onName={v => setEdit({ ...edit, name: v })} type={edit.type} onType={v => setEdit({ ...edit, type: v })}
             address={edit.address} onAddress={v => setEdit({ ...edit, address: v })} taxId={edit.taxId} onTaxId={v => setEdit({ ...edit, taxId: v })}
             logoUrl={edit.logoUrl ?? null} onLogo={pickLogo} onRemoveLogo={() => setEdit({ ...edit, logoUrl: null })} logoBusy={logoBusy}
             busy={busy || logoBusy} onSave={save}
@@ -80,11 +79,11 @@ function StoresBody({ open, onEditing, onChanged, onQr, paymentsByStore, addLock
         ) : stores === null ? <Skeleton className="h-40 w-full" /> : (
           <StoresView stores={stores.map(s => {
             const p = paymentsByStore.get(s.id)
-            return { id: s.id, name: s.name, type: s.type ?? 'Store', address: s.address ?? undefined, taxId: s.taxId ?? undefined, isDefault: s.isDefault, nameInReview: s.nameInReview, publicName: s.publicName, logoUrl: s.logoUrl, logoInReview: s.logoInReview,
+            return { id: s.id, name: s.name, type: s.type ? categoryLabel(s.type) : 'Store', address: s.address ?? undefined, taxId: s.taxId ?? undefined, isDefault: s.isDefault, nameInReview: s.nameInReview, publicName: s.publicName, logoUrl: s.logoUrl, logoInReview: s.logoInReview,
               payments: p ? `${money(p.total)} · ${p.count} payment${p.count === 1 ? '' : 's'}` : 'No payments yet' }
           })}
             onAdd={() => changeEdit({ name: '', type: defaultType, address: '', taxId: '', tax: NO_TAX, billFooter: '' })}
-            onEdit={id => { const s = stores.find(x => x.id === id); if (s) changeEdit({ id, name: s.name, type: s.type ?? STORE_TYPES[0], address: s.address ?? '', taxId: s.taxId ?? '', logoUrl: s.logoUrl, tax: s.tax.rate ? s.tax : { ...NO_TAX, ...s.tax, name: s.tax.name === 'Tax' ? 'VAT' : s.tax.name }, billFooter: s.billFooter ?? '' }) }}
+            onEdit={id => { const s = stores.find(x => x.id === id); if (s) changeEdit({ id, name: s.name, type: toCategory(s.type ?? defaultType), address: s.address ?? '', taxId: s.taxId ?? '', logoUrl: s.logoUrl, tax: s.tax.rate ? s.tax : { ...NO_TAX, ...s.tax, name: s.tax.name === 'Tax' ? 'VAT' : s.tax.name }, billFooter: s.billFooter ?? '' }) }}
             onSetPrimary={async id => { try { await setDefaultStore(id); await load(); toast('Main store updated', 'success') } catch (e) { toast(errorText(e, 'Could not update'), 'error') } }}
             onQr={onQr} addLockedNote={addLockedNote} />
         )}

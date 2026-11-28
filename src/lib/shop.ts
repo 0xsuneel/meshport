@@ -1,5 +1,6 @@
 // A business's public shop identity, for Shop QR links (/paylink/<username>).
 // shop_info returns nothing for personal accounts.
+import { categoryLabel } from '@/lib/businessCategories'
 import { supabase } from '@/lib/supabase'
 
 export type ShopInfo = {
@@ -28,7 +29,7 @@ export function shopTitle(s: Pick<ShopInfo, 'businessName' | 'storeName'>): stri
 export function shopSubline(s: Pick<ShopInfo, 'businessName' | 'storeName' | 'category'>): string {
   const title = shopTitle(s).trim().toLowerCase()
   const store = s.storeName?.trim() && s.storeName.trim().toLowerCase() !== title ? s.storeName.trim() : ''
-  return [s.category?.trim() || '', store].filter(Boolean).join(' · ')
+  return [categoryLabel(s.category), store].filter(Boolean).join(' · ')
 }
 
 const shopCache = new Map<string, ShopInfo | null>()

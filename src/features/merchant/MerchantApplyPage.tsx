@@ -13,8 +13,8 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useUIStore } from '@/store'
 import { useMerchant, applyForMerchant, type BusinessDoc } from '@/lib/merchant'
 import { BusinessDocsField } from './BusinessDocsField'
-import { toCategory, nameAskFor, displayNameError } from '@/lib/businessCategories'
-import { CategoryCards } from './CategoryCards'
+import { toCategory, nameAskFor, displayNameError, categoryPath } from '@/lib/businessCategories'
+import { CategoryPicker } from './CategoryPicker'
 import { errorText } from '@/lib/errorText'
 
 export function MerchantApplyPage() {
@@ -101,9 +101,9 @@ export function MerchantApplyPage() {
             {step === 1 && (
               <div className="bg-surface border border-border rounded-3xl p-5 space-y-4">
                 <div>
-                  <p className="text-[15px] font-bold text-text-primary">What kind of business?</p>
+                  <p className="text-[15px] font-bold text-text-primary">Business category &amp; sub-category</p>
                   <p className="text-xs text-text-muted mt-0.5 mb-3">Pick the closest - customers see it, and it sets the words MeshPort uses for you.</p>
-                  <CategoryCards value={businessType} onChange={setBusinessType} />
+                  <CategoryPicker value={businessType} onChange={setBusinessType} />
                 </div>
                 <button onClick={() => setStep(2)}
                   className="w-full py-3 rounded-2xl text-white text-sm font-semibold active:scale-95 transition-transform"
@@ -130,7 +130,7 @@ export function MerchantApplyPage() {
             <div className="bg-surface border border-border rounded-3xl p-5 space-y-4">
               <button type="button" onClick={() => setStep(2)} className="w-full text-left rounded-2xl border border-border px-4 py-3 active:bg-border/30">
                 <span className="block text-[15px] font-bold text-text-primary">{businessName.trim()}</span>
-                <span className="block text-xs text-text-muted mt-0.5">{businessType} · tap to change</span>
+                <span className="block text-xs text-text-muted mt-0.5">{categoryPath(businessType)} · tap to change</span>
               </button>
               <div>
                 <p className="text-xs font-semibold text-text-secondary mb-2">Contact (email or phone) - optional</p>
@@ -168,7 +168,7 @@ export function MerchantApplyPage() {
                 : status === 'revoked' ? 'Business access removed'
                 : 'Application not approved'}
             </p>
-            <p className="text-sm text-text-secondary">{application.businessName}{application.businessType ? ` · ${application.businessType}` : ''}</p>
+            <p className="text-sm text-text-secondary">{application.businessName}{application.businessType ? ` · ${categoryPath(application.businessType)}` : ''}</p>
             <p className="text-xs text-text-secondary leading-relaxed max-w-[340px]">
               {status === 'pending' && 'MeshPort is reviewing your application. You’ll get a notification when it’s decided.'}
               {status === 'approved' && 'Your collections, payments and settlements are in the Business tab. Payments on other chains wait in Settlements until you tap Settle now.'}

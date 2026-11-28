@@ -1,4 +1,5 @@
 import { DESKTOP_QUERY } from '@/lib/motion'
+import { categoryLabel } from '@/lib/businessCategories'
 import { useStaggerIn } from '@/lib/staggerIn'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useState, useEffect, useRef, useCallback, useMemo, useContext } from 'react'
@@ -1082,7 +1083,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
     }
     txDetail = {
       title: 'Payment details', status: receiptStatus, amountLabel: 'Amount', amount: amtOf(amount, tokenSymbol), unit: tokenSymbol || 'USDC',
-      note: noteText || undefined, pill: shop ? { icon: type === 'receive' ? 'receive' : 'qr', text: type === 'receive' ? 'Received' : biz?.category || 'Shop payment' } : merchantOrderDetail ? { icon: 'list', text: orderWord }
+      note: noteText || undefined, pill: shop ? { icon: type === 'receive' ? 'receive' : 'qr', text: type === 'receive' ? 'Received' : (biz?.category ? categoryLabel(biz.category) : '') || 'Shop payment' } : merchantOrderDetail ? { icon: 'list', text: orderWord }
         : viaChat ? { icon: 'chat', text: type === 'send' ? 'Paid' : 'Received' }
         : type === 'send' ? { icon: 'pay', text: 'Paid' } : { icon: 'receive', text: 'Received' },
       reason: reasonNote ?? undefined,

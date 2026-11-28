@@ -1,4 +1,6 @@
 import { ScratchGift } from '@/components/rewards/ScratchGift'
+import { bizTerms, subCategory, mainCategory, categoryLabel, paidForOf } from '@/lib/businessCategories'
+import { CategoryIcon } from '@/features/merchant/CategoryPicker'
 import { useStaggerIn } from '@/lib/staggerIn'
 import { backLayerPop } from '@/lib/backLayers'
 import { formatLocale } from '@/lib/localeFormat'
@@ -26,7 +28,7 @@ import { DesktopDialogFrame } from '@/components/ui/DesktopDialogFrame'
 import { AmountKeypad, sanitizeAmountInput } from '@/components/ui/AmountKeypad'
 import { SearchField } from '@/components/ui/SearchField'
 import { readPeople, writePeople } from '@/lib/peopleCache'
-import { Search, ArrowLeft, Paperclip, Image, File, X, ArrowUpRight, ArrowDownLeft, CheckCircle, Loader2, Trash2, Archive, ArchiveRestore, MessageCirclePlus, Users, UserPlus, Receipt, Store, BadgeCheck } from 'lucide-react'
+import { Search, ArrowLeft, Paperclip, Image, File, X, ArrowUpRight, ArrowDownLeft, CheckCircle, Loader2, Trash2, Archive, ArchiveRestore, MessageCirclePlus, Users, UserPlus, Receipt, BadgeCheck } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { TxDetailPage, type TxParty } from '@/components/ui/TxDetailPage'
@@ -1635,8 +1637,10 @@ function DateSeparator({ iso }: { iso: string }) {
 
 const MessageBubble = memo(function MessageBubble({
   msg, isMine, isPayment, showTime, isFirstInGroup, isLastInGroup, recipientClean, userId, onImageTap,
-  onLongPress, onLongPressEnd, convKey, onRetry, onReply, getMsg, onJumpTo, otherName, onCancelUpload, bizPeer, meBiz,
+  onLongPress, onLongPressEnd, convKey, onRetry, onReply, getMsg, onJumpTo, otherName, onCancelUpload, bizPeer, meBiz, bizCategory,
 }: {
+  /** The business's category (the other side's, or mine): its icon and words on payment cards. */
+  bizCategory?: string | null
   /** I'm a business: my name - payments I get read "Received on <business>". */
   meBiz?: string | null
   /** The other side is a business: its name - payments to it are "Paid to <business>". */
@@ -1835,7 +1839,7 @@ const MessageBubble = memo(function MessageBubble({
             }}>
               <span aria-hidden style={{ position: 'absolute', right: -18, top: -18, width: 72, height: 72, borderRadius: '50%', border: '12px solid rgba(255,255,255,0.12)' }} />
               <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', gap: 5, fontSize: 12, fontWeight: 700, lineHeight: 1.3, opacity: 0.9 }}>
-                {(bizPeer && isMine) || (meBiz && !isMine) ? <Store className="w-3 h-3 flex-shrink-0" style={{ marginTop: 1.5 }} />
+                {(bizPeer && isMine) || (meBiz && !isMine) ? <CategoryIcon category={bizCategory} className="w-3 h-3 flex-shrink-0" style={{ marginTop: 1.5 }} />
                   : isMine ? <ArrowUpRight className="w-3 h-3 flex-shrink-0" style={{ marginTop: 1.5 }} /> : <ArrowDownLeft className="w-3 h-3 flex-shrink-0" style={{ marginTop: 1.5 }} />}
                 {/* An order's name wraps rather than being cut; a plain payment stays on one line. */}
                 <span style={orderTag ? { minWidth: 0, overflowWrap: 'anywhere' } : { minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -1851,10 +1855,16 @@ const MessageBubble = memo(function MessageBubble({
               <p style={{ position: 'relative', fontSize: 22, lineHeight: 1.1, fontWeight: 800, letterSpacing: '-0.4px', marginTop: 3 }}>
                 {formatAmount(msg.payment_amount || 0, chatPayTokenDecimals((msg.token_symbol as ChatPayToken) || 'USDC'))} <span style={{ fontSize: 14, fontWeight: 700, opacity: 0.85 }}>{msg.token_symbol || 'USDC'}</span>
               </p>
-              {/* The business sees who paid it (the band's title names the business). */}
+              {/* The business sees who paid it, in its words ("from patient Alice"). */}
               {meBiz && !isMine && (
                 <p style={{ position: 'relative', fontSize: 12, fontWeight: 600, opacity: 0.9, marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  from {otherName && otherName !== `${recipientClean}.arc` ? `${otherName} · ` : ''}{recipientClean}.arc
+                  from {bizTerms(bizCategory).customer.toLowerCase()} {otherName && otherName !== `${recipientClean}.arc` ? `${otherName} · ` : ''}{recipientClean}.arc
+                </p>
+              )}
+              {/* The payer sees what kind of business it was ("Visit · Dentist"). */}
+              {bizPeer && isMine && subCategory(bizCategory) && (
+                <p style={{ position: 'relative', fontSize: 12, fontWeight: 600, opacity: 0.9, marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {paidForOf(bizCategory)} · {categoryLabel(bizCategory)}
                 </p>
               )}
             </div>
@@ -1886,12 +1896,12 @@ const MessageBubble = memo(function MessageBubble({
                   }}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', cursor: 'pointer', color: 'var(--success-text)', fontWeight: 600 }}>
                   <CheckCircle className="w-3.5 h-3.5" strokeWidth={2.5} />
-                  Added to business ›
+                  Added to {bizTerms(bizCategory).orders.toLowerCase()} ›
                 </span>
               ) : (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
                   <CheckCircle className="w-3.5 h-3.5" style={{ color: 'var(--success-text)' }} strokeWidth={2.5} />
-                  {bizPeer && isMine ? 'Paid · Business payment' : msg.payment_tx_hash ? 'Confirmed on Arc' : 'Completed'}
+                  {bizPeer && isMine ? `Paid · ${subCategory(bizCategory) ? mainCategory(bizCategory)!.label : 'Business payment'}` : msg.payment_tx_hash ? 'Confirmed on Arc' : 'Completed'}
                 </span>
               )}
               <span style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{formatLocale(new Date(msg.created_at), [], { hour: 'numeric', minute: '2-digit' })}</span>
@@ -2786,18 +2796,19 @@ export function ChatConversationPage() {
   // A business's chat (28 Nov, like Paytm's payments to a merchant): its own
   // name and logo, a business badge, and payments read "Paid to <business>".
   const [chatBizName, setChatBizName] = useState<string | null>(null)
+  const [chatBizCategory, setChatBizCategory] = useState<string | null>(null)
   // I'm a business (and the other side isn't): payments in read "Received on <my business>".
   const meBiz = merchant.isMerchant && !chatBizName ? (merchant.storeName || merchant.application?.businessName || user?.displayName || null) : null
   const [chatBizOrder, setChatBizOrder] = useState<{ code: string; amount: number } | null>(null)
   useEffect(() => {
-    setChatBiz(null); setChatBizOrder(null); setChatBizName(null)
+    setChatBiz(null); setChatBizOrder(null); setChatBizName(null); setChatBizCategory(null)
     const u: string | undefined = otherUser?.username
     if (!u || otherUser?.account_type === 'personal') return
     let live = true
     import('@/lib/shop').then(async ({ getShopInfo, shopTitle }) => {
       const s = await getShopInfo(String(u).replace(/\.arc$/i, ''), null)
       if (!live || !s?.verified) return
-      setChatBiz(s.username); setChatBizName(shopTitle(s)); setPayToken('USDC')
+      setChatBiz(s.username); setChatBizName(shopTitle(s)); setChatBizCategory(s.category); setPayToken('USDC')
       if (s.avatarUrl) setOtherUser((cur: any) => cur && cur.username === u && !cur.avatar_url ? { ...cur, avatar_url: s.avatarUrl } : cur)
     }).catch(() => {})
     return () => { live = false }
@@ -5095,6 +5106,7 @@ export function ChatConversationPage() {
                     otherName={chatBizName || otherUser?.display_name || undefined}
                     bizPeer={chatBizName}
                     meBiz={meBiz}
+                    bizCategory={chatBizName ? chatBizCategory : meBiz ? (merchant.application?.businessType ?? null) : null}
                     onCancelUpload={cancelUpload}
                   />
                 </div>

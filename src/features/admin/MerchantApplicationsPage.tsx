@@ -1,6 +1,7 @@
 // Admin → Merchants. Review merchant applications: approve, reject (with a
 // reason the user sees), or revoke an approved merchant. Applicant identity
 // (user, wallet, username) is filled by the database and can't be edited.
+import { categoryPath, businessMcc } from '@/lib/businessCategories'
 import { useEffect, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { DesktopDialogFrame } from '@/components/ui/DesktopDialogFrame'
@@ -220,7 +221,7 @@ export function MerchantApplicationsPage() {
                 <span style={{ fontSize: 11, fontWeight: 600, color: STATUS_COLOR[a.status], textTransform: 'capitalize' }}>{a.status}</span>
               </div>
               <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--text-secondary)' }}>
-                {a.username ? `${a.username}` : 'Unknown user'}{a.businessType ? ` · ${a.businessType}` : ''} · {new Date(a.createdAt).toLocaleString()}
+                {a.username ? `${a.username}` : 'Unknown user'}{a.businessType ? ` · ${categoryPath(a.businessType)}` : ''} · {new Date(a.createdAt).toLocaleString()}
               </p>
             </AdminCard>
           ))}
@@ -244,7 +245,7 @@ export function MerchantApplicationsPage() {
             <div style={{ marginBottom: 14 }}>
               {row('Username', active.username)}
               {row('Wallet', active.walletAddress)}
-              {row('Business type', active.businessType)}
+              {row('Category', active.businessType ? `${categoryPath(active.businessType)} · MCC ${businessMcc(active.businessType)}` : null)}
               {row('Contact', active.contact)}
               {row('Registration no.', active.registrationNumber)}
               {row('Applied', new Date(active.createdAt).toLocaleString())}

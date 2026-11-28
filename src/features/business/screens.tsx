@@ -23,7 +23,8 @@ import { useAuthStore, useUIStore } from '@/store'
 import { useMerchant, useBusinessTab, applyForMerchant, setBusinessName, setShopContact, type BusinessDoc } from '@/lib/merchant'
 import { receiptNumber } from '@/lib/receiptNumber'
 import { BusinessDocsField } from '@/features/merchant/BusinessDocsField'
-import { BUSINESS_CATEGORIES, toCategory, useBizTerms, cap, nameAskFor, displayNameError } from '@/lib/businessCategories'
+import { toCategory, useBizTerms, cap, nameAskFor, displayNameError, categoryPath, categoryLabel } from '@/lib/businessCategories'
+import { CategoryPicker } from '@/features/merchant/CategoryPicker'
 import { useNavigate } from 'react-router-dom'
 import { Avatar } from '@/components/ui/Avatar'
 import { chainLogoSrc } from '@/lib/chainLogos'
@@ -46,7 +47,7 @@ import type { StoreTax } from '@/lib/businessTeam'
 import { useChatCardSender } from '@/hooks/useChatCardSender'
 import type { DbUser } from '@/lib/supabase'
 import {
-  BusinessScreen, QrCard, QrInfoBox, Field, TextInput, ChipSelect,
+  BusinessScreen, QrCard, QrInfoBox, Field, TextInput,
   RequestRow, InsightsChart, RankList, ProfileStatusCard, DetailList, PrimaryBtn, GhostBtn, Skeleton,
   QrSticker, HourChart, StatTriple, StatementView, PrintableStatement, ReceiptCard, HelpView,
   type RequestStatus, type StatusCardTone, type StatementRange,
@@ -887,8 +888,8 @@ export function ProfileScreen({ open, onBack, handle }: { open: boolean; onBack:
         {canApply ? (
           <>
             {/* As Paytm: the category first, then the name in its words (it becomes the display name). */}
-            <Field label="What kind of business?">
-              <ChipSelect options={BUSINESS_CATEGORIES.map(t => ({ id: t, label: t }))} value={bizType} onChange={setBizType} />
+            <Field label="Business category & sub-category">
+              <CategoryPicker value={bizType} onChange={setBizType} height={400} />
             </Field>
             <Field label={nameAskFor(bizType).label} hint={(bizName.trim() && displayNameError(bizName)) || 'Your customers see this when they make payment. 2–50 characters.'}>
               <TextInput value={bizName} onChange={e => setBizName(e.target.value)} maxLength={50} placeholder={`e.g. ${nameAskFor(bizType).example}`} />
@@ -907,7 +908,7 @@ export function ProfileScreen({ open, onBack, handle }: { open: boolean; onBack:
         ) : (
           <DetailList rows={[
             { label: 'Business', value: application?.businessName && application.businessName !== handle ? `${application.businessName} · ${handle}` : handle },
-            ...(application?.businessType ? [{ label: 'Type', value: application.businessType }] : []),
+            ...(application?.businessType ? [{ label: 'Category', value: categoryPath(application.businessType) }] : []),
             ...(application?.contact ? [{ label: 'Contact', value: application.contact }] : []),
             ...(application?.registrationNumber ? [{ label: 'Registration', value: application.registrationNumber }] : []),
             ...(application?.documents.length ? [{ label: 'Documents', value: `${application.documents.length} attached` }] : []),
@@ -1017,7 +1018,7 @@ export function ReceiptScreen({ open, onBack, storeName, handle, payment, refund
     <ReceiptCard storeName={storeName} handle={handle} avatar={avatar} outlet={outlet} taxId={taxId} amount={money(payment.amount)} from={from}
       chainLabel={chainLabel(payment.chain)} order={forWhat} time={payment.createdAt} txHash={payment.txHash}
       explorerUrl={explorerTxUrl(payment.chain, payment.txHash) ?? undefined} refunded={refunded} refundedAmount={refundedAmount}
-      receiptNo={receiptNumber(payment.txHash)} subline={application?.businessType ?? null} address={address} contact={shopContact}
+      receiptNo={receiptNumber(payment.txHash)} subline={application?.businessType ? categoryLabel(application.businessType) : null} address={address} contact={shopContact}
       printable={printable} />
   )
   const text = [`Receipt from ${storeName} (${handle})`, `${money(payment.amount)} USDC${refunded ? ' - refunded' : ''}`,

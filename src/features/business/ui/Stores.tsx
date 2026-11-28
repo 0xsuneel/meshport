@@ -3,6 +3,9 @@
  * StoresView — list of stores with Add / Edit / QR actions.
  * StoreForm — create/edit form for a store.
  */
+import { categoryPath } from '@/lib/businessCategories'
+import { CategoryPicker } from '@/features/merchant/CategoryPicker'
+import { ActionSheet } from '@/components/ui/ActionSheet'
 import React from 'react'
 import { Store, QrCode, Pencil, Plus, Loader2, ChevronDown, Trash2, CheckCircle2, LayoutGrid, Lock, Star, User } from 'lucide-react'
 
@@ -208,7 +211,6 @@ export interface StoreFormProps {
   name: string
   onName: (v: string) => void
   type: string
-  types: string[]
   onType: (v: string) => void
   address: string
   onAddress: (v: string) => void
@@ -295,10 +297,11 @@ function BillSettings({ tax, onTax, footer, onFooter }: NonNullable<StoreFormPro
 }
 
 export function StoreForm({
-  name, onName, type, types, onType, address, onAddress, taxId, onTaxId,
+  name, onName, type, onType, address, onAddress, taxId, onTaxId,
   logoUrl, onLogo, onRemoveLogo, logoBusy, busy, onSave, onDelete, onCancel, bills,
 }: StoreFormProps) {
   const pick = React.useRef<HTMLInputElement>(null)
+  const [picking, setPicking] = React.useState(false)
   return (
     <div className="flex flex-col gap-4">
       {onLogo && (
@@ -335,18 +338,19 @@ export function StoreForm({
       </label>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-xs text-text-muted font-medium">Store type</span>
-        <div className="relative">
-          <select
-            value={type}
-            onChange={e => onType(e.target.value)}
-            className="w-full h-12 pl-4 pr-10 rounded-2xl bg-card border border-border text-text-primary text-sm ![font-size:max(var(--fs-field,0px),0.875rem)] appearance-none focus:outline-none focus:ring-2 focus:ring-brand/40"
-          >
-            {types.map(t => <option key={t} value={t}>{t}</option>)}
-          </select>
+        <span className="text-xs text-text-muted font-medium">Category</span>
+        <button type="button" onClick={() => setPicking(true)}
+          className="w-full h-12 pl-4 pr-10 rounded-2xl bg-card border border-border text-left text-text-primary text-sm relative active:bg-border/20">
+          <span className="block truncate">{categoryPath(type) || 'Pick a category'}</span>
           <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-text-muted pointer-events-none" />
-        </div>
-        <span className="text-[11px] text-text-muted">For your own screens. Customers see your business category from your approved application.</span>
+        </button>
+        <ActionSheet open={picking} onClose={() => setPicking(false)} id="store-category">
+          <div className="px-4 pt-2 pb-5 flex flex-col gap-3">
+            <p className="text-base font-bold text-text-primary px-1">Business category &amp; sub-category</p>
+            <CategoryPicker value={type} onChange={v => { onType(v); setPicking(false) }} height={420} />
+          </div>
+        </ActionSheet>
+        <span className="text-[11px] text-text-muted">Customers see it on this store's QR page and receipts; it also sets the words MeshPort uses here.</span>
       </div>
 
       <label className="flex flex-col gap-1.5">
