@@ -39,32 +39,33 @@ function toHex(css: string): string | null {
   } catch { return null }
 }
 
-// Opening straight onto Home, boot.js has already put the bar in Home's teal:
-// it is held as a tint until Home takes over (or 4 s, if Home never shows -
-// e.g. the lock screen), so nothing paints the page colour in between.
-const BOOT_TEAL = new Set(['#12665f', '#0e4f49'])
-let bootEntry: Entry | null = null
-if (typeof document !== 'undefined') {
-  const c = document.getElementById('mp-theme-color')?.getAttribute('content')?.toLowerCase()
-  if (c && BOOT_TEAL.has(c)) {
-    bootEntry = { hex: c }
-    stack.push(bootEntry)
-    setTimeout(releaseBootTint, 4000)
-  }
+// Home's teal follows the address (29 Nov): on a phone, Home (/) and
+// Business Home (/business) are teal, every other page is the page colour -
+// decided the moment the address changes (pushState / replaceState /
+// back-forward), before React draws anything, so the bar never lags behind
+// the screen. The lock screen and sign-in have their own addresses.
+const TEAL_PATHS = new Set(['/', '/business'])
+function routeTint(): string | null {
+  if (typeof window === 'undefined') return null
+  if (window.matchMedia('(min-width: 980px)').matches) return null
+  const path = window.location.pathname.replace(/\/+$/, '') || '/'
+  if (!TEAL_PATHS.has(path)) return null
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? '#0e4f49' : '#12665f'
 }
-function releaseBootTint() {
-  if (!bootEntry) return
-  const i = stack.indexOf(bootEntry)
-  if (i >= 0) stack.splice(i, 1)
-  bootEntry = null
-  refreshStatusBar()
+if (typeof window !== 'undefined' && !(window as unknown as { __mpBarHooked?: boolean }).__mpBarHooked) {
+  (window as unknown as { __mpBarHooked?: boolean }).__mpBarHooked = true
+  for (const k of ['pushState', 'replaceState'] as const) {
+    const orig = history[k].bind(history)
+    history[k] = ((...args: Parameters<History['pushState']>) => { orig(...args); refreshStatusBar() }) as History['pushState']
+  }
+  window.addEventListener('popstate', () => refreshStatusBar())
 }
 
 let shown: string | null | undefined
 /** Puts the bar in the top tint, or the page's colour when none is up. Safe to call any time. */
 export function refreshStatusBar(force = false) {
   if (typeof document === 'undefined') return
-  const top = stack.length ? stack[stack.length - 1].hex : null
+  const top = stack.length ? stack[stack.length - 1].hex : routeTint()
   const color = top ?? pageColor()
   const meta = document.getElementById('mp-theme-color')
   if (meta && meta.getAttribute('content') !== color) meta.setAttribute('content', color)
@@ -83,8 +84,6 @@ export function useStatusBarTint(css: string | null, holdMs: number | (() => num
     if (!hex) return
     const entry: Entry = { hex }
     stack.push(entry)
-    // A real tint is up now: the startup one has done its job.
-    if (bootEntry) { const i = stack.indexOf(bootEntry); if (i >= 0) stack.splice(i, 1); bootEntry = null }
     refreshStatusBar()
     return () => {
       const drop = () => {

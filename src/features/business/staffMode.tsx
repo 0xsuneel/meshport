@@ -21,8 +21,6 @@ import { StaffBanner, StaffModeHeader, PaymentsView, BizHomeView, PaymentRow, Sk
 import { chainLabel } from './settlement'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { DESKTOP_QUERY } from '@/lib/motion'
-import { useStatusBarTint } from '@/lib/statusBarTint'
-import { useThemeStore, resolveTheme } from '@/store/themeStore'
 import { DesktopHistoryPanel, DesktopHistoryEmpty } from '@/components/ui/DesktopHistoryPanel'
 import { errorText } from '@/lib/errorText'
 
@@ -47,9 +45,7 @@ export function StaffModePage() {
   useEffect(() => { void myAuthUid().then(setMe) }, [])
   const [refunds, setRefunds] = useState<MerchantRefund[]>([])
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
-  const themeMode = useThemeStore(t => t.mode)
-  const bandTint = !isDesktop && !!activeId ? (resolveTheme(themeMode) === 'dark' ? '#0E4F49' : '#12665F') : null
-  useStatusBarTint(bandTint)
+  // The status bar's teal comes from the address (/business, lib/statusBarTint).
 
   const load = () => {
     if (import.meta.env.VITE_E2E === '1') {

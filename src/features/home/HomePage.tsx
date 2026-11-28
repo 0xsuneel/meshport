@@ -35,8 +35,6 @@ import { filterServices } from '@/lib/searchServices'
 import { useAccountLock, isLockedPath } from '@/lib/accountLock'
 import { LockBadge } from '@/components/LockedFeature'
 import { RecentNewsRow } from './RecentNewsRow'
-import { useStatusBarTint } from '@/lib/statusBarTint'
-import { useThemeStore, resolveTheme } from '@/store/themeStore'
 import { HomeTabs, TabAction } from './HomeTabs'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { BALANCES_STALE_EVENT, msSinceLastTx, pendingTxBalance, isLaggingRead } from '@/lib/balanceRefresh'
@@ -2706,10 +2704,8 @@ export function HomePage() {
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const stickyHeaderRef = useRef<HTMLDivElement>(null)
   // Phone: the status bar takes the top band's teal while Home is up.
-  const themeMode = useThemeStore(s => s.mode)
-  // It changes the moment you leave or come back (29 Nov) - no hold through
-  // the page slide, which read as the bar animating behind the page.
-  useStatusBarTint(isDesktop ? null : resolveTheme(themeMode) === 'dark' ? '#0E4F49' : '#12665F')
+  // Its teal comes from the address (lib/statusBarTint routeTint, 29 Nov):
+  // set the moment you leave or come back, never behind the page.
   // The header frosts only once something has scrolled under it: its blur
   // reaches past its bottom edge (index.css, "Frosted bars"), so at the top
   // of the page it picked up the balance card's teal. Written straight to the
