@@ -118,6 +118,7 @@ export function ShopPayPage({ shop, initialAmount, wallet, counterId = null, lin
     if (shop.storeId) q.set('store', shop.storeId)
     if (counterId) q.set('counter', counterId)
     if (initialAmount && Number(initialAmount) > 0) q.set('amount', String(Number(initialAmount)))
+    q.set('via', 'qr')
     navigate(`/pay?${q}`, { replace: true })
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the shop is known
   }, [toPayScreen])

@@ -1074,8 +1074,9 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
       verified: !!biz, photo: biz?.avatarUrl || undefined,
       actions: [
         ...(shop && type === 'receive' ? [] : [{ label: type === 'send' ? 'Pay again' : 'Pay', onClick: () => { onClose(); navigate(type === 'send' ? payAgainUrl(cpName, counterparty, metadata) : payAgainUrl(cpName, counterparty, null)) } }]),
-        // A shop is paid, not chatted with (no chat card for Shop QR payments).
-        ...(cpName && !biz && !shop ? [{ label: 'Chat', onClick: () => { void openChatWith(cpName) }, busy: openingChat }] : []),
+        // Chat: with a person; with a business you paid too (28 Nov) - a QR payment
+        // leaves no chat card, so this is where the customer starts one.
+        ...(cpName && (type === 'send' || (!biz && !shop)) ? [{ label: 'Chat', onClick: () => { void openChatWith(cpName) }, busy: openingChat }] : []),
         ...(counterparty && !inHistory ? [{ label: cpName && !biz && !shop ? 'History' : 'View history', onClick: () => setHistoryWith({ address: counterparty, name: theirName, handle: theirHandle }) }] : []),
       ],
     }

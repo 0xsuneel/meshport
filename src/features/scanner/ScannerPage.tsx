@@ -412,6 +412,8 @@ export function ScannerPage({ embedded }: { embedded?: EmbeddedScan } = {}) {
           if (shopLink?.counter) q.set('counter', shopLink.counter)
           const amt = shopLink?.amount ?? linkAmount
           if (amt && Number(amt) > 0) q.set('amount', amt)
+          // A QR at the counter: paid like a shop counter, not a conversation (no chat card).
+          q.set('via', 'qr')
           setResolving(false)
           navigate(`/pay?${q}`)
           return

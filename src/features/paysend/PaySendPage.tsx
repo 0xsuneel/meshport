@@ -1194,7 +1194,10 @@ export function PaySendPage() {
           // past payments to the shop and Chat starts a conversation only
           // when the customer wants one. Bills and requests paid by link
           // still get their card - those belong to a conversation.
-          const shopCounterPayment = !!merchantPayCode && merchantOrderKind === 'shop'
+          // A shop counter payment - its Shop QR, a store's or counter's QR (28 Nov:
+          // also when scanned in MeshPort) - is not a conversation: no chat card.
+          // Paying a business by username, address or in chat still gets one.
+          const shopCounterPayment = (!!merchantPayCode && merchantOrderKind === 'shop') || (!!biz && searchParams.get('via') === 'qr')
           const chatName = shopCounterPayment ? null : recipient.isUsername ? recipient.display.replace('.arc', '') : merchantPayCode ? merchantUsername : null
           if (chatName && user) {
             await ensureAnonSession()
