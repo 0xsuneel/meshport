@@ -1,4 +1,5 @@
 import { CONTROL_MOTION } from '@/lib/motion'
+import { previewPath, cancelPreview } from '@/lib/statusBarTint'
 import { useBizTerms } from '@/lib/businessCategories'
 import { useEffect, useRef } from 'react'
 import { prewarmCamera } from '@/lib/scannerPrewarm'
@@ -247,6 +248,10 @@ export function BottomNav() {
           return (
             <div key={tab.id}
               onClick={() => { if (tab.id === 'scanner' && activeTab !== 'scanner') prewarmCamera(); navigate(tab.path, { replace: true }) }}
+              // The status bar starts toward the tab's colour as the finger
+              // goes down, so it changes with the tab, not after it.
+              onPointerDown={() => { if (!isActive) previewPath(tab.path) }}
+              onPointerCancel={() => { if (!isActive) cancelPreview() }}
               style={{
                 display: 'flex', flexDirection: 'column', alignItems: 'center',
                 justifyContent: 'center', gap: 4, cursor: 'pointer', flex: 1,

@@ -46,12 +46,15 @@ function toHex(css: string): string | null {
 // tab is drawn (showPathNow). A screen with no page slide (sign-in, the lock
 // screen…) still follows its address shortly after it changes (fallback).
 const TEAL_PATHS = new Set(['/', '/business'])
+// Full-screen camera: black at the top in both themes.
+const BLACK_PATHS = new Set(['/scanner'])
 const norm = (p: string) => p.replace(/\/+$/, '') || '/'
 let shownPath = typeof window !== 'undefined' ? norm(window.location.pathname) : '/'
 let pathTimer: ReturnType<typeof setTimeout> | null = null
 function routeTint(): string | null {
   if (typeof window === 'undefined') return null
   if (window.matchMedia('(min-width: 980px)').matches) return null
+  if (BLACK_PATHS.has(shownPath)) return '#000000'
   if (!TEAL_PATHS.has(shownPath)) return null
   return document.documentElement.getAttribute('data-theme') === 'dark' ? '#0e4f49' : '#12665f'
 }
@@ -66,6 +69,16 @@ export function showPathAfter(path: string, ms: number) {
   if (pathTimer) clearTimeout(pathTimer)
   pathTimer = setTimeout(() => { pathTimer = null; shownPath = norm(path); refreshStatusBar() }, Math.max(0, ms))
 }
+/** A bottom tab pressed (finger down): the bar starts toward its colour now,
+ *  ahead of the tab opening - the browser repaints its bar a moment after
+ *  the page asks, which a tab switch (no slide) would show as lag. */
+export function previewPath(path: string) {
+  showPathNow(path)
+  // A press that never became a tap (dragged off): put the bar back.
+  setTimeout(() => { if (norm(window.location.pathname) !== norm(path) && shownPath === norm(path)) showPathNow(window.location.pathname) }, 700)
+}
+/** The press didn't become a tap: back to the page on screen. */
+export function cancelPreview() { showPathNow(window.location.pathname) }
 const FALLBACK_MS = 350
 if (typeof window !== 'undefined' && !(window as unknown as { __mpBarHooked?: boolean }).__mpBarHooked) {
   (window as unknown as { __mpBarHooked?: boolean }).__mpBarHooked = true
