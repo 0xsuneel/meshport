@@ -34,7 +34,9 @@ function Primary({ children, onClick, busy, disabled }: { children: React.ReactN
 }
 
 // ── Counters ────────────────────────────────────────────────────────────────
-export function CountersScreen({ open, onBack, counters, stores, staff, payments, handle, storeName, onChanged, onSeePayments }: {
+export function CountersScreen({ open, onBack, counters, stores, staff, payments, handle, storeName, onChanged, onSeePayments, onCheckQr }: {
+  /** Check a QR: is the QR at a counter really this business's? */
+  onCheckQr?: () => void
   open: boolean; onBack: () => void; counters: Counter[]; stores: Store[]; staff: StaffMember[]
   payments: MerchantPayment[]; handle: string; storeName: string
   onChanged: () => void
@@ -76,6 +78,13 @@ export function CountersScreen({ open, onBack, counters, stores, staff, payments
       {view.kind === 'list' && (
         <div className="px-5 pt-1 pb-6 flex flex-col gap-3">
           <p className="text-[13px] text-text-muted px-0.5">Each counter has its own QR. Payments show which counter took them.</p>
+          {onCheckQr && (
+            <button type="button" onClick={onCheckQr} className={`${card} w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20`}>
+              <span className="flex-1 min-w-0"><span className="block text-sm font-semibold text-text-primary">Check a QR</span>
+                <span className="block text-xs text-text-muted">Is the QR at your counter really yours?</span></span>
+              <ChevronRight className="size-4 text-text-muted shrink-0" />
+            </button>
+          )}
           {counters.length === 0 ? (
             <div className={`${card} px-6 py-8 text-center`}>
               <span className="inline-flex size-11 items-center justify-center rounded-2xl bg-surface border border-border mb-3"><QrCode className="size-5 text-text-muted" /></span>

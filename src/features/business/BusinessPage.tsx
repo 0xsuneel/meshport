@@ -24,7 +24,8 @@ import { getUserByUsername, getOrCreateConversation } from '@/lib/supabase'
 import { ArrowLeft } from 'lucide-react'
 import { copyToClipboard } from '@/lib/utils'
 import { useArcAssets } from './useArcAssets'
-import { QrCode, BadgeDollarSign, ReceiptText, Link2, Store as StoreIcon, Users, BarChart2, Banknote, Send, BookOpen, ArrowLeftRight, Undo2, ScanLine, UserRound, ChevronRight, X } from 'lucide-react'
+import { QrCode, BadgeDollarSign, ReceiptText, Link2, Store as StoreIcon, Users, BarChart2, Banknote, Send, BookOpen, ArrowLeftRight, Undo2, ScanLine, UserRound, ChevronRight, X, BadgeCheck } from 'lucide-react'
+import { Avatar } from '@/components/ui/Avatar'
 import { ActionSheet } from '@/components/ui/ActionSheet'
 import type { PaymentVia } from './ui/types'
 import { getBusinessAlerts, saveBusinessAlerts, alertsSummary, hourLabel, WEEKDAYS, DEFAULT_ALERTS, type BusinessAlerts } from '@/lib/businessAlerts'
@@ -71,9 +72,9 @@ import {
 } from './ui'
 import { errorText } from '@/lib/errorText'
 
-type ScreenId = 'qr' | 'receive' | 'customers' | 'reports' | 'profile' | 'receipt' | 'help' | 'cashout' | 'team' | 'payouts' | 'tools' | 'activity' | 'counters' | 'links' | 'credit' | 'checkqr' | 'attendance' | 'limits'
+type ScreenId = 'qr' | 'receive' | 'customers' | 'reports' | 'profile' | 'receipt' | 'help' | 'cashout' | 'team' | 'payouts' | 'tools' | 'activity' | 'counters' | 'links' | 'credit' | 'checkqr' | 'attendance' | 'limits' | 'appsettings'
 /** Screens a link (?screen=) can open - all but a payment's receipt. */
-const LINKABLE: ScreenId[] = ['qr', 'receive', 'customers', 'reports', 'profile', 'help', 'cashout', 'team', 'payouts', 'tools', 'activity', 'counters', 'links', 'credit', 'checkqr', 'attendance', 'limits']
+const LINKABLE: ScreenId[] = ['qr', 'receive', 'customers', 'reports', 'profile', 'help', 'cashout', 'team', 'payouts', 'tools', 'activity', 'counters', 'links', 'credit', 'checkqr', 'attendance', 'limits', 'appsettings']
 const linkedScreenOf = (q: URLSearchParams): ScreenId | null => {
   const v = q.get('screen') as ScreenId | null
   return v && LINKABLE.includes(v) ? v : null
@@ -106,6 +107,9 @@ function SubLayer({ root, open, covered, children }: { root: boolean; open: bool
   if (root) return <div className="absolute inset-0 flex flex-col items-center bg-bg" style={{ zIndex: 1 }}>{children}</div>
   return <PushLayer open={open} covered={covered} zIndex={40}>{children}</PushLayer>
 }
+
+/** The business's ID for support and the bank (like Paytm's Merchant ID): from its application. */
+const businessIdOf = (applicationId: string) => `MB-${applicationId.replace(/-/g, '').slice(0, 10).toUpperCase()}`
 
 export function BusinessPage({ root = 'home' }: { root?: BusinessRoot } = {}) {
   const business = useBusinessTab()
@@ -364,6 +368,9 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const [detail, setDetail] = useState<Payment | null>(null)
   // Home → Pay: who to pay (one person, a QR, or staff & suppliers at once).
   const [payChoice, setPayChoice] = useState(false)
+  // App settings → Log out (confirmed first).
+  const [logoutAsk, setLogoutAsk] = useState(false)
+  const logout = useAuthStore(s => s.logout)
   // ?pay=<tx hash> (the payment card's "View payment"): open that payment
   // once the list has it, then drop the parameter. Matched by transaction -
   // the card and this list name other-chain payments differently.
@@ -995,36 +1002,43 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
           onOpen={(id: ToolId) => {
             if (id === 'voice') { setVoiceOpen(true); return }
             if (id === 'summaries') { setAlertsOpen(true); if (!alerts) getBusinessAlerts().then(setAlerts).catch(() => {}); return }
+            if (id === 'attendance') { child('attendance'); return }
             const link: Partial<Record<ToolId, string>> = { pay: '/pay', swap: '/swap', multichain: '/multichain', settings: '/profile' }
             const to = link[id]
             if (to) { navigate(to); return }
             child(id as ScreenId)
           }}
+          header={rootScreen === 'tools' ? (
+            // The business card (28 Nov, as Paytm's profile header): name, badge, handle, Business ID.
+            <button type="button" onClick={() => child('profile')}
+              className="w-full flex items-center gap-3 rounded-2xl bg-card soft-card px-4 py-4 text-left active:bg-border/20">
+              <Avatar name={accountStoreName || storeName} src={userAvatar ?? undefined} size="lg" />
+              <span className="flex-1 min-w-0">
+                <span className="flex items-center gap-1 text-[17px] font-bold text-text-primary"><span className="truncate">{accountStoreName || storeName}</span>
+                  {headerStatus === 'verified' && <BadgeCheck className="size-4 text-brand-text shrink-0" aria-label="Verified business" />}</span>
+                <span className="block text-[13px] text-link truncate">{handle}</span>
+                {application?.id && <span className="block text-xs text-text-muted mt-0.5">Business ID {businessIdOf(application.id)}</span>}
+              </span>
+              <ChevronRight className="size-4 text-text-muted shrink-0" />
+            </button>
+          ) : undefined}
           groups={rootScreen === 'tools' ? [
-            // The Account tab: the business, its money, settings.
-            { title: 'Business', rows: [
-              { id: 'profile', label: 'Business profile', hint: `${headerStatus === 'verified' ? 'Verified' : 'Complete your application'} · name, logo, tax ID` },
-              { id: 'team', label: `${terms.stores} & staff`, hint: stores.length ? `${stores.length} store${stores.length === 1 ? '' : 's'} · cashiers and managers` : 'Add outlets, invite cashiers' },
-              { id: 'counters', label: 'Counters', hint: counters.length ? `${counters.length} counter${counters.length === 1 ? '' : 's'} · a QR each` : 'A QR for each till, window or table' },
+            { title: 'My business', rows: [
+              { id: 'profile', label: 'Business details', hint: `${headerStatus === 'verified' ? 'Verified' : 'Complete your application'} · display name, category, logo, tax ID` },
+              { id: 'team', label: `${terms.stores} & staff`, hint: stores.length ? `${stores.length} ${stores.length === 1 ? 'store' : 'stores'} · staff and attendance` : 'Add outlets, invite cashiers' },
+              { id: 'counters', label: 'Counters & QR', hint: counters.length ? `${counters.length} counter${counters.length === 1 ? '' : 's'} · check a QR` : 'A QR for each till · check a QR' },
               { id: 'links', label: 'Payment links', hint: payLinks.length ? `${payLinks.filter(l => l.active).length} active` : 'Sell a product or a fixed price by link' },
               { id: 'credit', label: 'Credit book', hint: 'Who owes you · reminders and pay links' },
-              { id: 'attendance', label: 'Attendance', hint: 'Staff check-in · payment alerts for staff' },
-              { id: 'checkqr', label: 'Check a QR', hint: 'Is the QR at your counter really yours?' },
               { id: 'reports', label: 'Reports', hint: 'Sales and statement · CSV and PDF' },
               { id: 'activity', label: 'Activity log', hint: 'Who billed, refunded, settled' },
+              { id: 'limits', label: 'Limits & charges', hint: 'What MeshPort charges · payment limits' },
             ] },
             { title: 'Money', rows: [
-              { id: 'cashout', label: 'Cash out', hint: 'To your bank, in your currency' },
+              { id: 'cashout', label: 'Cash out', hint: 'To your bank, in your currency · payout methods' },
               { id: 'payouts', label: 'Pay staff & suppliers', hint: 'Everyone in one payment' },
-              { id: 'pay', label: 'Pay someone', hint: '' },
-              { id: 'swap', label: 'Swap', hint: 'USDC ⇄ EURC' },
-              { id: 'multichain', label: 'Multichain', hint: 'Move USDC to other networks' },
             ] },
-            { title: 'Settings', rows: [
-              { id: 'voice', label: 'Payment alerts', hint: voice.enabled ? `Voice on${voice.minAmount ? ` · above $${voice.minAmount}` : ''}` : 'Voice off' },
-              { id: 'summaries', label: 'Summaries & cash-out day', hint: alerts ? alertsSummary(alerts) : 'Daily and weekly sales, a cash-out reminder' },
-              { id: 'limits', label: 'Limits & charges', hint: 'What MeshPort charges · payment limits' },
-              { id: 'settings', label: 'Security & app settings', hint: 'Passcode, appearance, backup, sign out' },
+            { title: 'My app', rows: [
+              { id: 'appsettings', label: 'App settings', hint: 'Payment alerts, security, appearance, log out' },
               { id: 'help', label: 'Help & disputes', hint: 'Customer says they paid' },
             ] },
           ] : [
@@ -1102,9 +1116,51 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
           address={receiptFor ? (stores.find(st => st.id === storeOf(receiptFor)) ?? stores.find(st => st.isDefault))?.address ?? null : null}
           refundedAmount={receiptFor ? refundedOf(receiptFor.id) : 0} />
       ))}
+      {level('appsettings', (
+        // My app → App settings (28 Nov, like Paytm's App Settings): everything for this app in one place.
+        <ToolsScreen open={stack.includes('appsettings')} onBack={back} title="App settings"
+          onOpen={(id: ToolId) => {
+            if (id === 'voice') { setVoiceOpen(true); return }
+            if (id === 'summaries') { setAlertsOpen(true); if (!alerts) getBusinessAlerts().then(setAlerts).catch(() => {}); return }
+            if (id === 'language') { toast('MeshPort is in English for now - more languages are coming', 'info'); return }
+            if (id === 'logout') { setLogoutAsk(true); return }
+            const link: Partial<Record<ToolId, string>> = { security: '/security', appearance: '/appearance', backup: '/backup', legal: '/terms-privacy', about: '/about' }
+            const to = link[id]
+            if (to) navigate(to)
+          }}
+          groups={[
+            { title: 'Payment notifications', rows: [
+              { id: 'voice', label: 'Payment alerts', hint: voice.enabled ? `Voice on${voice.minAmount ? ` · above $${voice.minAmount}` : ''}` : 'Voice off' },
+              { id: 'summaries', label: 'Summaries & cash-out day', hint: alerts ? alertsSummary(alerts) : 'Daily and weekly sales, a cash-out reminder' },
+            ] },
+            { title: 'Security', rows: [
+              { id: 'security', label: 'App lock & passcode', hint: 'Passcode, fingerprint or face' },
+              { id: 'backup', label: 'Back up wallet', hint: 'Recovery phrase or key - keep it offline' },
+            ] },
+            { title: 'App', rows: [
+              { id: 'appearance', label: 'Appearance', hint: 'Light or dark' },
+              { id: 'language', label: 'Language', hint: 'English' },
+              { id: 'legal', label: 'Legal & privacy', hint: 'Terms and privacy policy' },
+              { id: 'about', label: 'About MeshPort', hint: '' },
+            ] },
+            { title: ' ', rows: [{ id: 'logout', label: 'Log out', hint: '' }] },
+          ]} />
+      ))}
+      <ActionSheet open={logoutAsk} onClose={() => setLogoutAsk(false)} id="biz-logout">
+        <div className="px-5 pt-2 pb-5 flex flex-col gap-3">
+          <p className="text-base font-bold text-text-primary">Log out of MeshPort?</p>
+          <p className="text-sm text-text-secondary">You'll need your wallet backup or sign-in to get back in. Payments still reach your business while you're logged out.</p>
+          <div className="grid grid-cols-2 gap-3 mt-1">
+            <button type="button" onClick={() => setLogoutAsk(false)} className="min-h-[48px] rounded-2xl border border-border text-sm font-semibold text-text-primary">Cancel</button>
+            <button type="button" onClick={() => { setLogoutAsk(false); logout(); navigate('/auth', { replace: true }) }}
+              className="min-h-[48px] rounded-2xl bg-danger text-white text-sm font-semibold">Log out</button>
+          </div>
+        </div>
+      </ActionSheet>
       {level('counters', (
         <CountersScreen open={stack.includes('counters')} onBack={back} counters={counters} stores={stores} staff={staffList} payments={raw}
-          handle={handle} storeName={storeName} onChanged={reloadCounters} onSeePayments={c => navigate(`/biz/payments?counter=${encodeURIComponent(c.name)}`)} />
+          handle={handle} storeName={storeName} onChanged={reloadCounters} onSeePayments={c => navigate(`/biz/payments?counter=${encodeURIComponent(c.name)}`)}
+          onCheckQr={() => child('checkqr')} />
       ))}
       {level('links', (
         <PayLinksScreen open={stack.includes('links')} onBack={back} links={payLinks} counters={counters} payments={raw}
@@ -1140,7 +1196,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       ))}
       {level('team', (
         <TeamScreen open={stack.includes('team')} onBack={back} canAddStores={isMerchant} stores={stores} onChanged={setStores} paymentsByStore={paymentsByStore}
-          onQr={id => { pickStore(id); child('qr') }} />
+          onQr={id => { pickStore(id); child('qr') }} onAttendance={() => child('attendance')} />
       ))}
       </>}
       side={

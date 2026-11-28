@@ -133,9 +133,11 @@ function StaffBody({ open, onEditing, stores }: { open: boolean; onEditing: (e: 
 
 // ── Stores & staff (one screen) ──────────────────────────────────────────
 
-export function TeamScreen({ open, onBack, stores, onChanged, onQr, paymentsByStore, canAddStores = true }: {
+export function TeamScreen({ open, onBack, stores, onChanged, onQr, paymentsByStore, canAddStores = true, onAttendance }: {
   /** Stores are opened once the business is approved */
   canAddStores?: boolean
+  /** Staff → Attendance (check-ins and payment alerts for staff). */
+  onAttendance?: () => void
   open: boolean; onBack: () => void; stores: Store[]; onChanged: (stores: Store[]) => void; onQr: (id: string) => void
   paymentsByStore: Map<string, { total: number; count: number }>
 }) {
@@ -155,6 +157,14 @@ export function TeamScreen({ open, onBack, stores, onChanged, onQr, paymentsBySt
               </button>
             ))}
           </div>
+          {view === 'staff' && onAttendance && (
+            <button type="button" onClick={onAttendance}
+              className="mt-3 w-full flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left active:bg-border/20">
+              <span className="flex-1 min-w-0"><span className="block text-sm font-semibold text-text-primary">Attendance</span>
+                <span className="block text-xs text-text-muted">Staff check-in · payment alerts for staff</span></span>
+              <span aria-hidden className="text-text-muted">›</span>
+            </button>
+          )}
         </div>
       )}
       {view === 'stores'
