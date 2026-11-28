@@ -24,7 +24,7 @@ import { getUserByUsername, getOrCreateConversation } from '@/lib/supabase'
 import { ArrowLeft } from 'lucide-react'
 import { copyToClipboard } from '@/lib/utils'
 import { useArcAssets } from './useArcAssets'
-import { QrCode, BadgeDollarSign, ReceiptText, Link2, Store as StoreIcon, Users, BarChart2, Banknote, Send, BookOpen, ArrowLeftRight, Undo2, ScanLine, UserRound, ChevronRight, X, BadgeCheck } from 'lucide-react'
+import { QrCode, BadgeDollarSign, ReceiptText, Link2, Store as StoreIcon, Users, BarChart2, Banknote, Send, BookOpen, ArrowLeftRight, Undo2, ScanLine, UserRound, ChevronRight, X, BadgeCheck, Globe } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { ActionSheet } from '@/components/ui/ActionSheet'
 import type { PaymentVia } from './ui/types'
@@ -839,7 +839,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               moveAll={{ enabled: !scanning && settle.ready && !settle.running && settle.due.length > 0, running: settle.running,
                 label: settle.running ? 'Moving…' : !settle.ready ? `Move all again in ${inWords(settle.nextAt - Date.now())}` : `Move all to Arc · ${money(settle.total)}` }}
               onMoveAll={() => beginSettle()} onRefresh={settle.rescan}
-              onCashOut={open('cashout')} onPayStaff={open('payouts')} onSwap={() => navigate('/swap')}
+              onCashOut={open('cashout')} onPayStaff={open('payouts')} onSwap={() => navigate('/swap')} onTransfer={() => navigate('/multichain')}
               history={historyItems} onHistory={id => { setProgressOpen(false); setHistoryAsCard(true); setHistoryId(id) }}
               lastRun={settle.run.length ? { running: settle.running, onOpen: () => { setHistoryId(null); setProgressOpen(true) } } : undefined}
               footer={<AutoSettleCard schedule={autoSettle.settings.schedule} time={autoSettle.settings.time}
@@ -937,6 +937,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               { icon: <UserRound className="size-5" />, label: 'Pay one person', hint: 'Username, address or contact', go: () => navigate('/pay') },
               { icon: <ScanLine className="size-5" />, label: 'Scan & pay', hint: "A supplier's or shop's QR", go: () => navigate('/scanner') },
               { icon: <Users className="size-5" />, label: 'Pay staff & suppliers', hint: 'Many people at once - salaries, bills', go: () => open('payouts')() },
+              { icon: <Globe className="size-5" />, label: 'Send to another network', hint: 'USDC to a wallet on Base, Ethereum, Solana…', go: () => navigate('/multichain') },
             ].map(o => (
               <button key={o.label} type="button" onClick={() => { setPayChoice(false); o.go() }}
                 className="w-full flex items-center gap-3 px-4 py-3.5 text-left active:bg-card">

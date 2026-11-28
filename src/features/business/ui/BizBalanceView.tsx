@@ -5,7 +5,7 @@
  * from other networks" (USDC customers paid on other chains, per network,
  * moved to Arc in one tap).
  */
-import { RefreshCw, ArrowDownToLine, Banknote, Send, ArrowLeftRight, Loader2 } from 'lucide-react'
+import { RefreshCw, ArrowDownToLine, Banknote, Send, ArrowLeftRight, Loader2, Globe } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { ChainLogo, Skeleton } from './primitives'
 import { HistoryRow } from './SettlementsView'
@@ -29,6 +29,8 @@ export interface BizBalanceViewProps {
   onCashOut: () => void
   onPayStaff: () => void
   onSwap: () => void
+  /** Send USDC to a wallet on another network (Multichain transfer). */
+  onTransfer?: () => void
   /** Past moves to Arc (newest first) and the move running / just run. */
   history?: SettlementHistoryItem[]
   onHistory?: (id: string) => void
@@ -57,9 +59,9 @@ function Section({ title, hint, right, children }: { title: string; hint: string
 function Action({ icon: Icon, label, onClick, primary }: { icon: typeof Banknote; label: string; onClick: () => void; primary?: boolean }) {
   return (
     <button type="button" onClick={onClick}
-      className={`flex-1 inline-flex items-center justify-center gap-1.5 min-h-[40px] rounded-[14px] text-[13.5px] font-semibold active:opacity-85 ${primary ? 'bg-brand text-white' : 'text-text-primary'}`}
+      className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-1 min-h-[56px] px-1 rounded-[14px] text-[12.5px] font-semibold whitespace-nowrap active:opacity-85 ${primary ? 'bg-brand text-white' : 'text-text-primary'}`}
       style={primary ? undefined : { background: 'color-mix(in srgb, var(--text-primary) 6%, transparent)', boxShadow: 'inset 0 0 0 1px var(--border)' }}>
-      <Icon className="size-4" /> {label}
+      <Icon className="size-[18px]" /> {label}
     </button>
   )
 }
@@ -107,6 +109,7 @@ export function BizBalanceView(p: BizBalanceViewProps) {
             <Action icon={Banknote} label="Cash out" onClick={p.onCashOut} primary />
             <Action icon={Send} label="Pay staff" onClick={p.onPayStaff} />
             <Action icon={ArrowLeftRight} label="Swap" onClick={p.onSwap} />
+            {p.onTransfer && <Action icon={Globe} label="Transfer" onClick={p.onTransfer} />}
           </div>
         </div>
       </Section>
