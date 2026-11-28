@@ -1635,8 +1635,10 @@ function DateSeparator({ iso }: { iso: string }) {
 
 const MessageBubble = memo(function MessageBubble({
   msg, isMine, isPayment, showTime, isFirstInGroup, isLastInGroup, recipientClean, userId, onImageTap,
-  onLongPress, onLongPressEnd, convKey, onRetry, onReply, getMsg, onJumpTo, otherName, onCancelUpload, bizPeer,
+  onLongPress, onLongPressEnd, convKey, onRetry, onReply, getMsg, onJumpTo, otherName, onCancelUpload, bizPeer, meBiz,
 }: {
+  /** I'm a business: my name - payments I get read "Received on <business>". */
+  meBiz?: string | null
   /** The other side is a business: its name - payments to it are "Paid to <business>". */
   bizPeer?: string | null
   msg: any, isMine: boolean, isPayment: boolean, showTime: boolean,
@@ -1668,6 +1670,7 @@ const MessageBubble = memo(function MessageBubble({
 }) {
   // Tapping a payment card opens its receipt (see ChatPaymentReceipt).
   const [receiptOpen, setReceiptOpen] = useState(false)
+  const bubbleNavigate = useNavigate()
   const isDeleted = msg.content === '[deleted]'
 
   // ── E2E decryption ──────────────────────────────────────────────────────
@@ -1832,19 +1835,28 @@ const MessageBubble = memo(function MessageBubble({
             }}>
               <span aria-hidden style={{ position: 'absolute', right: -18, top: -18, width: 72, height: 72, borderRadius: '50%', border: '12px solid rgba(255,255,255,0.12)' }} />
               <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', gap: 5, fontSize: 12, fontWeight: 700, lineHeight: 1.3, opacity: 0.9 }}>
-                {bizPeer && isMine ? <Store className="w-3 h-3 flex-shrink-0" style={{ marginTop: 1.5 }} />
+                {(bizPeer && isMine) || (meBiz && !isMine) ? <Store className="w-3 h-3 flex-shrink-0" style={{ marginTop: 1.5 }} />
                   : isMine ? <ArrowUpRight className="w-3 h-3 flex-shrink-0" style={{ marginTop: 1.5 }} /> : <ArrowDownLeft className="w-3 h-3 flex-shrink-0" style={{ marginTop: 1.5 }} />}
                 {/* An order's name wraps rather than being cut; a plain payment stays on one line. */}
                 <span style={orderTag ? { minWidth: 0, overflowWrap: 'anywhere' } : { minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {/* Paying a business (no bill or request): "Paid to <business>", as a merchant payment. */}
-                  {bizPeer && (!orderTag || !orderTag.kind || orderTag.kind === 'shop')
+                  {meBiz && !isMine && (!orderTag || !orderTag.kind || orderTag.kind === 'shop')
+                    ? `Received on ${meBiz}`
+                    : bizPeer && (!orderTag || !orderTag.kind || orderTag.kind === 'shop')
                     ? (isMine ? `Paid to ${bizPeer}` : `Received from ${bizPeer}`)
                     : orderTag ? paidTitleFromTag(orderTag, true, !isMine) : (isMine ? `Paid to ${recipientClean}.arc` : `Received from ${recipientClean}.arc`)}
                 </span>
+                {bizPeer && isMine && <BadgeCheck className="w-3 h-3 flex-shrink-0" style={{ marginTop: 1.5 }} aria-label="Business" />}
               </div>
               <p style={{ position: 'relative', fontSize: 22, lineHeight: 1.1, fontWeight: 800, letterSpacing: '-0.4px', marginTop: 3 }}>
                 {formatAmount(msg.payment_amount || 0, chatPayTokenDecimals((msg.token_symbol as ChatPayToken) || 'USDC'))} <span style={{ fontSize: 14, fontWeight: 700, opacity: 0.85 }}>{msg.token_symbol || 'USDC'}</span>
               </p>
+              {/* The business sees who paid it (the band's title names the business). */}
+              {meBiz && !isMine && (
+                <p style={{ position: 'relative', fontSize: 12, fontWeight: 600, opacity: 0.9, marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  from {otherName && otherName !== `${recipientClean}.arc` ? `${otherName} · ` : ''}{recipientClean}.arc
+                </p>
+              )}
             </div>
             {billRef && orderTag?.kind !== 'shop' && (
               // Reply to the bill card this payment settles - tap to jump to it.
@@ -1866,10 +1878,22 @@ const MessageBubble = memo(function MessageBubble({
               </div>
             )}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 14px 11px', fontSize: 12, color: 'var(--text-secondary)' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
-                <CheckCircle className="w-3.5 h-3.5" style={{ color: 'var(--success-text)' }} strokeWidth={2.5} />
-                {msg.payment_tx_hash ? 'Confirmed on Arc' : 'Completed'}
-              </span>
+              {meBiz && !isMine ? (
+                // Counted in the business: tap to open it in Payments (refund, receipt).
+                <span role="button" onClick={e => {
+                    e.stopPropagation()
+                    bubbleNavigate(msg.payment_tx_hash ? `/business?pay=${encodeURIComponent(msg.payment_tx_hash)}` : '/biz/payments')
+                  }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', cursor: 'pointer', color: 'var(--success-text)', fontWeight: 600 }}>
+                  <CheckCircle className="w-3.5 h-3.5" strokeWidth={2.5} />
+                  Added to business ›
+                </span>
+              ) : (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
+                  <CheckCircle className="w-3.5 h-3.5" style={{ color: 'var(--success-text)' }} strokeWidth={2.5} />
+                  {bizPeer && isMine ? 'Paid · Business payment' : msg.payment_tx_hash ? 'Confirmed on Arc' : 'Completed'}
+                </span>
+              )}
               <span style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{formatLocale(new Date(msg.created_at), [], { hour: 'numeric', minute: '2-digit' })}</span>
             </div>
           </div>
@@ -2762,6 +2786,8 @@ export function ChatConversationPage() {
   // A business's chat (28 Nov, like Paytm's payments to a merchant): its own
   // name and logo, a business badge, and payments read "Paid to <business>".
   const [chatBizName, setChatBizName] = useState<string | null>(null)
+  // I'm a business (and the other side isn't): payments in read "Received on <my business>".
+  const meBiz = merchant.isMerchant && !chatBizName ? (merchant.storeName || merchant.application?.businessName || user?.displayName || null) : null
   const [chatBizOrder, setChatBizOrder] = useState<{ code: string; amount: number } | null>(null)
   useEffect(() => {
     setChatBiz(null); setChatBizOrder(null); setChatBizName(null)
@@ -5068,6 +5094,7 @@ export function ChatConversationPage() {
                     onJumpTo={jumpToMessage}
                     otherName={chatBizName || otherUser?.display_name || undefined}
                     bizPeer={chatBizName}
+                    meBiz={meBiz}
                     onCancelUpload={cancelUpload}
                   />
                 </div>
