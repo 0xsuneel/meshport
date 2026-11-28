@@ -1,5 +1,5 @@
 import { PUSH_OPEN_MS, PUSH_BACK_MS, PUSH_EASE_CSS, PUSH_PARALLAX, DESKTOP_FADE_KEYFRAMES, DESKTOP_FADE_MS, FRAME_ENTRY_PX, FRAME_ENTRY_MS } from '@/lib/motion'
-import { showPathNow, showPathAfter } from '@/lib/statusBarTint'
+import { showPathNow, showPathAfter, tintForPath } from '@/lib/statusBarTint'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useNavigationType } from 'react-router-dom'
 import { pushLook } from '@/lib/pushLook'
@@ -28,6 +28,8 @@ interface PageTransitionProps {
 // browser's own animation engine (Web Animations on transform/opacity), on
 // the compositor, and the first frame is set before paint: no flicker.
 const OPEN_MS = PUSH_OPEN_MS
+/** A tab switch that changes the bar's colour: a cross-fade this long. */
+const TAB_FADE_MS = 200
 /** When the slide (EASE_OUT) has covered half the screen, as a share of its time. */
 const BAR_AT = 0.12
 const BACK_MS = PUSH_BACK_MS
@@ -102,10 +104,15 @@ export function PageTransition({ children, locationKey }: PageTransitionProps) {
   // back): its own slide is the transition - ours on top showed it twice.
   const uaBack = navType === 'POP' && browserAnimatedBack()
   const willSlide = !isDesktop && !reduceMotion && !uaBack && (nav === 'forward' || nav === 'back')
+  // A tab switch that changes the status bar's colour (Home ↔ the others,
+  // Scan): a short cross-fade, the bar switching halfway - as a slide does.
+  const prevPath = useRef(typeof window !== 'undefined' ? window.location.pathname : '/')
+  const willFade = !isDesktop && !reduceMotion && nav === 'tab'
+    && typeof window !== 'undefined' && tintForPath(prevPath.current) !== tintForPath(window.location.pathname)
 
   // The page is about to change: picture the old one while it's still on
   // screen (render runs before React touches the DOM).
-  if (willSlide && shownKey.current !== locationKey && snap.current?.key !== locationKey && pageRef.current) {
+  if ((willSlide || willFade) && shownKey.current !== locationKey && snap.current?.key !== locationKey && pageRef.current) {
     try { snap.current = takeSnapshot(pageRef.current, locationKey) } catch { snap.current = null }
   }
 
@@ -118,6 +125,7 @@ export function PageTransition({ children, locationKey }: PageTransitionProps) {
     // The status bar follows this page (lib/statusBarTint): at once, unless
     // it slides in - then when it's halfway across (below).
     const path = window.location.pathname
+    prevPath.current = path
     let barSet = false
     const barNow = () => { if (!barSet) { barSet = true; showPathNow(path) } }
 
@@ -140,7 +148,32 @@ export function PageTransition({ children, locationKey }: PageTransitionProps) {
     }
     // Tabs switch instantly, like a native tab bar. A fade from opacity 0
     // showed an empty screen for as long as the new tab's first render took.
-    if (nav === 'tab') { barNow(); return }
+    if (nav === 'tab') {
+      if (!willFade || !s || s.key !== locationKey) { barNow(); return }
+      // The old tab's picture fades out over the new one; the bar switches
+      // when it's half gone (TAB_FADE_MS, symmetrical easing → halfway).
+      const shell = shellOf(host)
+      const liveNav = shell.querySelector<HTMLElement>('[data-bottom-nav]')
+      const navZ = liveNav ? (parseInt(getComputedStyle(liveNav).zIndex, 10) || 30) : 30
+      const layer = document.createElement('div')
+      layer.setAttribute('aria-hidden', 'true')
+      layer.className = 'mp-page-snapshot'
+      Object.assign(layer.style, { position: 'absolute', inset: '0', pointerEvents: 'none', overflow: 'hidden', zIndex: String(navZ - 1) })
+      Object.assign(s.node.style, { position: 'absolute', left: '0', right: '0', top: `${s.top}px`, height: `${s.height}px`, flex: 'none', background: 'var(--bg)' })
+      layer.appendChild(s.node)
+      shell.appendChild(layer)
+      const copies = s.node.querySelectorAll<HTMLElement>('*')
+      for (const [i, t, l] of s.scrolls) { const el = i === -1 ? s.node : copies[i]; if (el) { el.scrollTop = t; el.scrollLeft = l } }
+      const fade = layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: TAB_FADE_MS, easing: 'ease-in-out', fill: 'both' })
+      barSet = true
+      // Its timer fires a frame late: 40% lands on halfway.
+      void fade.ready.then(() => showPathAfter(path, TAB_FADE_MS * 0.4), () => showPathNow(path))
+      let gone = false
+      const end = () => { if (gone) return; gone = true; try { fade.cancel() } catch { /* */ } layer.remove(); if (cleanup.current === end) cleanup.current = null }
+      cleanup.current = end
+      fade.finished.then(end, end)
+      return
+    }
     if (!willSlide || !s || s.key !== locationKey) { barNow(); return }
 
     const back = nav === 'back'

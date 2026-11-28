@@ -69,16 +69,15 @@ export function showPathAfter(path: string, ms: number) {
   if (pathTimer) clearTimeout(pathTimer)
   pathTimer = setTimeout(() => { pathTimer = null; shownPath = norm(path); refreshStatusBar() }, Math.max(0, ms))
 }
-/** A bottom tab pressed (finger down): the bar starts toward its colour now,
- *  ahead of the tab opening - the browser repaints its bar a moment after
- *  the page asks, which a tab switch (no slide) would show as lag. */
-export function previewPath(path: string) {
-  showPathNow(path)
-  // A press that never became a tap (dragged off): put the bar back.
-  setTimeout(() => { if (norm(window.location.pathname) !== norm(path) && shownPath === norm(path)) showPathNow(window.location.pathname) }, 700)
+/** The bar colour a page would give (null: the page colour) - PageTransition
+ *  cross-fades a tab switch only when this changes. */
+export function tintForPath(path: string): string | null {
+  const keep = shownPath
+  shownPath = norm(path)
+  const t = routeTint()
+  shownPath = keep
+  return t
 }
-/** The press didn't become a tap: back to the page on screen. */
-export function cancelPreview() { showPathNow(window.location.pathname) }
 const FALLBACK_MS = 350
 if (typeof window !== 'undefined' && !(window as unknown as { __mpBarHooked?: boolean }).__mpBarHooked) {
   (window as unknown as { __mpBarHooked?: boolean }).__mpBarHooked = true
