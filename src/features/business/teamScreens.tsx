@@ -1,5 +1,7 @@
 // Business → Stores & outlets, Staff & roles.
 // Visuals from the Arc Studio kit in ./ui; data from lib/businessTeam.
+import { PayFields, payDraftOf, payFromDraft, payProblem, type PayDraft } from './staffPayUi'
+import { saveStaffPay } from '@/lib/staffPay'
 import { useEffect, useMemo, useState } from 'react'
 import { useUIStore } from '@/store'
 import { listStores, saveStore, uploadStoreLogo, deleteStore, setDefaultStore, listStaff, inviteStaff, updateStaff, removeStaff, type Store, type StaffMember, type StaffRole, type StoreTax } from '@/lib/businessTeam'
@@ -96,7 +98,7 @@ function StaffBody({ open, onEditing, stores }: { open: boolean; onEditing: (e: 
   const terms = useBizTerms()
   const toast = useUIStore(s => s.showToastMessage)
   const [staff, setStaff] = useState<StaffMember[] | null>(null)
-  const [edit, setEdit] = useState<{ id?: string; username: string; role: StaffRole; store: string } | null>(null)
+  const [edit, setEdit] = useState<{ id?: string; username: string; role: StaffRole; store: string; pay: PayDraft } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const load = () => listStaff().then(setStaff).catch(() => setStaff([]))
@@ -106,10 +108,15 @@ function StaffBody({ open, onEditing, stores }: { open: boolean; onEditing: (e: 
 
   const save = async () => {
     if (!edit) return
+    const bad = payProblem(edit.pay)
+    if (bad) { setError(bad); return }
     setBusy(true); setError(undefined)
     try {
       if (edit.id) await updateStaff(edit.id, edit.role, edit.store || null)
       else await inviteStaff(edit.username, edit.role, edit.store || null)
+      // Their pay (29 Nov): on the staff row, found by username after an invite.
+      const rowId = edit.id ?? (await listStaff()).find(m => m.username.toLowerCase() === edit.username.trim().toLowerCase().replace(/^@/, '').replace(/\.arc$/, ''))?.id
+      if (rowId) await saveStaffPay(rowId, payFromDraft(edit.pay))
       toast(edit.id ? 'Saved' : 'Invite sent', 'success'); changeEdit(null); await load()
     } catch (e) { setError(errorText(e, 'Could not save')) }
     setBusy(false)
@@ -120,11 +127,12 @@ function StaffBody({ open, onEditing, stores }: { open: boolean; onEditing: (e: 
         {edit ? (
           <StaffForm checkUser={!edit.id} username={edit.username} onUsername={v => setEdit({ ...edit, username: v })} role={edit.role} onRole={r => setEdit({ ...edit, role: r })}
             stores={[{ id: '', name: `All ${terms.stores.toLowerCase()}` }, ...stores.map(s => ({ id: s.id, name: s.name }))]} store={edit.store} onStore={v => setEdit({ ...edit, store: v })}
-            busy={busy} error={error} onSave={save} onCancel={() => changeEdit(null)} />
+            busy={busy} error={error} onSave={save} onCancel={() => changeEdit(null)}
+            extra={<PayFields value={edit.pay} onChange={pay => setEdit({ ...edit, pay })} />} />
         ) : staff === null ? <Skeleton className="h-40 w-full" /> : (
           <StaffView staff={staff.map(m => ({ id: m.id, name: `${m.username}.arc`, role: m.role, status: m.status, store: m.storeId ? storeName.get(m.storeId) : undefined }))}
-            onInvite={() => { setError(undefined); changeEdit({ username: '', role: 'cashier', store: '' }) }}
-            onEdit={id => { const m = staff.find(x => x.id === id); if (m) { setError(undefined); changeEdit({ id, username: m.username, role: m.role, store: m.storeId ?? '' }) } }}
+            onInvite={() => { setError(undefined); changeEdit({ username: '', role: 'cashier', store: '', pay: payDraftOf() }) }}
+            onEdit={id => { const m = staff.find(x => x.id === id); if (m) { setError(undefined); changeEdit({ id, username: m.username, role: m.role, store: m.storeId ?? '', pay: payDraftOf(m.pay) }) } }}
             onRemove={async id => { try { await removeStaff(id); await load() } catch (e) { toast(errorText(e, 'Could not remove'), 'error') } }} />
         )}
       </div>
@@ -161,7 +169,7 @@ export function TeamScreen({ open, onBack, stores, onChanged, onQr, paymentsBySt
             <button type="button" onClick={onAttendance}
               className="mt-3 w-full flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 text-left active:bg-border/20">
               <span className="flex-1 min-w-0"><span className="block text-sm font-semibold text-text-primary">Attendance</span>
-                <span className="block text-xs text-text-muted">Staff check-in · payment alerts for staff</span></span>
+                <span className="block text-xs text-text-muted">Approve attendance and overtime · salary from days</span></span>
               <span aria-hidden className="text-text-muted">›</span>
             </button>
           )}

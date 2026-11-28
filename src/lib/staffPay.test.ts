@@ -1,0 +1,66 @@
+import { describe, it, expect } from 'vitest'
+import { calcSalary, openAdvance, periodStart, dayPayOn, suggestsHalfDay, type StaffPay, type StaffDay } from './staffPay'
+
+const pay = (p: Partial<StaffPay> = {}): StaffPay => ({
+  type: 'monthly', amount: 300, weeklyOff: [0], shiftHours: 8, otMode: 'multiple', otRate: 1.5, offDayWork: 'normal',
+  payStart: '2026-11-01', paidUntil: null, createdAt: '2026-10-01T00:00:00Z', ...p,
+})
+const day = (d: string, status: StaffDay['status'], extra: Partial<StaffDay> = {}): StaffDay => ({
+  staffUid: 's', day: d, status, markedBy: 'staff', markedAt: '', otAskedMinutes: 0, otMinutes: 0, otStatus: 'none', otNote: null, askedHalf: false, ...extra,
+})
+
+describe('staff salary', () => {
+  it('monthly: a day is the salary ÷ the days in the month; Sundays off are paid', () => {
+    // 1–7 Nov 2026: Sun 1 Nov is off. Mon–Fri present, Sat absent.
+    const c = calcSalary(pay(), [day('2026-11-02', 'present'), day('2026-11-03', 'present'), day('2026-11-04', 'present'),
+      day('2026-11-05', 'present'), day('2026-11-06', 'present'), day('2026-11-07', 'absent')], '2026-11-07')
+    expect(c.off).toBe(1); expect(c.present).toBe(5); expect(c.absent).toBe(1)
+    expect(c.earned).toBe(60) // 6 paid days × $10
+    expect(c.due).toBe(60)
+  })
+  it('half day pays half; waiting and not marked pay nothing', () => {
+    const c = calcSalary(pay({ weeklyOff: [] }), [day('2026-11-01', 'half'), day('2026-11-02', 'waiting')], '2026-11-03')
+    expect(c.half).toBe(1); expect(c.waiting).toBe(1); expect(c.notMarked).toBe(1)
+    expect(c.earned).toBe(5)
+  })
+  it('approved overtime at 1.5× the hourly pay; waiting overtime is not paid', () => {
+    const c = calcSalary(pay({ weeklyOff: [] }), [
+      day('2026-11-02', 'present', { otMinutes: 120, otStatus: 'approved' }),
+      day('2026-11-03', 'present', { otAskedMinutes: 60, otStatus: 'waiting' }),
+    ], '2026-11-03', 0, '2026-11-02')
+    // hourly 10/8 = 1.25 → ×1.5 = 1.875 × 2h = 3.75
+    expect(c.overtime).toBe(3.75); expect(c.otWaitingMinutes).toBe(60); expect(c.earned).toBe(20); expect(c.due).toBe(23.75)
+  })
+  it('work on a weekly off: an extra day, or overtime for the shift', () => {
+    const rows = [day('2026-11-01', 'present')]
+    expect(calcSalary(pay(), rows, '2026-11-01').earned).toBe(20)
+    const ot = calcSalary(pay({ offDayWork: 'overtime' }), rows, '2026-11-01')
+    expect(ot.earned).toBe(10); expect(ot.overtime).toBe(15) // 8h × 1.875
+  })
+  it('daily pay: no paid offs or leave; per-hour overtime', () => {
+    const p = pay({ type: 'daily', amount: 12, weeklyOff: [0], otMode: 'hourly', otRate: 2 })
+    const c = calcSalary(p, [day('2026-11-01', 'present'), day('2026-11-02', 'leave', { otMinutes: 30, otStatus: 'approved' })], '2026-11-02')
+    expect(c.off).toBe(0); expect(c.earned).toBe(12); expect(c.overtime).toBe(1)
+  })
+  it('weekly pay is ÷ 7 a day; advances are taken back, never more than earned', () => {
+    const p = pay({ type: 'weekly', amount: 70, weeklyOff: [] })
+    expect(dayPayOn(p, '2026-11-02')).toBe(10)
+    const c = calcSalary(p, [day('2026-11-02', 'present')], '2026-11-02', 25, '2026-11-02')
+    expect(c.advance).toBe(10); expect(c.due).toBe(0)
+  })
+  it('the next period starts the day after the last salary', () => {
+    expect(periodStart(pay({ paidUntil: '2026-11-30' }))).toBe('2026-12-01')
+    expect(periodStart(pay({ payStart: null }))).toBe('2026-10-01')
+  })
+  it('open advances: paid minus deducted', () => {
+    const base = { id: '', from: null, to: null, earned: null, overtime: null, summary: {}, txHash: null, createdAt: '' }
+    expect(openAdvance([
+      { ...base, staffUid: 's', kind: 'advance', amount: 50, advanceDeducted: 0 },
+      { ...base, staffUid: 's', kind: 'salary', amount: 100, advanceDeducted: 30 },
+      { ...base, staffUid: 'x', kind: 'advance', amount: 99, advanceDeducted: 0 },
+    ], 's')).toBe(20)
+  })
+  it('suggests a half day under 60% of the shift', () => {
+    expect(suggestsHalfDay(4 * 60, 8)).toBe(true); expect(suggestsHalfDay(5 * 60, 8)).toBe(false)
+  })
+})

@@ -3,6 +3,9 @@
 // ONE Arc payment through lib/batchPay (the same engine as Bulk Pay) - all
 // inside Business. A due group shows here and as a notification; nothing is
 // sent without the owner.
+import { SalariesCard, type SalaryRunRow } from './staffPayUi'
+import { recordSalaryPayment } from '@/lib/staffPay'
+import { listStaff, type StaffMember } from '@/lib/businessTeam'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Trash2, Users, CalendarClock, Check, AlertCircle, Loader2, ShieldCheck } from 'lucide-react'
 import { useAuthStore, useUIStore, useWalletStore } from '@/store'
@@ -62,7 +65,9 @@ type RunRow = {
   key: string; input: string; label?: string; amount: string; on: boolean
   payee: Omit<BatchRecipient, 'id' | 'amount'> | null; state: 'checking' | 'ok' | 'missing' | 'refused'; why?: string
 }
-type Run = { id: number; payoutId: string | null; name: string; nextDue: string | null; repeat: PayoutRepeat; rows: RunRow[] }
+type Run = { id: number; payoutId: string | null; name: string; nextDue: string | null; repeat: PayoutRepeat; rows: RunRow[]
+  /** Salaries / advances from attendance (29 Nov), by row key: recorded once paid. */
+  salary?: Record<string, SalaryRunRow> }
 type Phase = { kind: 'review' } | { kind: 'sending'; status: string } | { kind: 'done'; paid: RunRow[]; total: number } | { kind: 'failed'; error: string }
 
 type DraftRow = { to: string; name: string; avatar: string | null; amount: string; label: string }
@@ -81,7 +86,9 @@ export function PayoutsScreen({ open, onBack }: { open: boolean; onBack: () => v
   const [run, setRun] = useState<Run | null>(null)
   const [resuming, setResuming] = useState<string | null>(null)
 
-  const load = () => listPayouts().then(setList).catch(() => setList([]))
+  // Staff with a pay: their salaries from attendance (29 Nov).
+  const [staff, setStaff] = useState<StaffMember[]>([])
+  const load = () => { listPayouts().then(setList).catch(() => setList([])); listStaff().then(setStaff).catch(() => {}) }
   useEffect(() => { if (open) { setDraft(null); setRun(null); load() } }, [open])
 
   // A staff payment that was still confirming when the app closed: say how
@@ -119,6 +126,13 @@ export function PayoutsScreen({ open, onBack }: { open: boolean; onBack: () => v
     setRun({ id: ++seq.current, payoutId: p.id, name: p.name, nextDue: p.nextDue, repeat: p.repeat, rows: p.recipients.map((r, i) => ({
       key: `${i}_${r.to}`, input: r.to, label: r.label, amount: String(r.amount), on: true, payee: null, state: 'checking',
     })) })
+  const startSalaryRun = (rows: SalaryRunRow[]) => {
+    const keyed = rows.map((r, i) => ({ key: `s${i}_${r.staffUid}`, r }))
+    setRun({ id: ++seq.current, payoutId: null, repeat: 'none', nextDue: null,
+      name: rows.length > 1 ? 'Salaries' : `${rows[0].kind === 'advance' ? 'Advance' : 'Salary'} · ${rows[0].username}.arc`,
+      rows: keyed.map(({ key, r }) => ({ key, input: r.username, label: r.label, amount: r.amount > 0 ? r.amount.toFixed(2) : '', on: true, payee: null, state: 'checking' })),
+      salary: Object.fromEntries(keyed.map(({ key, r }) => [key, r])) })
+  }
 
   // Next group to pay: overdue or due within a week, soonest first.
   const due = (list ?? []).map(p => ({ p, d: daysToDue(p) })).filter(x => x.d !== null && x.d <= 7).sort((a, b) => a.d! - b.d!)
@@ -141,6 +155,7 @@ export function PayoutsScreen({ open, onBack }: { open: boolean; onBack: () => v
       action={list?.length ? <button type="button" onClick={() => openDraft(emptyDraft())} className="min-h-[36px] px-2 text-[13px] font-semibold text-brand-text">+ New</button> : undefined}
       footer={<GhostBtn onClick={() => openDraft(emptyDraft(true))}>Pay someone once</GhostBtn>}>
       <div className="flex flex-col gap-4 px-5 pt-5 pb-6">
+        <SalariesCard open={open && !run} staff={staff} onPay={startSalaryRun} />
         {resuming && (
           <div className="flex items-center gap-2.5 rounded-2xl bg-card border border-border p-3.5 text-sm text-text-secondary">
             <Loader2 className="size-4 animate-spin text-brand-text shrink-0" /> {resuming}
@@ -296,6 +311,15 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
       if (outcome.state === 'locked') { setPhase({ kind: 'review' }); return }
       if (outcome.state === 'failed') { setPhase({ kind: 'failed', error: outcome.error }); return }
       if (initial.payoutId) void markPayoutPaid(initial.payoutId).catch(() => {})
+      // Salaries: each one recorded (its slip; the period starts again tomorrow).
+      if (initial.salary) {
+        const tx = (outcome as { txHash?: string }).txHash ?? null
+        const results = await Promise.allSettled(chosen.filter(r => initial.salary![r.key]).map(r => {
+          const s = initial.salary![r.key]
+          return recordSalaryPayment({ staffUid: s.staffUid, kind: s.kind, amount: Number(r.amount), calc: s.calc, txHash: tx })
+        }))
+        if (results.some(x => x.status === 'rejected')) toast('Paid - but a salary slip could not be saved. Check Attendance before paying again.', 'error')
+      }
       setPhase({ kind: 'done', paid: chosen, total })
     }, batchPayScope(total + fee))
   }

@@ -1,18 +1,17 @@
-// Business → Credit book, Check a QR, staff Attendance and Limits & charges
+// Business → Credit book, Check a QR and Limits & charges (Attendance: staffPayUi.tsx)
 // (28 Nov, like Paytm for Business's Khata, QR check, staff tools and limits).
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Plus, Trash2, MessageCircle, Link2, ScanLine, ShieldCheck, ShieldAlert, ImagePlus, BookOpen, Clock } from 'lucide-react'
+import { Plus, Trash2, MessageCircle, Link2, ScanLine, ShieldCheck, ShieldAlert, ImagePlus, BookOpen } from 'lucide-react'
 import jsQR from 'jsqr'
 import { useUIStore } from '@/store'
 import { errorText } from '@/lib/errorText'
-import { addLedgerEntry, deleteLedgerCustomer, deleteLedgerEntry, ledgerBalance, saveLedgerCustomer, setStaffAlerts, shiftMinutes, hm, type LedgerCustomer, type LedgerEntry, type Shift } from '@/lib/businessLedger'
+import { addLedgerEntry, deleteLedgerCustomer, deleteLedgerEntry, ledgerBalance, saveLedgerCustomer, type LedgerCustomer, type LedgerEntry } from '@/lib/businessLedger'
 import { createPaymentRequest, paymentLink } from '@/lib/merchantPay'
 import { contactOf } from '@/lib/shareLinks'
 import { checkQr, type QrCheck } from '@/lib/qrCheck'
 import { nativeQrDetector, detectNative, decodeJsqr, centreSquare } from '@/lib/qrDecode'
 import { CROSS_CHAIN_FEE, SWAP_FEE, MERCHANT_FEE } from '@/lib/feePolicy'
 import type { Counter } from '@/lib/businessCounters'
-import type { StaffMember } from '@/lib/businessTeam'
 import { BusinessScreen } from './ui'
 
 const usd = (n: number) => `$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -259,70 +258,6 @@ export function CheckQrScreen({ open, onBack, me, counters, storeName, onPrint }
   )
 }
 
-// ── Attendance (owner) ──────────────────────────────────────────────────────
-export function AttendanceScreen({ open, onBack, staff, shifts, counters, onChanged }: {
-  open: boolean; onBack: () => void; staff: StaffMember[]; shifts: Shift[]; counters: Counter[]; onChanged: () => void
-}) {
-  const toast = useUIStore(s => s.showToastMessage)
-  const active = staff.filter(s => s.status === 'active' && s.authUid)
-  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0)
-  const today = (uid: string) => shifts.filter(s => s.staffUid === uid && Date.parse(s.checkIn) >= todayStart.getTime())
-  const isIn = (uid: string) => today(uid).some(s => !s.checkOut)
-  const counterOf = (uid: string) => counters.find(c => c.staffUids.includes(uid))?.name ?? null
-  const inNow = active.filter(s => isIn(s.authUid!)).length
-  const week = (uid: string) => shifts.filter(s => s.staffUid === uid).reduce((t, s) => t + shiftMinutes(s), 0)
-  const toggle = async (s: StaffMember) => {
-    try { await setStaffAlerts(s.id, !s.paymentAlerts); onChanged() } catch (e) { toast(errorText(e, 'Could not change alerts'), 'error') }
-  }
-  return (
-    <BusinessScreen open={open} title="Attendance" onBack={onBack}>
-      <div className="px-5 pt-1 pb-6 flex flex-col gap-3">
-        <div className={`${card} grid grid-cols-3 px-4 py-3.5`}>
-          <div><p className="text-[12px] text-text-muted">In now</p><p className="text-[22px] font-extrabold">{inNow}</p></div>
-          <div><p className="text-[12px] text-text-muted">Off</p><p className="text-[22px] font-extrabold">{active.length - inNow}</p></div>
-          <div className="text-right"><p className="text-[12px] text-text-muted">Staff</p><p className="text-[22px] font-extrabold">{active.length}</p></div>
-        </div>
-        {active.length === 0 ? (
-          <div className={`${card} px-6 py-8 text-center`}>
-            <span className="inline-flex size-11 items-center justify-center rounded-2xl bg-surface border border-border mb-3"><Clock className="size-5 text-text-muted" /></span>
-            <p className="text-sm font-medium text-text-secondary">No staff yet</p>
-            <p className="text-xs text-text-muted mt-1">Invite staff in Stores &amp; staff - they check in from their own phone</p>
-          </div>
-        ) : (
-          <>
-            <p className="text-[13px] font-semibold text-text-secondary px-0.5">Today</p>
-            <div className={`${card} overflow-hidden divide-y divide-border`}>
-              {active.map((s, i) => {
-                const t = today(s.authUid!), open = t.find(x => !x.checkOut), first = t[t.length - 1]
-                return (
-                  <div key={s.id} className="flex items-center gap-3 px-4 py-3">
-                    <span className="size-10 rounded-full inline-flex items-center justify-center font-extrabold shrink-0" style={{ background: `var(--tile-${TINTS[(i + 3) % 4]})`, color: `var(--tile-${TINTS[(i + 3) % 4]}-ink)` }}>{s.username[0]?.toUpperCase()}</span>
-                    <span className="flex-1 min-w-0"><span className="block text-[14.5px] font-semibold truncate">{s.username}.arc</span>
-                      <span className="block text-[12px] text-text-muted truncate">{[counterOf(s.authUid!), open ? `in since ${new Date(open.checkIn).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : first ? `${hm(t.reduce((m, x) => m + shiftMinutes(x), 0))} today` : 'Off today', `${hm(week(s.authUid!))} this week`].filter(Boolean).join(' · ')}</span></span>
-                    <span className="text-[10.5px] font-bold px-1.5 py-px rounded-md" style={open ? { background: 'var(--tile-mint)', color: 'var(--tile-mint-ink)' } : { background: 'var(--surface)', color: 'var(--text-muted)' }}>{open ? 'In' : 'Off'}</span>
-                  </div>
-                )
-              })}
-            </div>
-            <p className="text-[13px] font-semibold text-text-secondary px-0.5 mt-1">Payment alerts for staff</p>
-            <div className={`${card} overflow-hidden divide-y divide-border`}>
-              {active.map(s => (
-                <div key={s.id} className="flex items-center gap-3 px-4 py-3">
-                  <span className="flex-1 min-w-0"><span className="block text-[14.5px] font-semibold truncate">{s.username}.arc</span>
-                    <span className="block text-[12px] text-text-muted truncate">{counterOf(s.authUid!) ? `Payments at ${counterOf(s.authUid!)}` : 'Add them to a counter first'}</span></span>
-                  <button type="button" role="switch" aria-checked={!!s.paymentAlerts} aria-label={`Payment alerts for ${s.username}`} onClick={() => void toggle(s)} disabled={!counterOf(s.authUid!)}
-                    className="relative inline-flex items-center h-7 w-12 rounded-full shrink-0 disabled:opacity-40" style={{ background: s.paymentAlerts ? 'var(--brand)' : 'var(--border)' }}>
-                    <span className="absolute size-5 rounded-full bg-white shadow transition-transform" style={{ transform: `translateX(${s.paymentAlerts ? 24 : 4}px)` }} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-    </BusinessScreen>
-  )
-}
 
 // ── Limits & charges ────────────────────────────────────────────────────────
 const pct = (bps: number) => `${(bps / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
@@ -363,44 +298,5 @@ export function LimitsScreen({ open, onBack, shopLimits, onEditShopLimits, month
         <p className="text-[12px] text-text-muted px-0.5">Network gas on Arc is paid in USDC and is a fraction of a cent.</p>
       </div>
     </BusinessScreen>
-  )
-}
-
-// ── Staff: check in / check out (staff mode) ────────────────────────────────
-export function StaffCheckIn({ owner, counterName }: { owner: string; counterName: string | null }) {
-  const toast = useUIStore(s => s.showToastMessage)
-  const [shifts, setShifts] = useState<Shift[] | null>(null)
-  const [busy, setBusy] = useState(false)
-  const load = () => { void import('@/lib/businessLedger').then(m => m.listAttendance(7)).then(setShifts).catch(() => setShifts([])) }
-  useEffect(load, [owner]) // eslint-disable-line react-hooks/exhaustive-deps
-  const open = shifts?.find(s => !s.checkOut) ?? null
-  const go = async () => {
-    setBusy(true)
-    try {
-      const m = await import('@/lib/businessLedger')
-      if (open) { await m.checkOut(owner); toast('Checked out', 'success') } else { await m.checkIn(owner); toast('Checked in', 'success') }
-      load()
-    } catch (e) { toast(errorText(e, open ? 'Could not check out' : 'Could not check in'), 'error') } finally { setBusy(false) }
-  }
-  const days = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const s of shifts ?? []) { const k = new Date(s.checkIn).toLocaleDateString([], { weekday: 'short' }); m.set(k, (m.get(k) ?? 0) + shiftMinutes(s)) }
-    return [...m.entries()].slice(0, 5)
-  }, [shifts])
-  return (
-    <div className="mx-5 rounded-[20px] bg-card border border-border px-4 py-3.5 flex flex-col gap-2.5">
-      <div className="flex items-center gap-3">
-        <span className="flex-1 min-w-0">
-          <span className="block text-[12.5px] text-text-muted truncate">{[counterName, open ? `In since ${new Date(open.checkIn).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Not checked in'].filter(Boolean).join(' · ')}</span>
-          <span className="block text-[15px] font-bold text-text-primary">{open ? hm(shiftMinutes(open)) + ' today' : 'Start your shift'}</span>
-        </span>
-        <button type="button" onClick={() => void go()} disabled={busy || shifts === null}
-          className={`h-10 px-4 rounded-xl text-[14px] font-bold disabled:opacity-50 ${open ? 'border border-border bg-surface text-text-primary' : 'bg-brand text-white'}`}>
-          {busy ? '…' : open ? 'Check out' : 'Check in'}
-        </button>
-      </div>
-      {days.length > 0 && <p className="text-[12px] text-text-muted">This week: {days.map(([d, m]) => `${d} ${hm(m)}`).join(' · ')}</p>}
-      {!open && <p className="text-[11.5px] text-text-muted">Uses your location once, when your phone allows it.</p>}
-    </div>
   )
 }

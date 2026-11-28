@@ -37,7 +37,8 @@ import { listMyPayments, listMyIntents, isAskedOrder, listChainReceipts, subscri
 import { listStores, listStaff, activeStoreId, setActiveStoreId, type Store, type StaffMember } from '@/lib/businessTeam'
 import { listCounters, listPayLinks, type Counter, type PayLink } from '@/lib/businessCounters'
 import { CountersScreen, PayLinksScreen } from './countersLinks'
-import { CreditBookScreen, CheckQrScreen, AttendanceScreen, LimitsScreen } from './creditStaff'
+import { CreditBookScreen, CheckQrScreen, LimitsScreen } from './creditStaff'
+import { AttendanceScreen } from './staffPayUi'
 import { listLedger, listAttendance, type LedgerCustomer, type LedgerEntry, type Shift } from '@/lib/businessLedger'
 import { getShopLimits } from '@/lib/shop'
 import { StorePicker } from '@/features/merchant/StorePicker'
@@ -1211,7 +1212,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         <CheckQrScreen open={stack.includes('checkqr')} onBack={back} me={{ username: handle, wallet: walletAddress }} counters={counters} storeName={storeName} onPrint={() => { back(); open('qr')() }} />
       ))}
       {level('attendance', (
-        <AttendanceScreen open={stack.includes('attendance')} onBack={back} staff={staffList} shifts={shifts} counters={counters} onChanged={() => { reloadStaff(); reloadShifts() }} />
+        <AttendanceScreen open={stack.includes('attendance')} onBack={back} staff={staffList} shifts={shifts} counters={counters} onChanged={() => { reloadStaff(); reloadShifts() }} onPayStaff={() => child('payouts')} />
       ))}
       {level('limits', (
         <LimitsScreen open={stack.includes('limits')} onBack={back} shopLimits={shopLimits} onEditShopLimits={open('profile')}

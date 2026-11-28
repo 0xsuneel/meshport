@@ -163,13 +163,15 @@ export interface StaffFormProps {
   onCancel: () => void
   /** Inviting someone new: check the username as it's typed. */
   checkUser?: boolean
+  /** Below the store (their pay, 29 Nov). */
+  extra?: React.ReactNode
 }
 
 const NO_PEOPLE: never[] = []
 
 export function StaffForm({
   username, onUsername, role, onRole, stores, store, onStore,
-  busy, error, onSave, onCancel, checkUser = false,
+  busy, error, onSave, onCancel, checkUser = false, extra,
 }: StaffFormProps) {
   // Only a full username.arc is looked up; the hint says what's wrong.
   const me = useAuthStore(s => s.user?.username ?? '')
@@ -239,6 +241,8 @@ export function StaffForm({
         </div>
       )}
 
+      {extra}
+
       {error && <p className="text-sm text-danger">{error}</p>}
 
       <div className="flex gap-3 pt-2">
@@ -256,7 +260,7 @@ export function StaffForm({
           className="flex-1 h-12 rounded-2xl bg-brand text-white font-semibold text-sm disabled:opacity-60 flex items-center justify-center gap-2"
         >
           {busy && <Loader2 className="size-4 animate-spin" />}
-          {username.trim() ? 'Send invite' : 'Enter username'}
+          {!username.trim() ? 'Enter username' : checkUser ? 'Send invite' : 'Save'}
         </button>
       </div>
     </div>
