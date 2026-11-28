@@ -26,8 +26,8 @@ export function lockCopy(status: string, reviewNote: string | null | undefined) 
     action: 'Apply again',
   }
   return {
-    text: 'Customers can pay you once MeshPort approves your business.' + keep,
-    action: 'Apply for approval',
+    text: 'Customers can pay you once your business is verified.' + keep,
+    action: 'Get verified',
   }
 }
 

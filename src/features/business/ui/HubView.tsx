@@ -158,7 +158,7 @@ export function LockedHubView({ banner, terms = bizTerms(null) }: { banner: Reac
       {banner}
       <div className="mx-5">
         <div className="rounded-2xl bg-card soft-card overflow-hidden">
-          <p className="px-4 pt-4 pb-2 text-[13px] font-semibold text-text-muted">Turns on after approval</p>
+          <p className="px-4 pt-4 pb-2 text-[13px] font-semibold text-text-muted">Turns on once verified</p>
           <div className="divide-y divide-border">
             {rows.map(([Icon, title, sub]) => (
               <div key={title} className="flex items-center gap-3 px-4 py-3">

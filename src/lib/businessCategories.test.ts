@@ -64,3 +64,10 @@ describe('business categories', () => {
     expect(readFileSync(`${dir}/${file}`, 'utf8')).toContain(businessMccSql())
   })
 })
+
+describe('kind descriptions', () => {
+  it('every kind has one', async () => {
+    const { KIND_HINT } = await import('./businessCategories')
+    for (const s of SUB_CATEGORIES) expect(KIND_HINT[s.id], s.id).toBeTruthy()
+  })
+})

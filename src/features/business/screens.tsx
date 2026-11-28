@@ -13,6 +13,7 @@
 // Visuals come from the Arc Studio kit in ./ui; this file holds the logic.
 // Money in uses the merchant-pay service (payment requests, live status);
 // nothing here moves funds out.
+import { ApplyFlow } from '@/features/merchant/ApplyFlow'
 import { searchTerm } from '@/lib/searchTerm'
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { shopPayLink } from '@/lib/payLinks'
@@ -20,11 +21,9 @@ import { qrCardFile } from '@/lib/qrCardImage'
 import { staffIntents } from '@/lib/businessTeam'
 import { Clock, Printer, Download, Share2, MessageCircle, X } from 'lucide-react'
 import { useAuthStore, useUIStore } from '@/store'
-import { useMerchant, useBusinessTab, applyForMerchant, setBusinessName, setShopContact, type BusinessDoc } from '@/lib/merchant'
+import { useMerchant, useBusinessTab, setBusinessName, setShopContact } from '@/lib/merchant'
 import { receiptNumber } from '@/lib/receiptNumber'
-import { BusinessDocsField } from '@/features/merchant/BusinessDocsField'
-import { toCategory, useBizTerms, cap, nameAskFor, displayNameError, categoryPath, categoryLabel } from '@/lib/businessCategories'
-import { CategoryPicker } from '@/features/merchant/CategoryPicker'
+import { useBizTerms, cap, categoryPath, categoryLabel } from '@/lib/businessCategories'
 import { useNavigate } from 'react-router-dom'
 import { Avatar } from '@/components/ui/Avatar'
 import { chainLogoSrc } from '@/lib/chainLogos'
@@ -804,49 +803,33 @@ export function ProfileScreen({ open, onBack, handle }: { open: boolean; onBack:
     catch (e) { toast(errorText(e, 'Could not save'), 'error') }
     setSavingName(false)
   }
-  const [contact, setContact] = useState(() => application?.contact || '')
-  const [reason, setReason] = useState('')
-  const [registration, setRegistration] = useState('')
-  const [docs, setDocs] = useState<BusinessDoc[]>([])
-  const [bizType, setBizType] = useState<string>(() => toCategory(application?.businessType))
-  // The application can load after this screen mounts: prefill from it.
-  useEffect(() => {
-    if (!open) return
-    setContact(application?.contact || ''); setBizType(toCategory(application?.businessType))
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
-  }, [open, application?.id])
   const appliedName = application?.businessName && !/\.arc$/i.test(application.businessName) ? application.businessName : ''
-  const [busy, setBusy] = useState(false)
   const [again, setAgain] = useState(false)
 
   const closed = status === 'rejected' || status === 'revoked'
   const canApply = status === 'none' || (closed && again)
-  const submit = async () => {
-    setBusy(true)
-    // The application carries the business name customers will see; the
-    // account stays its username and shops are added as stores after approval.
-    try {
-      await applyForMerchant({ businessName: bizName, businessType: bizType, contact, description: reason, registrationNumber: registration, documents: docs })
-      if (bizName.trim() !== (storeName ?? '')) await setBusinessName(bizName).catch(() => {})
-      toast('Sent for review', 'success'); setAgain(false); setDocs([]); setRegistration('')
-    }
-    catch (e) { toast(errorText(e, 'Could not send'), 'error') }
-    setBusy(false)
-  }
-
   const card: { tone: StatusCardTone; title: string; text: string } =
     status === 'approved' ? { tone: 'success', title: 'Verified business', text: 'All business tools are on. Add your shops in Stores & staff.' }
-    : status === 'pending' ? { tone: 'warning', title: 'Under review', text: "MeshPort is reviewing your business. You'll get a notification when it's approved." }
+    : status === 'pending' ? { tone: 'warning', title: 'Verification in progress', text: "We're checking your business - usually within 1–2 days. You'll get a notification once it's verified." }
     : closed ? { tone: 'danger', title: status === 'revoked' ? 'Business access removed' : 'Not approved',
         text: status === 'revoked'
           ? `${application?.reviewNote ? application.reviewNote + ' ' : ''}You can still send and withdraw your funds; new payments are turned off.`
           : application?.reviewNote || 'Check the details and send it again.' }
-    : { tone: 'brand', title: 'Apply for business approval', text: 'Add your business name and tell MeshPort why you need a business account. Payments, orders and business tools turn on once approved.' }
+    : { tone: 'brand', title: 'Verify your business', text: 'Takes about 2 minutes. Once verified, you can take payments, send bills and use all business tools.' }
+
+  // Not verified yet (or applying again): the 3-step flow (29 Nov).
+  if (canApply) return (
+    <BusinessScreen open={open} title="Verify your business" onBack={closed && again ? () => setAgain(false) : onBack}>
+      <div className="px-5 pt-4">
+        <ApplyFlow draft={{ businessType: application?.businessType ?? null, businessName: bizName || appliedName, contact: application?.contact ?? null }} handle={handle}
+          onSent={n => { setAgain(false); if (n && n !== (storeName ?? '')) void setBusinessName(n).catch(() => {}) }} />
+      </div>
+    </BusinessScreen>
+  )
 
   return (
     <BusinessScreen open={open} title="Business profile" onBack={onBack}
-      footer={canApply ? <PrimaryBtn disabled={busy || !!displayNameError(bizName) || reason.trim().length < 10 || !docs.length} onClick={submit}>{busy ? 'Sending…' : 'Send for review'}</PrimaryBtn>
-        : closed ? <PrimaryBtn onClick={() => { setBizName(n => n || appliedName); setAgain(true) }}>Apply again</PrimaryBtn> : undefined}>
+      footer={closed ? <PrimaryBtn onClick={() => { setBizName(n => n || appliedName); setAgain(true) }}>Apply again</PrimaryBtn> : undefined}>
       <div className="flex flex-col gap-6 px-5 pt-5 pb-6">
         {/* Name and logo customers see on the pay page, receipts and notifications */}
         <div className="flex flex-col gap-4 rounded-2xl bg-surface border border-border p-4">
@@ -885,27 +868,7 @@ export function ProfileScreen({ open, onBack, handle }: { open: boolean; onBack:
         {status === 'approved' && <ShopContactCard open={open} />}
         {status === 'approved' && <ShopLimitsCard open={open} handle={handle} />}
         <ProfileStatusCard {...card} />
-        {canApply ? (
-          <>
-            {/* As Paytm: the category first, then the name in its words (it becomes the display name). */}
-            <Field label="Business category & sub-category">
-              <CategoryPicker value={bizType} onChange={setBizType} height={400} />
-            </Field>
-            <Field label={nameAskFor(bizType).label} hint={(bizName.trim() && displayNameError(bizName)) || 'Your customers see this when they make payment. 2–50 characters.'}>
-              <TextInput value={bizName} onChange={e => setBizName(e.target.value)} maxLength={50} placeholder={`e.g. ${nameAskFor(bizType).example}`} />
-            </Field>
-            <Field label="Why do you need a business account?" hint={`${reason.trim().length}/10 characters minimum`}>
-              <textarea value={reason} onChange={e => setReason(e.target.value)} maxLength={500} rows={4}
-                placeholder="e.g. I run a bakery and want customers to pay in USDC at the counter."
-                className="w-full rounded-2xl bg-surface border border-border px-4 py-3 text-sm ![font-size:max(var(--fs-field,0px),0.875rem)] text-text-primary placeholder:text-text-muted outline-none focus:border-brand resize-none" />
-            </Field>
-            <Field label="Contact (optional)"><TextInput value={contact} onChange={e => setContact(e.target.value)} maxLength={120} placeholder="Phone or email" /></Field>
-            <Field label="Registration number (optional)"><TextInput value={registration} onChange={e => setRegistration(e.target.value)} maxLength={40} placeholder="GST, VAT, EIN, ABN or business licence number" /></Field>
-            <Field label="Documents" hint="Add at least one: your ID or a photo of your shop. A registration certificate helps.">
-              <BusinessDocsField docs={docs} onChange={setDocs} onError={m => toast(m, 'error')} />
-            </Field>
-          </>
-        ) : (
+        {(
           <DetailList rows={[
             { label: 'Business', value: application?.businessName && application.businessName !== handle ? `${application.businessName} · ${handle}` : handle },
             ...(application?.businessType ? [{ label: 'Category', value: categoryPath(application.businessType) }] : []),

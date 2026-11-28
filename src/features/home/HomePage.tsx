@@ -2172,10 +2172,10 @@ function BusinessApprovalBanner() {
   const { loaded, isMerchant, status, application } = useMerchant()
   if (!loaded || isMerchant) return null
   const c = status === 'pending'
-    ? { tone: 'var(--warning)', title: 'Business account under review', text: "We're reviewing your business. You'll get a notification when it's approved.", action: 'View application' }
+    ? { tone: 'var(--warning)', title: 'Verification in progress', text: "We're checking your business - usually within 1–2 days. You'll get a notification once it's verified.", action: 'View details' }
     : status === 'rejected' || status === 'revoked'
-      ? { tone: 'var(--danger)', title: status === 'revoked' ? 'Business access removed' : 'Business account not approved', text: application?.reviewNote || 'Check the details and send it again.', action: 'Apply again' }
-      : { tone: 'var(--brand)', title: 'Apply for business approval', text: 'Payments, orders and business tools turn on once MeshPort approves your business.', action: 'Apply for approval' }
+      ? { tone: 'var(--danger)', title: status === 'revoked' ? 'Business access removed' : 'Verification not approved', text: application?.reviewNote || 'Check your details and send them again.', action: 'Try again' }
+      : { tone: 'var(--brand)', title: 'Verify your business', text: 'Takes about 2 minutes. Once verified, you can take payments, send bills and use all business tools.', action: 'Get verified' }
   return (
     // The status reads from a tint and a dot (a thick coloured left edge was
     // decoration); the action is the app's usual teal button - white on the
