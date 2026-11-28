@@ -59,6 +59,7 @@ import { submitPayment, displayOrderNumber, orderTitle, listUnmatchedDeposits, a
 import { explorerTxUrl } from '@/lib/chainExplorers'
 import { chainLabel } from './settlement'
 import { dueText, canRemindAt, remindBill, remindCustomer } from '@/lib/businessBills'
+import { getRegisteredBusinessName } from '@/lib/orderLabels'
 import { logBusiness, type ActivityAction } from '@/lib/businessActivity'
 import { khataByCustomer, customerKey, isOutstanding, totalOutstanding } from '@/lib/businessKhata'
 import { sortCustomers, repeatCount, CUSTOMER_SORTS, type CustomerSort } from './customerSort'
@@ -479,6 +480,8 @@ export function RequestsList({ active, storeId, mainStoreId = null, storeName = 
   const [openId, setOpenId] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [sharing, setSharing] = useState<MerchantIntent | null>(null)
+  // Share as a reminder (a bill for someone outside MeshPort: WhatsApp, SMS, email).
+  const [sharingRemind, setSharingRemind] = useState(false)
   const { copy } = useShare()
 
   const load = () => (staff ? staffIntents(staff.owner) : listMyIntents(500)).then(setList).catch(() => setList([]))
@@ -515,6 +518,7 @@ export function RequestsList({ active, storeId, mainStoreId = null, storeName = 
     setBusy(i.id)
     try {
       await remindBill(i.id)
+      sendReminderCard(i)
       void logBusiness('reminder_sent', { target: i.orderNumber ?? i.code, amount: i.amount - i.received, meta: { customer: i.customerUsername } })
       toast(`Reminder sent to ${i.customerUsername}.arc`, 'success')
       await load()
@@ -528,12 +532,12 @@ export function RequestsList({ active, storeId, mainStoreId = null, storeName = 
     .filter(p => !p.screenFlag && leftOn(p) + 1e-9 >= Math.max(amount, MIN_REFUND)).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0]
   const shareText = (i: MerchantIntent) => {
     const d = dueText(i.dueDate, true)
-    return `${shopFrom(storeName, storeNameOf?.(i))}: ${i.kind === 'invoice' ? 'bill' : t.order} for ${money(Math.max(0, i.amount - i.received))}${i.note ? ` - ${i.note}` : ''}${d ? ` (${d.text.toLowerCase()})` : ''}. Pay in USDC:`
+    return `${sharingRemind ? 'Reminder - ' : ''}${shopFrom(storeName, storeNameOf?.(i))}: ${i.kind === 'invoice' ? 'bill' : t.order} for ${money(Math.max(0, i.amount - i.received))}${i.note ? ` - ${i.note}` : ''}${d ? ` (${d.text.toLowerCase()})` : ''}. Pay in USDC:`
   }
 
   return (
     <>
-      {sharing && <ShareSheet open onClose={() => setSharing(null)} title={`Share ${sharing.kind === 'invoice' ? 'bill' : t.order}`}
+      {sharing && <ShareSheet open onClose={() => { setSharing(null); setSharingRemind(false) }} title={`${sharingRemind ? 'Remind about' : 'Share'} ${sharing.kind === 'invoice' ? 'bill' : t.order}`}
         url={paymentLink(sharing.code)} text={shareText(sharing)}
         subject={`${shopFrom(storeName, storeNameOf?.(sharing))}: ${sharing.kind === 'invoice' ? 'bill' : t.order}`} />}
       <div className="px-5 pt-3">
@@ -581,6 +585,8 @@ export function RequestsList({ active, storeId, mainStoreId = null, storeName = 
               const canReopen = !staff && (status === 'cancelled' || status === 'expired') && i.status !== 'failed' && !pays.some(p => (refundedOf?.(p) ?? 0) > 0)
               const remindIn = canRemindAt(i.lastRemindedAt)
               const badges = [
+                ...(live && i.lastRemindedAt ? [{ label: `Reminded ${agoText(i.lastRemindedAt)}`, tone: 'neutral' as const }] : []),
+                ...(live && i.customerUsername && i.dueDate && (i.autoReminderCount ?? 0) < 3 ? [{ label: 'Auto-reminders on', tone: 'neutral' as const }] : []),
                 ...(due ? [{ label: due.text, tone: due.tone }] : []),
                 ...(blocked ? [{ label: 'Blocked sender', tone: 'danger' as const }] : []),
                 ...(i.overpaid && i.overpaid > 0 ? [{ label: `Overpaid ${money(i.overpaid)}`, tone: 'warning' as const }] : []),
@@ -601,6 +607,8 @@ export function RequestsList({ active, storeId, mainStoreId = null, storeName = 
                     { label: 'Copy link', tone: 'neutral', onClick: () => { void copy(paymentLink(i.code)); toast('Link copied', 'success') } },
                     ...(live ? [{ label: 'Share', tone: 'neutral' as const, onClick: () => setSharing(i) }] : []),
                     ...(live && i.customerUsername && !staff ? [{ label: remindIn.ok ? 'Remind' : `Remind in ${remindIn.inHours}h`, tone: 'neutral' as const, onClick: () => remind(i), disabled: busy === i.id || !remindIn.ok }] : []),
+                    // Someone outside MeshPort: remind them by WhatsApp, SMS or email with the pay link.
+                    ...(live && !i.customerUsername && i.billToContact && !staff ? [{ label: 'Remind', tone: 'neutral' as const, onClick: () => { setSharingRemind(true); setSharing(i) } }] : []),
                     ...(onRefund && extra && !blocked ? [{ label: `Refund extra ${money(extraAmt)}`, tone: 'danger' as const, onClick: () => onRefund(extra, extraAmt) }] : []),
                     ...(onRefund && back && !blocked ? [{ label: 'Refund', tone: 'danger' as const, onClick: () => onRefund(back, leftOn(back)) }] : []),
                     ...(canReopen ? [{ label: 'Reopen', tone: 'brand' as const, onClick: () => act(i, 'reopen'), disabled: busy === i.id }] : []),
@@ -1187,6 +1195,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
     setBusy(i.id)
     try {
       await remindBill(i.id)
+      sendReminderCard(i)
       void logBusiness('reminder_sent', { target: i.orderNumber ?? i.code, amount: i.amount - i.received, meta: { customer: i.customerUsername } })
       toast(`Reminder sent to ${i.customerUsername}.arc`, 'success'); onOrdersChanged?.()
     } catch (e) { toast(errorText(e, 'Could not send the reminder'), 'error') }
@@ -1357,4 +1366,27 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
       )}
     </BusinessScreen>
   )
+}
+
+/** After a reminder: a card in your chat with the customer, under the bill
+ *  they pay from (28 Nov). Best effort - the notification already went. */
+function sendReminderCard(i: MerchantIntent) {
+  if (!i.customerUserId) return
+  const shop = getRegisteredBusinessName() || 'your shop'
+  const d = dueText(i.dueDate, true)
+  const what = i.kind === 'invoice' ? 'bill' : 'request'
+  const left = Math.max(0, i.amount - i.received)
+  void import('@/lib/chatSend').then(({ sendChatText }) => sendChatText({ toUserId: i.customerUserId!,
+    text: `⏰ Reminder from ${shop}: $${left.toFixed(2)} USDC to pay for the ${what}${i.note ? ` "${i.note}"` : ''}${d ? ` · ${d.text.toLowerCase()}` : ''}. Tap the ${what} above to pay.` }))
+    .catch(e => console.warn('[remind] chat card', e))
+}
+
+/** "3h ago", "2 days ago" (a reminder's time). */
+function agoText(iso: string): string {
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000))
+  if (m < 60) return m <= 1 ? 'just now' : `${m}m ago`
+  const h = Math.round(m / 60)
+  if (h < 24) return `${h}h ago`
+  const d = Math.round(h / 24)
+  return d === 1 ? 'yesterday' : `${d} days ago`
 }

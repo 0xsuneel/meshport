@@ -801,6 +801,11 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               total={money(today.total)} trend={<TrendChip pct={trend} compare={period.compareLabel} />}
               net={today.charges > 0 ? `Net ${money(today.total - today.charges)} · after ${smallUsd(today.charges)} payment charges` : undefined}
               stats={{ count: today.count, average: money(today.average), openOrders: pending ? pending.count : null }}
+              waiting={pending && pending.count > 0 ? {
+                text: `Waiting to be paid · ${money(pending.due)} · ${pending.count} ${pending.count === 1 ? terms.order.toLowerCase() : terms.orders.toLowerCase()}`,
+                hint: pendingCredit > 0 ? `${money(pendingCredit)} from MeshPort ${terms.customers.toLowerCase()} · remind them` : 'Bills and requests not paid yet',
+                onClick: openOrders,
+              } : undefined}
               businessWide={businessWideNow ? {
                 text: `Paid to the business · ${money(businessWideNow.total)} · ${businessWideNow.count} payment${businessWideNow.count === 1 ? '' : 's'}`,
                 hint: 'By username or address - not counted in a store',
@@ -844,8 +849,6 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               onCashOut={open('cashout')} onPayStaff={open('payouts')}
               attention={[
                 ...(settle.total > 0 ? [{ id: 'arriving', label: `${money(settle.total)} arriving from other networks · Move`, tone: 'brand' as const, onClick: () => beginSettle() }] : []),
-                ...(pending && pending.count > 0 ? [{ id: 'orders', label: `${pending.count} open ${pending.count === 1 ? terms.order.toLowerCase() : terms.orders.toLowerCase()}`, onClick: openOrders }] : []),
-                ...(pendingCredit > 0 ? [{ id: 'credit', label: `${money(pendingCredit)} owed by ${terms.customers.toLowerCase()}`, tone: 'warning' as const, onClick: () => navigate('/biz/customers') }] : []),
               ]}
               recent={payments.slice(0, 5)} onSeeAll={() => navigate('/biz/payments')} onPayment={setDetail} hideRecent={isDesktop} />
           )}

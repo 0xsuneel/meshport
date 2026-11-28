@@ -274,6 +274,10 @@ export type MerchantIntent = {
   dueDate?: string | null
   reminderCount?: number
   lastRemindedAt?: string | null
+  /** Reminders the server sent by itself (due day, then every 3 days; 3 at most). */
+  autoReminderCount?: number
+  /** The MeshPort customer's user id (a reminder card goes to your chat with them). */
+  customerUserId?: string | null
   /** Paid more than asked (the extra can be refunded). 0 when not. */
   overpaid?: number
   /** Tax rate on a bill (percent). The amount is tax-inclusive. 0 = none. */
@@ -371,6 +375,7 @@ export function mapIntent(r: any): MerchantIntent {
     kind: r.kind === 'invoice' ? 'invoice' : 'request', personal: typeof r.personal === 'boolean' ? r.personal : null,
     completedByMerchant: !!r.completed_by_merchant, completedNote: r.completed_note ?? null, storeId: r.store_id ?? null, via: r.via ?? null, direct: r.direct === true,
     dueDate: r.due_date ?? null, reminderCount: Number(r.reminder_count) || 0, lastRemindedAt: r.last_reminded_at ?? null,
+    autoReminderCount: Number(r.auto_reminder_count) || 0, customerUserId: r.customer_user_id ?? null,
     overpaid: Number(r.overpaid_amount) > 0 ? Number(r.overpaid_amount) : 0,
     taxPercent: Number(r.tax_percent) || 0, createdByStaff: r.created_by_staff ?? null,
     bill: r.kind === 'invoice' ? mapBillDetails({ subtotal: r.subtotal_amount, discountType: r.discount_type, discountValue: r.discount_value,

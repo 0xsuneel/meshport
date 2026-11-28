@@ -28,6 +28,8 @@ export interface BizHomeViewProps {
   net?: string
   /** Several stores: payments to the business's username or address, which count in no store. */
   businessWide?: { text: string; hint: string; onClick: () => void }
+  /** Bills and requests not paid yet (how much, how many). */
+  waiting?: { text: string; hint: string; onClick: () => void }
   trend?: ReactNode
   stats: { count: number; average: string; openOrders: number | null }
   onOpenOrders?: () => void
@@ -122,16 +124,16 @@ export function BizHomeView(p: BizHomeViewProps) {
               </button>
             )}
           </div>
-          {!p.loading && p.businessWide && (
-            <button type="button" onClick={p.businessWide.onClick}
-              className="mt-3 w-full flex items-center gap-2 rounded-xl bg-bg px-3 py-2.5 text-left active:opacity-70">
+          {!p.loading && [p.waiting, p.businessWide].filter(Boolean).map((line, k) => (
+            <button key={k} type="button" onClick={line!.onClick}
+              className={`${k ? 'mt-2' : 'mt-3'} w-full flex items-center gap-2 rounded-xl bg-bg px-3 py-2.5 text-left active:opacity-70`}>
               <span className="flex-1 min-w-0">
-                <span className="block text-[13px] font-semibold text-text-primary tabular-nums truncate">{p.businessWide.text}</span>
-                <span className="block text-[11.5px] text-text-muted truncate">{p.businessWide.hint}</span>
+                <span className="block text-[13px] font-semibold text-text-primary tabular-nums truncate">{line!.text}</span>
+                <span className="block text-[11.5px] text-text-muted truncate">{line!.hint}</span>
               </span>
               <span aria-hidden className="text-text-muted">›</span>
             </button>
-          )}
+          ))}
         </div>
       </div>
 
