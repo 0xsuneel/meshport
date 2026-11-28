@@ -49,6 +49,7 @@ import { readPeople, writePeople } from '@/lib/peopleCache'
 import { loadPayContacts } from '@/lib/payPeople'
 import { SearchField } from '@/components/ui/SearchField'
 import { SplitSummaryRow } from '@/features/split/SplitSummaryRow'
+import { useAccountKind } from '@/lib/merchant'
 import { useUserSearch } from '@/hooks/useUserSearch'
 import { refreshBalancesAfterTx } from '@/lib/balanceRefresh'
 import { reachCheck, STRANGER_PAY_BLOCKED, BLOCKED_YOU, PAYMENT_REACH_WAIT_MS } from '@/lib/privacy'
@@ -107,6 +108,7 @@ function initialsOf(name: string): string {
 }
 
 export function PaySendPage() {
+  const isBusinessAcct = useAccountKind() === 'business'
   const isDesktop = useMediaQuery('(min-width: 980px)')
   const navigate = useNavigate()
   const location = useLocation()
@@ -1378,7 +1380,8 @@ export function PaySendPage() {
             <div className="flex-1 overflow-y-auto px-5 pb-6 space-y-5">
 
               {/* Split expense (as PhonePe's Send Money): every split and where you stand. */}
-              {!query.trim() && <SplitSummaryRow />}
+              {/* Not for a business (28 Nov): splitting a bill with friends is personal. */}
+              {!query.trim() && !isBusinessAcct && <SplitSummaryRow />}
 
               {/* ── Address preview card (when 0x address entered) ── */}
               {(addressResolving || addressPreview) && (
