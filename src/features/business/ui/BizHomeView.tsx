@@ -24,6 +24,8 @@ export interface BizHomeViewProps {
   periodLabel: string
   onPeriod?: () => void
   total: string
+  /** "Net $3.98 · after $0.02 charges" (payment charges, like Paytm's Net Settled). */
+  net?: string
   trend?: ReactNode
   stats: { count: number; average: string; openOrders: number | null }
   onOpenOrders?: () => void
@@ -104,6 +106,7 @@ export function BizHomeView(p: BizHomeViewProps) {
               {p.trend}
             </div>
           )}
+          {!p.loading && p.net && <p className="text-[12.5px] text-text-muted tabular-nums mt-1.5">{p.net}</p>}
           <div className="grid grid-cols-3 mt-3.5 pt-3 border-t border-border text-center">
             <div><p className="text-[15px] font-bold tabular-nums text-text-primary">{p.loading ? '–' : p.stats.count}</p><p className="text-[11px] text-text-muted">Payments</p></div>
             <div><p className="text-[15px] font-bold tabular-nums text-text-primary">{p.loading ? '–' : p.stats.average}</p><p className="text-[11px] text-text-muted">Average</p></div>

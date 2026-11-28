@@ -311,6 +311,8 @@ export type MerchantPayment = {
   /** Paid straight to the business's username or wallet address (28 Nov):
    *  counted like a Shop QR payment, shown as "Direct". */
   direct?: boolean
+  /** Payment charges MeshPort kept (MeshPortCheckout's 0.6%, cap $3); 0 = none, null = not read yet. */
+  fee?: number | null
 }
 
 /** A direct deposit that matched more than one open order - the merchant picks. */
@@ -563,6 +565,7 @@ function mapPayment(r: any): MerchantPayment {
     linkId: r.merchant_payment_intents?.link_id ?? null,
     payerName: r.merchant_payment_intents?.payer_name ?? null,
     direct: r.merchant_payment_intents?.direct === true,
+    fee: r.fee == null ? null : Number(r.fee),
   }
 }
 
@@ -923,10 +926,25 @@ function e2eSamplePayments(): MerchantPayment[] {
   const at = (h: number, m: number) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.toISOString() }
   const base = { intentId: '', txHash: '0x' + '4be1'.padEnd(64, '0'), method: 'qr', status: 'collected' as PaymentStage, matchedBy: 'customer' as const, staffUid: null }
   return [
-    { ...base, id: 'e1', chain: 'Arc_Testnet', from: '0x1111111111111111111111111111111111111111', amount: 12.5, customerUsername: 'riya', createdAt: at(14, 14), orderNumber: null, orderKind: 'shop', purpose: null, reference: 'ORD-100131', counterId: 'c1' },
+    { ...base, id: 'e1', chain: 'Arc_Testnet', from: '0x1111111111111111111111111111111111111111', amount: 12.5, fee: 0.075, customerUsername: 'riya', createdAt: at(14, 14), orderNumber: null, orderKind: 'shop', purpose: null, reference: 'ORD-100131', counterId: 'c1' },
     { ...base, id: 'e2', chain: 'Base_Sepolia', from: '0x8f3a00000000000000000000000000000000a21c', amount: 4, customerUsername: null, createdAt: at(13, 52), orderNumber: null, orderKind: 'shop', purpose: null, reference: 'ORD-100130', counterId: 'c2' },
-    { ...base, id: 'e3', chain: 'Arc_Testnet', from: '0x2222222222222222222222222222222222222223', amount: 15, customerUsername: 'arjun', createdAt: at(13, 30), orderNumber: 'ORD-100129', orderKind: 'merchant_request', purpose: 'Haircut', reference: 'ORD-100129' },
-    { ...base, id: 'e4', chain: 'Arc_Testnet', from: '0x3333333333333333333333333333333333333333', amount: 12.29, customerUsername: 'meera', createdAt: at(12, 5), orderNumber: 'ORD-100124', orderKind: 'bill', purpose: null, reference: 'ORD-100124' },
-    { ...base, id: 'e5', chain: 'Arc_Testnet', from: '0x4444444444444444444444444444444444444444', amount: 20, customerUsername: 'kiran', createdAt: at(11, 40), orderNumber: null, orderKind: 'shop', purpose: 'Weekly veg box', reference: 'ORD-100120', linkId: 'l1', counterId: 'c1' },
+    { ...base, id: 'e3', chain: 'Arc_Testnet', from: '0x2222222222222222222222222222222222222223', amount: 15, fee: 0.09, customerUsername: 'arjun', createdAt: at(13, 30), orderNumber: 'ORD-100129', orderKind: 'merchant_request', purpose: 'Haircut', reference: 'ORD-100129' },
+    { ...base, id: 'e4', chain: 'Arc_Testnet', from: '0x3333333333333333333333333333333333333333', amount: 12.29, fee: 0.07374, customerUsername: 'meera', createdAt: at(12, 5), orderNumber: 'ORD-100124', orderKind: 'bill', purpose: null, reference: 'ORD-100124' },
+    { ...base, id: 'e5', chain: 'Arc_Testnet', from: '0x4444444444444444444444444444444444444444', amount: 20, fee: 0.12, customerUsername: 'kiran', createdAt: at(11, 40), orderNumber: null, orderKind: 'shop', purpose: 'Weekly veg box', reference: 'ORD-100120', linkId: 'l1', counterId: 'c1' },
   ]
+}
+
+/** Payment charges given back on refunds (28 Nov, like Paytm's "Payment
+ *  Charges Reversed"): sent so far, per payment id. */
+export async function listFeeReturns(): Promise<Map<string, number>> {
+  const { data } = await supabase.from('merchant_fee_returns').select('payment_id, amount, status').eq('status', 'sent')
+  const m = new Map<string, number>()
+  for (const r of (data ?? []) as Array<{ payment_id: string; amount: number | string }>) m.set(r.payment_id, (m.get(r.payment_id) ?? 0) + Number(r.amount))
+  return m
+}
+
+/** A small dollar amount as it is: $0.006, $1.25 (charges are often under a cent). */
+export function smallUsd(n: number): string {
+  if (n > 0 && n < 0.01) return `$${n.toFixed(6).replace(/0+$/, '').replace(/\.$/, '')}`
+  return `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }

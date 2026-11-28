@@ -10,7 +10,7 @@ import { createPaymentRequest, paymentLink } from '@/lib/merchantPay'
 import { contactOf } from '@/lib/shareLinks'
 import { checkQr, type QrCheck } from '@/lib/qrCheck'
 import { nativeQrDetector, detectNative, decodeJsqr, centreSquare } from '@/lib/qrDecode'
-import { CROSS_CHAIN_FEE, SWAP_FEE } from '@/lib/feePolicy'
+import { CROSS_CHAIN_FEE, SWAP_FEE, MERCHANT_FEE } from '@/lib/feePolicy'
 import type { Counter } from '@/lib/businessCounters'
 import type { StaffMember } from '@/lib/businessTeam'
 import { BusinessScreen } from './ui'
@@ -326,10 +326,12 @@ export function AttendanceScreen({ open, onBack, staff, shifts, counters, onChan
 
 // ── Limits & charges ────────────────────────────────────────────────────────
 const pct = (bps: number) => `${(bps / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
-export function LimitsScreen({ open, onBack, shopLimits, onEditShopLimits }: {
+export function LimitsScreen({ open, onBack, shopLimits, onEditShopLimits, monthCharges }: {
   open: boolean; onBack: () => void
   shopLimits: { min: number | null; max: number | null }
   onEditShopLimits?: () => void
+  /** Payment charges this month (after any returned on refunds), e.g. "$0.42". */
+  monthCharges?: string
 }) {
   const range = shopLimits.min != null && shopLimits.max != null ? `${usd(shopLimits.min)} – ${usd(shopLimits.max)}`
     : shopLimits.min != null ? `From ${usd(shopLimits.min)}` : shopLimits.max != null ? `Up to ${usd(shopLimits.max)}` : 'Any amount'
@@ -337,9 +339,17 @@ export function LimitsScreen({ open, onBack, shopLimits, onEditShopLimits }: {
   return (
     <BusinessScreen open={open} title="Limits & charges" onBack={onBack}>
       <div className="px-5 pt-1 pb-6 flex flex-col gap-3">
+        {monthCharges && (
+          <div className={`${card} px-4 py-3.5`}>
+            <p className="text-[12.5px] text-text-muted">Payment charges this month</p>
+            <p className="text-[22px] font-bold tabular-nums text-text-primary">{monthCharges}</p>
+            <p className="text-[12px] text-text-muted">Taken from each payment as it arrives · shown on every payment</p>
+          </div>
+        )}
         <p className="text-[13px] font-semibold text-text-secondary px-0.5">What MeshPort charges</p>
         <div className={`${card} divide-y divide-border`}>
-          {row('Payments you take on Arc', 'No MeshPort fee')}
+          {row('Payments you take - Shop QR, Charge, Bill, links', `${pct(MERCHANT_FEE.bps)} · max ${usd(MERCHANT_FEE.capUsd)} · returned if you refund`)}
+          {row('Plain transfers to your wallet', 'No fee')}
           {row('Moving money from other networks', `${pct(CROSS_CHAIN_FEE.bps)} · min ${usd(CROSS_CHAIN_FEE.minUsd)}, max ${usd(CROSS_CHAIN_FEE.capUsd)}`)}
           {row('Swap USDC ⇄ EURC', `${pct(SWAP_FEE.bps)} · max ${usd(SWAP_FEE.capUsd)}`)}
           {row('Cash out to your bank', "The partner's fee, shown before you confirm")}

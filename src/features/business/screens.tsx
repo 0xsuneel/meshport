@@ -55,7 +55,7 @@ import { usePrint } from './printArea'
 import { salesByHour, hourLabel, statementRows, rangeLabel, rangeStart, exportPaymentsCsv } from './reports'
 import type { MerchantRefund } from '@/lib/merchantRefunds'
 import { groupRefunds, refundedSum, remainingAfter, isFullyRefunded, extraLeft, MIN_REFUND } from '@/lib/refundTotals'
-import { submitPayment, displayOrderNumber, orderTitle, listUnmatchedDeposits, assignDeposit, type UnmatchedDeposit } from '@/lib/merchantPay'
+import { submitPayment, displayOrderNumber, orderTitle, listUnmatchedDeposits, assignDeposit, smallUsd, type UnmatchedDeposit } from '@/lib/merchantPay'
 import { explorerTxUrl } from '@/lib/chainExplorers'
 import { chainLabel } from './settlement'
 import { dueText, canRemindAt, remindBill, remindCustomer } from '@/lib/businessBills'
@@ -935,7 +935,7 @@ export function StatementBody({ storeName, handle, payments, refunds, settled, w
   const name = (p: MerchantPayment) => p.customerUsername ? `${p.customerUsername}.arc` : `${p.from.slice(0, 6)}…${p.from.slice(-4)}`
   const pdf = () => printer.print(
     <PrintableStatement storeName={storeName} handle={handle} periodLabel={rangeLabel(range)} rows={rows}
-      payments={inRange.map(p => ({ time: p.createdAt, from: name(p), order: p.orderNumber ? displayOrderNumber(p.orderNumber) : undefined, chain: chainLabel(p.chain), amount: money(p.amount), status: status(p) }))} />)
+      payments={inRange.map(p => ({ time: p.createdAt, from: name(p), order: p.orderNumber ? displayOrderNumber(p.orderNumber) : undefined, chain: chainLabel(p.chain), amount: money(p.amount), charges: p.fee && p.fee > 0 ? smallUsd(p.fee) : undefined, status: status(p) }))} />)
   return (
     <>
       <div className="px-5 pt-4 pb-6">

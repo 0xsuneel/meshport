@@ -33,7 +33,7 @@ import { useAuthStore, useWalletStore, useNotificationStore, useChatUnreadStore 
 import { useMerchant, useBusinessTab } from '@/lib/merchant'
 import { explorerTxUrl } from '@/lib/chainExplorers'
 import { chainLogoSrc } from '@/lib/chainLogos'
-import { listMyPayments, listMyIntents, isAskedOrder, listChainReceipts, subscribeMerchantPayments, subscribeChainReceipts, createPaymentRequest, displayOrderNumber, orderTitle, type MerchantPayment, type MerchantIntent } from '@/lib/merchantPay'
+import { listMyPayments, listMyIntents, isAskedOrder, listChainReceipts, subscribeMerchantPayments, subscribeChainReceipts, createPaymentRequest, displayOrderNumber, orderTitle, listFeeReturns, smallUsd, type MerchantPayment, type MerchantIntent } from '@/lib/merchantPay'
 import { listStores, listStaff, activeStoreId, setActiveStoreId, type Store, type StaffMember } from '@/lib/businessTeam'
 import { listCounters, listPayLinks, type Counter, type PayLink } from '@/lib/businessCounters'
 import { CountersScreen, PayLinksScreen } from './countersLinks'
@@ -211,6 +211,13 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const [refunds, setRefunds] = useState<MerchantRefund[]>(() => cached?.refunds ?? [])
   const loadRefunds = useCallback(() => listMyRefunds().then(setRefunds).catch(() => {}), [])
   useEffect(() => { void loadRefunds(); return subscribeMyRefunds(() => { void loadRefunds() }) }, [loadRefunds])
+  // Payment charges given back on refunds (sent by MeshPort a little after the refund).
+  const [feeReturns, setFeeReturns] = useState<Map<string, number>>(() => new Map())
+  useEffect(() => {
+    void listFeeReturns().then(setFeeReturns).catch(() => {})
+    const t = setTimeout(() => { void listFeeReturns().then(setFeeReturns).catch(() => {}) }, 150_000)
+    return () => clearTimeout(t)
+  }, [refunds])
   // A payment can be refunded several times (never more than it in total):
   // it counts for what the business kept, and is "refunded" only when all of
   // it went back.
@@ -326,6 +333,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     status: refundedIds.has(p.id) ? 'refunded' as const
       : p.chain !== 'Arc_Testnet' && p.status !== 'collected' && waitingOn.has(p.chain) ? 'to_settle' as const : 'received' as const,
     partlyRefunded: !refundedIds.has(p.id) && refundedOf(p.id) > 0 ? money(refundedOf(p.id)) : undefined,
+    ...(p.fee && p.fee > 0 ? { charges: p.fee, chargesReturned: feeReturns.get(p.id) ?? 0 } : {}),
   })
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   const payments: Payment[] = useMemo(() => periodRaw.map(toRow), [periodRaw, chains, refundedOf, refundedIds, avatars, stores, staffNames, counters, payLinks])
@@ -337,8 +345,10 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     const t = netOf(periodRaw)
     const total = t.reduce((s, p) => s + p.amount, 0)
     const onArc = t.filter(p => p.chain === 'Arc_Testnet').reduce((s, p) => s + p.amount, 0)
-    return { total, count: t.length, average: t.length ? total / t.length : 0, customers: new Set(t.map(who)).size, onArc }
-  }, [periodRaw, netOf])
+    // Payment charges in the period (less any given back on refunds), like Paytm's Net Settled.
+    const charges = t.reduce((s, p) => s + (p.fee ?? 0) - (p.fee ? feeReturns.get(p.id) ?? 0 : 0), 0)
+    return { total, count: t.length, average: t.length ? total / t.length : 0, customers: new Set(t.map(who)).size, onArc, charges }
+  }, [periodRaw, netOf, feeReturns])
   const trend = useMemo(() => periodTrend(today.total,
     netOf(storeRaw.filter(p => inPrevious(p.createdAt, period))).reduce((s, p) => s + p.amount, 0)), [today.total, storeRaw, period, netOf])
   const arcBalance = useWalletStore(s => s.balance)
@@ -776,6 +786,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
           {!locked && (
             <BizHomeView loading={!loaded} banner={banner} periodLabel={period.label} onPeriod={() => setPeriodSheet(true)}
               total={money(today.total)} trend={<TrendChip pct={trend} compare={period.compareLabel} />}
+              net={today.charges > 0 ? `Net ${money(today.total - today.charges)} · after ${smallUsd(today.charges)} payment charges` : undefined}
               stats={{ count: today.count, average: money(today.average), openOrders: pending ? pending.count : null }}
               // Like Paytm's Home (27 Nov): Today / Yesterday / 7 days on the sales
               // card, then titled groups of four with View all.
@@ -927,7 +938,12 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         onChat={rawDetail?.customerUsername ? () => { const u = rawDetail.customerUsername!; setDetail(null); void openChat(u) } : undefined}
         refunds={detailRefunds.map(r => ({ id: r.id, amount: money(r.amount), reason: r.reason, when: r.createdAt, chainLabel: chainLabel(r.chain),
           txUrl: explorerTxUrl(r.route === 'chain' ? r.chain : 'Arc_Testnet', r.txHash) ?? undefined }))}
-        refundTotals={rawDetail && detailRefunds.length ? { refunded: money(refundedOf(rawDetail.id)), left: money(kept(rawDetail)) } : undefined} />
+        refundTotals={rawDetail && detailRefunds.length ? { refunded: money(refundedOf(rawDetail.id)), left: money(kept(rawDetail)) } : undefined}
+        charges={rawDetail?.fee && rawDetail.fee > 0 ? {
+          fee: smallUsd(rawDetail.fee),
+          returned: feeReturns.get(rawDetail.id) ? smallUsd(feeReturns.get(rawDetail.id)!) : undefined,
+          received: smallUsd(rawDetail.amount - rawDetail.fee + (feeReturns.get(rawDetail.id) ?? 0)),
+        } : undefined} />
 
       <ActionSheet open={payChoice} onClose={() => setPayChoice(false)} id="biz-pay-choice">
         <div className="px-5 pt-2 pb-5">
@@ -1177,7 +1193,9 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         <AttendanceScreen open={stack.includes('attendance')} onBack={back} staff={staffList} shifts={shifts} counters={counters} onChanged={() => { reloadStaff(); reloadShifts() }} />
       ))}
       {level('limits', (
-        <LimitsScreen open={stack.includes('limits')} onBack={back} shopLimits={shopLimits} onEditShopLimits={open('profile')} />
+        <LimitsScreen open={stack.includes('limits')} onBack={back} shopLimits={shopLimits} onEditShopLimits={open('profile')}
+          monthCharges={smallUsd(Math.max(0, raw.filter(p => new Date(p.createdAt).getMonth() === new Date().getMonth() && new Date(p.createdAt).getFullYear() === new Date().getFullYear())
+            .reduce((s, p) => s + (p.fee ?? 0) - (p.fee ? feeReturns.get(p.id) ?? 0 : 0), 0)))} />
       ))}
       {level('help', (
         <HelpScreen open={stack.includes('help')} onBack={back} />

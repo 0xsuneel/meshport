@@ -32,6 +32,8 @@ export interface PaymentDetailSheetProps {
   refunds?: RefundInfo[]
   /** Refunded so far and what can still go back (pre-formatted) */
   refundTotals?: { refunded: string; left: string }
+  /** Payment charges (like Paytm's): the fee, any of it returned on a refund, and what the business kept. */
+  charges?: { fee: string; returned?: string; received: string }
   /** This customer's history with the business, for the customer card */
   customer?: { payments: number; total: string }
   /** Opens a chat with the customer (MeshPort users only) */
@@ -79,7 +81,7 @@ function RoundAction({ label, onClick, href, tone = 'brand', children }: {
 }
 
 export function PaymentDetailSheet({
-  payment: paymentNow, explorerUrl, onClose, onSettle, onRefund, onReceipt, refundNote, refunds = [], refundTotals, customer, onChat, store, wallet, onCopyWallet, via, staff, reference,
+  payment: paymentNow, explorerUrl, onClose, onSettle, onRefund, onReceipt, refundNote, refunds = [], refundTotals, charges, customer, onChat, store, wallet, onCopyWallet, via, staff, reference,
 }: PaymentDetailSheetProps) {
   const [refCopied, setRefCopied] = React.useState(false)
   // Still drawn while the sheet slides away (it went empty as it closed).
@@ -177,6 +179,16 @@ export function PaymentDetailSheet({
           </div>
           {!isRefunded && !onRefund && refundNote && (
             <p className="-mt-2 text-center text-xs text-text-muted leading-relaxed">{refundNote}</p>
+          )}
+
+          {/* Payment charges: amount, MeshPort's fee, what the business received. */}
+          {charges && (
+            <div className="rounded-2xl bg-card border border-border px-4 py-3 flex flex-col gap-1.5 text-[13.5px] tabular-nums">
+              <div className="flex justify-between"><span className="text-text-muted">Amount</span><span className="text-text-primary">{payment.amount}</span></div>
+              <div className="flex justify-between"><span className="text-text-muted">Payment charges (0.6%)</span><span className="text-text-primary">−{charges.fee}</span></div>
+              {charges.returned && <div className="flex justify-between"><span className="text-text-muted">Charges returned on refund</span><span className="text-success-text">+{charges.returned}</span></div>}
+              <div className="flex justify-between pt-1.5 mt-0.5 border-t border-border font-semibold"><span className="text-text-primary">You received</span><span className="text-text-primary">{charges.received}</span></div>
+            </div>
           )}
 
           {/* Details */}

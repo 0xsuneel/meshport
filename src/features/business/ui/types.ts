@@ -26,6 +26,9 @@ export interface Payment {
   /** How it was collected (27 Nov) - what the business sees instead of an
    *  order number: Shop QR, a charge (by what it was for), a bill, a transfer. */
   via?: PaymentVia
+  /** Payment charges MeshPort kept, and how much of them came back on a refund (numbers, USD). */
+  charges?: number
+  chargesReturned?: number
   /** Store / counter, staff member and the reference (refunds, support). */
   store?: string | null
   staff?: string | null

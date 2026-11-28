@@ -5,6 +5,7 @@
  * (date, counter/store, staff, paid via), search, and the totals for what's
  * shown. Bills keep their number: a bill is a document.
  */
+import { smallUsd } from '@/lib/merchantPay'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Search, X, ChevronDown, Download, CreditCard, ClipboardList } from 'lucide-react'
 import type { Payment, PaymentViaKind } from './types'
@@ -95,6 +96,8 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
 
   const total = shown.filter(p => p.status !== 'refunded').reduce((t, p) => t + num(p.amount), 0)
   const refunded = shown.reduce((t, p) => t + refundedOf(p.id), 0)
+  // Payment charges (like Paytm's): what MeshPort kept, less what came back on refunds.
+  const charges = shown.filter(p => p.status !== 'refunded').reduce((t, p) => t + (p.charges ?? 0) - (p.chargesReturned ?? 0), 0)
   const groups = useMemo(() => {
     const m = new Map<string, Payment[]>()
     for (const p of shown) { const k = dayLabel(p.time); m.set(k, [...(m.get(k) ?? []), p]) }
@@ -138,6 +141,11 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
         <div><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : shown.length}</p><p className="text-[11.5px] text-text-muted">Payments</p></div>
         <div className="text-center"><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : usd(total)}</p><p className="text-[11.5px] text-text-muted">Total</p></div>
         <div className="text-right"><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : usd(refunded)}</p><p className="text-[11.5px] text-text-muted">Refunded</p></div>
+        {!loading && charges > 0 && (
+          <p className="col-span-3 pt-2 mt-1 border-t border-border text-[12.5px] text-text-muted tabular-nums">
+            Payment charges −{smallUsd(charges)} · <b className="text-text-primary">Net {usd(total - charges)}</b>
+          </p>
+        )}
       </div>
 
       {(openOrders && openOrders.count > 0) || onDownload ? (

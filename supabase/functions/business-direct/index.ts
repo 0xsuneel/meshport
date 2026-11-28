@@ -12,7 +12,8 @@
 // P2P escrow) and MeshPortCheckout payouts (those always pay an order).
 //
 // POST {} (cron) · POST { backfill: true, days: 30 } (older ones, quietly,
-// on their own dates).
+// on their own dates) · POST { fees: true } (fill in every payment's charges).
+// Each run also fills in the charges (MeshPortCheckout's fee) of new payments.
 //
 // Self-contained on purpose (no shared imports), so it deploys as this one file.
 import { createClient } from 'jsr:@supabase/supabase-js@2'
@@ -127,6 +128,34 @@ async function blocklisted(addr: string): Promise<string | null> {
   return typeof r === 'string' && /^0x[0-9a-f]+$/i.test(r) && BigInt(r) !== 0n ? 'usdc_blocklisted' : null
 }
 
+// Payment charges (28 Nov): what MeshPortCheckout kept on a payment - its Paid
+// event (price, fee; 18 decimals) - so the business sees its charges and net.
+const CHECKOUT = ((Deno.env.get('MESHPORT_CHECKOUT') ?? '').trim() || '0xda51a32edfc723e3de9aaf0a452fd2f71e6019f1').toLowerCase()
+const PAID_TOPIC = '0xd56bd66d88b32d3be3ce941b0583d226db715ff80336148925cb9acf8800c34a'
+function checkoutFee(receipt: any, merchant: string): number {
+  const want = '0x' + merchant.replace(/^0x/, '').toLowerCase().padStart(64, '0')
+  for (const log of receipt?.logs ?? []) {
+    if (String(log.address).toLowerCase() !== CHECKOUT || String(log.topics?.[0]).toLowerCase() !== PAID_TOPIC) continue
+    if (String(log.topics?.[2]).toLowerCase() !== want) continue
+    const data = String(log.data ?? '').replace(/^0x/, '')
+    if (data.length < 128) continue
+    try { return Number(BigInt('0x' + data.slice(64, 128)) / 1_000_000_000_000n) / 1e6 } catch { continue }
+  }
+  return 0
+}
+async function feesPass(limit: number) {
+  const { data, error } = await db.rpc('payments_fee_pending', { p_limit: limit })
+  if (error) throw new Error(`fees: ${error.message}`)
+  let filled = 0
+  for (const p of (data ?? []) as Array<{ id: string; tx_hash: string; merchant_wallet: string }>) {
+    const receipt = await rpc('eth_getTransactionReceipt', [p.tx_hash]).catch(() => null)
+    if (!receipt) continue // not readable now - next pass
+    const { error: e } = await db.rpc('merchant_payment_set_fee', { p_id: p.id, p_fee: receipt.status === '0x1' ? checkoutFee(receipt, p.merchant_wallet) : 0 })
+    if (!e) filled++
+  }
+  return filled
+}
+
 const seen = (tx: string, wallet: string, result: string) =>
   db.from('business_direct_seen').upsert({ tx_hash: tx, merchant_wallet: wallet, result }, { onConflict: 'tx_hash,merchant_wallet', ignoreDuplicates: true })
 
@@ -162,6 +191,10 @@ Deno.serve(async (req) => {
   let body: any = {}
   try { body = await req.json() } catch { /* cron sends {} */ }
 
+  if (body?.fees === true) {
+    const filled = await feesPass(500)
+    return new Response(JSON.stringify({ filled }), { headers: { 'Content-Type': 'application/json' } })
+  }
   if (body?.backfill === true) {
     const days = Math.min(Math.max(Number(body.days) || 30, 1), 90)
     const out = await pass({ since: new Date(Date.now() - days * 86400_000), quiet: true, limit: 500 })
@@ -176,6 +209,7 @@ Deno.serve(async (req) => {
       try {
         const r = await pass({ since: new Date(Date.now() - 3600_000), quiet: false, limit: 50 })
         if (r.recorded) console.info('[business-direct]', JSON.stringify(r))
+        await feesPass(20)
       } catch (e) { console.error('[business-direct]', errText(e)) }
       const wait = 5000 - (Date.now() - t0)
       if (Date.now() + Math.max(wait, 0) >= end) break

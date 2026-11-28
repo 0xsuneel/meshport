@@ -20,6 +20,8 @@ export interface StatementPaymentRow {
   time: string      // ISO
   from: string
   order?: string
+  /** Payment charges, e.g. "$0.006" (blank when none). */
+  charges?: string
   chain: string
   amount: string
   status: string
@@ -200,6 +202,7 @@ export function PrintableStatement({
             <th className="py-2 text-left font-semibold text-gray-500">Order</th>
             <th className="py-2 text-left font-semibold text-gray-500">Chain</th>
             <th className="py-2 text-right font-semibold text-gray-500">Amount</th>
+            <th className="py-2 text-right font-semibold text-gray-500">Charges</th>
             <th className="py-2 text-right font-semibold text-gray-500">Status</th>
           </tr>
         </thead>
@@ -211,6 +214,7 @@ export function PrintableStatement({
               <td className="py-1.5 text-gray-600">{p.order ?? '—'}</td>
               <td className="py-1.5 text-gray-600">{p.chain}</td>
               <td className="py-1.5 text-right tabular-nums font-medium">{p.amount}</td>
+              <td className="py-1.5 text-right tabular-nums text-gray-600">{p.charges ? `−${p.charges}` : '—'}</td>
               <td className="py-1.5 text-right capitalize text-gray-600">{p.status}</td>
             </tr>
           ))}

@@ -39,6 +39,11 @@ describe('paymentsCsvRows', () => {
     expect(col(rows, 'EUR per USDC')).toEqual(['0.9200'])
     expect(col(rows, 'Amount (EUR)')).toEqual(['9.20'])
   })
+  it('shows the payment charges and the net', () => {
+    const rows = paymentsCsvRows([pay({ amount: 1, fee: 0.006 }), pay({ id: 'p2', amount: 5, fee: 0 })], [], [], 'USD')
+    expect(col(rows, 'Payment charges (USDC)')).toEqual(['0.006', '0.00'])
+    expect(col(rows, 'Net (USDC)')).toEqual(['0.99', '5.00'])
+  })
   it('a USD business gets no conversion columns', () => {
     const rows = paymentsCsvRows([pay({})], [], [], 'USD')
     expect(rows[0].some(h => /per USDC|INR/.test(h))).toBe(false)

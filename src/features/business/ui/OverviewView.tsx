@@ -3,6 +3,7 @@
  * the period's collection, four round quick actions, a settle bar when money
  * waits on other chains, and recent payments. Every number appears once.
  */
+import { smallUsd } from '@/lib/merchantPay'
 import React from 'react'
 import { ChevronDown, CreditCard } from 'lucide-react'
 import { ActionIcon } from '@/components/ui/ActionIcon'
@@ -62,7 +63,8 @@ export function PaymentRow({ payment, onClick }: { payment: Payment; onClick: (p
       </span>
       <span className="shrink-0 text-right">
         <span className={`block text-sm font-semibold tabular-nums ${payment.status === 'refunded' ? 'text-text-muted line-through' : 'text-brand-text'}`}>+{payment.amount}</span>
-        {payment.via && <span className="block text-[11px] text-text-muted">{payment.chainLabel === 'Arc' ? 'Arc' : `${payment.chainLabel} → Arc`}</span>}
+        {payment.charges ? <span className="block text-[11px] text-text-muted tabular-nums">−{smallUsd(payment.charges)} charges</span>
+          : payment.via && <span className="block text-[11px] text-text-muted">{payment.chainLabel === 'Arc' ? 'Arc' : `${payment.chainLabel} → Arc`}</span>}
       </span>
     </button>
   )

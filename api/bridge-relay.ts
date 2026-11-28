@@ -1202,6 +1202,45 @@ function internalSecretOk(req: VercelRequest): boolean {
   for (let i = 0; i < secret.length; i++) diff |= secret.charCodeAt(i) ^ provided.charCodeAt(i)
   return diff === 0
 }
+// ── fee_return: payment charges given back on a refund (28 Nov, like Paytm's
+// "Payment Charges Reversed on Void/Reversal"). When a business refunds a
+// payment, MeshPort returns the refunded share of the 0.6% it kept: the
+// database queues it (merchant_fee_returns), this sends it from MeshPort's
+// fee wallet (the relayer, which received the fee) to the business on Arc.
+// Called every few minutes by the database (pg_cron), with the internal
+// secret. fee_returns_claim marks each one 'sending' before it's sent, so two
+// runs never send one twice; fee_return_done records the transaction.
+async function feeReturn(req: VercelRequest, res: VercelResponse) {
+  if (!internalSecretOk(req)) return res.status(403).json({ error: 'Forbidden' })
+  const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim()
+  const svcKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '').trim()
+  if (!supabaseUrl || !svcKey) return res.status(500).json({ error: 'server misconfigured' })
+  const cl = await callClients('Arc_Testnet')
+  if (!cl?.wallet) return res.status(503).json({ error: 'Relayer is not configured' })
+  const rpcCall = (fn: string, body: unknown) => fetch(`${supabaseUrl}/rest/v1/rpc/${fn}`, {
+    method: 'POST', headers: { apikey: svcKey, Authorization: `Bearer ${svcKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(10_000),
+  })
+  const claimed = await rpcCall('fee_returns_claim', { p_limit: 10 }).then(r => r.ok ? r.json() : []).catch(() => []) as
+    Array<{ id: string; merchant_wallet: string; amount: number | string }>
+  let sent = 0
+  for (const f of claimed) {
+    let tx: string | null = null, error: string | null = null
+    try {
+      const to = String(f.merchant_wallet)
+      const units = BigInt(Math.round(Number(f.amount) * 1_000_000))
+      if (!/^0x[0-9a-fA-F]{40}$/.test(to) || units <= 0n) throw new Error('bad fee return')
+      // Arc: USDC is the native coin (18 decimals).
+      tx = await cl.wallet.sendTransaction({ to, value: units * 10n ** 12n, ...(await relayFees(cl.pub, cl.pub.chain.id)) })
+      sent++
+    } catch (e: any) {
+      error = String(e?.shortMessage || e?.message || e).slice(0, 300)
+    }
+    await rpcCall('fee_return_done', { p_id: f.id, p_tx: tx, p_error: error }).catch(() => {})
+  }
+  return res.status(200).json({ claimed: claimed.length, sent })
+}
+
 async function arcMintClaim(req: VercelRequest, res: VercelResponse) {
   if (!internalSecretOk(req)) return res.status(403).json({ error: 'Forbidden' })
   const { chain: chainKey, burnTx, reattest } = (req.body ?? {}) as { chain?: string; burnTx?: string; reattest?: boolean }
@@ -1894,6 +1933,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // bundle). The actual work is still done by the Supabase Edge Function;
     // this is just a server-side proxy that adds real authentication.
     if ((req.body as any)?.action === 'arc_mint_claim') return await arcMintClaim(req, res)
+    if ((req.body as any)?.action === 'fee_return') return await feeReturn(req, res)
 
     if ((req.body as any)?.action === 'claim_recovery_scan') {
       const wallet = await sessionWallet(req)
