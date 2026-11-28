@@ -3914,7 +3914,7 @@ export function HomePage() {
                 {/* Search */}
                 <button onClick={() => setSearchOpen(true)} aria-label="Search" className="mp-press"
                   style={{ width: 38, height: 38, borderRadius: '50%', ...headerChip, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={headerIcon} strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={headerIcon} strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 </button>
                 {onBand && <span aria-hidden style={{ width: 1, height: 16, background: 'rgba(255,255,255,0.25)' }} />}
                 {/* Bell - notifications */}
@@ -3922,12 +3922,12 @@ export function HomePage() {
                   style={{ position: 'relative', width: 38, height: 38, borderRadius: '50%',
                     ...headerChip,
                     display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>
-                  <svg width="16" height="16" viewBox="0 0 18 18" fill="none">
+                  <svg width="20" height="20" viewBox="0 0 18 18" fill="none">
                     <path d="M9 1.5A5.5 5.5 0 0113.5 7v3l1.5 2H3L4.5 10V7A5.5 5.5 0 019 1.5z" stroke={headerIcon} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
                     <path d="M7 13.5a2 2 0 004 0" stroke={headerIcon} strokeWidth="1.4" strokeLinecap="round"/>
                   </svg>
                   {(unreadCount > 0 || badgeLabel) && (
-                    <span style={{ position: 'absolute', top: 7, right: 8, width: 6, height: 6,
+                    <span style={{ position: 'absolute', top: 7, right: 7, width: 7, height: 7,
                       background: 'var(--danger)', borderRadius: '50%' }}/>
                   )}
                 </button>

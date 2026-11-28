@@ -62,11 +62,11 @@ export function BusinessHeader({
   const buttons = onBand ? (
     <div className="flex items-center gap-0.5 shrink-0 h-[38px] px-1 rounded-full" style={{ background: 'var(--home-pill)' }}>
       <button type="button" aria-label={voiceOn ? 'Voice alerts on' : 'Voice alerts off'} onClick={onVoice} className="inline-flex items-center justify-center size-[34px] rounded-full active:scale-95">
-        {voiceOn ? <Mic className="size-4 text-white" /> : <MicOff className="size-4 text-white/70" />}
+        {voiceOn ? <Mic className="size-5 text-white" /> : <MicOff className="size-5 text-white/70" />}
       </button>
       <span aria-hidden className="w-px h-4" style={{ background: 'rgba(255,255,255,0.25)' }} />
       <button type="button" aria-label="Notifications" onClick={onBell} className="relative inline-flex items-center justify-center size-[34px] rounded-full active:scale-95">
-        <Bell className="size-4 text-white" />
+        <Bell className="size-5 text-white" />
         {bellDot && <span className="absolute top-[7px] right-[8px] size-1.5 rounded-full" style={{ background: 'var(--danger)' }} />}
       </button>
     </div>
@@ -74,12 +74,12 @@ export function BusinessHeader({
     <div className="flex items-center gap-2 shrink-0">
       <button type="button" aria-label={voiceOn ? 'Voice alerts on' : 'Voice alerts off'} onClick={onVoice}
         className={roundBtn} style={roundStyle}>
-        {voiceOn ? <Mic className="size-4 text-brand-text" /> : <MicOff className="size-4 text-text-secondary" />}
+        {voiceOn ? <Mic className="size-5 text-brand-text" /> : <MicOff className="size-5 text-text-secondary" />}
       </button>
       {menuAction && (
         <button type="button" aria-label={onMenu ? 'Business menu' : 'Open profile'} onClick={menuAction}
           className={roundBtn} style={roundStyle}>
-          {onMenu ? <Menu className="size-4 text-brand-text" /> : <User className="size-4 text-brand-text" />}
+          {onMenu ? <Menu className="size-5 text-brand-text" /> : <User className="size-5 text-brand-text" />}
         </button>
       )}
     </div>
