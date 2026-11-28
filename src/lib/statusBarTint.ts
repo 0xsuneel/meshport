@@ -39,26 +39,42 @@ function toHex(css: string): string | null {
   } catch { return null }
 }
 
-// Home's teal follows the address (29 Nov): on a phone, Home (/) and
-// Business Home (/business) are teal, every other page is the page colour -
-// decided the moment the address changes (pushState / replaceState /
-// back-forward), before React draws anything, so the bar never lags behind
-// the screen. The lock screen and sign-in have their own addresses.
+// Home's teal follows the page on screen (29 Nov): on a phone, Home (/) and
+// Business Home (/business) are teal, every other page the page colour. The
+// bar changes WITH the page: PageTransition switches it when the sliding page
+// reaches halfway across (showPathAfter), a tab switch the moment the new
+// tab is drawn (showPathNow). A screen with no page slide (sign-in, the lock
+// screen…) still follows its address shortly after it changes (fallback).
 const TEAL_PATHS = new Set(['/', '/business'])
+const norm = (p: string) => p.replace(/\/+$/, '') || '/'
+let shownPath = typeof window !== 'undefined' ? norm(window.location.pathname) : '/'
+let pathTimer: ReturnType<typeof setTimeout> | null = null
 function routeTint(): string | null {
   if (typeof window === 'undefined') return null
   if (window.matchMedia('(min-width: 980px)').matches) return null
-  const path = window.location.pathname.replace(/\/+$/, '') || '/'
-  if (!TEAL_PATHS.has(path)) return null
+  if (!TEAL_PATHS.has(shownPath)) return null
   return document.documentElement.getAttribute('data-theme') === 'dark' ? '#0e4f49' : '#12665f'
 }
+/** The page now on screen is `path`: the bar takes its colour at once. */
+export function showPathNow(path: string) {
+  if (pathTimer) { clearTimeout(pathTimer); pathTimer = null }
+  shownPath = norm(path)
+  refreshStatusBar()
+}
+/** `path` will be the page on screen in `ms` (halfway through its slide). */
+export function showPathAfter(path: string, ms: number) {
+  if (pathTimer) clearTimeout(pathTimer)
+  pathTimer = setTimeout(() => { pathTimer = null; shownPath = norm(path); refreshStatusBar() }, Math.max(0, ms))
+}
+const FALLBACK_MS = 350
 if (typeof window !== 'undefined' && !(window as unknown as { __mpBarHooked?: boolean }).__mpBarHooked) {
   (window as unknown as { __mpBarHooked?: boolean }).__mpBarHooked = true
+  const later = () => showPathAfter(window.location.pathname, FALLBACK_MS)
   for (const k of ['pushState', 'replaceState'] as const) {
     const orig = history[k].bind(history)
-    history[k] = ((...args: Parameters<History['pushState']>) => { orig(...args); refreshStatusBar() }) as History['pushState']
+    history[k] = ((...args: Parameters<History['pushState']>) => { orig(...args); later() }) as History['pushState']
   }
-  window.addEventListener('popstate', () => refreshStatusBar())
+  window.addEventListener('popstate', later)
 }
 
 let shown: string | null | undefined
