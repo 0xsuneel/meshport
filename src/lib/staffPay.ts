@@ -5,6 +5,7 @@
 // Every date is the business's day ('YYYY-MM-DD' in its time zone), as the
 // server keeps it (business_staff_days.day, business_today).
 import { supabase } from '@/lib/supabase'
+import { appLocale } from '@/lib/appLocale'
 
 export type PayType = 'monthly' | 'weekly' | 'daily'
 export type OtMode = 'off' | 'hourly' | 'multiple'
@@ -112,7 +113,7 @@ export function todayIn(tz: string | null | undefined, now = new Date()): string
   catch { return now.toISOString().slice(0, 10) }
 }
 /** "28 Nov". */
-export const shortDay = (d: string) => parse(d).toLocaleDateString([], { day: 'numeric', month: 'short', timeZone: 'UTC' })
+export const shortDay = (d: string) => parse(d).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' })
 export const hmText = (min: number) => min % 60 === 0 ? `${min / 60}h` : min < 60 ? `${min}m` : `${Math.floor(min / 60)}h ${min % 60}m`
 
 const r2 = (n: number) => Math.round(n * 100) / 100
@@ -342,7 +343,7 @@ export function payTerms(pay: StaffPay | null): null | {
     : pay.otMode === 'hourly' ? `${money(pay.otRate)} an hour` : `${pay.otRate}× per hour`
   // Normal pay for one day (monthly: a 30-day month, as the salary is worked out by the day).
   const day = pay.type === 'monthly' ? pay.amount / 30 : pay.type === 'weekly' ? pay.amount / 7 : null
-  const starts = pay.payStart ? parse(pay.payStart).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : null
+  const starts = pay.payStart ? parse(pay.payStart).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : null
   return {
     amount: money(pay.amount), per, shift: `${pay.shiftHours} hours a day`, off, overtime, starts,
     perDay: day ? `About ${money(r2(day))} a day` : null,

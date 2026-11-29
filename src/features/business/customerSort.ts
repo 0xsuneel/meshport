@@ -3,7 +3,7 @@
 export type CustomerSort = 'owed' | 'spent' | 'recent' | 'visits'
 
 export const CUSTOMER_SORTS: { id: CustomerSort; label: string }[] = [
-  { id: 'owed', label: 'Owes you' },
+  { id: 'owed', label: 'Unpaid bills' },
   { id: 'spent', label: 'Top spent' },
   { id: 'recent', label: 'Recent' },
   { id: 'visits', label: 'Most visits' },

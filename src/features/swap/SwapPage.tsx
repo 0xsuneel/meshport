@@ -45,6 +45,7 @@ import { useLeaveGuard } from '@/lib/leaveGuard'
 import { pressable } from '@/lib/pressable'
 import { SkeletonCards } from '@/components/ui/Skeleton'
 import { errorText } from '@/lib/errorText'
+import { appLocale } from '@/lib/appLocale'
 
 // ── Token definitions ─────────────────────────────────────────────────────────
 // Arc Testnet: only USDC, EURC, cirBTC supported for swap (per Arc docs)
@@ -101,10 +102,10 @@ function timeAgo(ts: number): string {
   if (secs < 60)  return 'Just now'
   if (mins < 60)  return `${mins}m ago`
   if (hrs  < 24)  return `${hrs}h ago`
-  if (days === 1) return `Yesterday ${date.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}`
-  if (days < 7)   return date.toLocaleDateString([], {weekday:'short'}) + ' ' + date.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})
-  if (days < 365) return date.toLocaleDateString([], {month:'short',day:'numeric'}) + ', ' + date.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})
-  return date.toLocaleDateString([], {month:'short',day:'numeric',year:'numeric'}) + ', ' + date.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})
+  if (days === 1) return `Yesterday ${date.toLocaleTimeString(appLocale(), {hour:'numeric',minute:'2-digit'})}`
+  if (days < 7)   return date.toLocaleDateString(appLocale(), {weekday:'short'}) + ' ' + date.toLocaleTimeString(appLocale(), {hour:'numeric',minute:'2-digit'})
+  if (days < 365) return date.toLocaleDateString(appLocale(), {month:'short',day:'numeric'}) + ', ' + date.toLocaleTimeString(appLocale(), {hour:'numeric',minute:'2-digit'})
+  return date.toLocaleDateString(appLocale(), {month:'short',day:'numeric',year:'numeric'}) + ', ' + date.toLocaleTimeString(appLocale(), {hour:'numeric',minute:'2-digit'})
 }
 
 // USDC/EURC are both ~$1-pegged, so 3 decimals reads fine everywhere.

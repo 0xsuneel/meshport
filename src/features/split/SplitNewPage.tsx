@@ -17,6 +17,7 @@ import {
 } from './splitUi'
 import { errorText } from '@/lib/errorText'
 import { normalizeDecimalInput } from '@/lib/decimalInput'
+import { useBackLayer } from '@/lib/backLayers'
 
 type Step = 'amount' | 'people' | 'how' | 'review' | 'sent'
 type Mode = 'equal' | 'amounts' | 'percent'
@@ -168,6 +169,10 @@ export function SplitNewPage() {
     else if (step === 'people' && !(init.total && init.total > 0)) setStep('amount')
     else navigate(-1)
   }
+  // Phone Back steps back like the arrow, keeping what was typed - it used to
+  // leave the whole split (29 Nov agent test).
+  const stepInside = step !== 'amount' && !(step === 'people' && init.total && init.total > 0)
+  useBackLayer(stepInside, back)
 
   const send = async () => {
     if (busy) return

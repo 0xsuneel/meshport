@@ -40,6 +40,7 @@ import { biometricLabel, removeBiometric, type PendingBiometricRegistration } fr
 import { markP2PNotificationRead, markAllP2PNotificationsReadOnServer, P2P_TYPES } from '@/lib/p2pNotifications'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { WalletSecretFrame, phraseFrameHeight } from '@/components/wallet/WalletSecretFrame'
+import { appLocale } from '@/lib/appLocale'
 
 /** Small uppercase heading above a Security page card. */
 function SecSectionLabel({ children }: { children: React.ReactNode }) {
@@ -366,6 +367,16 @@ export function ChangePasscodePage() {
   const [error,       setError]       = useState('')
   const [,            setSaving]      = useState(false)
 
+  const startOver = () => { setOldPass(''); setNewPass(''); setConfirmPass('') }
+  // The current passcode is checked as soon as it's entered, not after all
+  // 18 digits. A wallet-frame passcode is checked by the frame at save.
+  const checkOld = async (v: string) => {
+    if (!storedPasscode) return
+    const { verifyPasscode, FRAME_PASSCODE } = await import('@/lib/security')
+    if (storedPasscode === FRAME_PASSCODE) return
+    if (!(await verifyPasscode(v, storedPasscode))) { setError('Current passcode is incorrect'); setOldPass('') }
+  }
+
   const handleChange = async () => {
     setError('')
     // If no passcode set - treat as setting one fresh (no old passcode needed)
@@ -373,11 +384,13 @@ export function ChangePasscodePage() {
       if (oldPass.length < 6) { setError('Enter your current passcode'); return }
       const { verifyPasscode } = await import('@/lib/security')
       const ok = await verifyPasscode(oldPass, storedPasscode)
-      if (!ok) { setError('Current passcode is incorrect'); return }
+      // Each error resets the keypad to the step to redo - it used to stay
+      // full and red with no way to retype (29 Nov agent test).
+      if (!ok) { setError('Current passcode is incorrect'); startOver(); return }
     }
     if (newPass.length < 6) { setError('New passcode must be 6 digits'); return }
-    if (!/^\d{6}$/.test(newPass)) { setError('Passcode must be 6 digits'); return }
-    if (newPass !== confirmPass) { setError('New passcodes do not match'); return }
+    if (!/^\d{6}$/.test(newPass)) { setError('Passcode must be 6 digits'); setNewPass(''); setConfirmPass(''); return }
+    if (newPass !== confirmPass) { setError("New passcodes don't match - enter the new one again"); setNewPass(''); setConfirmPass(''); return }
     setSaving(true)
     try {
       const { hashPasscode } = await import('@/lib/security')
@@ -433,6 +446,7 @@ export function ChangePasscodePage() {
       // The wallet frame's own reasons are worth showing.
       const msg = e instanceof Error ? e.message : ''
       setError(/^(Current passcode is incorrect|Couldn't reach your wallet|Enter your current passcode)/.test(msg) ? msg : 'Failed to update passcode')
+      startOver()
     } finally {
       setSaving(false)
     }
@@ -483,7 +497,7 @@ export function ChangePasscodePage() {
                 value={activeField === 'old' ? oldPass : activeField === 'new' ? newPass : confirmPass}
                 onChange={v => {
                   setError('')
-                  if (activeField === 'old') setOldPass(v)
+                  if (activeField === 'old') { setOldPass(v); if (v.length === 6) void checkOld(v) }
                   else if (activeField === 'new') setNewPass(v)
                   else setConfirmPass(v)
                 }}
@@ -695,7 +709,7 @@ function BackupRecoveryPhrasePage() {
             ? <CheckCircle className="w-[18px] h-[18px] text-success flex-shrink-0 mt-0.5" />
             : <AlertTriangle className="w-[18px] h-[18px] text-warning flex-shrink-0 mt-0.5" />}
           <p className="text-[13px] leading-[1.45] text-text-secondary">
-            {checkedAt ? `Checked on ${checkedAt.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}. ` : ''}
+            {checkedAt ? `Checked on ${checkedAt.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}. ` : ''}
             Write it down on paper. Anyone with it controls your wallet - never share it or take a screenshot.
           </p>
         </div>

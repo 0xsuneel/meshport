@@ -6,6 +6,7 @@ import { submitSupportTicket, fetchMySupportTickets, supabase, type SupportTicke
 import { subscribeWithRetry } from '@/lib/chatService'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { SkeletonCards } from '@/components/ui/Skeleton'
+import { appLocale } from '@/lib/appLocale'
 
 const SUBJECTS = ['General', 'Payment issue', 'Wallet & security', 'Bug report', 'Other']
 
@@ -147,7 +148,7 @@ export function HelpSupportPage({ embedded, onClose }: { embedded?: boolean; onC
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-text-primary">{t.subject}</p>
-                        <p className="text-xs text-text-secondary mt-0.5">{new Date(t.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</p>
+                        <p className="text-xs text-text-secondary mt-0.5">{new Date(t.createdAt).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric', year: 'numeric' })}</p>
                       </div>
                       <span className={`shrink-0 px-2.5 py-1 rounded-full text-xs font-medium ${s.bg} ${s.text}`}>{s.label}</span>
                     </div>

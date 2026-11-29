@@ -66,6 +66,7 @@ export function PasscodeSetupPage() {
       setSecond('')
       return
     }
+    if (errorMsg) setErrorMsg('')
     if (stepRef.current === 'create') { firstRef.current = v; setFirst(v) }
     else { secondRef.current = v; setSecond(v) }
   }
@@ -85,10 +86,11 @@ export function PasscodeSetupPage() {
         errorRef.current = true
         setError(true)
         setErrorMsg("Passcodes don't match. Try again.")
+        // The dots clear after the shake; the message stays until the next
+        // key, so it isn't missed (it used to vanish with the dots).
         setTimeout(() => {
           errorRef.current = false
           setError(false)
-          setErrorMsg('')
           secondRef.current = ''
           setSecond('')
         }, 900)
@@ -143,6 +145,11 @@ export function PasscodeSetupPage() {
       setStep('create')
       secondRef.current = ''
       setSecond('')
+      // Choose again: a full first passcode on the keypad auto-completed and
+      // jumped straight back to Confirm, so Back seemed to do nothing (29 Nov agent test).
+      firstRef.current = ''
+      setFirst('')
+      errorRef.current = false; setError(false); setErrorMsg('')
     } else if (returning) {
       navigate('/auth', { replace: true })
     } else {

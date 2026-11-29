@@ -10,6 +10,7 @@ import { businessDay, listSalaryPayments, listStaffDays, myPayAt, payTerms, DAY_
 import { getShopInfo } from '@/lib/shop'
 import { copyToClipboard } from '@/lib/utils'
 import { useUIStore } from '@/store'
+import { appLocale } from '@/lib/appLocale'
 
 
 const CAN: Record<'cashier' | 'manager', { icon: ReactNode; label: string }[]> = {
@@ -181,7 +182,7 @@ function ShopCard({ m, onStart, onAccept, onDecline }: { m: Membership; onStart:
         <div className="mt-2 flex items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-[12.5px] text-text-secondary" style={{ background: 'color-mix(in srgb, var(--text-primary) 4%, transparent)' }}>
           <span>Last paid</span>
           <b className="truncate" style={{ color: 'var(--success-text, var(--brand-text))' }}>
-            {lastPaid.kind === 'salary' ? 'Salary' : 'Advance'} ${lastPaid.amount.toFixed(2)} · {new Date(lastPaid.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}
+            {lastPaid.kind === 'salary' ? 'Salary' : 'Advance'} ${lastPaid.amount.toFixed(2)} · {new Date(lastPaid.createdAt).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })}
           </b>
         </div>
       )}

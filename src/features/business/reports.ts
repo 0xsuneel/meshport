@@ -4,6 +4,7 @@ import { displayOrderNumber, type MerchantPayment } from '@/lib/merchantPay'
 import { chainLabel } from './settlement'
 import { fetchFxHistory, rateAt, type FxPoint } from '@/lib/fxHistory'
 import { businessCurrency } from '@/lib/localCurrency'
+import { appLocale } from '@/lib/appLocale'
 
 const sameDay = (iso: string, d: Date) => new Date(iso).toDateString() === d.toDateString()
 
@@ -90,7 +91,7 @@ export function rangeStart(range: StatementRange): Date {
 }
 
 export function rangeLabel(range: StatementRange): string {
-  const fmt = (d: Date) => d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })
+  const fmt = (d: Date) => d.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
   return range === 'today' ? fmt(new Date()) : `${fmt(rangeStart(range))} – ${fmt(new Date())}`
 }
 
@@ -110,13 +111,17 @@ export function statementRows(p: {
   const refunded = refunds.reduce((s, r) => s + r.amount, 0)
   const settled = p.settled.filter(c => inRange(c.createdAt)).reduce((s, c) => s + c.amount, 0)
   const customers = new Set(pays.map(x => x.customerUsername || x.from.toLowerCase())).size
+  // MeshPort's payment charges: Net is what the business keeps, the same
+  // figure as Home and Payments (29 Nov agent test: Statement left them out).
+  const charges = pays.reduce((s, x) => s + (x.fee ?? 0), 0)
   return [
     { label: 'Collected', value: money(collected), tone: 'success' },
     { label: 'Payments', value: String(pays.length) },
     { label: p.customersLabel ?? 'Customers', value: String(customers) },
     { label: `Refunds (${refunds.length})`, value: refunded ? `−${money(refunded)}` : money(0), tone: refunded ? 'danger' : 'default' },
-    { label: 'Net', value: money(collected - refunded) },
-    { label: 'Settled to Arc', value: money(settled) },
+    ...(charges > 0 ? [{ label: 'Payment charges', value: `−${money(charges)}` }] : []),
+    { label: 'Net', value: money(collected - refunded - charges) },
+    { label: 'Moved to Arc from other chains', value: money(settled) },
     { label: 'Waiting on other chains', value: money(p.waiting), tone: p.waiting > 0 ? 'warning' : 'default' },
   ]
 }

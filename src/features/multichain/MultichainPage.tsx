@@ -59,6 +59,7 @@ import { fetchCctpProgress } from '@/lib/cctpTracker'
 import { backfillDeliveryHash, deliveryLookedUp } from '@/lib/deliveryBackfill'
 import { isLeaveGuarded, requestLeave, useLeaveGuardStore } from '@/lib/leaveGuard'
 import { Skeleton, SkeletonCards } from '@/components/ui/Skeleton'
+import { appLocale } from '@/lib/appLocale'
 
 // Below half a cent a balance shows as "0" - treat it as empty (no "$0 on
 // 1 chain", no highlighted "0 USDC" row).
@@ -233,7 +234,7 @@ function hubItemTitle(item: ActivityItem, own?: string | null): string {
   // 7-day Unified Balance withdrawal still running (or a refund row).
   if (item.isRecovery) {
     if (item.status === 'pending') {
-      const when = item.readyAt ? new Date(item.readyAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : null
+      const when = item.readyAt ? new Date(item.readyAt).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' }) : null
       return when ? `7-day withdrawal · returns ${when}` : '7-day withdrawal in progress'
     }
     return item.status === 'failed' ? `Withdrawal · ${chain}` : `Recovered via UB · ${chain}`

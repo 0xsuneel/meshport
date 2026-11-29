@@ -29,6 +29,7 @@ import {
   fetchUserProfiles, type CounterpartyProfile,
 } from '@/lib/p2pService'
 import { arcHandle } from '@/lib/userSearch'
+import { appLocale } from '@/lib/appLocale'
 import {
   connectInjectedWallet, disconnectInjectedWallet, getConnectedInjectedWalletAddress, hasInjectedWallet,
   getTradeOnChain, checkIsPauser, checkIsInvestigator, getEscrowAdminAddress, P2P_ESCROW_CONTRACT_ADDRESS,
@@ -754,7 +755,7 @@ export function P2PAdminPage() {
                         fontWeight: 700,
                         color: isAdminMsg ? COLORS.primary : m.isSystem ? COLORS.muted : isBuyer ? COLORS.success : 'var(--accent-text)',
                       }}>{label}</span>
-                      <span style={{ color: COLORS.muted, fontSize: 11 }}>{new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span style={{ color: COLORS.muted, fontSize: 11 }}>{new Date(m.createdAt).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
                     {imageUrl ? (
                       <img decoding="async"

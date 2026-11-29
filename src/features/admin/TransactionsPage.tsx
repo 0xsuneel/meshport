@@ -17,6 +17,7 @@ import { chainName, short, ago, Pill, CopyText, Field, Chips, Notice, mono } fro
 import { explorerTxUrl, arcExplorerTxUrl, ARC_CHAIN_KEY } from '@/lib/chainExplorers'
 import { ADMIN_PATH } from '@/lib/adminPath'
 import { arcHandle } from '@/lib/userSearch'
+import { appLocale } from '@/lib/appLocale'
 import {
   adminTxList, adminTxStats, adminTxDetail,
   type ActivityRow, type TxKind, type TxStatusFilter, type TxStats, type TxDetail, type WalletName,
@@ -214,7 +215,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
                 <div key={it.id}>
                   <Field label="Flow">{it.feature}{it.operation ? ` · ${it.operation}` : ''}</Field>
                   <Field label="Status">{it.status}</Field>
-                  <Field label="Created → updated">{new Date(it.created_at).toLocaleTimeString()} → {new Date(it.updated_at).toLocaleTimeString()}{it.completed_at ? ` · done ${new Date(it.completed_at).toLocaleTimeString()}` : ''}</Field>
+                  <Field label="Created → updated">{new Date(it.created_at).toLocaleTimeString(appLocale())} → {new Date(it.updated_at).toLocaleTimeString(appLocale())}{it.completed_at ? ` · done ${new Date(it.completed_at).toLocaleTimeString(appLocale())}` : ''}</Field>
                   {(it.failure_code || it.failure_message) && <Field label="Failure"><span style={{ color: 'var(--danger-text)' }}>{[it.failure_code, it.failure_message].filter(Boolean).join(': ')}</span></Field>}
                 </div>
               ))}
@@ -230,8 +231,8 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
                       {a.tx_hash && <div style={{ ...mono, color: 'var(--text-secondary)' }}>{short(a.tx_hash, 10)}</div>}
                       {(a.failure_code || a.failure_message) && <div style={{ color: 'var(--danger-text)' }}>{[a.failure_code, a.failure_message].filter(Boolean).join(': ')}</div>}
                       <div style={{ color: 'var(--text-secondary)' }}>
-                        {a.submitted_at ? `sent ${new Date(a.submitted_at).toLocaleTimeString()}` : 'not sent'}
-                        {a.confirmed_at ? ` · confirmed ${new Date(a.confirmed_at).toLocaleTimeString()}` : ''}
+                        {a.submitted_at ? `sent ${new Date(a.submitted_at).toLocaleTimeString(appLocale())}` : 'not sent'}
+                        {a.confirmed_at ? ` · confirmed ${new Date(a.confirmed_at).toLocaleTimeString(appLocale())}` : ''}
                         {a.gas_used ? ` · gas ${Number(a.gas_used).toLocaleString()}` : ''}
                       </div>
                     </div>
@@ -254,7 +255,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
               {!d.appErrors.length ? <Notice>None recorded.</Notice> : d.appErrors.map((e, i) => (
                 <div key={i} style={{ padding: '8px 0', borderTop: '1px solid var(--border)', fontSize: 12, lineHeight: 1.45 }}>
                   <div style={{ color: 'var(--danger-text)', wordBreak: 'break-word' }}>{e.message}</div>
-                  <div style={{ color: 'var(--text-secondary)' }}>{new Date(e.created_at).toLocaleTimeString()} · {e.kind}{e.path ? ` · ${e.path}` : ''}{e.build ? ` · build ${e.build}` : ''}</div>
+                  <div style={{ color: 'var(--text-secondary)' }}>{new Date(e.created_at).toLocaleTimeString(appLocale())} · {e.kind}{e.path ? ` · ${e.path}` : ''}{e.build ? ` · build ${e.build}` : ''}</div>
                 </div>
               ))}
             </Section>

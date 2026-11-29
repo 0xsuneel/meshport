@@ -41,6 +41,7 @@ import { qrCardFile } from '@/lib/qrCardImage'
 import { SearchField } from '@/components/ui/SearchField'
 import { ownAccountName } from '@/lib/ownName'
 import { errorText } from '@/lib/errorText'
+import { appLocale } from '@/lib/appLocale'
 
 /** Chat text for a request / bill - the chat renders it as a live card. */
 const chatMessageFor = (i: MerchantIntent): string => chatCardMessage(i, formatAmount(i.amount))
@@ -318,7 +319,7 @@ function MoneyHome({ loaded, intents, payments, receipts, chains, claimChains, o
 const fmtWhen = (iso: string) => {
   const d = new Date(iso)
   const today = d.toDateString() === new Date().toDateString()
-  return `${today ? '' : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', '}${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+  return `${today ? '' : d.toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' }) + ', '}${d.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })}`
 }
 
 /**

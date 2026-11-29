@@ -14,6 +14,7 @@
 // in. Failed records never moved money and are skipped. Pure - unit tested.
 
 import { activitySign, type ActivityRecord } from './ActivityService'
+import { appLocale } from '@/lib/appLocale'
 
 export interface BalanceTrend {
   /** End-of-day balances, oldest first; the last one is today (= the current balance). */
@@ -60,7 +61,7 @@ export function balanceTrend(records: TrendRecord[], currentBalance: number, now
     const after = moves.reduce((s, m) => (m.at >= endOfDay ? s + m.delta : s), 0)
     return Math.max(0, currentBalance - after)
   })
-  const fmtDay = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
+  const fmtDay = new Intl.DateTimeFormat(appLocale(), { weekday: 'short' })
   const labels = dayStarts.map((start, i) => (i === days - 1 ? 'Today' : fmtDay.format(new Date(start))))
   return { values, labels, change: values[values.length - 1] - values[0] }
 }

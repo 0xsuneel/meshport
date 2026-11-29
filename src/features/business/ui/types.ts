@@ -74,6 +74,7 @@ export interface SettleProgressRow {
 // the app instead of bouncing differently.
 import type { Transition } from 'framer-motion'
 import { EASE_OUT, PAGE_TRANSITION, SHEET_SPRING } from '@/lib/motion'
+import { appLocale } from '@/lib/appLocale'
 
 export const springs: Record<'snappy' | 'gentle' | 'sheet', Transition> = {
   snappy: { duration: 0.18, ease: EASE_OUT },
@@ -85,7 +86,7 @@ export const springs: Record<'snappy' | 'gentle' | 'sheet', Transition> = {
 
 export function formatTime(iso: string): string {
   const d = new Date(iso)
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })
 }
 
 export function formatDay(iso: string): string {
@@ -94,7 +95,7 @@ export function formatDay(iso: string): string {
   if (d.toDateString() === now.toDateString()) return 'Today'
   const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1)
   if (d.toDateString() === yesterday.toDateString()) return 'Yesterday'
-  return d.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })
+  return d.toLocaleDateString(appLocale(), { weekday: 'short', month: 'short', day: 'numeric' })
 }
 
 export function groupByDay(payments: Payment[]): Array<{ day: string; total: string; items: Payment[] }> {

@@ -16,6 +16,9 @@ export interface BizBalanceChain { id: string; label: string; logo?: string; amo
 
 export interface BizBalanceViewProps {
   total: string
+  /** "Balance not updated yet" / "Updated 5 min ago" when the shown balance
+   *  isn't a fresh read - a $0 then is not a confirmed $0 (29 Nov agent test). */
+  notice?: string | null
   ready: string
   arriving: string
   scanning: boolean
@@ -79,6 +82,7 @@ export function BizBalanceView(p: BizBalanceViewProps) {
         <div className={`${card} p-4`} style={{ boxShadow: 'var(--glass-card)' }}>
           <p className="text-[13px] font-semibold text-text-muted">Total balance</p>
           <p className="text-[34px] font-bold tabular-nums leading-none tracking-tight text-text-primary mt-1.5">{p.total}</p>
+          {p.notice && <p className="text-[12px] font-semibold mt-1.5" style={{ color: 'var(--warning-text)' }}>{p.notice}</p>}
           <div className="grid grid-cols-2 mt-3.5 pt-3 border-t border-border">
             <div>
               <p className="text-[15px] font-bold tabular-nums text-text-primary">{p.ready}</p>
@@ -148,8 +152,8 @@ export function BizBalanceView(p: BizBalanceViewProps) {
                   {p.networks.length > 6 && <span className="text-[11px] text-text-muted ml-2.5">+{p.networks.length - 6}</span>}
                 </div>
               )}
-              <p className="text-sm font-medium text-text-secondary">Nothing waiting</p>
-              <p className="text-xs text-text-muted mt-1">All your money is on Arc and ready to use</p>
+              <p className="text-sm font-medium text-text-secondary">{p.notice ? 'Not checked yet' : 'Nothing waiting'}</p>
+              <p className="text-xs text-text-muted mt-1">{p.notice ? 'Tap "Check networks again" to look again' : 'All your money is on Arc and ready to use'}</p>
             </div>
           ) : (
             <>

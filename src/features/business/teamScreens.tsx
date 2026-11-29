@@ -13,6 +13,7 @@ import {
   BusinessScreen, StoresView, StoreForm, StaffView, StaffForm, Skeleton,
 } from './ui'
 import { errorText } from '@/lib/errorText'
+import { useDraftGuard } from '@/lib/leaveGuard'
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
@@ -100,6 +101,8 @@ function StaffBody({ open, onEditing, stores }: { open: boolean; onEditing: (e: 
   const [edit, setEdit] = useState<{ id?: string; username: string; role: StaffRole; store: string; pay: PayDraft } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
+  // Back asks before throwing a filled-in invite away (29 Nov agent test).
+  useDraftGuard(!!edit && !edit.id && (!!edit.username.trim() || !!edit.pay?.amount), 'invite')
   const load = () => listStaff().then(setStaff).catch(() => setStaff([]))
   useEffect(() => { if (open) void load(); else setEdit(null) }, [open])
   const changeEdit = (e: typeof edit) => { setEdit(e); onEditing(e ? { title: e.id ? 'Edit staff' : 'Invite staff', back: () => changeEdit(null) } : null) }

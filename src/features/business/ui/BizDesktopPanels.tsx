@@ -5,6 +5,7 @@
  */
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { appLocale } from '@/lib/appLocale'
 
 export type TrendRange = 'day' | 'week' | 'month'
 export interface TrendBar { label: string; value: number }
@@ -165,7 +166,7 @@ export function trendBars(range: TrendRange, sales: { createdAt: string; amount:
   const first = today.getTime() - (n - 1) * DAY
   const bars = Array.from({ length: n }, (_, i) => {
     const d = new Date(first + i * DAY)
-    return { label: n === 7 ? d.toLocaleDateString([], { weekday: 'short' }) : String(d.getDate()), value: 0 }
+    return { label: n === 7 ? d.toLocaleDateString(appLocale(), { weekday: 'short' }) : String(d.getDate()), value: 0 }
   })
   for (const p of sales) {
     const t = new Date(p.createdAt); t.setHours(0, 0, 0, 0)

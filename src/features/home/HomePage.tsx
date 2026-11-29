@@ -314,6 +314,7 @@ function MyQrCard({ walletAddress, username, scrollContainerRef }: { walletAddre
       link.href = URL.createObjectURL(file)
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+      showToastMessage('QR saved to your downloads', 'success')
     } catch {
       showToastMessage('Could not download QR', 'error')
     }
@@ -2758,8 +2759,10 @@ export function HomePage() {
       {items.map(a => (
         <button key={a.label} type="button" onClick={() => navigate(a.path, a.path.endsWith('tab=recovery') ? { state: { tab: 'recovery' } } : undefined)} className="mp-press"
           style={{
-            position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 'min(6px, 1.4vw)', height: 40, borderRadius: 16,
-            border: 'none', cursor: 'pointer', font: 'inherit', fontSize: 'min(14.5px, 3.7vw)', fontWeight: 650, whiteSpace: 'nowrap', overflow: 'hidden', padding: '0 4px',
+            // Large phone text: the label wraps under the icon and the button
+            // grows, instead of being cut ("Receiv") - 29 Nov agent test.
+            position: 'relative', display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', columnGap: 'min(6px, 1.4vw)', rowGap: 2, minHeight: 40, borderRadius: 16,
+            border: 'none', cursor: 'pointer', font: 'inherit', fontSize: 'min(14.5px, 3.7vw)', fontWeight: 650, lineHeight: 1.15, overflow: 'hidden', padding: '4px 4px', textAlign: 'center', overflowWrap: 'anywhere',
             background: a.accent ? 'var(--hero-pay)' : 'var(--hero-btn)',
             color: a.accent ? '#fff' : 'var(--hero-btn-ink)',
             boxShadow: a.accent ? 'none' : 'inset 0 0 0 1px var(--hero-btn-line)',

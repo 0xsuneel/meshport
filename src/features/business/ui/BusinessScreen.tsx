@@ -10,6 +10,7 @@ import { useBackLayer } from '@/lib/backLayers'
 import { PushLayer } from './PushLayer'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { DESKTOP_QUERY } from '@/lib/motion'
+import { backWithDraftCheck } from '@/lib/leaveGuard'
 
 export interface BusinessScreenProps {
   open: boolean
@@ -52,7 +53,9 @@ export function BusinessScreen({ open, title, onBack, children, footer, step = '
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
   // Phone / browser Back = the header's back arrow (a step inside first). A
   // tab's own screen (root) has no back of its own - only its inner steps.
-  useBackLayer(open && (!root || !!step), onBack)
+  // Back asks first when a typed-in form (bill, invite...) would be lost.
+  const back = () => backWithDraftCheck(onBack)
+  useBackLayer(open && (!root || !!step), back)
   if (root) {
     // A business tab (Payments, Collect, Customers, Account): the page itself,
     // under the bottom nav - no slide-in, no back arrow on its first view.
@@ -61,7 +64,7 @@ export function BusinessScreen({ open, title, onBack, children, footer, step = '
         <ScreenPush screenKey={step || '·'} back={!step} style={{ width: '100%', maxWidth: isDesktop ? undefined : 448, margin: '0 auto' }}>
           <header className={`shrink-0 header-row mp-glass-header gap-3 px-5 ${isDesktop ? 'pt-0' : 'pt-header'} pb-header sticky top-0 z-10`}>
             {step && (
-              <button type="button" aria-label="Go back" onClick={onBack} className="back-btn">
+              <button type="button" aria-label="Go back" onClick={back} className="back-btn">
                 <ArrowLeft className="w-5 h-5 text-text-primary" />
               </button>
             )}
@@ -89,7 +92,7 @@ export function BusinessScreen({ open, title, onBack, children, footer, step = '
       <ScreenPush screenKey={step || '·'} back={!step} style={{ width: '100%', maxWidth: isDesktop ? undefined : 448 }}>
         {/* Header — the app's standard page header (Profile, Receive…) */}
         <header className={`shrink-0 header-row mp-glass-header gap-3 px-5 ${isDesktop ? 'pt-0' : 'pt-header'} pb-header sticky top-0 z-10`}>
-          <button type="button" aria-label="Go back" onClick={onBack} className="back-btn">
+          <button type="button" aria-label="Go back" onClick={back} className="back-btn">
             <ArrowLeft className="w-5 h-5 text-text-primary" />
           </button>
           {heading ? <><h2 className="sr-only">{title}</h2>{heading}</> : <h2 className="header-title flex-1 truncate">{title}</h2>}

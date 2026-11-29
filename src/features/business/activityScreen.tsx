@@ -10,6 +10,7 @@ import { isoDay } from '@/lib/businessBills'
 import { useAuthStore } from '@/store'
 import { BusinessScreen, Skeleton, GhostBtn, TextInput } from './ui'
 import { formatDay } from './ui/types'
+import { appLocale } from '@/lib/appLocale'
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
@@ -101,7 +102,7 @@ export function ActivityScreen({ open, onBack }: { open: boolean; onBack: () => 
                     <div key={r.id} className="flex items-start gap-3 px-4 py-3">
                       <span className="flex-1 min-w-0">
                         <span className="block text-sm text-text-primary"><b className="font-semibold">{name(r)}</b> <span className="text-text-secondary">{describe(r, t).replace(/^./, c => c.toLowerCase())}</span></span>
-                        <span className="block text-xs text-text-muted mt-0.5">{new Date(r.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
+                        <span className="block text-xs text-text-muted mt-0.5">{new Date(r.createdAt).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })}</span>
                       </span>
                       {r.amount != null && <span className="text-sm font-semibold tabular-nums text-text-primary shrink-0">{money(r.amount)}</span>}
                     </div>

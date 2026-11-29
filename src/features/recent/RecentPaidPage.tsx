@@ -8,6 +8,7 @@ import { fetchRecentContacts, recentSendTarget, RECENT_AVATAR_COLORS, type Recen
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { DesktopTwoColumn } from '@/components/layout/DesktopTwoColumn'
 import { pressable } from '@/lib/pressable'
+import { appLocale } from '@/lib/appLocale'
 
 // Same "Recent" as the Home avatar row and the Send page recent row (see
 // src/lib/recentContacts.ts), just scanning more history and showing more
@@ -95,7 +96,7 @@ export function RecentPaidPage() {
     if (hrs < 24) return `${hrs}h ago`
     const days = Math.floor(hrs / 24)
     if (days < 7) return `${days}d ago`
-    return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+    return new Date(iso).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' })
   }
 
   const goSend = (p: RecentPerson) => {

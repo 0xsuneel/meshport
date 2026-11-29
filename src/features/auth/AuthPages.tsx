@@ -517,6 +517,14 @@ export function ImportWalletPage() {
     if (method === 'mnemonic') {
       const v = validateMnemonic(input)
       if (!v.valid) { setError(!([12,15,18,21,24].includes(v.wordCount)) ? `Need 12 words, got ${v.wordCount}.` : `Invalid characters in words: ${v.invalidWords.slice(0,3).join(', ')} - use only letters`); setLoading(false); return }
+      // Word list + checksum right here, so a mistyped phrase is told at once
+      // instead of after the wallet's own check (or its timeout) - 29 Nov agent test.
+      try {
+        const { Mnemonic } = await import('ethers')
+        if (!Mnemonic.isValidMnemonic(input.trim().toLowerCase().split(/\s+/).join(' '))) {
+          setError("This recovery phrase isn't valid - check each word and their order."); setLoading(false); return
+        }
+      } catch { /* the wallet still checks it */ }
       secret = input.trim()
     } else {
       const cleaned = input.trim().replace(/^0x/i, '') // 0x or 0X, as other wallets export it

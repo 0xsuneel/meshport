@@ -40,6 +40,7 @@ export function officialArcExplorer(url: string | undefined): string | undefined
     .replace(/^https:\/\/arcscan\.(?:app|io)(?=\/|$)/, 'https://explorer.arc.io')
 }
 import { subscribeWithRetry } from './chatService'
+import { appLocale } from '@/lib/appLocale'
 
 
 
@@ -1457,7 +1458,7 @@ export function recoveredViaLabel(r: { activityType: ActivityType; metadata?: Re
   const done = !r.status || r.status === 'completed'
   if (r.activityType === 'withdraw' && m.ub_recovery) {
     if (done) return 'Recovered via UB'
-    const when = m.eligible_at ? new Date(m.eligible_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : null
+    const when = m.eligible_at ? new Date(m.eligible_at).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' }) : null
     return when ? `7-day withdrawal · returns ${when}` : '7-day withdrawal in progress'
   }
   // "Recovered via …" only once the recovery actually finished.

@@ -8,6 +8,7 @@
 import React from 'react'
 import { Check, ExternalLink, Undo2 } from 'lucide-react'
 import { MeshPortLogo } from '@/components/ui/MeshPortLogo'
+import { appLocale } from '@/lib/appLocale'
 
 export interface ReceiptCardProps {
   storeName: string
@@ -48,8 +49,8 @@ export function ReceiptCard({
   refunded = false, refundedAmount = 0, receiptNo, subline, address, contact, printable = false,
 }: ReceiptCardProps) {
   const when = new Date(time)
-  const date = when.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })
-  const clock = when.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  const date = when.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
+  const clock = when.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })
   const [whole, cents] = amount.replace(/^\$/, '').split('.')
   const paid = Number(amount.replace(/[^0-9.]/g, '')) || 0
   // Part refunded: the receipt says how much went back and what was kept.

@@ -8,6 +8,7 @@ import { MOBILE_TAB_FADE_TRANSITION } from '@/lib/motion'
 import { X, Loader2 } from 'lucide-react'
 import { cachedMedia, loadMedia, metaOf, fmtBytes, extOf, mimeOf, saveNameFor } from './chatMediaStore'
 import { errorText } from '@/lib/errorText'
+import { appLocale } from '@/lib/appLocale'
 
 // ── progress ring ───────────────────────────────────────────────────────────
 export function ProgressRing({ progress, size = 46, onCancel, label }: { progress: number; size?: number; onCancel?: () => void; label?: string }) {
@@ -445,7 +446,7 @@ export function ChatImageViewer({ items, startId, convKey, onClose, onReply, onF
         </button>
         <div className="flex-1 min-w-0">
           <p className="text-[16px] font-semibold truncate">{item.sender}</p>
-          <p className="text-[12px]" style={{ color: 'rgba(255,255,255,0.7)' }}>{time.toLocaleDateString([], { day: 'numeric', month: 'short' })}, {time.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p>
+          <p className="text-[12px]" style={{ color: 'rgba(255,255,255,0.7)' }}>{time.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })}, {time.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })}</p>
         </div>
         {counter && <span className="text-[13px]" style={{ color: 'rgba(255,255,255,0.8)' }}>{counter}</span>}
       </div>

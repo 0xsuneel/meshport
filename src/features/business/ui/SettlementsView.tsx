@@ -10,6 +10,7 @@ import {
 import { motion } from 'framer-motion'
 import type { Chain, SettlementHistoryItem } from './types'
 import { Skeleton, ChainLogo, Divider } from './primitives'
+import { appLocale } from '@/lib/appLocale'
 
 export interface SettlementsViewProps {
   scanning: boolean
@@ -106,7 +107,7 @@ export function HistoryRow({
       <div className="flex-1 min-w-0 text-left">
         <p className="text-sm font-medium text-text-primary tabular-nums">{item.amount}</p>
         <p className="text-xs text-text-muted mt-0.5 truncate">
-          {item.chainLabels.join(', ')} · {new Date(item.when).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+          {item.chainLabels.join(', ')} · {new Date(item.when).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' })}
         </p>
       </div>
       <div className="flex items-center gap-1.5 shrink-0">

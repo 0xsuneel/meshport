@@ -1,3 +1,4 @@
+import { appLocale } from '@/lib/appLocale'
 // Business → the date filter shared by Overview, Payments and Settlements:
 // Today, Yesterday, Last 7 days, This month or a custom range, plus the
 // period right before it for the "vs …" comparison.
@@ -6,7 +7,7 @@ export type Period = { id: PeriodId; from: Date; to: Date; label: string; compar
 
 const dayStart = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x }
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x }
-const fmt = (d: Date) => d.toLocaleDateString([], { day: 'numeric', month: 'short' })
+const fmt = (d: Date) => d.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })
 
 /** `custom` is { from, to } as yyyy-mm-dd (inclusive). */
 export function makePeriod(id: PeriodId, custom?: { from: string; to: string }): Period {
@@ -39,7 +40,7 @@ export function periodTrend(now: number, before: number): number | null {
 }
 
 export const periodText = (p: Period) => p.id === 'today' || p.id === 'yesterday'
-  ? p.from.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+  ? p.from.toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
   : `${fmt(p.from)} – ${fmt(addDays(p.to, -1))} ${addDays(p.to, -1).getFullYear()}`
 
 const KEY = 'meshport_business_period'

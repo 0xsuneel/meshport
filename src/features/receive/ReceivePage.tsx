@@ -165,6 +165,7 @@ export function ReceivePage() {
       link.href = URL.createObjectURL(file)
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+      showToastMessage('QR saved to your downloads', 'success')
     } catch {
       showToastMessage('Could not download QR', 'error')
     }

@@ -11,6 +11,7 @@ import { Search, X, ChevronDown, Download, CreditCard, ClipboardList } from 'luc
 import type { Payment, PaymentViaKind } from './types'
 import { PaymentRow } from './OverviewView'
 import { Skeleton } from './primitives'
+import { appLocale } from '@/lib/appLocale'
 
 type Tab = 'all' | 'shop' | 'charge' | 'bill' | 'link'
 const TABS: { id: Tab; label: string }[] = [
@@ -35,7 +36,7 @@ const dayLabel = (iso: string) => {
   const t = startOfDay(new Date(iso)), today = startOfDay(new Date())
   if (t === today) return 'Today'
   if (t === today - 86_400_000) return 'Yesterday'
-  return new Date(iso).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
+  return new Date(iso).toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
 }
 const num = (s: string) => Number(s.replace(/[^0-9.-]/g, '')) || 0
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`

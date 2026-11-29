@@ -3,6 +3,7 @@
 // Subtotal / Discount / Tax / Total, the footer note and how to pay (the
 // link and its QR). Printed on white (printArea), so its colours are fixed.
 import { billLines, displayOrderNumber, type BillDetails, type MerchantIntent } from '@/lib/merchantPay'
+import { appLocale } from '@/lib/appLocale'
 
 /** What a bill document needs - a MerchantIntent, or a PaymentView (the chat card). */
 export type BillDocSource = Pick<MerchantIntent, 'amount' | 'createdAt' | 'paidAt'> & {
@@ -12,7 +13,7 @@ export type BillDocSource = Pick<MerchantIntent, 'amount' | 'createdAt' | 'paidA
 }
 
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })}`
-const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
 
 export function BillDocument({ intent, details, business, taxId, link, qr, paid }: {
   intent: BillDocSource

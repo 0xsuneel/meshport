@@ -88,6 +88,7 @@ import { useLeaveGuard } from '@/lib/leaveGuard'
 import { SplitGroupRow, useSplitGroups } from '@/features/split/SplitGroupRow'
 import type { SplitGroup } from '@/lib/splits'
 import { errorText } from '@/lib/errorText'
+import { appLocale } from '@/lib/appLocale'
 
 /** Chats and split groups in one list: pinned chats first, then everything
  *  by its latest activity (a group by its newest message or payment). */
@@ -5606,7 +5607,7 @@ export function ChatConversationPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-text-primary">{sent ? 'Paid' : 'Received'}</p>
-                        <p className="text-xs text-text-secondary">{new Date(p.created_at).toLocaleDateString([], {month:'short',day:'numeric'}) + ' ' + new Date(p.created_at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</p>
+                        <p className="text-xs text-text-secondary">{new Date(p.created_at).toLocaleDateString(appLocale(), {month:'short',day:'numeric'}) + ' ' + new Date(p.created_at).toLocaleTimeString(appLocale(), {hour:'numeric',minute:'2-digit'})}</p>
                       </div>
                       <div className="text-right">
                         <p className={`text-sm font-bold ${sent ? 'text-brand-text' : 'text-success'}`}>{sent ? '-' : '+'}{formatAmount(p.payment_amount || 0, chatPayTokenDecimals((p.token_symbol as ChatPayToken) || 'USDC'))} {p.token_symbol || 'USDC'}</p>
@@ -5859,7 +5860,7 @@ export function ChatConversationPage() {
               <div className="self-end max-w-[80%] rounded-[18px] rounded-br-[4px] px-3.5 py-2 bg-brand text-white text-[15px]">
                 {messagePreview(infoMsg.content)}
                 <div className="flex items-center justify-end gap-1 mt-0.5 text-[11px] text-white/60">
-                  {new Date(infoMsg.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                  {new Date(infoMsg.created_at).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })}
                   <MessageTicks msg={messages.find(m => m.id === infoMsg.id) ?? infoMsg} />
                 </div>
               </div>

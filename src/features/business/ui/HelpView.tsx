@@ -5,6 +5,7 @@
 import React from 'react'
 import { ChevronDown, ChevronUp, Search, Loader2, CheckCircle2, XCircle, AlertTriangle, UserPlus } from 'lucide-react'
 import { ChainLogo, Divider, ListSkeleton } from './primitives'
+import { appLocale } from '@/lib/appLocale'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -230,7 +231,7 @@ export function HelpView({
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-text-primary truncate">{p.from}</p>
                   <p className="text-xs text-text-muted">
-                    {p.chainLabel} · {new Date(p.when).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    {p.chainLabel} · {new Date(p.when).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })}
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-1.5 shrink-0">

@@ -29,11 +29,12 @@ import { unlockSigner } from './settlement'
 import { usePasscodeGate } from './passcodeGate'
 import { p2pScope } from '@/lib/walletConfirm'
 import { errorText } from '@/lib/errorText'
+import { appLocale } from '@/lib/appLocale'
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const short = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
-const clock = (iso?: string) => iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''
-const day = (iso: string) => new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' })
+const clock = (iso?: string) => iso ? new Date(iso).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' }) : ''
+const day = (iso: string) => new Date(iso).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })
 // "£0.79 / $", "₹83.40 / $" - a rate keeps 2 decimals (more than the money does for JPY, IDR).
 const rateText = (n: number, cur: string) => `${getCurrency(cur).symbol}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })} / $`
 const buyerName = (b: BuyerOffer) => b.offer.displayName || (b.offer.username ? `${b.offer.username}.arc` : 'Buyer')

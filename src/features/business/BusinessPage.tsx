@@ -72,6 +72,8 @@ import {
   type BusinessTab, type Payment, type VerificationStatus, type SettleProgressRow,
 } from './ui'
 import { errorText } from '@/lib/errorText'
+import { markBalanceRead, useStaleBalanceLabel } from '@/lib/balanceFreshness'
+import { appLocale } from '@/lib/appLocale'
 
 type ScreenId = 'qr' | 'receive' | 'customers' | 'reports' | 'profile' | 'receipt' | 'help' | 'cashout' | 'team' | 'payouts' | 'tools' | 'activity' | 'counters' | 'links' | 'credit' | 'checkqr' | 'attendance' | 'limits' | 'appsettings'
 /** Screens a link (?screen=) can open - all but a payment's receipt. */
@@ -366,6 +368,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     netOf(storeRaw.filter(p => inPrevious(p.createdAt, period))).reduce((s, p) => s + p.amount, 0)), [today.total, storeRaw, period, netOf])
   const arcBalance = useWalletStore(s => s.balance)
   const arcAssets = useArcAssets(walletAddress, root === 'balance')
+  const balanceNotice = useStaleBalanceLabel(walletAddress)
   // The Arc balance is read here too (on open, when the app is back in front,
   // after a settle arrives, a refund, or leaving Cash out / Payouts) - not only
   // by Home's poll. Same reads as Home; a failed read keeps the shown balance.
@@ -373,6 +376,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     if (!walletAddress) return
     if (afterTx) { refreshBalancesAfterTx(walletAddress); return }
     readArcBalanceOrThrow(walletAddress, 'USDC').then(b => {
+      markBalanceRead(walletAddress)
       if (useAuthStore.getState().walletAddress === walletAddress) useWalletStore.getState().setBalance(b)
     }).catch(() => {})
   }, [walletAddress])
@@ -435,7 +439,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       total: money(list.reduce((t, p) => t + kept(p), 0)),
       list: list.slice(0, 20).map(p => ({
         id: p.id, who: who(p), amount: money(kept(p)),
-        detail: `${new Date(p.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${where(p)}`,
+        detail: `${new Date(p.createdAt).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })} · ${where(p)}`,
       })),
     }
   }, [storeRaw, kept])
@@ -854,7 +858,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   )
   // Balance: one view, or (desktop) split - other networks in the right column.
   const balanceView = (part: 'all' | 'main' | 'side') => (
-    <BizBalanceView part={part}
+    <BizBalanceView part={part} notice={balanceNotice}
               total={money(arcAssets.total + settle.total)} ready={money(arcAssets.total)} arriving={money(settle.total)} scanning={scanning}
               tokens={arcAssets.rows.map(r => ({ symbol: r.symbol, name: r.name, icon: r.icon,
                 amount: `${r.symbol === 'cirBTC' ? trimZeros(r.amount.toFixed(r.amount && r.amount < 0.0001 ? 8 : 6)) : r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${r.symbol}`,

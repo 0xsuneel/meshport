@@ -14,6 +14,7 @@ import { useMerchant } from '@/lib/merchant'
 import { categoryPath } from '@/lib/businessCategories'
 import { useAuthStore } from '@/store'
 import { ApplyFlow } from './ApplyFlow'
+import { appLocale } from '@/lib/appLocale'
 
 export function MerchantApplyPage() {
   const isDesktop = useMediaQuery('(min-width: 980px)')
@@ -66,7 +67,7 @@ export function MerchantApplyPage() {
               {status === 'rejected' && (application.reviewNote || 'You can keep using MeshPort as usual.')}
               {status === 'revoked' && `${application.reviewNote ? application.reviewNote + ' ' : ''}You can still send and withdraw your funds; new payments are turned off.`}
             </p>
-            <p className="text-[11px] text-text-secondary">Applied {new Date(application.createdAt).toLocaleDateString()}</p>
+            <p className="text-[11px] text-text-secondary">Applied {new Date(application.createdAt).toLocaleDateString(appLocale())}</p>
             {status === 'approved' && (
               <button onClick={() => navigate('/business')}
                 className="mt-2 px-5 py-3 rounded-2xl text-white text-sm font-semibold"

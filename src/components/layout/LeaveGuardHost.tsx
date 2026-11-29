@@ -166,6 +166,7 @@ export function LeaveGuardHost() {
       : { left: 16, right: 16, margin: '0 auto', maxWidth: ASK_W, bottom: 'calc(var(--safe-bottom) + 16px)' }
 
   const what = label ?? 'Payment'
+  const draft = !blocked ? ownAsk?.draft : undefined
   return createPortal(
     <>
       {/* No panel to blink (a full-screen flow): blink the screen edge. */}
@@ -182,19 +183,19 @@ export function LeaveGuardHost() {
             display: 'flex', flexDirection: 'column', gap: 12,
           }}>
           <div>
-            <div id="mp-leave-title" style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>{what} in progress</div>
+            <div id="mp-leave-title" style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>{draft ? `Discard this ${draft}?` : `${what} in progress`}</div>
             <div id="mp-leave-body" style={{ fontSize: 14, lineHeight: 1.45, color: 'var(--text-secondary)', marginTop: 3 }}>
-              Leaving won't stop it, but this screen will close. You can check the result in Activity.
+              {draft ? "What you've typed will be lost." : "Leaving won't stop it, but this screen will close. You can check the result in Activity."}
             </div>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <button ref={stayRef} onClick={stay}
               style={{ flex: 1, padding: '11px 12px', borderRadius: 12, border: '1px solid var(--brand)', background: 'var(--brand)', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
-              Stay
+              {draft ? 'Keep editing' : 'Stay'}
             </button>
             <button onClick={leave}
               style={{ flex: 1, padding: '11px 12px', borderRadius: 12, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-primary)', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
-              Leave
+              {draft ? 'Discard' : 'Leave'}
             </button>
           </div>
         </div>

@@ -26,6 +26,8 @@ export interface LeaveAsk {
   stay: () => void
   /** Close the ask and carry on with the navigation that was held. */
   leave: () => void
+  /** A typed-in form, not a payment: "Discard this bill?" wording. */
+  draft?: string
 }
 
 interface LeaveGuardState {
@@ -71,6 +73,17 @@ export function leaveGuardLabel(guards: Record<number, string>): string | null {
 export function requestLeave(onLeave: () => void) {
   const close = () => useLeaveGuardStore.setState({ ask: null })
   useLeaveGuardStore.setState({ ask: { stay: close, leave: () => { close(); onLeave() } } })
+}
+
+/**
+ * A filled-in form (bill, invite, split...) being closed: ask "Discard?"
+ * first when `dirty`, else close at once. `what` is the thing, e.g. "bill".
+ * (29 Nov agent test: Back threw typed-in forms away without a word.)
+ */
+export function confirmDiscard(dirty: boolean, what: string, onDiscard: () => void) {
+  if (!dirty) { onDiscard(); return }
+  const close = () => useLeaveGuardStore.setState({ ask: null })
+  useLeaveGuardStore.setState({ ask: { stay: close, leave: () => { close(); onDiscard() }, draft: what } })
 }
 
 /**
@@ -152,4 +165,34 @@ export function takeAppPop(now = Date.now()): boolean {
   if (!appPops.length) return false
   appPops.shift()
   return true
+}
+
+// ── Typed-in forms ─────────────────────────────────────────────────────────
+// A form with something typed in registers itself; a screen's Back (arrow or
+// phone) then asks "Discard this bill?" before closing (29 Nov agent test).
+const drafts = new Map<number, string>()
+let draftId = 0
+
+/** While `dirty`, Back on the surrounding screen asks before discarding `what`. */
+export function useDraftGuard(dirty: boolean, what: string) {
+  useEffect(() => {
+    if (!dirty) return
+    const id = ++draftId
+    drafts.set(id, what)
+    return () => { drafts.delete(id) }
+  }, [dirty, what])
+}
+
+/** The open form with typed-in changes, if any (the newest). */
+export function openDraft(): string | null {
+  let last: string | null = null
+  for (const w of drafts.values()) last = w
+  return last
+}
+
+/** Run a screen's back, asking first when a typed-in form would be lost. */
+export function backWithDraftCheck(onBack: () => void) {
+  const d = openDraft()
+  if (!d) { onBack(); return }
+  confirmDiscard(true, d, () => { drafts.clear(); onBack() })
 }

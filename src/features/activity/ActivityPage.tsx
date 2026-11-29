@@ -36,6 +36,7 @@ import { pressable } from '@/lib/pressable'
 import { PersonHistory, InPersonHistory, type HistoryWith } from './PersonHistory'
 import { errorText } from '@/lib/errorText'
 import { useBackLayer } from '@/lib/backLayers'
+import { appLocale } from '@/lib/appLocale'
 
 type ActivityTab = ActivityType | 'all' | 'p2p' | 'merchant' | 'rewards'
 
@@ -224,7 +225,7 @@ const salaryDays = (sum: any): string => {
 /** "29 Nov – 5 Dec" for a salary period. */
 const salaryPeriod = (m: any): string => {
   if (!m?.periodFrom || !m?.periodTo) return ''
-  const f = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString([], { day: 'numeric', month: 'short', timeZone: 'UTC' })
+  const f = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' })
   return f(m.periodFrom) + ' – ' + f(m.periodTo)
 }
 // Selling USDC into a buyer's rupee ad is a cash out to the bank (Business →

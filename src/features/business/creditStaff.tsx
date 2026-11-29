@@ -14,6 +14,7 @@ import { CROSS_CHAIN_FEE, SWAP_FEE, MERCHANT_FEE } from '@/lib/feePolicy'
 import type { Counter } from '@/lib/businessCounters'
 import { BusinessScreen, ListSkeleton, Skeleton } from './ui'
 import { normalizeDecimalInput } from '@/lib/decimalInput'
+import { appLocale } from '@/lib/appLocale'
 
 const usd = (n: number) => `$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const card = 'rounded-[20px] bg-card border border-border'
@@ -22,7 +23,7 @@ const label = 'block text-[13px] font-semibold text-text-secondary mb-1.5 px-0.5
 const TINTS = ['butter', 'peach', 'sky', 'mint'] as const
 const ago = (iso: string) => {
   const d = Math.floor((Date.now() - Date.parse(iso)) / 86_400_000)
-  return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : d < 7 ? `${d} days ago` : new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' })
+  return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : d < 7 ? `${d} days ago` : new Date(iso).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })
 }
 function Primary({ children, onClick, busy, disabled, tone }: { children: React.ReactNode; onClick: () => void; busy?: boolean; disabled?: boolean; tone?: 'credit' | 'paid' }) {
   const style = tone === 'credit' ? { background: 'color-mix(in srgb, var(--danger) 14%, transparent)', color: 'var(--danger-text, var(--danger))' }

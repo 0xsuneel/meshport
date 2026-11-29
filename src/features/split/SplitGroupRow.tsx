@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/store'
 import { mySplitGroups, splitGroupSeenAt, money, SPLITS_CHANGED_EVENT, type SplitGroup } from '@/lib/splits'
+import { appLocale } from '@/lib/appLocale'
 
 // Kept on the device per account (18 Nov 2026): the chats list is shown from
 // its saved copy at once, and the groups used to arrive only once the server
@@ -42,9 +43,9 @@ export function useSplitGroups(enabled: boolean): SplitGroup[] {
 function timeLabel(iso: string): string {
   const d = new Date(iso)
   const now = new Date()
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })
   if (d.toDateString() === new Date(now.getTime() - 864e5).toDateString()) return 'Yesterday'
-  return d.toLocaleDateString([], { month: 'short', day: 'numeric' })
+  return d.toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' })
 }
 
 export function SplitGroupRow({ g }: { g: SplitGroup }) {

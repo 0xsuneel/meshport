@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Trash2, Users, CalendarClock, Check, AlertCircle, Loader2, ShieldCheck } from 'lucide-react'
 import { useAuthStore, useUIStore, useWalletStore } from '@/store'
 import { Avatar } from '@/components/ui/Avatar'
-import { useLeaveGuard } from '@/lib/leaveGuard'
+import { useLeaveGuard, useDraftGuard } from '@/lib/leaveGuard'
 import { useMerchant } from '@/lib/merchant'
 import { isValidAddress } from '@/lib/arcService'
 import { searchUsersDb, type DbUser } from '@/lib/supabase'
@@ -33,12 +33,13 @@ import { batchPayScope } from '@/lib/walletConfirm'
 import { unlockSigner } from './settlement'
 import { SearchField } from '@/components/ui/SearchField'
 import { errorText } from '@/lib/errorText'
+import { appLocale } from '@/lib/appLocale'
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const short = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`
 // Local date (YYYY-MM-DD), not UTC.
 const today = () => new Date().toLocaleDateString('en-CA')
-const dayLabel = (iso: string) => new Date(iso.length === 10 ? iso + 'T00:00:00' : iso).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })
+const dayLabel = (iso: string) => new Date(iso.length === 10 ? iso + 'T00:00:00' : iso).toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
 const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`
 const REPEATS: Array<{ id: PayoutRepeat; label: string }> = [
   { id: 'none', label: 'Once' }, { id: 'weekly', label: 'Weekly' }, { id: 'monthly', label: 'Monthly' },
@@ -52,11 +53,11 @@ function daysToDue(p: BusinessPayout): number | null {
 }
 function dueChip(p: BusinessPayout): { text: string; tone: 'warn' | 'ok' | 'mute' } {
   const days = daysToDue(p)
-  if (days === null) return p.lastPaidAt ? { text: `Paid ${new Date(p.lastPaidAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}`, tone: 'ok' } : { text: 'Not paid yet', tone: 'mute' }
+  if (days === null) return p.lastPaidAt ? { text: `Paid ${new Date(p.lastPaidAt).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })}`, tone: 'ok' } : { text: 'Not paid yet', tone: 'mute' }
   if (days < 0) return { text: `Overdue ${-days}d`, tone: 'warn' }
   if (days === 0) return { text: 'Due today', tone: 'warn' }
-  if (days <= 7) return { text: `Due ${new Date(p.nextDue + 'T00:00:00').toLocaleDateString([], { weekday: 'short' })}`, tone: 'warn' }
-  return { text: new Date(p.nextDue + 'T00:00:00').toLocaleDateString([], { day: 'numeric', month: 'short' }), tone: 'mute' }
+  if (days <= 7) return { text: `Due ${new Date(p.nextDue + 'T00:00:00').toLocaleDateString(appLocale(), { weekday: 'short' })}`, tone: 'warn' }
+  return { text: new Date(p.nextDue + 'T00:00:00').toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' }), tone: 'mute' }
 }
 const CHIP = { warn: 'bg-warning/12 text-warning', ok: 'bg-success/12 text-success', mute: 'bg-bg border border-border text-text-secondary' }
 
@@ -281,6 +282,9 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
   }, [initial])
 
   const chosen = rows.filter(r => r.on)
+  // Back asks before throwing typed-in amounts away (29 Nov agent test).
+  const [touched, setTouched] = useState(false)
+  useDraftGuard(touched && phase.kind === 'review' && rows.some(r => r.on && !!r.amount), 'payment')
   const total = chosen.reduce((s, r) => s + (Number(r.amount) || 0), 0)
   const fee = batchFee(chosen.length)
   const checking = chosen.some(r => r.state === 'checking')
@@ -324,7 +328,7 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
     }, batchPayScope(total + fee))
   }
 
-  const setRow = (key: string, patch: Partial<RunRow>) => setRows(rs => rs.map(r => r.key === key ? { ...r, ...patch } : r))
+  const setRow = (key: string, patch: Partial<RunRow>) => { setTouched(true); setRows(rs => rs.map(r => r.key === key ? { ...r, ...patch } : r)) }
   const name = (r: RunRow) => r.payee?.displayName || r.input
   const handle = (r: RunRow) => r.payee ? (r.payee.username.startsWith('0x') ? shortenAddress(r.payee.walletAddress) : `${r.payee.username.replace(/\.arc$/, '')}.arc`) : r.input
 

@@ -54,6 +54,8 @@ import { useLeaveGuard } from '@/lib/leaveGuard'
 import { searchTerm } from '@/lib/searchTerm'
 import { SearchField } from '@/components/ui/SearchField'
 import { pressable } from '@/lib/pressable'
+import { useBackLayer } from '@/lib/backLayers'
+import { appLocale } from '@/lib/appLocale'
 
 export const COLORS = {
   bg: 'var(--bg)', surface: 'var(--surface)', surfaceSecondary: 'var(--surface)',
@@ -506,6 +508,9 @@ export function P2PCreateOfferPage() {
   const [showPasscodeSheet, setShowPasscodeSheet] = useState(false)
 
   const [step, setStep] = useState<1 | 2 | 3>(1)
+  // Phone Back goes to the previous step, keeping the ad - it used to leave
+  // the form and lose it (29 Nov agent test).
+  useBackLayer(step > 1, () => setStep(s => (s > 1 ? ((s - 1) as 1 | 2) : s)))
   const [offerType, setOfferType] = useState<OfferType>('sell')
   // The phone's own currency when the market trades it, else USD - not one country's.
   const [currency, setCurrency] = useState(() => {
@@ -1786,7 +1791,7 @@ export function P2PTradePage() {
                     <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: i < timelineSteps.length - 1 ? 10 : 0 }}>
                       <div style={{ width: 7, height: 7, borderRadius: '50%', background: COLORS.success, flexShrink: 0 }} />
                       <div style={{ flex: 1, fontSize: 12, color: COLORS.text }}>{step.label}</div>
-                      <div style={{ fontSize: 11, color: COLORS.muted }}>{new Date(step.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                      <div style={{ fontSize: 11, color: COLORS.muted }}>{new Date(step.at).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })}</div>
                     </div>
                   ))}
                 </div>

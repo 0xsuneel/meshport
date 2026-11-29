@@ -27,6 +27,7 @@ import {
 import { BusinessScreen, ListSkeleton, Skeleton } from './ui'
 import { usePasscodeGate } from './passcodeGate'
 import { normalizeDecimalInput } from '@/lib/decimalInput'
+import { appLocale } from '@/lib/appLocale'
 
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const card = 'rounded-[20px] bg-card border border-border'
@@ -213,7 +214,7 @@ export function StaffToday({ owner, counterName }: { owner: string; counterName:
           <span className="flex items-center gap-2 text-[12.5px] text-text-muted"><span className="truncate">{[counterName, today && `Today ${shortDay(today)}`].filter(Boolean).join(' · ')}</span>
             <StatusChip s={status} text={row?.status === 'waiting' ? (row.askedHalf ? 'Half day asked' : 'Waiting for approval') : undefined} /></span>
           <span className="block text-[15px] font-bold text-text-primary mt-0.5">
-            {open ? `In since ${new Date(open.checkIn).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} · ${hmText(shiftMinutes(open))}`
+            {open ? `In since ${new Date(open.checkIn).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })} · ${hmText(shiftMinutes(open))}`
               : workedToday ? `${hmText(workedToday)} worked today` : row ? 'Checked out' : 'Start your day'}
           </span>
         </span>
@@ -301,7 +302,7 @@ function Slips({ slips }: { slips: SalaryPayment[] }) {
                 s.advanceDeducted ? `Advance −${usd(s.advanceDeducted)}` : null,
               ].filter(Boolean).join(' · ')}</p>
             )}
-            <p className="text-[11.5px] text-text-muted">Paid {new Date(s.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+            <p className="text-[11.5px] text-text-muted">Paid {new Date(s.createdAt).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}</p>
           </div>
         ))}
       </div>
@@ -343,7 +344,7 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
   const dayOf = (uid: string, day: string) => (days ?? []).find(d => d.staffUid === uid && d.day === day)
   const worked = (uid: string, day: string) => shifts.filter(s => s.staffUid === uid && todayIn(tz, new Date(s.checkIn)) === day).reduce((t, s) => t + shiftMinutes(s), 0)
   // Times in the business's own time zone ("9:02 AM").
-  const clock = (iso: string) => { try { return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: tz }) } catch { return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) } }
+  const clock = (iso: string) => { try { return new Date(iso).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', timeZone: tz }) } catch { return new Date(iso).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' }) } }
   const counterOf = (uid: string) => counters.find(c => c.staffUids.includes(uid))?.name ?? null
   const payOf = (uid: string) => active.find(s => s.authUid === uid)?.pay
   const openDay = (uid: string, day: string) => { const p = payOf(uid); return day <= today && (!p?.paidUntil || day > p.paidUntil) }
@@ -391,7 +392,7 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
                 return (
                   <div key={k} className="px-4 py-3 flex flex-col gap-2">
                     <div className="flex items-center gap-2"><span className="flex-1 min-w-0"><span className="block text-[14.5px] font-semibold truncate">{nameOf(d.staffUid)}</span>
-                      <span className="block text-[12px] text-text-muted truncate">{[d.day === today ? 'Today' : shortDay(d.day), d.status === 'waiting' && `marked ${new Date(d.markedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: tz })}`, w > 0 && `worked ${hmText(w)}`, d.askedHalf && 'asked for a half day'].filter(Boolean).join(' · ')}</span></span>
+                      <span className="block text-[12px] text-text-muted truncate">{[d.day === today ? 'Today' : shortDay(d.day), d.status === 'waiting' && `marked ${new Date(d.markedAt).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', timeZone: tz })}`, w > 0 && `worked ${hmText(w)}`, d.askedHalf && 'asked for a half day'].filter(Boolean).join(' · ')}</span></span>
                       {d.status === 'waiting' ? <StatusChip s="waiting" /> : <StatusChip s={d.status} />}</div>
                     {d.status === 'waiting' && (
                       <div className="flex flex-wrap gap-2">

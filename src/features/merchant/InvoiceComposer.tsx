@@ -21,6 +21,7 @@ import { StorePicker, type PickerStore } from './StorePicker'
 import { BarcodeScanner } from './BarcodeScanner'
 import { errorText } from '@/lib/errorText'
 import { normalizeDecimalInput } from '@/lib/decimalInput'
+import { useDraftGuard } from '@/lib/leaveGuard'
 
 export const MAX_BILL_ITEMS = 50 // the database's limit
 type Row = { id: number; name: string; qty: string; price: string }
@@ -84,6 +85,8 @@ export function BillComposer({ open, isDesktop, header, footerNote, submitLabel 
   const [noteOpen, setNoteOpen] = useState(false)
   const [discType, setDiscType] = useState<'percent' | 'amount'>('percent')
   const [disc, setDisc] = useState('')
+  // Back on the screen asks before throwing a typed-in bill away (29 Nov agent test).
+  useDraftGuard(open && (rows.some(r => r.name.trim() || r.price) || !!note.trim() || !!disc), 'bill')
   // Tax: the store's, unless changed for this bill.
   const [taxOn, setTaxOn] = useState(false)
   const [taxName, setTaxName] = useState('Tax')

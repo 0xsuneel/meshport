@@ -67,6 +67,7 @@ import { sortCustomers, repeatCount, CUSTOMER_SORTS, type CustomerSort } from '.
 import { Sheet, ShareChannels, ListSkeleton } from './ui'
 import { errorText } from '@/lib/errorText'
 import { normalizeDecimalInput } from '@/lib/decimalInput'
+import { appLocale } from '@/lib/appLocale'
 
 /** How Charge / Payment link / Bill create requests: the owner's own
  *  (createPaymentRequest, for the active store) or, in staff mode, one that
@@ -603,7 +604,7 @@ export function RequestsList({ active, storeId, mainStoreId = null, storeName = 
                   title={i.kind === 'invoice' ? (i.note || 'Bill') : i.via === 'shop_qr' ? (i.direct ? 'Direct payment' : 'Shop QR') : i.note ? `Charge · ${i.note}` : 'Charge'}
                   // Named by what it's for - the Order ID is in its details.
                   sub={[status === 'part' && `${money(i.received)} received`, i.customerUsername && `${i.customerUsername}.arc`,
-                    new Date(i.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })].filter(Boolean).join(' · ')}
+                    new Date(i.createdAt).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' })].filter(Boolean).join(' · ')}
                   expanded={openId === i.id} onToggle={() => setOpenId(openId === i.id ? null : i.id)}
                   actions={[
                     { label: 'Copy link', tone: 'neutral', onClick: () => { void copy(paymentLink(i.code)); toast('Link copied', 'success') } },
@@ -661,13 +662,13 @@ function InsightsBody({ payments, waiting, period, scope, compare }: {
       for (let t = from; t < to; t += step) {
         const d = new Date(t)
         buckets.push({ start: t, end: Math.min(t + step, to),
-          label: days <= 1 ? hourLabel(d.getHours()) : days <= 14 ? (days <= 7 ? d.toLocaleDateString([], { weekday: 'short' }) : String(d.getDate()))
-            : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) })
+          label: days <= 1 ? hourLabel(d.getHours()) : days <= 14 ? (days <= 7 ? d.toLocaleDateString(appLocale(), { weekday: 'short' }) : String(d.getDate()))
+            : d.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' }) })
       }
     } else {
       for (let d = new Date(period.from); d.getTime() < to; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
         const end = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime()
-        buckets.push({ start: d.getTime(), end: Math.min(end, to), label: d.toLocaleDateString([], { month: 'short' }) })
+        buckets.push({ start: d.getTime(), end: Math.min(end, to), label: d.toLocaleDateString(appLocale(), { month: 'short' }) })
       }
     }
     return {
@@ -877,7 +878,7 @@ export function ProfileScreen({ open, onBack, handle }: { open: boolean; onBack:
             ...(application?.contact ? [{ label: 'Contact', value: application.contact }] : []),
             ...(application?.registrationNumber ? [{ label: 'Registration', value: application.registrationNumber }] : []),
             ...(application?.documents.length ? [{ label: 'Documents', value: `${application.documents.length} attached` }] : []),
-            ...(application ? [{ label: 'Applied', value: new Date(application.createdAt).toLocaleDateString() }] : []),
+            ...(application ? [{ label: 'Applied', value: new Date(application.createdAt).toLocaleDateString(appLocale()) }] : []),
           ]} />
         )}
       </div>
@@ -897,7 +898,7 @@ export function StatementBody({ storeName, handle, payments, refunds, settled, w
   const [range, setRange] = useState<StatementRange>('today')
   const printer = usePrint()
   const rows = statementRows({ range, payments, refunds, settled, waiting, customersLabel: t.customers })
-    .filter(r => !staff || (r.label !== 'Settled to Arc' && r.label !== 'Waiting on other chains'))
+    .filter(r => !staff || (r.label !== 'Moved to Arc from other chains' && r.label !== 'Waiting on other chains'))
   const since = rangeStart(range).getTime()
   const inRange = payments.filter(p => Date.parse(p.createdAt) >= since)
   // A payment can have several refunds: "Refunded" when all of it went back.
@@ -1223,7 +1224,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
             {stat('Total paid', money(current.total))}
             {stat('Average', money(current.visits ? current.total / current.visits : 0))}
             {stat('Payments', String(current.visits))}
-            {stat('Customer since', new Date(current.first).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }))}
+            {stat('Customer since', new Date(current.first).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' }))}
           </div>
           {currentKhata && currentKhata.billed > 0 && (
             <div className="flex flex-col gap-3">
@@ -1234,7 +1235,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
               <div className="grid grid-cols-3 gap-2">
                 {stat('Billed', money(currentKhata.billed))}
                 {stat('Paid', money(currentKhata.paid))}
-                {stat('Outstanding', money(currentKhata.outstanding), currentKhata.outstanding > 0 ? 'text-warning' : 'text-text-primary')}
+                {stat('Unpaid bills', money(currentKhata.outstanding), currentKhata.outstanding > 0 ? 'text-warning' : 'text-text-primary')}
               </div>
               {openBills.length > 0 && (
                 <div className="rounded-2xl bg-surface soft-card overflow-hidden divide-y divide-border">
@@ -1246,7 +1247,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
                         <span className="flex-1 min-w-0">
                           <span className="block text-sm font-medium text-text-primary truncate">{i.note || (i.kind === 'invoice' ? 'Bill' : 'Payment Request')}</span>
                           <span className={`block text-xs truncate ${d ? dueTone[d.tone] : 'text-text-muted'}`}>
-                            {[d?.text, i.received > 0 && `${money(i.received)} of ${money(i.amount)} paid`].filter(Boolean).join(' · ') || new Date(i.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}
+                            {[d?.text, i.received > 0 && `${money(i.received)} of ${money(i.amount)} paid`].filter(Boolean).join(' · ') || new Date(i.createdAt).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })}
                           </span>
                         </span>
                         <span className="text-sm font-semibold tabular-nums text-text-primary">{money(i.amount - i.received)}</span>
@@ -1279,7 +1280,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
                     <img decoding="async" src={chainLogoSrc(p.chain)} alt="" className="size-8 rounded-full shrink-0" />
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-medium text-text-primary truncate">{p.orderKind ? orderTitle(p.orderKind, null, { short: true }) : 'Payment'}</span>
-                      <span className="block text-xs text-text-muted">{chainLabel(p.chain)} · {new Date(p.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}</span>
+                      <span className="block text-xs text-text-muted">{chainLabel(p.chain)} · {new Date(p.createdAt).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })}</span>
                     </span>
                     <span className={`text-sm font-semibold tabular-nums ${refundedIds.has(p.id) ? 'text-text-muted line-through' : 'text-brand-text'}`}>+{money(p.amount)}</span>
                   </button>
@@ -1296,7 +1297,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
             <div className="grid grid-cols-3 gap-2">
               {stat(`Paid · ${customers.length}`, money(customers.reduce((s, c) => s + c.total, 0)))}
               {stat('Repeat', `${repeatCount(customers)} of ${customers.length}`)}
-              {stat('Outstanding', money(outstanding), outstanding > 0 ? 'text-warning' : 'text-text-primary')}
+              {stat('Unpaid bills', money(outstanding), outstanding > 0 ? 'text-warning' : 'text-text-primary')}
             </div>
           )}
           {customers.length > 1 && (

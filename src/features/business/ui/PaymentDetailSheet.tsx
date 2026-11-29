@@ -8,6 +8,7 @@ import { ExternalLink, ArrowDownToLine, RotateCcw, FileText, MessageCircle, Copy
 import type { Payment } from './types'
 import { formatTime } from './types'
 import { Sheet } from './primitives'
+import { appLocale } from '@/lib/appLocale'
 
 export interface RefundInfo {
   id: string
@@ -203,8 +204,8 @@ export function PaymentDetailSheet({
             )}
             <Tile label="Network" value={payment.chainLabel} />
             {store ? <Tile label="Store" value={store} /> : <Tile label="Amount" value={payment.amount} />}
-            <Tile label="Date" value={new Date(payment.time).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })} />
-            <Tile label="Time" value={new Date(payment.time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} />
+            <Tile label="Date" value={new Date(payment.time).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' })} />
+            <Tile label="Time" value={new Date(payment.time).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })} />
           </div>
 
           {/* Refunds (one or more) */}
@@ -220,7 +221,7 @@ export function PaymentDetailSheet({
                     <span className="min-w-0">
                       <span className="block text-sm font-semibold tabular-nums text-text-primary">{r.amount}</span>
                       <span className="block text-xs text-text-secondary truncate">
-                        {[r.reason, new Date(r.when).toLocaleDateString([], { day: 'numeric', month: 'short' }), r.chainLabel].filter(Boolean).join(' · ')}
+                        {[r.reason, new Date(r.when).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' }), r.chainLabel].filter(Boolean).join(' · ')}
                       </span>
                     </span>
                     {r.txUrl && (
