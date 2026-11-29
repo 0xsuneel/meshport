@@ -64,7 +64,7 @@ import { getRegisteredBusinessName } from '@/lib/orderLabels'
 import { logBusiness, type ActivityAction } from '@/lib/businessActivity'
 import { khataByCustomer, customerKey, isOutstanding, totalOutstanding } from '@/lib/businessKhata'
 import { sortCustomers, repeatCount, CUSTOMER_SORTS, type CustomerSort } from './customerSort'
-import { Sheet, ShareChannels } from './ui'
+import { Sheet, ShareChannels, ListSkeleton } from './ui'
 import { errorText } from '@/lib/errorText'
 
 /** How Charge / Payment link / Bill create requests: the owner's own
@@ -922,8 +922,10 @@ export function StatementBody({ storeName, handle, payments, refunds, settled, w
 
 // ── Reports: Insights + Statement ────────────────────────────────────────
 
-export function ReportsScreen({ open, onBack, insights, statement, storePick }: {
+export function ReportsScreen({ open, onBack, insights, statement, storePick, loading = false }: {
   open: boolean; onBack: () => void
+  /** Payments still loading: placeholders, not a $0 report. */
+  loading?: boolean
   insights: Parameters<typeof InsightsBody>[0]
   statement: Parameters<typeof StatementBody>[0]
   /** Several stores: the report is for one (Switch picks another). */
@@ -949,7 +951,13 @@ export function ReportsScreen({ open, onBack, insights, statement, storePick }: 
           ))}
         </div>
       </div>
-      {view === 'insights' ? <InsightsBody {...insights} /> : <StatementBody {...statement} />}
+      {loading ? (
+        <div className="px-5 pt-4 flex flex-col gap-3" aria-busy="true" aria-label="Loading">
+          <Skeleton className="h-40 w-full rounded-[20px]" />
+          <div className="grid grid-cols-3 gap-2"><Skeleton className="h-16 rounded-2xl" /><Skeleton className="h-16 rounded-2xl" /><Skeleton className="h-16 rounded-2xl" /></div>
+          <Skeleton className="h-32 w-full rounded-[20px]" />
+        </div>
+      ) : view === 'insights' ? <InsightsBody {...insights} /> : <StatementBody {...statement} />}
     </BusinessScreen>
   )
 }
@@ -1024,6 +1032,7 @@ export function HelpScreen({ open, onBack }: { open: boolean; onBack: () => void
   const [orders, setOrders] = useState<MerchantIntent[]>([])
   const [order, setOrder] = useState('')
   const [unmatched, setUnmatched] = useState<UnmatchedDeposit[]>([])
+  const [unmatchedLoaded, setUnmatchedLoaded] = useState(false)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ tone: 'success' | 'danger' | 'warning'; title: string; text: string }>()
 
@@ -1032,7 +1041,7 @@ export function HelpScreen({ open, onBack }: { open: boolean; onBack: () => void
       const open = l.filter(i => OPEN.has(i.status) && !isExpired(i))
       setOrders(open); setOrder(o => o || open[0]?.code || '')
     }).catch(() => {})
-    listUnmatchedDeposits().then(setUnmatched).catch(() => setUnmatched([]))
+    listUnmatchedDeposits().then(setUnmatched).catch(() => setUnmatched([])).finally(() => setUnmatchedLoaded(true))
   }
   useEffect(() => { if (open) { setResult(undefined); load() } }, [open])
 
@@ -1064,6 +1073,7 @@ export function HelpScreen({ open, onBack }: { open: boolean; onBack: () => void
           txHash={txHash} onTxHash={setTxHash}
           orders={orders.map(i => ({ code: i.code, label: `${i.orderNumber ? displayOrderNumber(i.orderNumber) : cap(t.order)} · ${money(i.amount - i.received)}` }))} order={order} onOrder={setOrder}
           busy={busy} result={result} onCheck={check}
+          unmatchedLoading={!unmatchedLoaded}
           unmatched={unmatched.map(u => ({ id: u.id, amount: money(u.amount), from: `${u.from.slice(0, 6)}…${u.from.slice(-4)}`, chainLabel: chainLabel(u.chain), when: u.createdAt }))}
           onAssign={id => { void assign(id) }} faq={FAQ} />
       </div>
@@ -1091,8 +1101,10 @@ const ZERO_WALLET = /^0x0{40}$/i
 const shortWallet = (w: string) => `${w.slice(0, 6)}…${w.slice(-4)}`
 const toKhataOrder = (i: MerchantIntent) => ({ customerUsername: i.customerUsername, amount: i.amount, received: i.received, status: i.status, expiresAt: i.expiresAt, dueDate: i.dueDate ?? null, completedByMerchant: i.completedByMerchant })
 
-export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment, onChat, orders = [], onOrdersChanged, onChats, chatsUnread = 0, detailTarget, emptyDetail }: {
+export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment, onChat, orders = [], onOrdersChanged, onChats, chatsUnread = 0, detailTarget, emptyDetail, loading = false }: {
   open: boolean; onBack: () => void; payments: MerchantPayment[]
+  /** Payments still loading: placeholder rows, not "No customers yet". */
+  loading?: boolean
   /** Desktop: the chosen customer opens in this element (the right column); the list stays. */
   detailTarget?: HTMLElement | null
   /** Shown there while no customer is chosen. */
@@ -1298,7 +1310,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
               </div>
             </div>
           )}
-          {shown.length === 0 ? (
+          {loading && customers.length === 0 ? <ListSkeleton rows={5} /> : shown.length === 0 ? (
             <div className="flex flex-col items-center text-center py-16">
               <p className="text-sm font-medium text-text-secondary">{q ? `No ${t.customer.toLowerCase()} matches` : `No ${t.customers.toLowerCase()} yet`}</p>
               <p className="text-xs text-text-muted mt-1">People who pay you show up here.</p>

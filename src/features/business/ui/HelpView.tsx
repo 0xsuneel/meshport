@@ -4,7 +4,7 @@
  */
 import React from 'react'
 import { ChevronDown, ChevronUp, Search, Loader2, CheckCircle2, XCircle, AlertTriangle, UserPlus } from 'lucide-react'
-import { ChainLogo, Divider } from './primitives'
+import { ChainLogo, Divider, ListSkeleton } from './primitives'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -42,6 +42,8 @@ export interface HelpViewProps {
   result?: { tone: HelpResultTone; title: string; text: string }
   onCheck: () => void
   unmatched: UnmatchedPayment[]
+  /** Still loading the unmatched payments (placeholders, not "All matched"). */
+  unmatchedLoading?: boolean
   onAssign: (id: string) => void
   faq: FaqItem[]
 }
@@ -103,6 +105,7 @@ export function HelpView({
   result,
   onCheck,
   unmatched,
+  unmatchedLoading = false,
   onAssign,
   faq,
 }: HelpViewProps) {
@@ -211,7 +214,7 @@ export function HelpView({
           )}
         </div>
 
-        {unmatched.length === 0 ? (
+        {unmatchedLoading && unmatched.length === 0 ? <ListSkeleton rows={2} /> : unmatched.length === 0 ? (
           <div className="flex flex-col items-center py-10 text-center">
             <CheckCircle2 className="size-8 text-success mb-3" />
             <p className="text-sm font-medium text-text-secondary">All payments are matched</p>

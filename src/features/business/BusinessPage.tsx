@@ -247,16 +247,21 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   useEffect(reloadStaff, [reloadStaff])
   // Credit book, attendance and the Shop QR limits (28 Nov).
   const [ledger, setLedger] = useState<{ customers: LedgerCustomer[]; entries: LedgerEntry[] }>({ customers: [], entries: [] })
-  const reloadLedger = useCallback(() => { listLedger().then(setLedger).catch(() => {}) }, [])
+  // Loaded once (or failed): until then the screens show placeholders, not "None yet".
+  const [ledgerLoaded, setLedgerLoaded] = useState(false)
+  const reloadLedger = useCallback(() => { listLedger().then(setLedger).catch(() => {}).finally(() => setLedgerLoaded(true)) }, [])
   const [shifts, setShifts] = useState<Shift[]>([])
   const reloadShifts = useCallback(() => { listAttendance(7).then(setShifts).catch(() => {}) }, [])
   const [shopLimits, setShopLimitsState] = useState<{ min: number | null; max: number | null }>({ min: null, max: null })
+  const [limitsLoaded, setLimitsLoaded] = useState(false)
   const staffNames = useMemo(() => new Map(staffList.filter(s => s.authUid).map(s => [s.authUid!, `${s.username}.arc`])), [staffList])
   // Counters (a QR each) and payment links (28 Nov).
   const [counters, setCounters] = useState<Counter[]>([])
   const [payLinks, setPayLinks] = useState<PayLink[]>([])
-  const reloadCounters = useCallback(() => { listCounters().then(setCounters).catch(() => {}) }, [])
-  const reloadLinks = useCallback(() => { listPayLinks().then(setPayLinks).catch(() => {}) }, [])
+  const [countersLoaded, setCountersLoaded] = useState(false)
+  const [linksLoaded, setLinksLoaded] = useState(false)
+  const reloadCounters = useCallback(() => { listCounters().then(setCounters).catch(() => {}).finally(() => setCountersLoaded(true)) }, [])
+  const reloadLinks = useCallback(() => { listPayLinks().then(setPayLinks).catch(() => {}).finally(() => setLinksLoaded(true)) }, [])
   useEffect(() => { reloadCounters(); reloadLinks() }, [reloadCounters, reloadLinks])
   const reloadIntents = useCallback(() => { listMyIntents(500).then(setIntents).catch(() => setIntents(l => l ?? [])) }, [])
   useEffect(reloadIntents, [raw.length, tab, reloadIntents])
@@ -462,7 +467,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   useEffect(() => {
     if (screen === 'credit') reloadLedger()
     if (screen === 'attendance') { reloadShifts(); reloadStaff() }
-    if (screen === 'limits' && handle) getShopLimits(handle.replace(/\.arc$/i, '')).then(setShopLimitsState).catch(() => {})
+    if (screen === 'limits' && handle) getShopLimits(handle.replace(/\.arc$/i, '')).then(setShopLimitsState).catch(() => {}).finally(() => setLimitsLoaded(true))
   // eslint-disable-next-line react-hooks/exhaustive-deps -- when the screen changes
   }, [screen])
   const prevScreen = useRef(screen)
@@ -1222,7 +1227,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
           shopQr={{ handle, outlet: stores.length > 1 ? qrStore?.publicName : null }} storePick={screenStorePick} avatar={qrStore?.publicLogoUrl ?? userAvatar} />
       ))}
       {level('customers', (
-        <CustomersScreen open={stack.includes('customers')} onBack={back}
+        <CustomersScreen open={stack.includes('customers')} onBack={back} loading={!loaded}
           onChats={rootScreen === 'customers' ? () => navigate('/chat') : undefined} chatsUnread={chatsUnread} payments={storeRaw.filter(p => p.method !== 'own_transfer').map(p => refundedOf(p.id) > 0 && !refundedIds.has(p.id) ? { ...p, amount: kept(p) } : p)} refundedIds={refundedIds}
           onPayment={p => setDetail(toRow(p))} onChat={u => { close(); void openChat(u) }}
           orders={(intents ?? []).filter(i => !activeStore || inStore(i, activeStore.id))} onOrdersChanged={reloadIntents}
@@ -1231,7 +1236,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
             hint="Their payments, what they owe and reminders open here." />} />
       ))}
       {level('reports', (
-        <ReportsScreen open={stack.includes('reports')} onBack={back}
+        <ReportsScreen open={stack.includes('reports')} onBack={back} loading={!loaded}
           insights={{ payments: netOf(storeRaw), waiting: money(settle.total), period, scope: stores.length > 1 ? activeStore?.name : null, compare: storeCompare }}
           storePick={stores.length > 1 && activeStore ? { stores: storePickList, value: activeStore.id, onChange: pickStore, onManage: open('team') } : undefined}
           statement={{ storeName: stores.length > 1 && activeStore ? `${storeName} · ${activeStore.name}` : storeName, handle,
@@ -1288,16 +1293,16 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         </div>
       </ActionSheet>
       {level('counters', (
-        <CountersScreen open={stack.includes('counters')} onBack={back} counters={counters} stores={stores} staff={staffList} payments={raw}
+        <CountersScreen open={stack.includes('counters')} onBack={back} loading={!countersLoaded} counters={counters} stores={stores} staff={staffList} payments={raw}
           handle={handle} storeName={storeName} onChanged={reloadCounters} onSeePayments={c => navigate(`/biz/payments?counter=${encodeURIComponent(c.name)}`)}
           onCheckQr={() => child('checkqr')} />
       ))}
       {level('links', (
-        <PayLinksScreen open={stack.includes('links')} onBack={back} links={payLinks} counters={counters} payments={raw}
+        <PayLinksScreen open={stack.includes('links')} onBack={back} loading={!linksLoaded} links={payLinks} counters={counters} payments={raw}
           handle={handle} storeName={storeName} onChanged={reloadLinks} />
       ))}
       {level('credit', (
-        <CreditBookScreen open={stack.includes('credit')} onBack={back} customers={ledger.customers} entries={ledger.entries} storeName={storeName} onChanged={reloadLedger} />
+        <CreditBookScreen open={stack.includes('credit')} onBack={back} customers={ledger.customers} entries={ledger.entries} storeName={storeName} onChanged={reloadLedger} loading={!ledgerLoaded} />
       ))}
       {level('checkqr', (
         <CheckQrScreen open={stack.includes('checkqr')} onBack={back} me={{ username: handle, wallet: walletAddress }} counters={counters} storeName={storeName} onPrint={() => { back(); open('qr')() }} />
@@ -1306,7 +1311,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         <AttendanceScreen open={stack.includes('attendance')} onBack={back} staff={staffList} shifts={shifts} counters={counters} onChanged={() => { reloadStaff(); reloadShifts() }} onPayStaff={() => child('payouts')} />
       ))}
       {level('limits', (
-        <LimitsScreen open={stack.includes('limits')} onBack={back} shopLimits={shopLimits} onEditShopLimits={open('profile')}
+        <LimitsScreen open={stack.includes('limits')} onBack={back} shopLimits={shopLimits} loading={!limitsLoaded} onEditShopLimits={open('profile')}
           monthCharges={smallUsd(Math.max(0, raw.filter(p => new Date(p.createdAt).getMonth() === new Date().getMonth() && new Date(p.createdAt).getFullYear() === new Date().getFullYear())
             .reduce((s, p) => s + (p.fee ?? 0) - (p.fee ? feeReturns.get(p.id) ?? 0 : 0), 0)))} />
       ))}

@@ -9,7 +9,7 @@ import { errorText } from '@/lib/errorText'
 import { saveCounter, deleteCounter, counterQrUrl, savePayLink, setPayLinkActive, deletePayLink, payLinkUrl, type Counter, type PayLink } from '@/lib/businessCounters'
 import type { MerchantPayment } from '@/lib/merchantPay'
 import type { Store, StaffMember } from '@/lib/businessTeam'
-import { BusinessScreen } from './ui'
+import { BusinessScreen, ListSkeleton } from './ui'
 import { ShopQrBody } from './screens'
 
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -34,7 +34,9 @@ function Primary({ children, onClick, busy, disabled }: { children: React.ReactN
 }
 
 // ── Counters ────────────────────────────────────────────────────────────────
-export function CountersScreen({ open, onBack, counters, stores, staff, payments, handle, storeName, onChanged, onSeePayments, onCheckQr }: {
+export function CountersScreen({ open, onBack, counters, stores, staff, payments, handle, storeName, onChanged, onSeePayments, onCheckQr, loading = false }: {
+  /** Still loading the counters: placeholder rows, not "No counters yet". */
+  loading?: boolean
   /** Check a QR: is the QR at a counter really this business's? */
   onCheckQr?: () => void
   open: boolean; onBack: () => void; counters: Counter[]; stores: Store[]; staff: StaffMember[]
@@ -85,7 +87,7 @@ export function CountersScreen({ open, onBack, counters, stores, staff, payments
               <ChevronRight className="size-4 text-text-muted shrink-0" />
             </button>
           )}
-          {counters.length === 0 ? (
+          {loading && counters.length === 0 ? <ListSkeleton rows={2} /> : counters.length === 0 ? (
             <div className={`${card} px-6 py-8 text-center`}>
               <span className="inline-flex size-11 items-center justify-center rounded-2xl bg-surface border border-border mb-3"><QrCode className="size-5 text-text-muted" /></span>
               <p className="text-sm font-medium text-text-secondary">No counters yet</p>
@@ -158,7 +160,9 @@ export function CountersScreen({ open, onBack, counters, stores, staff, payments
 // ── Payment links ───────────────────────────────────────────────────────────
 type LinkDraft = { id?: string; title: string; description: string; fixed: boolean; amount: string; multi: boolean; askContact: boolean; counterId: string | null }
 
-export function PayLinksScreen({ open, onBack, links, counters, payments, handle, storeName, onChanged }: {
+export function PayLinksScreen({ open, onBack, links, counters, payments, handle, storeName, onChanged, loading = false }: {
+  /** Still loading the links: placeholder rows. */
+  loading?: boolean
   open: boolean; onBack: () => void; links: PayLink[]; counters: Counter[]
   payments: MerchantPayment[]; handle: string; storeName: string; onChanged: () => void
 }) {
@@ -211,7 +215,7 @@ export function PayLinksScreen({ open, onBack, links, counters, payments, handle
       {view.kind === 'list' && (
         <div className="px-5 pt-1 pb-6 flex flex-col gap-3">
           <p className="text-[13px] text-text-muted px-0.5">A link for a product or a fixed price. Anyone with it can pay - as many times as you like.</p>
-          {links.length === 0 ? (
+          {loading && links.length === 0 ? <ListSkeleton rows={2} /> : links.length === 0 ? (
             <div className={`${card} px-6 py-8 text-center`}>
               <span className="inline-flex size-11 items-center justify-center rounded-2xl bg-surface border border-border mb-3"><Link2 className="size-5 text-text-muted" /></span>
               <p className="text-sm font-medium text-text-secondary">No payment links yet</p>

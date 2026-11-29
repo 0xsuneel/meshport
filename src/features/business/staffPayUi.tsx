@@ -24,7 +24,7 @@ import {
   DAY_STATUS_LABEL, PAY_TYPE_LABEL, WEEKDAYS,
   type DayStatus, type OtMode, type PayType, type SalaryCalc, type SalaryPayment, type StaffDay, type StaffPay,
 } from '@/lib/staffPay'
-import { BusinessScreen } from './ui'
+import { BusinessScreen, ListSkeleton, Skeleton } from './ui'
 import { usePasscodeGate } from './passcodeGate'
 
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -192,6 +192,18 @@ export function StaffToday({ owner, counterName }: { owner: string; counterName:
   const calc = pay?.type && info ? calcSalary(pay, days, today, openAdvance(slips, slips[0]?.staffUid ?? ''), undefined, minutesByDay(shifts ?? [], (shifts ?? [])[0]?.staffUid ?? days[0]?.staffUid ?? '', info.tz)) : null
   const status: DayStatus | 'none' = row ? row.status : 'none'
 
+  // Until today's attendance is in: placeholders in the card's shape, not
+  // "Start your day" that changes to "Checked in" a moment later.
+  if (shifts === null) return (
+    <div className="mx-5 rounded-[20px] bg-card border border-border px-4 py-3.5 flex flex-col gap-3" aria-busy="true" aria-label="Loading">
+      <div className="flex items-center gap-3">
+        <span className="flex-1 flex flex-col gap-2"><Skeleton className="h-3 w-24" /><Skeleton className="h-4 w-32" /></span>
+        <Skeleton className="h-10 w-32 rounded-2xl" />
+      </div>
+      <Skeleton className="h-9 w-24 rounded-xl" />
+    </div>
+  )
+
   return (
     <div className="mx-5 rounded-[20px] bg-card border border-border px-4 py-3.5 flex flex-col gap-3">
       {gate.sheet}
@@ -356,11 +368,12 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
       {!oneStaff ? (
       <div className="px-5 pt-1 pb-6 flex flex-col gap-3">
         <div className={`${card} grid grid-cols-3 px-4 py-3.5`}>
-          <div><p className="text-[12px] text-text-muted">Present</p><p className="text-[22px] font-extrabold">{present}</p></div>
-          <div><p className="text-[12px] text-text-muted">Waiting</p><p className="text-[22px] font-extrabold" style={waiting.length ? { color: 'var(--warning)' } : undefined}>{waiting.length}</p></div>
-          <div className="text-right"><p className="text-[12px] text-text-muted">Staff</p><p className="text-[22px] font-extrabold">{active.length}</p></div>
+          <div><p className="text-[12px] text-text-muted">Present</p>{days === null ? <Skeleton className="h-7 w-8 mt-1" /> : <p className="text-[22px] font-extrabold">{present}</p>}</div>
+          <div><p className="text-[12px] text-text-muted">Waiting</p>{days === null ? <Skeleton className="h-7 w-8 mt-1" /> : <p className="text-[22px] font-extrabold" style={waiting.length ? { color: 'var(--warning)' } : undefined}>{waiting.length}</p>}</div>
+          <div className="text-right"><p className="text-[12px] text-text-muted">Staff</p>{days === null ? <Skeleton className="h-7 w-8 mt-1 ml-auto" /> : <p className="text-[22px] font-extrabold">{active.length}</p>}</div>
         </div>
-        {active.length === 0 ? (
+        {/* Still loading the days: placeholder rows, not "No staff yet". */}
+        {days === null ? <ListSkeleton rows={Math.max(2, Math.min(active.length, 4))} /> : active.length === 0 ? (
           <div className={`${card} px-6 py-8 text-center`}>
             <span className="inline-flex size-11 items-center justify-center rounded-2xl bg-surface border border-border mb-3"><Clock className="size-5 text-text-muted" /></span>
             <p className="text-sm font-medium text-text-secondary">No staff yet</p>
@@ -592,7 +605,9 @@ export function SalariesCard({ open, onPay, staff }: { open: boolean; onPay: (ro
     <div>
       <p className="text-xs font-semibold text-text-secondary mb-2">Salaries · from attendance</p>
       <div className="rounded-2xl bg-card soft-card divide-y divide-border">
-        {!rows ? <div className="px-3.5 py-4 text-sm text-text-muted">Working out salaries…</div> : rows.map(({ s, c }) => (
+        {!rows ? <div className="px-3.5 py-2" aria-busy="true" aria-label="Working out salaries">{paid.slice(0, 3).map(s => (
+          <div key={s.id} className="flex items-center gap-3 py-2.5"><span className="flex-1 flex flex-col gap-2"><Skeleton className="h-3.5 w-28" /><Skeleton className="h-3 w-40" /></span><Skeleton className="h-4 w-14" /></div>
+        ))}</div> : rows.map(({ s, c }) => (
           <div key={s.id} className="flex items-center gap-3 px-3.5 py-3">
             <span className="flex-1 min-w-0">
               <span className="block text-[14px] font-semibold text-text-primary truncate">{s.username}.arc</span>

@@ -35,6 +35,8 @@ export function StaffModePage() {
   const [list, setList] = useState<Membership[] | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [raw, setRaw] = useState<MerchantPayment[]>([])
+  // This shop's payments are in (or failed): until then placeholders, not "$0.00 / No payments yet".
+  const [rawLoaded, setRawLoaded] = useState(false)
   // Paid to the business's username or address (not this store): shown so
   // the cashier can confirm it, never counted in this store's sales.
   const [bizWide, setBizWide] = useState<MerchantPayment[]>([])
@@ -66,8 +68,9 @@ export function StaffModePage() {
   const active = list?.find(m => m.id === activeId && m.status === 'active') ?? null
   useEffect(() => {
     if (!active) return
+    setRawLoaded(false)
     const get = () => {
-      void staffPayments(active.ownerAuthUid).then(setRaw).catch(() => {})
+      void staffPayments(active.ownerAuthUid).then(setRaw).catch(() => {}).finally(() => setRawLoaded(true))
       void staffBusinessPayments(active.ownerAuthUid).then(setBizWide).catch(() => setBizWide([]))
     }
     void get()
@@ -89,7 +92,17 @@ export function StaffModePage() {
   // under a Business screen pushed over it (phone only).
   const homeShift = useHubShift(!isDesktop && !!active && !!screen)
 
-  if (!list) return <div className="p-5"><Skeleton className="h-40 w-full" /></div>
+  // The Work page's shape while memberships load: title, then a shop card.
+  if (!list) return (
+    <div className={`h-full bg-bg ${isDesktop ? 'px-10' : 'px-5'}`} style={{ paddingTop: isDesktop ? 20 : 'calc(var(--safe-top) + 20px)' }} aria-busy="true" aria-label="Loading">
+      <Skeleton className="h-7 w-24" /><Skeleton className="h-3.5 w-36 mt-2" />
+      <div className={`mt-4 rounded-[22px] bg-card border border-border p-4 flex flex-col gap-3 ${isDesktop ? 'max-w-[480px]' : ''}`}>
+        <div className="flex items-center gap-3"><Skeleton className="size-[52px] rounded-2xl" /><span className="flex-1 flex flex-col gap-2"><Skeleton className="h-4 w-40" /><Skeleton className="h-3 w-24" /></span></div>
+        <Skeleton className="h-10 w-full rounded-[14px]" />
+        <Skeleton className="h-[50px] w-full rounded-2xl" />
+      </div>
+    </div>
+  )
 
   if (!active) return (
     <StaffWork list={list} username={username} isDesktop={isDesktop}
@@ -135,7 +148,7 @@ export function StaffModePage() {
         </div>
         {/* Mark present, check out, half day, overtime, My pay (29 Nov). */}
         <div className="relative mb-3"><StaffToday owner={active.ownerAuthUid} counterName={myCounter?.name ?? null} /></div>
-        <BizHomeView loading={false} periodLabel="Today" total={money(total)}
+        <BizHomeView loading={!rawLoaded} periodLabel="Today" total={money(total)}
           stats={{ count: today.length, average: money(today.length ? total / today.length : 0), openOrders: null }}
           third={{ value: new Set(today.map(who)).size, label: 'Customers' }}
           hideMoney attention={[]}
@@ -163,7 +176,7 @@ export function StaffModePage() {
           </BusinessScreen>
           <BusinessScreen open={screen === 'statement'} title="Statement" onBack={back}>
             <StatementBody storeName={where} handle={`${active.ownerUsername}.arc`} payments={raw} refunds={refunds}
-              settled={[]} waiting={0} loading={false} staff />
+              settled={[]} waiting={0} loading={!rawLoaded} staff />
           </BusinessScreen>
         </>
       )}
@@ -185,7 +198,7 @@ export function StaffModePage() {
       </RequestMaker.Provider>
       {/* Same page push and header as every other Business screen. */}
       <BusinessScreen open={screen === 'payments'} title="Payments" onBack={back}>
-        <PaymentsView loading={false} payments={payments} onPayment={() => {}} />
+        <PaymentsView loading={!rawLoaded} payments={payments} onPayment={() => {}} />
       </BusinessScreen>
       </>}
       side={

@@ -12,7 +12,7 @@ import { checkQr, type QrCheck } from '@/lib/qrCheck'
 import { nativeQrDetector, detectNative, decodeJsqr, centreSquare } from '@/lib/qrDecode'
 import { CROSS_CHAIN_FEE, SWAP_FEE, MERCHANT_FEE } from '@/lib/feePolicy'
 import type { Counter } from '@/lib/businessCounters'
-import { BusinessScreen } from './ui'
+import { BusinessScreen, ListSkeleton, Skeleton } from './ui'
 
 const usd = (n: number) => `$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const card = 'rounded-[20px] bg-card border border-border'
@@ -31,8 +31,10 @@ function Primary({ children, onClick, busy, disabled, tone }: { children: React.
 }
 
 // ── Credit book ─────────────────────────────────────────────────────────────
-export function CreditBookScreen({ open, onBack, customers, entries, storeName, onChanged }: {
+export function CreditBookScreen({ open, onBack, customers, entries, storeName, onChanged, loading = false }: {
   open: boolean; onBack: () => void; customers: LedgerCustomer[]; entries: LedgerEntry[]; storeName: string; onChanged: () => void
+  /** Still loading the book: placeholders, not "No one in your credit book". */
+  loading?: boolean
 }) {
   const toast = useUIStore(s => s.showToastMessage)
   const [view, setView] = useState<{ k: 'list' } | { k: 'add' } | { k: 'one'; id: string } | { k: 'entry'; id: string; kind: 'credit' | 'payment' }>({ k: 'list' })
@@ -91,10 +93,10 @@ export function CreditBookScreen({ open, onBack, customers, entries, storeName, 
       {view.k === 'list' && (
         <div className="px-5 pt-1 pb-6 flex flex-col gap-3">
           <div className={`${card} grid grid-cols-2 px-4 py-3.5`}>
-            <div><p className="text-[12px] text-text-muted">You'll get</p><p className="text-[22px] font-extrabold tabular-nums" style={{ color: 'var(--danger-text, var(--danger))' }}>{usd(toGet)}</p></div>
-            <div className="text-right"><p className="text-[12px] text-text-muted">Advances you hold</p><p className="text-[22px] font-extrabold tabular-nums" style={{ color: 'var(--success-text, #1d8b6f)' }}>{usd(advances)}</p></div>
+            <div><p className="text-[12px] text-text-muted">You'll get</p>{loading && !customers.length ? <Skeleton className="h-7 w-24 mt-1" /> : <p className="text-[22px] font-extrabold tabular-nums" style={{ color: 'var(--danger-text, var(--danger))' }}>{usd(toGet)}</p>}</div>
+            <div className="text-right"><p className="text-[12px] text-text-muted">Advances you hold</p>{loading && !customers.length ? <Skeleton className="h-7 w-20 mt-1 ml-auto" /> : <p className="text-[22px] font-extrabold tabular-nums" style={{ color: 'var(--success-text, #1d8b6f)' }}>{usd(advances)}</p>}</div>
           </div>
-          {rows.length === 0 ? (
+          {loading && rows.length === 0 ? <ListSkeleton rows={3} /> : rows.length === 0 ? (
             <div className={`${card} px-6 py-8 text-center`}>
               <span className="inline-flex size-11 items-center justify-center rounded-2xl bg-surface border border-border mb-3"><BookOpen className="size-5 text-text-muted" /></span>
               <p className="text-sm font-medium text-text-secondary">No one in your credit book</p>
@@ -261,8 +263,10 @@ export function CheckQrScreen({ open, onBack, me, counters, storeName, onPrint }
 
 // ── Limits & charges ────────────────────────────────────────────────────────
 const pct = (bps: number) => `${(bps / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
-export function LimitsScreen({ open, onBack, shopLimits, onEditShopLimits, monthCharges }: {
+export function LimitsScreen({ open, onBack, shopLimits, onEditShopLimits, monthCharges, loading = false }: {
   open: boolean; onBack: () => void
+  /** The Shop QR limits are still loading (a placeholder, not "Any amount"). */
+  loading?: boolean
   shopLimits: { min: number | null; max: number | null }
   onEditShopLimits?: () => void
   /** Payment charges this month (after any returned on refunds), e.g. "$0.42". */
@@ -292,7 +296,7 @@ export function LimitsScreen({ open, onBack, shopLimits, onEditShopLimits, month
         <p className="text-[13px] font-semibold text-text-secondary px-0.5 mt-1">Payment limits</p>
         <div className={`${card} divide-y divide-border`}>
           {row('Largest single payment', '$100,000')}
-          {row('Shop QR payments', onEditShopLimits ? <button type="button" onClick={onEditShopLimits} className="text-brand-text font-bold">{range} · Edit</button> : range)}
+          {row('Shop QR payments', onEditShopLimits ? <button type="button" onClick={onEditShopLimits} className="text-brand-text font-bold">{loading ? <Skeleton className="h-4 w-24 inline-block" /> : range} · Edit</button> : range)}
           {row('Shop QR orders open at once', '30')}
         </div>
         <p className="text-[12px] text-text-muted px-0.5">Network gas on Arc is paid in USDC and is a fraction of a cent.</p>
