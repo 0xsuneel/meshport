@@ -34,13 +34,13 @@ describe('orderTitle', () => {
     expect(orderTitle('request', 'MP261128K7Q2XA')).toBe('Payment Request')
     expect(orderTitle('request', 'ORD-100043', { paid: true })).toBe('Request Paid')
     expect(orderTitle('merchant_request', 'ORD-100044')).toBe('Payment Request')
-    expect(orderTitle('merchant_request', 'ORD-100044', { paid: true })).toBe('Payment Request Paid')
+    expect(orderTitle('merchant_request', 'ORD-100044', { paid: true })).toBe('Request Paid')
   })
   it('receiver side says Received', () => {
     expect(orderTitle('bill', 'ORD-100042', { received: true })).toBe('Bill Received')
-    expect(orderTitle('request', 'ORD-100043', { received: true })).toBe('Request Received')
-    expect(orderTitle('merchant_request', 'ORD-100044', { received: true })).toBe('Charge Payment Received')
-    expect(orderTitle('merchant_request', null, { received: true, short: true })).toBe('Charge Received')
+    expect(orderTitle('request', 'ORD-100043', { received: true })).toBe('Payment Received')
+    expect(orderTitle('merchant_request', 'ORD-100044', { received: true })).toBe('Payment Received')
+    expect(orderTitle('merchant_request', null, { received: true, short: true })).toBe('Payment Received')
     expect(paidTitleFromTag({ number: 'ORD-100042', kind: 'bill' }, false, true)).toBe('Bill Received')
     expect(paidTitleFromTag({ number: 'ORD-100042', kind: null }, false, true)).toBe('Received')
     expect(paidTitleFromTag({ number: 'ORD-100042', kind: null })).toBe('Paid')
@@ -60,7 +60,7 @@ describe('payment tags', () => {
     const t = parsePaymentOrderTag(msg)!
     expect(t).toMatchObject({ number: 'ORD-100042', kind: 'bill' })
     expect(paidTitleFromTag(t)).toBe('Paid Bill')
-    expect(paidTitleFromTag(parsePaymentOrderTag('Sent 3 USDC to bob.arc · Requested #ORD-100044')!)).toBe('Payment Request Paid')
+    expect(paidTitleFromTag(parsePaymentOrderTag('Sent 3 USDC to bob.arc · Requested #ORD-100044')!)).toBe('Request Paid')
   })
   it('older "Order #" payments read "Paid"', () => {
     const t = parsePaymentOrderTag('Sent 3 USDC to bob.arc · Order #ORD-100042')!

@@ -39,10 +39,10 @@ export function orderKindOf(v: { kind?: string | null; personal?: boolean | null
 }
 /**
  * Titles never carry the Order ID (28 Nov).
- * Waiting: "Bill" / "Payment Request" (a person's request or a business's
- * charge). Paid, payer's side: "Paid Bill" / "Request Paid" / "Payment
- * Request Paid". Paid, receiver's side (`received`): "Bill Received" /
- * "Request Received" / "Charge Received" ("Charge Payment Received" in full).
+ * Waiting: "Bill" / "Payment Request" (a person's request or a business's -
+ * the same words for both, 29 Nov). Paid, payer's side: "Paid Bill" /
+ * "Request Paid". Paid, the side that asked (`received`): "Bill Received" /
+ * "Payment Received".
  * Shop QR: "Shop Payment" (both before and after paying) / "Received on
  * Royal Salons" - the business name the merchant registered (`business`,
  * else this device's own registered name; "Shop Payment Received" when
@@ -52,12 +52,10 @@ export function orderTitle(kind: OrderKind, _number?: string | null, opts: { pai
   if (opts.received) {
     if (kind === 'bill') return 'Bill Received'
     if (kind === 'shop') return shopReceivedTitle(opts.business)
-    if (kind === 'merchant_request') return opts.short ? 'Charge Received' : 'Charge Payment Received'
-    return 'Request Received'
+    return 'Payment Received'
   }
   if (kind === 'bill') return opts.paid ? 'Paid Bill' : 'Bill'
   if (kind === 'shop') return 'Shop Payment'
-  if (kind === 'merchant_request') return opts.paid ? 'Payment Request Paid' : 'Payment Request'
   return opts.paid ? 'Request Paid' : 'Payment Request'
 }
 
