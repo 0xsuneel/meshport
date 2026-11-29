@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { addDays, calcSalary, openAdvance, periodStart, dayPayOn, suggestsHalfDay, type StaffPay, type StaffDay } from './staffPay'
+import { addDays, payTerms, calcSalary, openAdvance, periodStart, dayPayOn, suggestsHalfDay, type StaffPay, type StaffDay } from './staffPay'
 
 const pay = (p: Partial<StaffPay> = {}): StaffPay => ({
   type: 'monthly', amount: 300, weeklyOff: [0], shiftHours: 8, otMode: 'multiple', otRate: 1.5, offDayWork: 'normal',
@@ -71,5 +71,30 @@ describe('addDays before the day has loaded', () => {
     expect(addDays('', 0)).toBe(today)
     expect(() => addDays('not-a-day', -2)).not.toThrow()
     expect(addDays('2026-11-29', -1)).toBe('2026-11-28')
+  })
+})
+
+describe('payTerms', () => {
+  it('a monthly salary in words', () => {
+    const t = payTerms(pay({ type: 'monthly', amount: 300, weeklyOff: [0], shiftHours: 8, otMode: 'multiple', otRate: 1.5, payStart: '2026-12-01' }))!
+    expect(t.amount).toBe('$300')
+    expect(t.per).toBe('month')
+    expect(t.off).toBe('Sun')
+    expect(t.overtime).toBe('1.5× per hour')
+    expect(t.perDay).toBe('About $10 a day')
+    expect(t.short).toBe('$300 / month · Sun off · 8 h')
+    expect(t.starts).toContain('2026')
+  })
+  it('hourly overtime, no days off, daily pay', () => {
+    const t = payTerms(pay({ type: 'daily', amount: 12.5, weeklyOff: [], otMode: 'hourly', otRate: 2 }))!
+    expect(t.amount).toBe('$12.50')
+    expect(t.overtime).toBe('$2 an hour')
+    expect(t.off).toBe('None')
+    expect(t.perDay).toBeNull()
+  })
+  it('null when no salary is set', () => {
+    expect(payTerms(null)).toBeNull()
+    expect(payTerms(pay({ type: null }))).toBeNull()
+    expect(payTerms(pay({ amount: 0 }))).toBeNull()
   })
 })

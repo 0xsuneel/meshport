@@ -126,6 +126,12 @@ export async function acceptInvite(id: string): Promise<void> {
   fail(error)
 }
 
+/** Turn an invite down: it is removed and the owner is told (business_staff_decline). */
+export async function declineInvite(id: string): Promise<void> {
+  const { error } = await supabase.rpc('business_staff_decline', { p_id: id })
+  fail(error)
+}
+
 export async function staffCreateRequest(owner: string, p: { amount: number; note?: string; expiresInMinutes?: number | null; storeId?: string | null; items?: InvoiceItem[]; customer?: string }): Promise<MerchantIntent> {
   const { data, error } = await supabase.rpc('staff_create_request', {
     p_owner: owner, p_amount: Number(p.amount.toFixed(6)), p_note: p.note ?? null, p_expires_minutes: p.expiresInMinutes ?? 0,

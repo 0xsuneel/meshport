@@ -8,7 +8,7 @@ import { DesktopTwoColumn } from '@/components/layout/DesktopTwoColumn'
 import { useEffect, useMemo, useState } from 'react'
 import { useUIStore } from '@/store'
 import { chainLogoSrc } from '@/lib/chainLogos'
-import { myMemberships, acceptInvite, staffCreateRequest, staffPayments, staffBusinessPayments, staffRefunds, type Membership } from '@/lib/businessTeam'
+import { myMemberships, acceptInvite, declineInvite, staffCreateRequest, staffPayments, staffBusinessPayments, staffRefunds, type Membership } from '@/lib/businessTeam'
 import type { MerchantRefund } from '@/lib/merchantRefunds'
 import { ChevronRight, ClipboardList, FileText, QrCode, BadgeDollarSign, ReceiptText, ListChecks } from 'lucide-react'
 import { myAuthUid, type MerchantPayment } from '@/lib/merchantPay'
@@ -97,6 +97,10 @@ export function StaffModePage() {
       onAccept={async m => {
         try { await acceptInvite(m.id); toast(`You joined ${m.ownerName}`, 'success'); await load() }
         catch (e) { toast(errorText(e, 'Could not accept'), 'error') }
+      }}
+      onDecline={async m => {
+        try { await declineInvite(m.id); toast(`Invite from ${m.ownerName} declined`, 'success'); await load() }
+        catch (e) { toast(errorText(e, 'Could not decline'), 'error') }
       }} />
   )
 

@@ -282,3 +282,24 @@ export async function businessDay(owner: string): Promise<{ today: string; tz: s
   fail(error)
   return { today: String((data as any)?.today ?? todayIn(null)), tz: String((data as any)?.tz ?? 'UTC') }
 }
+
+/** A staff member's pay in words (the invite card and the Work page). Null when no salary is set. */
+export function payTerms(pay: StaffPay | null): null | {
+  amount: string; per: string; shift: string; off: string; overtime: string; starts: string | null; perDay: string | null; short: string
+} {
+  if (!pay || !pay.type || !(pay.amount > 0)) return null
+  const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`
+  const per = pay.type === 'monthly' ? 'month' : pay.type === 'weekly' ? 'week' : 'day'
+  const offDays = [...pay.weeklyOff].sort((a, b) => a - b).map(d => WEEKDAYS[d]).filter(Boolean)
+  const off = offDays.length ? offDays.join(', ') : 'None'
+  const overtime = pay.otMode === 'off' || !(pay.otRate > 0) ? 'No overtime'
+    : pay.otMode === 'hourly' ? `${money(pay.otRate)} an hour` : `${pay.otRate}× per hour`
+  // Normal pay for one day (monthly: a 30-day month, as the salary is worked out by the day).
+  const day = pay.type === 'monthly' ? pay.amount / 30 : pay.type === 'weekly' ? pay.amount / 7 : null
+  const starts = pay.payStart ? parse(pay.payStart).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : null
+  return {
+    amount: money(pay.amount), per, shift: `${pay.shiftHours} hours a day`, off, overtime, starts,
+    perDay: day ? `About ${money(r2(day))} a day` : null,
+    short: [`${money(pay.amount)} / ${per}`, offDays.length ? `${offDays.join(', ')} off` : null, `${pay.shiftHours} h`].filter(Boolean).join(' · '),
+  }
+}

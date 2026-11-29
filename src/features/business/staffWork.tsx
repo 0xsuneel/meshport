@@ -4,16 +4,13 @@
  * the role allows) with Start work, invites to accept, and how to get added.
  */
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowRight, BadgeCheck, Clock, Copy, FileText, ListChecks, Loader2, QrCode, ReceiptText, ShieldCheck, Store, Wallet, ClipboardList } from 'lucide-react'
+import { ArrowRight, Clock, Copy, FileText, ListChecks, Loader2, QrCode, ReceiptText, ShieldCheck, Store, Wallet, ClipboardList } from 'lucide-react'
 import type { Membership } from '@/lib/businessTeam'
-import { businessDay, listStaffDays, DAY_STATUS_LABEL, type StaffDay } from '@/lib/staffPay'
+import { businessDay, listStaffDays, myPayAt, payTerms, DAY_STATUS_LABEL, type StaffDay, type StaffPay } from '@/lib/staffPay'
 import { getShopInfo } from '@/lib/shop'
 import { copyToClipboard } from '@/lib/utils'
 import { useUIStore } from '@/store'
 
-const HIDDEN_KEY = 'meshport_hidden_invites'
-const readHidden = (): string[] => { try { return JSON.parse(localStorage.getItem(HIDDEN_KEY) || '[]') } catch { return [] } }
-const writeHidden = (ids: string[]) => { try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(ids)) } catch { /* storage off */ } }
 
 const CAN: Record<'cashier' | 'manager', { icon: ReactNode; label: string }[]> = {
   manager: [
@@ -48,6 +45,59 @@ function useToday(m: Membership): { loaded: boolean; day: StaffDay | null } {
   return s
 }
 
+/** The salary the owner set for me at this shop (readable from the invite on). */
+function usePay(m: Membership): { loaded: boolean; pay: StaffPay | null } {
+  const [s, setS] = useState<{ loaded: boolean; pay: StaffPay | null }>({ loaded: false, pay: null })
+  useEffect(() => {
+    let live = true
+    if (import.meta.env.VITE_E2E === '1') {
+      try {
+        if (localStorage.getItem('meshport_e2e_staff_pay') === '1') {
+          setS({ loaded: true, pay: { type: 'monthly', amount: 300, weeklyOff: [0], shiftHours: 8, otMode: 'multiple', otRate: 1.5, offDayWork: 'normal', payStart: '2026-12-01', paidUntil: null, createdAt: new Date().toISOString() } })
+          return
+        }
+      } catch { /* storage off */ }
+    }
+    // Never a skeleton forever: no answer in 8 s reads as "not set yet".
+    const late = setTimeout(() => { if (live) setS(cur => cur.loaded ? cur : { loaded: true, pay: null }) }, 8000)
+    myPayAt(m.ownerAuthUid).then(pay => { if (live) setS({ loaded: true, pay }) }).catch(() => { if (live) setS({ loaded: true, pay: null }) })
+      .finally(() => clearTimeout(late))
+    return () => { live = false; clearTimeout(late) }
+  }, [m.ownerAuthUid, m.status])
+  return s
+}
+
+/** "Your pay" on an invite: the salary, shift, days off, overtime and start. */
+function PaySection({ pay, loaded }: { pay: StaffPay | null; loaded: boolean }) {
+  const t = payTerms(pay)
+  const tile = (label: string, value: string) => (
+    <div className="rounded-xl px-2.5 py-2 min-w-0" style={{ background: 'color-mix(in srgb, var(--text-primary) 4%, transparent)' }}>
+      <p className="text-[11px] text-text-muted">{label}</p>
+      <p className="text-[13px] font-semibold text-text-primary truncate">{value}</p>
+    </div>
+  )
+  return (
+    <div className="mt-3.5 pt-3 border-t border-border">
+      <p className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-text-muted mb-2">Your pay</p>
+      {!loaded ? <div className="h-16 rounded-xl mp-skel" style={{ background: 'color-mix(in srgb, var(--text-primary) 5%, transparent)' }} />
+        : !t ? (
+          <p className="rounded-xl px-3 py-2.5 text-[13px] font-medium" style={{ background: 'color-mix(in srgb, var(--warning) 12%, transparent)', color: 'var(--warning)' }}>
+            Not set yet - ask the owner before you accept. It shows here once they add it.
+          </p>
+        ) : (<>
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-[22px] font-bold tabular-nums text-text-primary">{t.amount} <span className="text-[13px] font-medium text-text-muted">/ {t.per}</span></span>
+            <span className="shrink-0 text-[12px] font-semibold px-2.5 py-1 rounded-full bg-brand/10 text-brand-text">Paid in USDC</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 mt-2.5">
+            {tile('Shift', t.shift)}{tile('Weekly off', t.off)}{tile('Overtime', t.overtime)}{tile('Starts', t.starts ?? 'When you join')}
+          </div>
+          {t.perDay && <p className="text-[11.5px] text-text-muted mt-2">{t.perDay} · half days count half</p>}
+        </>)}
+    </div>
+  )
+}
+
 function ShopLogo({ m }: { m: Membership }) {
   const [src, setSrc] = useState<string | null>(null)
   useEffect(() => {
@@ -76,9 +126,12 @@ function CanList({ role, title }: { role: 'cashier' | 'manager'; title: string }
   )
 }
 
-function ShopCard({ m, onStart, onAccept, onHide }: { m: Membership; onStart: () => void; onAccept: () => Promise<void>; onHide: () => void }) {
+function ShopCard({ m, onStart, onAccept, onDecline }: { m: Membership; onStart: () => void; onAccept: () => Promise<void>; onDecline: () => Promise<void> }) {
   const today = useToday(m)
-  const [busy, setBusy] = useState(false)
+  const pay = usePay(m)
+  const terms = payTerms(pay.pay)
+  const [busy, setBusy] = useState<null | 'accept' | 'decline'>(null)
+  const [confirmDecline, setConfirmDecline] = useState(false)
   const role = m.role === 'manager' ? 'manager' : 'cashier'
   const where = m.storeName || m.storePublicName
   const invited = m.status === 'invited'
@@ -106,14 +159,33 @@ function ShopCard({ m, onStart, onAccept, onHide }: { m: Membership; onStart: ()
           <span className="truncate"><b className="text-text-primary">{todayText}</b>{today.day ? '' : ' · Mark present when you start'}</span>
         </div>
       )}
+      {!invited && terms && (
+        <div className="mt-2 flex items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-[12.5px] text-text-secondary" style={{ background: 'color-mix(in srgb, var(--text-primary) 4%, transparent)' }}>
+          <span>Your pay</span><b className="text-text-primary truncate">{terms.short}</b>
+        </div>
+      )}
+      {invited && <PaySection pay={pay.pay} loaded={pay.loaded} />}
       <CanList role={role} title={invited ? `As a ${roleLabel(role).toLowerCase()} you can` : 'You can'} />
-      {invited ? (
+      {invited && confirmDecline ? (
+        <div className="mt-3.5 rounded-2xl border border-border p-3">
+          <p className="text-[13px] text-text-primary font-semibold">Decline this invite?</p>
+          <p className="text-[12px] text-text-muted mt-0.5">{m.ownerName} is told. They can invite you again later.</p>
+          <div className="flex gap-2.5 mt-3">
+            <button type="button" onClick={() => setConfirmDecline(false)} disabled={!!busy}
+              className="flex-1 h-11 rounded-xl border border-border bg-card text-text-primary text-[14px] font-semibold active:bg-border/30">Keep it</button>
+            <button type="button" disabled={!!busy} onClick={async () => { setBusy('decline'); try { await onDecline() } finally { setBusy(null) } }}
+              className="flex-1 h-11 rounded-xl text-white text-[14px] font-semibold flex items-center justify-center gap-2 disabled:opacity-60" style={{ background: 'var(--danger)' }}>
+              {busy === 'decline' && <Loader2 className="size-4 animate-spin" />}Decline
+            </button>
+          </div>
+        </div>
+      ) : invited ? (
         <div className="flex gap-2.5 mt-3.5">
-          <button type="button" onClick={onHide} disabled={busy}
-            className="flex-1 h-[50px] rounded-2xl border border-border bg-card text-text-primary text-[15px] font-semibold active:bg-border/30">Not now</button>
-          <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { await onAccept() } finally { setBusy(false) } }}
+          <button type="button" onClick={() => setConfirmDecline(true)} disabled={!!busy}
+            className="flex-1 h-[50px] rounded-2xl border border-border bg-card text-text-primary text-[15px] font-semibold active:bg-border/30">Decline</button>
+          <button type="button" disabled={!!busy} onClick={async () => { setBusy('accept'); try { await onAccept() } finally { setBusy(null) } }}
             className="flex-[1.4] h-[50px] rounded-2xl bg-brand text-white text-[15px] font-semibold flex items-center justify-center gap-2 active:opacity-90 disabled:opacity-60">
-            {busy && <Loader2 className="size-4 animate-spin" />}Accept invite
+            {busy === 'accept' && <Loader2 className="size-4 animate-spin" />}Accept invite
           </button>
         </div>
       ) : (
@@ -126,19 +198,16 @@ function ShopCard({ m, onStart, onAccept, onHide }: { m: Membership; onStart: ()
   )
 }
 
-export function StaffWork({ list, username, isDesktop, onStart, onAccept }: {
+export function StaffWork({ list, username, isDesktop, onStart, onAccept, onDecline }: {
   list: Membership[]
   username: string | null
   isDesktop: boolean
   onStart: (m: Membership) => void
   onAccept: (m: Membership) => Promise<void>
+  onDecline: (m: Membership) => Promise<void>
 }) {
   const toast = useUIStore(s => s.showToastMessage)
-  const [hidden, setHidden] = useState<string[]>(readHidden)
-  const hide = (id: string) => { const next = [...new Set([...hidden, id])]; setHidden(next); writeHidden(next) }
-  const showAll = () => { setHidden([]); writeHidden([]) }
-  const shown = list.filter(m => m.status === 'active' || !hidden.includes(m.id))
-  const hiddenCount = list.length - shown.length
+  const shown = list
   const anyInvite = shown.some(m => m.status === 'invited')
   const handle = username ? `${username.replace(/\.arc$/i, '')}.arc` : null
   const empty = shown.length === 0
@@ -153,7 +222,7 @@ export function StaffWork({ list, username, isDesktop, onStart, onAccept }: {
         {!empty && (
           <div className="flex flex-col gap-4 mt-4">
             {shown.map(m => (
-              <ShopCard key={m.id} m={m} onStart={() => onStart(m)} onAccept={() => onAccept(m)} onHide={() => hide(m.id)} />
+              <ShopCard key={m.id} m={m} onStart={() => onStart(m)} onAccept={() => onAccept(m)} onDecline={() => onDecline(m)} />
             ))}
             <p className="text-[12px] text-text-muted text-center px-4">
               {anyInvite ? "Payments always go to the shop's own wallet, never to yours." : "You can't see the shop's balance or cash out - that's the owner's."}
@@ -187,11 +256,6 @@ export function StaffWork({ list, username, isDesktop, onStart, onAccept }: {
           </div>
         )}
 
-        {hiddenCount > 0 && (
-          <button type="button" onClick={showAll} className="mt-4 w-full text-center text-[13px] font-semibold text-brand-text py-2">
-            <BadgeCheck className="inline size-4 mr-1 -mt-0.5" />{hiddenCount} invite{hiddenCount === 1 ? '' : 's'} put aside · Show
-          </button>
-        )}
       </div>
     </div>
   )
