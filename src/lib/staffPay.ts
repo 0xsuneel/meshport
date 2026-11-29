@@ -95,7 +95,10 @@ export const PAY_TYPE_LABEL: Record<PayType, string> = { monthly: 'Monthly', wee
 // ── Dates as the business's days ───────────────────────────────────────────
 const parse = (d: string) => { const [y, m, x] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, x)) }
 const fmt = (t: Date) => t.toISOString().slice(0, 10)
-export const addDays = (d: string, n: number) => { const t = parse(d); t.setUTCDate(t.getUTCDate() + n); return fmt(t) }
+// Not a 'YYYY-MM-DD' day yet (still loading): counts from today (UTC) instead
+// of throwing - an empty day crashed staff mode on its first frame (29 Nov).
+const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d)
+export const addDays = (d: string, n: number) => { const t = parse(isDay(d) ? d : new Date().toISOString().slice(0, 10)); t.setUTCDate(t.getUTCDate() + n); return fmt(t) }
 export const weekdayOf = (d: string) => parse(d).getUTCDay()
 export const daysInMonth = (d: string) => { const t = parse(d); return new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate() }
 export const dayDiff = (a: string, b: string) => Math.round((parse(b).getTime() - parse(a).getTime()) / 86_400_000)

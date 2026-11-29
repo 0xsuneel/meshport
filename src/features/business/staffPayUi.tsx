@@ -231,7 +231,7 @@ export function StaffToday({ owner, counterName }: { owner: string; counterName:
         <div className="px-5 pt-2 pb-6 flex flex-col gap-4">
           <p className="text-base font-bold text-text-primary">Ask for overtime</p>
           <div><span className={label}>Day</span><div className="flex flex-wrap gap-2">
-            {[0, 1, 2].map(n => { const d = addDays(today, -n); return <Chip key={d} on={ot.day === d} onClick={() => setOt({ ...ot, day: d })}>{n === 0 ? 'Today' : n === 1 ? 'Yesterday' : shortDay(d)}</Chip> })}
+            {[0, 1, 2].map(n => { const d = addDays(today || todayIn(null), -n); return <Chip key={d} on={ot.day === d} onClick={() => setOt({ ...ot, day: d })}>{n === 0 ? 'Today' : n === 1 ? 'Yesterday' : shortDay(d)}</Chip> })}
           </div></div>
           <div><span className={label}>Extra time</span><div className="flex flex-wrap gap-2">
             {[30, 60, 90, 120, 180, 240].map(m => <Chip key={m} small on={ot.minutes === m} onClick={() => setOt({ ...ot, minutes: m })}>{hmText(m)}</Chip>)}
@@ -438,7 +438,7 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
           {oneCalc && onPayStaff && <div className="mt-3"><Btn onClick={onPayStaff}>Pay salary · {usd(oneCalc.due)}</Btn></div>}
         </div>
         <p className="text-[13px] font-semibold text-text-secondary px-0.5 inline-flex items-center gap-1.5"><CalendarDays className="size-4" /> Days · tap one to change it</p>
-        <CalendarGrid from={oneCalc?.from ?? addDays(today, -27)} to={today} days={(days ?? []).filter(d => d.staffUid === one)} pay={oneStaff.pay}
+        <CalendarGrid from={oneCalc?.from ?? addDays(today || todayIn(null), -27)} to={today || todayIn(null)} days={(days ?? []).filter(d => d.staffUid === one)} pay={oneStaff.pay}
           worked={d => worked(one!, d)} onDay={d => { if (openDay(one!, d)) setEdit({ uid: one!, day: d }); else toast('That day is in a paid salary', 'info') }} />
         <Slips slips={slips.filter(s => s.staffUid === one)} />
       </div>

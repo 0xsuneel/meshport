@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calcSalary, openAdvance, periodStart, dayPayOn, suggestsHalfDay, type StaffPay, type StaffDay } from './staffPay'
+import { addDays, calcSalary, openAdvance, periodStart, dayPayOn, suggestsHalfDay, type StaffPay, type StaffDay } from './staffPay'
 
 const pay = (p: Partial<StaffPay> = {}): StaffPay => ({
   type: 'monthly', amount: 300, weeklyOff: [0], shiftHours: 8, otMode: 'multiple', otRate: 1.5, offDayWork: 'normal',
@@ -62,5 +62,14 @@ describe('staff salary', () => {
   })
   it('suggests a half day under 60% of the shift', () => {
     expect(suggestsHalfDay(4 * 60, 8)).toBe(true); expect(suggestsHalfDay(5 * 60, 8)).toBe(false)
+  })
+})
+
+describe('addDays before the day has loaded', () => {
+  it('an empty or broken day counts from today instead of throwing', () => {
+    const today = new Date().toISOString().slice(0, 10)
+    expect(addDays('', 0)).toBe(today)
+    expect(() => addDays('not-a-day', -2)).not.toThrow()
+    expect(addDays('2026-11-29', -1)).toBe('2026-11-28')
   })
 })
