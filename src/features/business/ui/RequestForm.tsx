@@ -16,9 +16,11 @@ export interface FieldProps {
 export function Field({ label, hint, children }: FieldProps) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between">
-        <span className="text-xs font-semibold text-text-secondary">{label}</span>
-        {hint && <span className="text-xs text-text-muted">{hint}</span>}
+      {/* A long hint goes under the label (it squeezed the label into a
+          narrow column on narrow panels); a short one stays on the right. */}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+        <span className="text-xs font-semibold text-text-secondary shrink-0">{label}</span>
+        {hint && <span className={`text-xs text-text-muted ${typeof hint === 'string' && hint.length > 40 ? 'basis-full' : ''}`}>{hint}</span>}
       </div>
       {children}
     </div>

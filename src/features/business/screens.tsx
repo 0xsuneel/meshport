@@ -15,7 +15,8 @@
 // nothing here moves funds out.
 import { ApplyFlow } from '@/features/merchant/ApplyFlow'
 import { searchTerm } from '@/lib/searchTerm'
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { shopPayLink } from '@/lib/payLinks'
 import { qrCardFile } from '@/lib/qrCardImage'
 import { staffIntents } from '@/lib/businessTeam'
@@ -1090,8 +1091,12 @@ const ZERO_WALLET = /^0x0{40}$/i
 const shortWallet = (w: string) => `${w.slice(0, 6)}…${w.slice(-4)}`
 const toKhataOrder = (i: MerchantIntent) => ({ customerUsername: i.customerUsername, amount: i.amount, received: i.received, status: i.status, expiresAt: i.expiresAt, dueDate: i.dueDate ?? null, completedByMerchant: i.completedByMerchant })
 
-export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment, onChat, orders = [], onOrdersChanged, onChats, chatsUnread = 0 }: {
+export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment, onChat, orders = [], onOrdersChanged, onChats, chatsUnread = 0, detailTarget, emptyDetail }: {
   open: boolean; onBack: () => void; payments: MerchantPayment[]
+  /** Desktop: the chosen customer opens in this element (the right column); the list stays. */
+  detailTarget?: HTMLElement | null
+  /** Shown there while no customer is chosen. */
+  emptyDetail?: ReactNode
   /** Customers tab (27 Nov): chats live here - a Chats button in the title row. */
   onChats?: () => void
   chatsUnread?: number
@@ -1149,6 +1154,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
   const q = searchTerm(query)
   const shown = q ? customers.filter(c => c.name.toLowerCase().includes(q) || (c.username ?? '').toLowerCase().includes(q) || (c.wallet ?? '').toLowerCase().includes(q)) : customers
   const current = customers.find(c => c.key === selected) ?? null
+  const split = !!detailTarget
   const currentKhata = current ? khata.get(current.key) : undefined
   const openBills = useMemo(() => !current?.username ? [] : orders
     .filter(i => i.customerUsername && customerKey(i.customerUsername) === current.key && isOutstanding(toKhataOrder(i)))
@@ -1191,16 +1197,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
     </div>
   )
 
-  return (
-    <BusinessScreen open={open} title={current ? current.name : title} onBack={current ? () => setSelected(null) : onBack} step={current?.key ?? ''}
-      action={onChats && !current ? (
-        <button type="button" onClick={onChats} aria-label={chatsUnread ? `Chats, ${chatsUnread} unread` : 'Chats'}
-          className="relative ml-auto inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-full bg-surface border border-border text-[13px] font-semibold text-text-primary active:bg-border/30">
-          <MessageCircle className="size-4 text-brand-text" /> Chats
-          {chatsUnread > 0 && <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-[11px] font-bold inline-flex items-center justify-center">{chatsUnread > 99 ? '99+' : chatsUnread}</span>}
-        </button>
-      ) : undefined}>
-      {current ? (
+  const detailView = current ? (
         <div className="flex flex-col gap-5 px-5 pt-2 pb-6">
           <div className="flex items-center gap-3 rounded-2xl bg-surface soft-card p-4">
             {avatar(current, 52)}
@@ -1278,7 +1275,8 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
             </div>
           )}
         </div>
-      ) : (
+  ) : null
+  const listView = (
         <div className="flex flex-col gap-4 px-5 pt-2 pb-6">
           <SearchField value={query} onChange={setQuery} ariaLabel={`Search ${t.customers.toLowerCase()}`} placeholder={['Search name or wallet', 'Search']} />
           {customers.length > 0 && (
@@ -1310,8 +1308,8 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
               {shown.map(c => {
                 const k = khata.get(c.key)
                 return (
-                  <button key={c.key} type="button" onClick={() => setSelected(c.key)}
-                    className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20">
+                  <button key={c.key} type="button" onClick={() => setSelected(c.key)} aria-current={split && c.key === selected ? 'true' : undefined}
+                    className={`w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20 ${split && c.key === selected ? 'bg-brand/10' : ''}`}>
                     {avatar(c, 42)}
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-semibold text-text-primary truncate">{c.name}</span>
@@ -1327,9 +1325,33 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
             </div>
           )}
         </div>
-      )}
+  )
+
+  const screen = (
+    <BusinessScreen open={open} title={current && !split ? current.name : title} onBack={current && !split ? () => setSelected(null) : onBack} step={split ? '' : current?.key ?? ''}
+      action={onChats && (!current || split) ? (
+        <button type="button" onClick={onChats} aria-label={chatsUnread ? `Chats, ${chatsUnread} unread` : 'Chats'}
+          className="relative ml-auto inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-full bg-surface border border-border text-[13px] font-semibold text-text-primary active:bg-border/30">
+          <MessageCircle className="size-4 text-brand-text" /> Chats
+          {chatsUnread > 0 && <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-[11px] font-bold inline-flex items-center justify-center">{chatsUnread > 99 ? '99+' : chatsUnread}</span>}
+        </button>
+      ) : undefined}>
+      {current && !split ? detailView : listView}
     </BusinessScreen>
   )
+  if (!split) return screen
+  // Desktop: the chosen customer in the right column (detailTarget).
+  return <>{screen}{createPortal(current ? (
+    <div className="rounded-[20px] bg-card border border-border min-h-full">
+      <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-1">
+        <p className="text-[15px] font-bold text-text-primary truncate">{current.name}</p>
+        <button type="button" onClick={() => setSelected(null)} aria-label="Close" className="size-8 rounded-full flex items-center justify-center hover:bg-surface">
+          <X className="size-4 text-text-muted" />
+        </button>
+      </div>
+      {detailView}
+    </div>
+  ) : emptyDetail ?? null, detailTarget!)}</>
 }
 
 /** After a reminder: a card in your chat with the customer, under the bill

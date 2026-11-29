@@ -37,6 +37,9 @@ export interface BizBalanceViewProps {
   lastRun?: { running: boolean; onOpen: () => void }
   /** Move reminder card, under the networks. */
   footer?: ReactNode
+  /** Desktop: 'main' is the total and Arc tokens, 'side' the other networks,
+   *  move reminder and past moves (the right column). Default: everything. */
+  part?: 'all' | 'main' | 'side'
 }
 
 const card = 'rounded-[20px] bg-card border border-border'
@@ -67,8 +70,10 @@ function Action({ icon: Icon, label, onClick, primary }: { icon: typeof Banknote
 }
 
 export function BizBalanceView(p: BizBalanceViewProps) {
+  const part = p.part ?? 'all'
   return (
     <div className="flex flex-col gap-5 pt-1 pb-6">
+      {part !== 'side' && <>
       {/* Total */}
       <div className="mx-5">
         <div className={`${card} p-4`} style={{ boxShadow: 'var(--glass-card)' }}>
@@ -114,6 +119,8 @@ export function BizBalanceView(p: BizBalanceViewProps) {
         </div>
       </Section>
 
+      </>}
+      {part !== 'main' && <>
       {/* Other networks */}
       <Section title="Arriving from other networks" hint="USDC customers paid on other chains · move it to Arc to use it"
         right={
@@ -197,6 +204,7 @@ export function BizBalanceView(p: BizBalanceViewProps) {
           </div>
         </Section>
       )}
+      </>}
     </div>
   )
 }

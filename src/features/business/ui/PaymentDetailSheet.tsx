@@ -49,6 +49,8 @@ export interface PaymentDetailSheetProps {
   staff?: string
   /** Reference for refunds and support - never the payment's name. */
   reference?: string
+  /** Desktop Payments: drawn in the right column instead of a sheet. */
+  inline?: boolean
 }
 
 // Customer card + round actions (designs 4 and 3): who paid and how often,
@@ -81,7 +83,7 @@ function RoundAction({ label, onClick, href, tone = 'brand', children }: {
 }
 
 export function PaymentDetailSheet({
-  payment: paymentNow, explorerUrl, onClose, onSettle, onRefund, onReceipt, refundNote, refunds = [], refundTotals, charges, customer, onChat, store, wallet, onCopyWallet, via, staff, reference,
+  payment: paymentNow, explorerUrl, onClose, onSettle, onRefund, onReceipt, refundNote, refunds = [], refundTotals, charges, customer, onChat, store, wallet, onCopyWallet, via, staff, reference, inline = false,
 }: PaymentDetailSheetProps) {
   const [refCopied, setRefCopied] = React.useState(false)
   // Still drawn while the sheet slides away (it went empty as it closed).
@@ -97,10 +99,8 @@ export function PaymentDetailSheet({
       : { label: toSettle ? 'Waiting to settle' : 'In Arc balance', done: !toSettle },
   ] : []
 
-  return (
-    <Sheet open={!!paymentNow} onClose={onClose} stagger>
-      {payment && (
-        <div className="flex flex-col gap-5 px-5 pb-6 pt-2 overflow-y-auto max-h-[calc(var(--frame-h,100dvh)*0.88)]">
+  const body = payment && (
+        <div className={`flex flex-col gap-5 px-5 pb-6 pt-2 ${inline ? '' : 'overflow-y-auto max-h-[calc(var(--frame-h,100dvh)*0.88)]'}`}>
 
           {/* Customer */}
           <div className="flex items-center gap-3 rounded-2xl bg-bg border border-border p-3.5">
@@ -235,7 +235,11 @@ export function PaymentDetailSheet({
             </div>
           )}
         </div>
-      )}
+  )
+  if (inline) return paymentNow ? <>{body}</> : null
+  return (
+    <Sheet open={!!paymentNow} onClose={onClose} stagger>
+      {body}
     </Sheet>
   )
 }

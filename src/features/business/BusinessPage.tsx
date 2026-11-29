@@ -13,6 +13,8 @@ import { useUserAvatars } from '@/lib/userAvatars'
 import { useLatched } from '@/hooks/useLatched'
 import { DesktopTwoColumn } from '@/components/layout/DesktopTwoColumn'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { SalesTrendCard, DesktopTiles, PaymentMixCard, NeedsAttentionCard, SidePlaceholder, trendBars, trendPeak, paymentMix, type TrendRange } from './ui/BizDesktopPanels'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { DESKTOP_QUERY } from '@/lib/motion'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -382,6 +384,9 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
 
   // ── Sheets ────────────────────────────────────────────────────────────
   const [detail, setDetail] = useState<Payment | null>(null)
+  // Desktop (29 Nov): the right column - a page's detail lands here.
+  const [sideEl, setSideEl] = useState<HTMLDivElement | null>(null)
+  const [trendRange, setTrendRange] = useState<TrendRange>('week')
   // Home → Pay: who to pay (one person, a QR, or staff & suppliers at once).
   const [payChoice, setPayChoice] = useState(false)
   // App settings → Log out (confirmed first).
@@ -523,8 +528,13 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   /** Where a screen sits in the stack (BusinessScreen reads it). */
   const level = (id: ScreenId, children: ReactNode) => {
     const i = stack.indexOf(id)
-    return <ScreenLevel.Provider value={{ level: Math.max(0, i), covered: i >= 0 && i < stack.length - 1, root: id === rootScreen }}>{children}</ScreenLevel.Provider>
+    const node = <ScreenLevel.Provider value={{ level: Math.max(0, i), covered: i >= 0 && i < stack.length - 1, root: id === rootScreen }}>{children}</ScreenLevel.Provider>
+    // Desktop Account: a setting opens in the right column, beside the list.
+    return sideScreens && sideEl && id !== rootScreen ? createPortal(node, sideEl) : node
   }
+  // Desktop Account: a row replaces what the right column shows (no stacking
+  // settings on top of each other); elsewhere it pushes over the screen.
+  const openFromTools = (id: ScreenId) => { if (sideScreens) setStack(rootScreen ? [rootScreen, id] : [id]); else child(id) }
 
   const beginSettle = (retry?: string[]) => {
     if (settle.running) { setProgressOpen(true); return }
@@ -734,6 +744,17 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   // Payments tab: Manage orders / payments is the page itself (no slide, no back).
   const subRoot = root === 'payments' && tab === 'payments'
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
+  // Desktop: Account's settings and Payments' detail open in the right column.
+  const sideScreens = isDesktop && root === 'account'
+  const detailInline = isDesktop && root === 'payments'
+  // Desktop Account opens on Business details (once, when the page opens).
+  const openedProfile = useRef(false)
+  useEffect(() => {
+    if (openedProfile.current || !sideScreens || !rootScreen) return
+    openedProfile.current = true
+    if (stack.length <= 1) setStack([rootScreen, 'profile'])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when desktop Account opens
+  }, [sideScreens])
   // Desktop: screens fade in the content area (no sliding), nothing shifts.
   const hubCovered = !isDesktop && (!!screen || subOpen) && root === 'home'
   // The hub (and the bottom tab bar) parallaxes left under a pushed page.
@@ -756,40 +777,97 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   // Multichain - the hub and every Business page in the main column (a stage
   // its screens push over), Verified payments on the right. One tree for
   // both, so resizing across the breakpoint keeps all state.
-  const hubTop = <>
-    <BusinessHeader desktop={isDesktop} storeName={storeName} handle={handle}
-      status={headerStatus} voiceOn={voice.enabled}
-      onVoice={() => setVoiceOpen(true)}
-      // Phone Home: on the teal band, the bell in place of the menu (Account is a tab).
-      {...(!isDesktop && root === 'home'
-        ? { onBand: true, onBell: () => navigate('/notifications'), bellDot: unreadCount > 0 }
-        : { onMenu: open(locked ? 'profile' : 'tools') })}
-      avatarName={storeName} avatarUrl={userAvatar ?? undefined} />
-    {stores.length > 1 && activeStore && (
-      <div className="px-5 pb-2">
-        <StorePicker stores={storePickList} value={activeStore.id} onChange={pickStore} onManage={open('team')}
-          label="Showing store" hint="Sales, payments, requests and the QR show this store only" />
+  // Desktop Home: the sales trend and how customers paid (store being viewed).
+  const trendSales = useMemo(() => netOf(storeRaw).map(p => ({ createdAt: p.createdAt, amount: p.amount })), [storeRaw, netOf])
+  const bars = useMemo(() => trendBars(trendRange, trendSales), [trendRange, trendSales])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- toRow reads the same inputs as the payment rows
+  const mix = useMemo(() => paymentMix(netOf(periodRaw).map(p => ({ tag: toRow(p).via?.tag ?? 'Other', amount: p.amount }))), [periodRaw, netOf, payments])
+  const attention = [
+    ...(pending && pending.count > 0 ? [{ id: 'orders', label: `${pending.count} ${(pending.count === 1 ? terms.order : terms.orders).toLowerCase()} waiting to be paid`,
+      hint: `${money(pending.due)} due · remind or check them`, tone: 'warn' as const, onClick: openOrders }] : []),
+    ...(settle.total > 0 ? [{ id: 'arriving', label: `${money(settle.total)} arriving from other networks`, hint: 'Move it to Arc to use it',
+      onClick: () => navigate('/biz/balance') }] : []),
+    ...(pendingCredit > 0 ? [{ id: 'credit', label: `${money(pendingCredit)} owed in your credit book`, hint: `${terms.customers} you billed`,
+      tone: 'warn' as const, onClick: open('credit') }] : []),
+  ]
+  // The right column, by page (desktop).
+  const verifiedPanel = (count: number) => (
+    <DesktopHistoryPanel title="Verified payments" onViewAll={locked ? undefined : seeAllPayments}>
+      {!loaded ? <DesktopHistorySkeleton />
+        : payments.length === 0 ? <DesktopHistoryEmpty label={locked ? 'Payments show up here once MeshPort approves your business' : 'No payments yet - open Collect payment to show your QR'} />
+        : <div className="divide-y divide-border">{payments.slice(0, count).map(p => <PaymentRow key={p.id} payment={p} onClick={setDetail} />)}</div>}
+    </DesktopHistoryPanel>
+  )
+  const sideColumn = () => {
+    if (root === 'home' && !locked) return (
+      <div className="flex flex-col gap-4 h-full min-h-0">
+        <div className="flex-1 min-h-[240px]">{verifiedPanel(8)}</div>
+        <div className="shrink-0"><NeedsAttentionCard items={attention} /></div>
       </div>
-    )}
-  </>
-  return (
-    <DesktopTwoColumn isDesktop={isDesktop} stage className="bg-bg"
-      phoneClassName="relative flex flex-col h-full min-h-0 bg-bg overflow-hidden"
-      main={<>
-      {/* ── Overview hub: always mounted; parallaxes left under a sub-view ── */}
-      {root === 'home' && <div className="flex-1 min-h-0 flex flex-col" style={hubShift}>
-        {/* The business, then (several stores) the one store everything below
-            is for, with Switch - never every store mixed together. */}
-        {isDesktop && hubTop}
-        <div className="flex-1 min-h-0 overflow-y-auto relative" style={bodyPad}>
-          {/* Phone: the brand-teal band behind the header and the top of the
-              sales card, fading into the page (same as personal Home). */}
-          {!isDesktop && <div aria-hidden className="absolute left-0 right-0 top-0 pointer-events-none" style={{ height: 'calc(var(--safe-top) + 235px)', background: 'var(--home-band)' }} />}
-          {/* Phone: the header sits inside the scroll box (sticky glass), so
-              the hub scrolls under it like Home. */}
-          {!isDesktop && hubTop}
-          {locked && <LockedHubView banner={banner} terms={terms} />}
-          {!locked && (
+    )
+    if (root === 'payments' && tab === 'payments' && payView === 'payments') return detail ? (
+      <div className="rounded-[20px] bg-card border border-border min-h-full">
+        <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-1">
+          <p className="text-[15px] font-bold text-text-primary">Payment</p>
+          <button type="button" onClick={() => setDetail(null)} aria-label="Close" className="size-8 rounded-full flex items-center justify-center hover:bg-surface">
+            <X className="size-4 text-text-muted" />
+          </button>
+        </div>
+        {detailView(true)}
+      </div>
+    ) : <SidePlaceholder icon={<ReceiptText className="size-6 text-brand-text" />} title="Pick a payment" hint="Its details, refund and receipt open here." />
+    if (root === 'balance') return <div className="-mx-5">{balanceView('side')}</div>
+    // Customers and Account fill it themselves (the chosen customer, a setting).
+    if (root === 'customers' || root === 'account') return (
+      <div ref={setSideEl} className="relative h-full min-h-0">
+        {root === 'account' && stack.length <= 1 && (
+          <SidePlaceholder icon={<StoreIcon className="size-6 text-brand-text" />} title="Pick a setting" hint="It opens here, beside the list." />
+        )}
+      </div>
+    )
+    return verifiedPanel(30)
+  }
+  const detailView = (inline: boolean) => (
+    <PaymentDetailSheet inline={inline} payment={inline || !detailInline ? detail : null} explorerUrl={rawDetail ? explorerTxUrl(rawDetail.chain, rawDetail.txHash) ?? undefined : undefined}
+        onClose={() => setDetail(null)} onSettle={() => { setDetail(null); navigate('/biz/balance') }}
+        onReceipt={() => { if (rawDetail) { setReceiptFor(rawDetail); setDetail(null); child('receipt') } }}
+        onRefund={rawDetail && detailCanRefund && sender?.id === rawDetail.id && sender.check?.refundable ? () => { openRefund(rawDetail); setDetail(null) } : undefined}
+        refundNote={sender?.id === detail?.id ? (sender?.check ? sender.check.reason : 'Checking who sent this payment…') : undefined}
+        wallet={rawDetail && !rawDetail.customerUsername && rawDetail.method !== 'own_transfer' ? rawDetail.from : undefined}
+        onCopyWallet={rawDetail ? () => { void copyToClipboard(rawDetail.from).then(ok => toast(ok ? 'Address copied' : 'Could not copy', ok ? 'success' : 'error')) } : undefined}
+        customer={detailCustomer} store={rawDetail && stores.length ? stores.find(st => st.id === storeOf(rawDetail))?.name : undefined}
+        via={detail?.via ? [detail.via.tag, detail.via.detail].filter(Boolean).join(' · ') : undefined} staff={detail?.staff ?? undefined} reference={detail?.reference ?? undefined}
+        onChat={rawDetail?.customerUsername ? () => { const u = rawDetail.customerUsername!; setDetail(null); void openChat(u) } : undefined}
+        refunds={detailRefunds.map(r => ({ id: r.id, amount: money(r.amount), reason: r.reason, when: r.createdAt, chainLabel: chainLabel(r.chain),
+          txUrl: explorerTxUrl(r.route === 'chain' ? r.chain : 'Arc_Testnet', r.txHash) ?? undefined }))}
+        refundTotals={rawDetail && detailRefunds.length ? { refunded: money(refundedOf(rawDetail.id)), left: money(kept(rawDetail)) } : undefined}
+        charges={rawDetail?.fee && rawDetail.fee > 0 ? {
+          fee: smallUsd(rawDetail.fee),
+          returned: feeReturns.get(rawDetail.id) ? smallUsd(feeReturns.get(rawDetail.id)!) : undefined,
+          received: smallUsd(rawDetail.amount - rawDetail.fee + (feeReturns.get(rawDetail.id) ?? 0)),
+        } : undefined} />
+  )
+  // Balance: one view, or (desktop) split - other networks in the right column.
+  const balanceView = (part: 'all' | 'main' | 'side') => (
+    <BizBalanceView part={part}
+              total={money(arcAssets.total + settle.total)} ready={money(arcAssets.total)} arriving={money(settle.total)} scanning={scanning}
+              tokens={arcAssets.rows.map(r => ({ symbol: r.symbol, name: r.name, icon: r.icon,
+                amount: `${r.symbol === 'cirBTC' ? trimZeros(r.amount.toFixed(r.amount && r.amount < 0.0001 ? 8 : 6)) : r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${r.symbol}`,
+                value: r.usd === null ? null : money(r.usd) }))}
+              chains={(settle.chains ?? []).map(c => ({ id: c.id, label: c.label, logo: c.logo, amount: c.balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                onMove: () => beginSettleOne(c.id), moveDisabled: settle.running || c.balance < settle.singleMin }))}
+              networks={(settle.allChains ?? []).map(c => ({ id: c.id, label: c.label, logo: c.logo }))}
+              moveAll={{ enabled: !scanning && settle.ready && !settle.running && settle.due.length > 0, running: settle.running,
+                label: settle.running ? 'Moving…' : !settle.ready ? `Move all again in ${inWords(settle.nextAt - Date.now())}` : `Move all to Arc · ${money(settle.total)}` }}
+              onMoveAll={() => beginSettle()} onRefresh={settle.rescan}
+              onCashOut={open('cashout')} onPayStaff={open('payouts')} onSwap={() => navigate('/swap')} onTransfer={() => navigate('/multichain')}
+              history={historyItems} onHistory={id => { setProgressOpen(false); setHistoryAsCard(true); setHistoryId(id) }}
+              lastRun={settle.run.length ? { running: settle.running, onOpen: () => { setHistoryId(null); setProgressOpen(true) } } : undefined}
+              footer={<AutoSettleCard schedule={autoSettle.settings.schedule} time={autoSettle.settings.time}
+                onSchedule={s => autoSettle.update({ schedule: s })} onTime={t => autoSettle.update({ time: t, lastPrompt: Date.now() })} nextLabel={autoSettle.nextLabel} />} />
+  )
+  // Home's cards (the phone's Home; desktop puts them in the left column).
+  const homeView = (
             <BizHomeView loading={!loaded} banner={banner} periodLabel={period.label} onPeriod={() => setPeriodSheet(true)}
               total={money(today.total)} trend={<TrendChip pct={trend} compare={period.compareLabel} />}
               net={today.charges > 0 ? `Net ${money(today.total - today.charges)} · after ${smallUsd(today.charges)} payment charges` : undefined}
@@ -844,7 +922,57 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                 ...(settle.total > 0 ? [{ id: 'arriving', label: `${money(settle.total)} arriving from other networks · Move`, tone: 'brand' as const, onClick: () => beginSettle() }] : []),
               ]}
               recent={payments.slice(0, 5)} onSeeAll={() => navigate('/biz/payments')} onPayment={setDetail} hideRecent={isDesktop} />
-          )}
+  )
+  const hubTop = <>
+    <BusinessHeader desktop={isDesktop} storeName={storeName} handle={handle}
+      status={headerStatus} voiceOn={voice.enabled}
+      onVoice={() => setVoiceOpen(true)}
+      // Phone Home: on the teal band, the bell in place of the menu (Account is a tab).
+      {...(!isDesktop && root === 'home'
+        ? { onBand: true, onBell: () => navigate('/notifications'), bellDot: unreadCount > 0 }
+        : { onMenu: open(locked ? 'profile' : 'tools') })}
+      avatarName={storeName} avatarUrl={userAvatar ?? undefined} />
+    {stores.length > 1 && activeStore && (
+      <div className="px-5 pb-2">
+        <StorePicker stores={storePickList} value={activeStore.id} onChange={pickStore} onManage={open('team')}
+          label="Showing store" hint="Sales, payments, requests and the QR show this store only" />
+      </div>
+    )}
+  </>
+  return (
+    <DesktopTwoColumn isDesktop={isDesktop} stage className="bg-bg"
+      phoneClassName="relative flex flex-col h-full min-h-0 bg-bg overflow-hidden"
+      main={<>
+      {/* ── Overview hub: always mounted; parallaxes left under a sub-view ── */}
+      {root === 'home' && <div className="flex-1 min-h-0 flex flex-col" style={hubShift}>
+        {/* The business, then (several stores) the one store everything below
+            is for, with Switch - never every store mixed together. */}
+        {isDesktop && hubTop}
+        <div className="flex-1 min-h-0 overflow-y-auto relative" style={bodyPad}>
+          {/* Phone: the brand-teal band behind the header and the top of the
+              sales card, fading into the page (same as personal Home). */}
+          {!isDesktop && <div aria-hidden className="absolute left-0 right-0 top-0 pointer-events-none" style={{ height: 'calc(var(--safe-top) + 235px)', background: 'var(--home-band)' }} />}
+          {/* Phone: the header sits inside the scroll box (sticky glass), so
+              the hub scrolls under it like Home. */}
+          {!isDesktop && hubTop}
+          {locked && <LockedHubView banner={banner} terms={terms} />}
+          {!locked && (isDesktop ? (
+            // Desktop (29 Nov): the phone's Home cards beside the sales trend,
+            // tiles and how customers paid; one column under 1400px.
+            <div className="grid grid-cols-1 min-[1400px]:grid-cols-2 gap-x-5 items-start">
+              <div className="min-w-0">{homeView}</div>
+              <div className="min-w-0 flex flex-col gap-4 px-5 min-[1400px]:pl-0 pt-1 pb-6">
+                <SalesTrendCard range={trendRange} onRange={setTrendRange} bars={bars} total={money(bars.reduce((t, b) => t + b.value, 0))}
+                  peak={trendPeak(trendRange, bars)} money={money} />
+                <DesktopTiles tiles={[
+                  { label: 'Payments', value: String(today.count), onClick: () => navigate('/biz/payments') },
+                  { label: terms.customers, value: String(today.customers), onClick: () => navigate('/biz/customers') },
+                  { label: 'Owed to you', value: money(pendingCredit), tone: pendingCredit > 0 ? 'warn' : undefined, onClick: open('credit') },
+                ]} />
+                <PaymentMixCard periodLabel={period.label} rows={mix.map(m => ({ label: m.label, amount: money(m.total), pct: m.pct }))} />
+              </div>
+            </div>
+          ) : homeView)}
         </div>
       </div>}
 
@@ -853,22 +981,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         <div className="absolute inset-0 flex flex-col bg-bg" style={{ zIndex: 1 }}>
           <header className={`header-row gap-3 px-5 ${isDesktop ? 'pt-0' : 'pt-header'} pb-header`}><h1 className="header-title">Balance</h1></header>
           <div className="flex-1 min-h-0 overflow-y-auto" style={bodyPad}>
-            <BizBalanceView
-              total={money(arcAssets.total + settle.total)} ready={money(arcAssets.total)} arriving={money(settle.total)} scanning={scanning}
-              tokens={arcAssets.rows.map(r => ({ symbol: r.symbol, name: r.name, icon: r.icon,
-                amount: `${r.symbol === 'cirBTC' ? trimZeros(r.amount.toFixed(r.amount && r.amount < 0.0001 ? 8 : 6)) : r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${r.symbol}`,
-                value: r.usd === null ? null : money(r.usd) }))}
-              chains={(settle.chains ?? []).map(c => ({ id: c.id, label: c.label, logo: c.logo, amount: c.balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-                onMove: () => beginSettleOne(c.id), moveDisabled: settle.running || c.balance < settle.singleMin }))}
-              networks={(settle.allChains ?? []).map(c => ({ id: c.id, label: c.label, logo: c.logo }))}
-              moveAll={{ enabled: !scanning && settle.ready && !settle.running && settle.due.length > 0, running: settle.running,
-                label: settle.running ? 'Moving…' : !settle.ready ? `Move all again in ${inWords(settle.nextAt - Date.now())}` : `Move all to Arc · ${money(settle.total)}` }}
-              onMoveAll={() => beginSettle()} onRefresh={settle.rescan}
-              onCashOut={open('cashout')} onPayStaff={open('payouts')} onSwap={() => navigate('/swap')} onTransfer={() => navigate('/multichain')}
-              history={historyItems} onHistory={id => { setProgressOpen(false); setHistoryAsCard(true); setHistoryId(id) }}
-              lastRun={settle.run.length ? { running: settle.running, onOpen: () => { setHistoryId(null); setProgressOpen(true) } } : undefined}
-              footer={<AutoSettleCard schedule={autoSettle.settings.schedule} time={autoSettle.settings.time}
-                onSchedule={s => autoSettle.update({ schedule: s })} onTime={t => autoSettle.update({ time: t, lastPrompt: Date.now() })} nextLabel={autoSettle.nextLabel} />} />
+            {balanceView(isDesktop ? 'main' : 'all')}
           </div>
         </div>
       )}
@@ -940,24 +1053,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
              </div>
       </SubLayer>
 
-      <PaymentDetailSheet payment={detail} explorerUrl={rawDetail ? explorerTxUrl(rawDetail.chain, rawDetail.txHash) ?? undefined : undefined}
-        onClose={() => setDetail(null)} onSettle={() => { setDetail(null); navigate('/biz/balance') }}
-        onReceipt={() => { if (rawDetail) { setReceiptFor(rawDetail); setDetail(null); child('receipt') } }}
-        onRefund={rawDetail && detailCanRefund && sender?.id === rawDetail.id && sender.check?.refundable ? () => { openRefund(rawDetail); setDetail(null) } : undefined}
-        refundNote={sender?.id === detail?.id ? (sender?.check ? sender.check.reason : 'Checking who sent this payment…') : undefined}
-        wallet={rawDetail && !rawDetail.customerUsername && rawDetail.method !== 'own_transfer' ? rawDetail.from : undefined}
-        onCopyWallet={rawDetail ? () => { void copyToClipboard(rawDetail.from).then(ok => toast(ok ? 'Address copied' : 'Could not copy', ok ? 'success' : 'error')) } : undefined}
-        customer={detailCustomer} store={rawDetail && stores.length ? stores.find(st => st.id === storeOf(rawDetail))?.name : undefined}
-        via={detail?.via ? [detail.via.tag, detail.via.detail].filter(Boolean).join(' · ') : undefined} staff={detail?.staff ?? undefined} reference={detail?.reference ?? undefined}
-        onChat={rawDetail?.customerUsername ? () => { const u = rawDetail.customerUsername!; setDetail(null); void openChat(u) } : undefined}
-        refunds={detailRefunds.map(r => ({ id: r.id, amount: money(r.amount), reason: r.reason, when: r.createdAt, chainLabel: chainLabel(r.chain),
-          txUrl: explorerTxUrl(r.route === 'chain' ? r.chain : 'Arc_Testnet', r.txHash) ?? undefined }))}
-        refundTotals={rawDetail && detailRefunds.length ? { refunded: money(refundedOf(rawDetail.id)), left: money(kept(rawDetail)) } : undefined}
-        charges={rawDetail?.fee && rawDetail.fee > 0 ? {
-          fee: smallUsd(rawDetail.fee),
-          returned: feeReturns.get(rawDetail.id) ? smallUsd(feeReturns.get(rawDetail.id)!) : undefined,
-          received: smallUsd(rawDetail.amount - rawDetail.fee + (feeReturns.get(rawDetail.id) ?? 0)),
-        } : undefined} />
+      {detailView(false)}
 
       <ActionSheet open={payChoice} onClose={() => setPayChoice(false)} id="biz-pay-choice">
         <div className="px-5 pt-2 pb-5">
@@ -1033,15 +1129,15 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
           onOpen={(id: ToolId) => {
             if (id === 'voice') { setVoiceOpen(true); return }
             if (id === 'summaries') { setAlertsOpen(true); if (!alerts) getBusinessAlerts().then(setAlerts).catch(() => {}); return }
-            if (id === 'attendance') { child('attendance'); return }
+            if (id === 'attendance') { openFromTools('attendance'); return }
             const link: Partial<Record<ToolId, string>> = { pay: '/pay', swap: '/swap', multichain: '/multichain', settings: '/profile' }
             const to = link[id]
             if (to) { navigate(to); return }
-            child(id as ScreenId)
+            openFromTools(id as ScreenId)
           }}
           header={rootScreen === 'tools' ? (
             // The business card (28 Nov): name, badge, handle, Business ID.
-            <button type="button" onClick={() => child('profile')}
+            <button type="button" onClick={() => openFromTools('profile')}
               className="w-full flex items-center gap-3 rounded-2xl bg-card soft-card px-4 py-4 text-left active:bg-border/20">
               <Avatar name={accountStoreName || storeName} src={userAvatar ?? undefined} size="lg" />
               <span className="flex-1 min-w-0">
@@ -1129,7 +1225,10 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         <CustomersScreen open={stack.includes('customers')} onBack={back}
           onChats={rootScreen === 'customers' ? () => navigate('/chat') : undefined} chatsUnread={chatsUnread} payments={storeRaw.filter(p => p.method !== 'own_transfer').map(p => refundedOf(p.id) > 0 && !refundedIds.has(p.id) ? { ...p, amount: kept(p) } : p)} refundedIds={refundedIds}
           onPayment={p => setDetail(toRow(p))} onChat={u => { close(); void openChat(u) }}
-          orders={(intents ?? []).filter(i => !activeStore || inStore(i, activeStore.id))} onOrdersChanged={reloadIntents} />
+          orders={(intents ?? []).filter(i => !activeStore || inStore(i, activeStore.id))} onOrdersChanged={reloadIntents}
+          detailTarget={isDesktop && root === 'customers' ? sideEl : undefined}
+          emptyDetail={<SidePlaceholder icon={<Users className="size-6 text-brand-text" />} title={`Pick a ${terms.customer.toLowerCase()}`}
+            hint="Their payments, what they owe and reminders open here." />} />
       ))}
       {level('reports', (
         <ReportsScreen open={stack.includes('reports')} onBack={back}
@@ -1232,12 +1331,10 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
           onQr={id => { pickStore(id); child('qr') }} onAttendance={() => child('attendance')} />
       ))}
       </>}
-      side={
-        <DesktopHistoryPanel title="Verified payments" onViewAll={locked ? undefined : seeAllPayments}>
-          {!loaded ? <DesktopHistorySkeleton />
-            : payments.length === 0 ? <DesktopHistoryEmpty label={locked ? 'Payments show up here once MeshPort approves your business' : 'No payments yet - open Collect payment to show your QR'} />
-            : <div className="divide-y divide-border">{payments.slice(0, 30).map(p => <PaymentRow key={p.id} payment={p} onClick={setDetail} />)}</div>}
-        </DesktopHistoryPanel>
-      } />
+      side={sideColumn()}
+      // Home: a fixed right column so the two left columns get the room.
+      // Every page: never narrower than 330px (a payment, a customer, a setting fit).
+      sideProps={{ style: root === 'home' && !locked ? { flex: '0 0 340px' } : { minWidth: 330 } }}
+      mainProps={root === 'home' && !locked ? { style: { flex: '1 1 0%' } } : undefined} />
   )
 }
