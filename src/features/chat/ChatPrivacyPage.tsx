@@ -6,7 +6,7 @@ import { useAuthStore, useUIStore } from '@/store'
 import { useMerchant } from '@/lib/merchant'
 import { invalidateConversationsCache } from '@/lib/supabase'
 import {
-  cachedPrivacy, fetchMyPrivacy, saveMyPrivacy, fetchBlocked, unblockUser,
+  cachedPrivacy, fetchMyPrivacy, saveMyPrivacy, fetchBlocked, unblockUser, fetchMuted, unmuteUser,
   type ChatPrivacy, type BlockedPerson,
 } from '@/lib/privacy'
 import { SkeletonRows } from '@/components/ui/Skeleton'
@@ -21,11 +21,14 @@ export function ChatPrivacyPage() {
   const [privacy, setPrivacy] = useState<ChatPrivacy>(() => cachedPrivacy(user?.id))
   const [blocked, setBlocked] = useState<BlockedPerson[] | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  // Muted businesses (Contact info → Mute messages): shown only when there are some.
+  const [muted, setMuted] = useState<BlockedPerson[]>([])
 
   useEffect(() => {
     if (!user?.id) return
     fetchMyPrivacy(user.id).then(setPrivacy).catch(() => {})
     fetchBlocked(user.id).then(setBlocked).catch(() => setBlocked([]))
+    fetchMuted(user.id).then(setMuted).catch(() => {})
   }, [user?.id])
 
   const change = async (patch: Partial<ChatPrivacy>) => {
@@ -46,6 +49,18 @@ export function ChatPrivacyPage() {
       useUIStore.getState().showToastMessage(`${p.username.replace(/\.arc$/, '')}.arc unblocked`, 'success')
     } catch {
       useUIStore.getState().showToastMessage("Couldn't unblock - try again", 'error')
+    } finally { setBusyId(null) }
+  }
+
+  const unmute = async (p: BlockedPerson) => {
+    if (!user?.id || busyId) return
+    setBusyId(p.id)
+    try {
+      await unmuteUser(user.id, p.id)
+      setMuted(list => list.filter(x => x.id !== p.id))
+      useUIStore.getState().showToastMessage('Messages unmuted', 'success')
+    } catch {
+      useUIStore.getState().showToastMessage("Couldn't unmute - try again", 'error')
     } finally { setBusyId(null) }
   }
 
@@ -121,6 +136,31 @@ export function ChatPrivacyPage() {
               People you know = your contacts, or anyone you've messaged or paid yourself.
             </p>
           </>
+        )}
+
+        {/* Muted businesses */}
+        {muted.length > 0 && (
+          <div>
+            <p className="text-[12px] font-semibold text-text-secondary mb-2">Muted · {muted.length}</p>
+            <div className="rounded-2xl overflow-hidden" style={card}>
+              {muted.map((p, i) => (
+                <div key={p.id} className="flex items-center gap-3 px-4 py-3" style={{ borderTop: i ? '1px solid var(--border)' : 'none' }}>
+                  <Avatar name={p.display_name || p.username} src={p.avatar_url ?? undefined} size="md" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[15px] font-semibold text-text-primary truncate">{p.display_name || p.username.replace(/\.arc$/, '')}</p>
+                    <p className="text-[13px] text-link truncate">{p.username.replace(/\.arc$/, '')}.arc</p>
+                  </div>
+                  <button onClick={() => unmute(p)} disabled={busyId === p.id}
+                    className="px-3.5 py-1.5 rounded-full text-[13px] font-bold flex items-center gap-1.5"
+                    style={{ background: 'color-mix(in srgb, var(--brand) 14%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 30%, transparent)', color: 'var(--brand-text)', cursor: 'pointer' }}>
+                    {busyId === p.id && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    Unmute
+                  </button>
+                </div>
+              ))}
+            </div>
+            <p className="text-[12px] text-text-muted mt-2">Their messages arrive without a notification. Payments and bills still notify you.</p>
+          </div>
         )}
 
         {/* Blocked contacts */}

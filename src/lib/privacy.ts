@@ -209,3 +209,55 @@ export async function quietFor(fromWallet: string): Promise<boolean> {
 }
 
 export const STRANGER_PAY_BLOCKED = (name: string) => `${name} only accepts payments from their contacts.`
+
+// ── Businesses (20261129140000_business_chat_rules.sql) ────────────────────
+// A business may message a personal account only once that person has paid
+// it, messaged it, got a bill / payment request from it, or saved it as a
+// contact. The database and the chat server refuse anything else.
+export const BUSINESS_CANT_MESSAGE = 'You can message this customer after they pay you or message you first.'
+
+/** Signed-in business: may I message this person? Fails open (the server checks). */
+export async function canMessage(recipientId: string): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.rpc('chat_can_message', { recipient: recipientId })
+    return error ? true : data !== false
+  } catch { return true }
+}
+
+// Mute: their messages still arrive, without a notification. Payments,
+// receipts and bills still notify.
+export async function fetchMuted(userId: string): Promise<BlockedPerson[]> {
+  const { data, error } = await supabase.from('chat_mutes').select('muted_id, created_at').eq('owner_id', userId).order('created_at', { ascending: false })
+  if (error || !data?.length) return []
+  const ids = data.map((r: any) => r.muted_id)
+  const { data: users } = await supabase.from('users').select('id, username, display_name, avatar_url').in('id', ids)
+  const byId = new Map((users ?? []).map((u: any) => [u.id, u]))
+  return ids.map(id => byId.get(id)).filter(Boolean) as BlockedPerson[]
+}
+export async function isMuted(userId: string, otherId: string): Promise<boolean> {
+  const { data } = await supabase.from('chat_mutes').select('muted_id').eq('owner_id', userId).eq('muted_id', otherId).maybeSingle()
+  return !!data
+}
+export async function muteUser(userId: string, otherId: string): Promise<void> {
+  const { error } = await supabase.from('chat_mutes').upsert({ owner_id: userId, muted_id: otherId }, { onConflict: 'owner_id,muted_id', ignoreDuplicates: true })
+  if (error) throw error
+}
+export async function unmuteUser(userId: string, otherId: string): Promise<void> {
+  const { error } = await supabase.from('chat_mutes').delete().eq('owner_id', userId).eq('muted_id', otherId)
+  if (error) throw error
+}
+
+export type ReportReason = 'spam' | 'scam' | 'abuse' | 'wrong_charge' | 'other'
+export const REPORT_REASONS: { key: ReportReason; label: string }[] = [
+  { key: 'spam', label: 'Spam or unwanted messages' },
+  { key: 'scam', label: 'Scam or fraud' },
+  { key: 'abuse', label: 'Abusive or rude' },
+  { key: 'wrong_charge', label: 'Wrong or unfair charges' },
+  { key: 'other', label: 'Something else' },
+]
+/** Report an account to MeshPort (optionally blocking it too). */
+export async function reportUser(otherId: string, reason: ReportReason, note: string, alsoBlock: boolean): Promise<void> {
+  const { error } = await supabase.rpc('chat_report', { p_reported: otherId, p_reason: reason, p_note: note.trim() || null, p_block: alsoBlock })
+  if (error) throw error
+  if (alsoBlock) { clearBlockedCache(); reachAnswers.delete(otherId); chatCountChanged() }
+}

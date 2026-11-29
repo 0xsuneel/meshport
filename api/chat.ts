@@ -303,13 +303,21 @@ async function handleSendMessage(req: VercelRequest, res: VercelResponse) {
     ? supaFetch('/rpc/chat_blocked_in', 'POST', { conv: conversationId, sender: senderId })
         .then(r => r.ok && r.data === true).catch(() => false)
     : Promise.resolve(false)
-  const [isCaller, member, blocked] = await Promise.all([callerIs(req, senderId), isParticipant(conversationId, senderId), blockedCheck])
+  // A business messages a personal account only once that person has dealt
+  // with it (paid, messaged, got a bill / request, saved it as a contact).
+  // Payment cards are never held back - the money already moved.
+  const businessCheck = type === 'text'
+    ? supaFetch('/rpc/chat_business_may_send', 'POST', { conv: conversationId, sender: senderId })
+        .then(r => !(r.ok && r.data === false)).catch(() => true)
+    : Promise.resolve(true)
+  const [isCaller, member, blocked, businessMay] = await Promise.all([callerIs(req, senderId), isParticipant(conversationId, senderId), blockedCheck, businessCheck])
   if (!isCaller) return res.status(403).json(NOT_LINKED)
   if (!member.ok) return res.status(403).json({ error: 'Not in this conversation' })
   if (!['text', 'payment_sent'].includes(type)) return res.status(400).json({ error: 'Bad message type' })
   if (typeof content !== 'string' || content.length > 20000) return res.status(400).json({ error: 'Bad content' })
   if (!PAY_TOKENS[tokenSymbol]) return res.status(400).json({ error: 'Bad token' })
   if (blocked) return res.status(403).json({ error: 'blocked', message: 'This person has blocked you.' })
+  if (!businessMay) return res.status(403).json({ error: 'business_not_allowed', message: BUSINESS_CANT_MESSAGE })
 
   // Payment cards need a real on-chain payment between the two participants.
   // Wallets always come from the database - never from the request body.
@@ -385,6 +393,9 @@ async function handleSendMessage(req: VercelRequest, res: VercelResponse) {
     // In the background (waitUntil): the sender's message is answered at once,
     // the push finishes after the response.
     waitUntil((async () => { try {
+      // Muted (Contact info → Mute messages): the message arrives, quietly.
+      const muted = await supaFetch(`/chat_mutes?owner_id=eq.${recipientId}&muted_id=eq.${senderId}&select=owner_id`, 'GET')
+      if (muted.ok && Array.isArray(muted.data) && muted.data.length) { console.log('[chat/send] message push skipped: muted'); return }
       const who = await supaFetch(`/users?id=eq.${senderId}&select=username,display_name`, 'GET')
       const u = who.ok && Array.isArray(who.data) ? who.data[0] : null
       const from = u?.display_name || (u?.username ? String(u.username).replace(/\.arc$/i, '') + '.arc' : 'MeshPort')
@@ -530,6 +541,8 @@ async function handleSendMessage(req: VercelRequest, res: VercelResponse) {
 // A bill / request card reads as the chat list shows it (src/lib/orderLabels
 // orderCardPreview): "🧾 Bill #170 · $0.1 USDC", "💸 Request #171 · $1 USDC" -
 // never the card's raw "Order #ORD-100170" (the number people see is #170).
+export const BUSINESS_CANT_MESSAGE = 'You can message this customer after they pay you or message you first.'
+
 export function pushLine(content: string): string {
   const lines = content.split('\n')
   const first = lines[0] ?? ''

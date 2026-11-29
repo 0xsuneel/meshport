@@ -7,8 +7,9 @@ import { formatLocale } from '@/lib/localeFormat'
 import { prepareSigner, getReadySigner, preparePayments } from '@/lib/paymentReadiness'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, memo, Fragment, lazy, Suspense, type ReactNode } from 'react'
 import { SendIcon } from '@/components/ui/SendIcon'
-import { reachCheck, PAYMENT_REACH_WAIT_MS, chatCountChanged, STRANGER_PAY_BLOCKED, BLOCKED_YOU, cachedPrivacy, fetchMyPrivacy, fetchMyRequestIds, fetchBlocked, blockUser, unblockUser, type ChatPrivacy } from '@/lib/privacy'
-import { Ban, Check, Pin, PinOff, Plus } from 'lucide-react'
+import { reachCheck, PAYMENT_REACH_WAIT_MS, chatCountChanged, STRANGER_PAY_BLOCKED, BLOCKED_YOU, cachedPrivacy, fetchMyPrivacy, fetchMyRequestIds, fetchBlocked, blockUser, unblockUser, canMessage, isMuted, muteUser, unmuteUser, BUSINESS_CANT_MESSAGE, type ChatPrivacy } from '@/lib/privacy'
+import { ReportSheet } from './ReportSheet'
+import { Ban, Check, Pin, PinOff, Plus, BellOff, Bell, Flag } from 'lucide-react'
 import { ActionIcon } from '@/components/ui/ActionIcon'
 import { TokenLogo } from '@/components/ui/TokenLogo'
 import { TokenMenu } from '@/components/ui/TokenMenu'
@@ -2262,25 +2263,43 @@ export function ChatConversationPage() {
   // Request shows only once the server says I may (their "Who can request
   // money from me", blocks, and no requests to / from merchants).
   const [canRequestThem, setCanRequestThem] = useState(false)
-  const [chatGate, setChatGate] = useState<null | 'request' | 'iBlocked' | 'blockedMe'>(null)
+  const [chatGate, setChatGate] = useState<null | 'request' | 'iBlocked' | 'blockedMe' | 'bizLocked'>(null)
+  // I'm a business: may I message this person yet? (Only after they've paid
+  // me, messaged me, got a bill / request from me, or saved me as a contact.)
+  const meIsBusiness = useAccountKind() === 'business'
+  // Mute (a business's messages arrive without a notification) and Report.
+  const [peerMuted, setPeerMuted] = useState(false)
+  const [showReport, setShowReport] = useState(false)
   const [gateBusy, setGateBusy] = useState(false)
   useEffect(() => {
     setPayBlockedByPrivacy(false); setCanRequestThem(false); setChatGate(null)
     const otherId = otherUser?.id
     if (!otherId || !user?.id || otherId === user.id) return
     let cancelled = false
-    Promise.all([reachCheck(otherId), fetchBlocked(user.id).catch(() => []), fetchMyRequestIds().catch(() => new Set<string>())])
-      .then(([reach, blockedList, requests]) => {
+    Promise.all([reachCheck(otherId), fetchBlocked(user.id).catch(() => []), fetchMyRequestIds().catch(() => new Set<string>()),
+      meIsBusiness ? canMessage(otherId) : Promise.resolve(true)])
+      .then(([reach, blockedList, requests, mayMessage]) => {
         if (cancelled) return
         setPayBlockedByPrivacy(!reach.canPay)
         setCanRequestThem(reach.canRequest)
         setChatGate(blockedList.some(p => p.id === otherId) ? 'iBlocked'
           : reach.blocked ? 'blockedMe'
           : id && requests.has(id) ? 'request'
+          : !mayMessage ? 'bizLocked'
           : null)
       })
+    isMuted(user.id, otherId).then(m => { if (!cancelled) setPeerMuted(m) }).catch(() => {})
     return () => { cancelled = true }
-  }, [otherUser?.id, user?.id, id])
+  }, [otherUser?.id, user?.id, id, meIsBusiness])
+  const toggleMute = async () => {
+    if (!user?.id || !otherUser?.id) return
+    const next = !peerMuted
+    setPeerMuted(next)
+    try {
+      if (next) await muteUser(user.id, otherUser.id); else await unmuteUser(user.id, otherUser.id)
+      showToastMessage(next ? 'Messages muted. Payments and bills still notify you.' : 'Messages unmuted', 'success')
+    } catch { setPeerMuted(!next); showToastMessage("Couldn't change - try again", 'error') }
+  }
   const otherHandle = `${(otherUser?.username || '').replace(/\.arc$/, '')}.arc`
   const acceptChat = async () => {
     if (!user?.id || !otherUser?.id || gateBusy) return
@@ -5139,7 +5158,16 @@ export function ChatConversationPage() {
                 Unblock
               </button>
             </div>
-          ) : (
+          ) : chatGate === 'bizLocked' ? (<>
+            <p className="text-[13px] text-text-secondary text-center mb-3">{BUSINESS_CANT_MESSAGE}</p>
+            {merchant.isMerchant && (
+              <button onClick={() => { setAttachMode('bill'); setShowAttach(true) }}
+                className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl font-semibold text-white active:scale-[.98] transition-transform"
+                style={{ background: 'var(--brand)', border: '1px solid color-mix(in srgb, black 12%, transparent)' }}>
+                <Receipt className="w-4 h-4" /> Send bill
+              </button>
+            )}
+          </>) : (
             <p className="text-[13px] text-center py-1.5" style={{ color: 'var(--danger-text)' }}>{BLOCKED_YOU(otherHandle)}</p>
           )}
         </div>
@@ -5358,8 +5386,18 @@ export function ChatConversationPage() {
           customer={{ name: otherUser?.display_name || recipientClean, username: otherUser?.username || recipientClean, avatar: otherUser?.avatar_url ?? null }}
           onSend={async inv => {
             void handleSend(billCardMessage(inv, formatAmount(inv.amount)))
+            // A bill to them is a reason to talk: the message box opens.
+            setChatGate(g => g === 'bizLocked' ? null : g)
           }} />
       )}
+
+      <ReportSheet open={showReport} isDesktop={isDesktop} name={chatBizName || otherHandle} otherId={otherUser?.id ?? null}
+        onClose={() => setShowReport(false)}
+        onDone={blocked => {
+          setShowReport(false)
+          showToastMessage(blocked ? 'Reported and blocked. Thanks for telling us.' : 'Reported. Thanks for telling us.', 'success')
+          if (blocked) { setShowProfile(false); invalidateConversationsCache(); navigate('/chat', { replace: true }) }
+        }} />
 
       {/* ── User Profile Sheet / Dialog ────────────────────────────────── */}
       <AnimatePresence>
@@ -5457,6 +5495,29 @@ export function ChatConversationPage() {
                     </button>
                   )
                 })()}
+
+                {/* A business: Mute messages and Report */}
+                {chatBizName && otherUser?.id && otherUser.id !== user?.id && (<>
+                  <button onClick={() => { void toggleMute() }}
+                    className="w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl active:scale-[0.98] transition-transform"
+                    style={{ background:'color-mix(in srgb, var(--text-primary) 4%, transparent)', border:'1px solid color-mix(in srgb, var(--text-primary) 8%, transparent)' }}>
+                    <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background:'color-mix(in srgb, var(--text-primary) 8%, transparent)' }}>
+                      {peerMuted ? <Bell className="w-4 h-4 text-text-secondary" /> : <BellOff className="w-4 h-4 text-text-secondary" />}
+                    </div>
+                    <span className="flex-1 text-left">
+                      <span className="block text-[15px] font-semibold text-text-primary">{peerMuted ? 'Unmute messages' : 'Mute messages'}</span>
+                      <span className="block text-[12px] text-text-secondary">Payments and bills still notify you</span>
+                    </span>
+                  </button>
+                  <button onClick={() => setShowReport(true)}
+                    className="w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl active:scale-[0.98] transition-transform"
+                    style={{ background:'color-mix(in srgb, var(--danger) 6%, transparent)', border:'1px solid color-mix(in srgb, var(--danger) 18%, transparent)' }}>
+                    <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background:'color-mix(in srgb, var(--danger) 12%, transparent)' }}>
+                      <Flag className="w-4 h-4 text-danger" />
+                    </div>
+                    <span className="text-[15px] font-semibold text-danger">Report {chatBizName}</span>
+                  </button>
+                </>)}
 
                 {/* Block / Unblock */}
                 {otherUser?.id && otherUser.id !== user?.id && (chatGate === 'iBlocked' ? (

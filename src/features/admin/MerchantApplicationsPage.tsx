@@ -8,7 +8,7 @@ import { DesktopDialogFrame } from '@/components/ui/DesktopDialogFrame'
 import { FileText, Store, X } from 'lucide-react'
 import { AdminCard } from '@/components/admin/AdminCard'
 import { useAdminStore } from '@/store/adminStore'
-import { adminListMerchantApplications, adminReviewMerchant, adminListBusinessNameChanges, adminReviewBusinessName, adminListStoreNameChanges, adminReviewStoreName, adminListStoreLogoChanges, adminReviewStoreLogo, type StoreLogoChange, businessDocUrl, BUSINESS_DOC_KINDS, type BusinessNameChange, type StoreNameChange, type MerchantApplication } from '@/lib/merchant'
+import { adminListMerchantApplications, adminReviewMerchant, adminListBusinessNameChanges, adminReviewBusinessName, adminListStoreNameChanges, adminReviewStoreName, adminListStoreLogoChanges, adminReviewStoreLogo, adminListChatReports, adminHandleChatReport, type ChatReport, type StoreLogoChange, businessDocUrl, BUSINESS_DOC_KINDS, type BusinessNameChange, type StoreNameChange, type MerchantApplication } from '@/lib/merchant'
 
 const TABS: Array<{ key: 'pending' | 'approved' | 'rejected' | 'all'; label: string }> = [
   { key: 'pending',  label: 'Pending' },
@@ -20,6 +20,8 @@ const TABS: Array<{ key: 'pending' | 'approved' | 'rejected' | 'all'; label: str
 const STATUS_COLOR: Record<MerchantApplication['status'], string> = {
   pending: 'var(--warning)', approved: 'var(--success)', rejected: 'var(--danger)', revoked: 'var(--text-secondary)',
 }
+
+const REPORT_LABEL: Record<string, string> = { spam: 'Spam', scam: 'Scam or fraud', abuse: 'Abusive', wrong_charge: 'Wrong charges', other: 'Other' }
 
 export function MerchantApplicationsPage() {
   const { adminEmail } = useAdminStore()
@@ -33,6 +35,16 @@ export function MerchantApplicationsPage() {
 
   // Approved businesses' new names: customers see them only once approved.
   const [names, setNames] = useState<BusinessNameChange[]>([])
+  // Reports from customers (Contact info → Report).
+  const [reports, setReports] = useState<ChatReport[]>([])
+  const loadReports = () => { adminListChatReports().then(setReports).catch(e => setError(e instanceof Error ? e.message : String(e))) }
+  useEffect(() => { loadReports() }, [])
+  const handleReport = async (r: ChatReport) => {
+    setNameBusy('report:' + r.id)
+    try { await adminHandleChatReport(r.id); setReports(list => list.filter(x => x.id !== r.id)) }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+    setNameBusy(null)
+  }
   const [nameBusy, setNameBusy] = useState<string | null>(null)
   const [storeNames, setStoreNames] = useState<StoreNameChange[]>([])
   const [storeLogos, setStoreLogos] = useState<StoreLogoChange[]>([])
@@ -120,6 +132,29 @@ export function MerchantApplicationsPage() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {error && <AdminCard><p style={{ margin: 0, fontSize: 13, color: 'var(--danger-text)' }}>{error}</p></AdminCard>}
+      {reports.length > 0 && (
+        <AdminCard padding={14}>
+          <p style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>Reports ({reports.length})</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {reports.map(r => (
+              <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', paddingTop: 8, borderTop: '1px solid var(--border)' }}>
+                <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                  <p style={{ margin: 0, fontSize: 13, color: 'var(--text-primary)', fontWeight: 600, wordBreak: 'break-word' }}>
+                    {r.reportedName || r.reportedUsername} · {REPORT_LABEL[r.reason] ?? r.reason}
+                    {r.flagged && <span style={{ marginLeft: 8, padding: '1px 8px', borderRadius: 10, fontSize: 11, background: 'var(--danger)', color: '#fff' }}>Review: {r.reporters30d} people in 30 days</span>}
+                  </p>
+                  {r.note && <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-primary)', wordBreak: 'break-word' }}>"{r.note}"</p>}
+                  <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--text-secondary)' }}>
+                    {r.reportedUsername}.arc{r.reportedIsBusiness ? ' (business)' : ''} · by {r.reporterUsername ? `${r.reporterUsername}.arc` : '-'} · {new Date(r.createdAt).toLocaleString()}
+                  </p>
+                </div>
+                <button onClick={() => { void handleReport(r) }} disabled={nameBusy === 'report:' + r.id}
+                  style={{ padding: '8px 12px', borderRadius: 12, background: 'transparent', color: 'var(--text-primary)', fontSize: 12, fontWeight: 600, border: '1px solid var(--border)', cursor: 'pointer' }}>Mark handled</button>
+              </div>
+            ))}
+          </div>
+        </AdminCard>
+      )}
       {names.length > 0 && (
         <AdminCard padding={14}>
           <p style={{ margin: '0 0 8px', fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>Business name changes ({names.length})</p>

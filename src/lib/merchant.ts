@@ -372,6 +372,25 @@ export async function adminReviewBusinessName(userId: string, approve: boolean, 
   if (error) throw new Error(error.message)
 }
 
+export type ChatReport = {
+  id: string; reportedId: string; reportedUsername: string; reportedName: string | null; reportedIsBusiness: boolean
+  reporterUsername: string | null; reason: string; note: string | null; createdAt: string; reporters30d: number; flagged: boolean
+}
+/** Open reports (Contact info → Report); flagged = 3+ different people in 30 days. */
+export async function adminListChatReports(): Promise<ChatReport[]> {
+  const { adminDb } = await import('./adminDb')
+  const { data, error } = await adminDb.rpc('admin_chat_reports', { p_include_handled: false })
+  if (error) throw new Error(error.message)
+  return ((data ?? []) as any[]).map(r => ({ id: r.id, reportedId: r.reported_id, reportedUsername: r.reported_username,
+    reportedName: r.reported_name ?? null, reportedIsBusiness: !!r.reported_is_business, reporterUsername: r.reporter_username ?? null,
+    reason: r.reason, note: r.note ?? null, createdAt: r.created_at, reporters30d: Number(r.reporters_30d) || 0, flagged: !!r.flagged }))
+}
+export async function adminHandleChatReport(id: string): Promise<void> {
+  const { adminDb } = await import('./adminDb')
+  const { error } = await adminDb.rpc('admin_handle_chat_report', { p_id: id })
+  if (error) throw new Error(error.message)
+}
+
 export type StoreNameChange = {
   storeId: string; username: string | null; businessName: string | null; currentPublic: string | null
   pendingName: string; pendingSince: string
