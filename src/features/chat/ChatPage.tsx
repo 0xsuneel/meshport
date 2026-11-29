@@ -1675,7 +1675,6 @@ const MessageBubble = memo(function MessageBubble({
 }) {
   // Tapping a payment card opens its receipt (see ChatPaymentReceipt).
   const [receiptOpen, setReceiptOpen] = useState(false)
-  const bubbleNavigate = useNavigate()
   const isDeleted = msg.content === '[deleted]'
 
   // ── E2E decryption ──────────────────────────────────────────────────────
@@ -1889,22 +1888,10 @@ const MessageBubble = memo(function MessageBubble({
               </div>
             )}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 14px 11px', fontSize: 12, color: 'var(--text-secondary)' }}>
-              {meBiz && !isMine ? (
-                // Counted in the business: tap to open it in Payments (refund, receipt).
-                <span role="button" onClick={e => {
-                    e.stopPropagation()
-                    bubbleNavigate(msg.payment_tx_hash ? `/business?pay=${encodeURIComponent(msg.payment_tx_hash)}` : '/biz/payments')
-                  }}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap', cursor: 'pointer', color: 'var(--success-text)', fontWeight: 600 }}>
-                  <CheckCircle className="w-3.5 h-3.5" strokeWidth={2.5} />
-                  Added to {bizTerms(bizCategory).orders.toLowerCase()} ›
-                </span>
-              ) : (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
-                  <CheckCircle className="w-3.5 h-3.5" style={{ color: 'var(--success-text)' }} strokeWidth={2.5} />
-                  {bizPeer && isMine ? `Paid · ${subCategory(bizCategory) ? mainCategory(bizCategory)!.label : 'Business payment'}` : msg.payment_tx_hash ? 'Confirmed on Arc' : 'Completed'}
-                </span>
-              )}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
+                <CheckCircle className="w-3.5 h-3.5" style={{ color: 'var(--success-text)' }} strokeWidth={2.5} />
+                {bizPeer && isMine ? `Paid · ${subCategory(bizCategory) ? mainCategory(bizCategory)!.label : 'Business payment'}` : msg.payment_tx_hash ? 'Confirmed on Arc' : 'Completed'}
+              </span>
               <span style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{formatLocale(new Date(msg.created_at), [], { hour: 'numeric', minute: '2-digit' })}</span>
             </div>
           </div>
