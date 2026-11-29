@@ -16,8 +16,10 @@ import { RequestMaker, ShopQrScreen, ReceiveScreen, RequestsList, StatementBody 
 import { setDueDate } from '@/lib/businessBills'
 import { listCounters, counterQrUrl, type Counter } from '@/lib/businessCounters'
 import { StaffToday } from './staffPayUi'
+import { StaffWork } from './staffWork'
+import { useAuthStore } from '@/store'
 import { logBusiness } from '@/lib/businessActivity'
-import { StaffBanner, StaffModeHeader, PaymentsView, BizHomeView, PaymentRow, Skeleton, BusinessScreen, useHubShift, type Payment } from './ui'
+import { StaffModeHeader, PaymentsView, BizHomeView, PaymentRow, Skeleton, BusinessScreen, useHubShift, type Payment } from './ui'
 import { chainLabel } from './settlement'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { DESKTOP_QUERY } from '@/lib/motion'
@@ -29,6 +31,7 @@ const who = (p: MerchantPayment) => p.customerUsername ? `${p.customerUsername}.
 
 export function StaffModePage() {
   const toast = useUIStore(s => s.showToastMessage)
+  const username = useAuthStore(s => s.username)
   const [list, setList] = useState<Membership[] | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [raw, setRaw] = useState<MerchantPayment[]>([])
@@ -52,7 +55,7 @@ export function StaffModePage() {
       try {
         const role = localStorage.getItem('meshport_e2e_staff')
         if (role === 'cashier' || role === 'manager') {
-          setList([{ id: 'e2e', role, status: 'active', ownerName: 'Sharma General Store', storeName: null, ownerAuthUid: 'o', ownerUsername: 'shop', storeId: null, storePublicName: null } as unknown as Membership])
+          setList([{ id: 'e2e', role, status: localStorage.getItem('meshport_e2e_staff_status') === 'invited' ? 'invited' : 'active', ownerName: 'Sharma General Store', storeName: null, ownerAuthUid: 'o', ownerUsername: 'shop', storeId: null, storePublicName: null } as unknown as Membership])
           return Promise.resolve()
         }
       } catch { /* storage off */ }
@@ -89,20 +92,12 @@ export function StaffModePage() {
   if (!list) return <div className="p-5"><Skeleton className="h-40 w-full" /></div>
 
   if (!active) return (
-    <div className={`flex flex-col gap-4 h-full overflow-y-auto bg-bg ${isDesktop ? 'px-10' : 'px-5'}`} style={{ paddingTop: isDesktop ? 20 : 'calc(var(--safe-top) + 20px)', paddingBottom: isDesktop ? 24 : 120 }}>
-      <h1 className="text-xl font-bold text-text-primary">Business</h1>
-      {list.length === 0 && <p className="text-sm text-text-secondary">Business is for business accounts. If a shop added you as staff, their invite shows here.</p>}
-      {list.map(m => (
-        <StaffBanner key={m.id} ownerStore={m.storeName ? `${m.ownerName} · ${m.storeName}` : m.ownerName} role={m.role} invited={m.status === 'invited'}
-          onOpen={async () => {
-            if (m.status === 'invited') {
-              try { await acceptInvite(m.id); toast(`You joined ${m.ownerName}`, 'success'); await load() }
-              catch (e) { toast(errorText(e, 'Could not accept'), 'error'); return }
-            }
-            setActiveId(m.id)
-          }} />
-      ))}
-    </div>
+    <StaffWork list={list} username={username} isDesktop={isDesktop}
+      onStart={m => setActiveId(m.id)}
+      onAccept={async m => {
+        try { await acceptInvite(m.id); toast(`You joined ${m.ownerName}`, 'success'); await load() }
+        catch (e) { toast(errorText(e, 'Could not accept'), 'error') }
+      }} />
   )
 
   const manager = active.role === 'manager'
