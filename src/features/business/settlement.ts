@@ -30,7 +30,7 @@ const NAMES: Record<string, string> = {
   Linea_Sepolia: 'Linea', World_Chain_Sepolia: 'World Chain', Sonic_Testnet: 'Sonic', Codex_Testnet: 'Codex', Ink_Testnet: 'Ink', Plume_Testnet: 'Plume',
   Solana_Devnet: 'Solana',
 }
-export const chainLabel = (id: string) => NAMES[id] ?? id.replace(/_(Sepolia|Testnet|Fuji)$/, '').replace(/_/g, ' ')
+export const chainLabel = (id: string) => /^unknown$/i.test(id || '') ? 'another network' : NAMES[id] ?? id.replace(/_(Sepolia|Testnet|Fuji)$/, '').replace(/_/g, ' ')
 
 /** Smallest amount worth settling from one chain (the CCTP fee comes out of it). */
 const SINGLE_MIN = 0.5

@@ -3775,7 +3775,8 @@ export function HomePage() {
     const multiRecords = current.filter(r => r.activityType === 'bridge' || r.activityType === 'claim' || r.activityType === 'deposit')
     const chainCounts = new Map<string, number>()
     multiRecords.forEach(r => {
-      const chain = (r.sourceChain || r.destinationChain || 'Unknown').replace(/_/g, ' ')
+      const raw = r.sourceChain || r.destinationChain || ''
+      const chain = !raw || /^unknown$/i.test(raw) ? 'Other network' : raw.replace(/_/g, ' ')
       chainCounts.set(chain, (chainCounts.get(chain) || 0) + 1)
     })
     const multichainTotal = multiRecords.length

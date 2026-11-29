@@ -159,6 +159,16 @@ const ARC_MESSAGE_TRANSMITTER = (Deno.env.get('ARC_MESSAGE_TRANSMITTER_ADDRESS')
 const MESSAGE_RECEIVED_TOPIC0_V1 = '0x58200b4c34ae05ee816d710053fff3fb75af4395915d3d2a771b24aa10e3cc5d'
 // keccak256("MessageReceived(address,uint32,bytes32,bytes32,uint32,bytes)")
 const MESSAGE_RECEIVED_TOPIC0_V2 = '0xff48c13eda96b1cceacc6b9edeedc9e9db9d6226afbc30146b720c19d3addb1c'
+// A Unified Balance (Circle Gateway) mint on Arc comes from the Gateway
+// Minter, not the MessageTransmitter - so it has no MessageReceived log. Its
+// AttestationUsed event carries the source domain instead (29 Nov: a UB
+// claim was saved as "Unknown"):
+//   AttestationUsed(address indexed token, address indexed recipient,
+//     bytes32 indexed transferSpecHash, uint32 sourceDomain,
+//     bytes32 sourceDepositor, bytes32 sourceSigner, uint256 value)
+// sourceDomain is the first word of `data`, the same domain numbers as CCTP.
+const GATEWAY_MINTER = '0x0022222abe238cc2c7bb1f21003f0a260052475b'
+const GATEWAY_ATTESTATION_USED_TOPIC0 = '0xbb312ce0cc311b2cb0746e09ccd2f91fdb9e2ac755d2f11c65300eb0d0fffd63'
 
 // Same table claim-worker uses (developers.circle.com/cctp/concepts/supported-chains-and-domains),
 // inverted so a domain number found on-chain maps back to our chain-id strings.
@@ -300,6 +310,16 @@ async function resolveSourceChain(mintTxHash: string): Promise<{ chain: string; 
        (l.topics?.[0] as string)?.toLowerCase() === MESSAGE_RECEIVED_TOPIC0_V2.toLowerCase())
     )
     if (!receiveLog?.data) {
+      // A Unified Balance mint: the Gateway Minter's AttestationUsed names the source.
+      const gatewayLog = logs.find(l =>
+        (l.address as string)?.toLowerCase() === GATEWAY_MINTER &&
+        (l.topics?.[0] as string)?.toLowerCase() === GATEWAY_ATTESTATION_USED_TOPIC0)
+      if (gatewayLog?.data) {
+        const g = (gatewayLog.data as string).startsWith('0x') ? gatewayLog.data.slice(2) : gatewayLog.data
+        const gChain = CCTP_DOMAIN_TO_CHAIN[parseInt(g.slice(0, 64).slice(-8), 16)]
+        // One of ours (a UB claim) - match it like a CCTP mint.
+        return { chain: gChain ?? 'Unknown', nonce: null, isCctpMint: true }
+      }
       // No MessageReceived log from Circle's own MessageTransmitter at all -
       // this transfer's `from = address(0)` did NOT come through CCTP. It's
       // some other mechanism entirely (a different bridge, an exchange's own

@@ -28,7 +28,8 @@ import { isMerchantClaim } from './merchant'
 
 // ── Push notification helpers ─────────────────────────────────────────────────
 export function notifyClaimArrived(amount: number, sourceChain: string, timeTakenMs?: number, createdAt?: string, claimId?: string, token = 'USDC') {
-  const chainLabel = sourceChain.replace(/_Sepolia|_Testnet|_Fuji/g, '').replace(/_/g, ' ')
+  const chainLabel = /^unknown$/i.test(sourceChain || '') || !sourceChain ? 'another network'
+    : sourceChain.replace(/_Sepolia|_Testnet|_Fuji/g, '').replace(/_/g, ' ')
   const timeStr = timeTakenMs ? ` in ${Math.round(timeTakenMs / 1000)}s` : ''
   // USDC (default), or EURC / cirBTC brought in over Circle CCTPx.
   const amountText = token === 'cirBTC' ? `${trimTrailingZeros(amount.toFixed(8))} cirBTC` : `${formatAmount(amount)} ${token}`

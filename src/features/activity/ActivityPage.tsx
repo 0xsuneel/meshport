@@ -73,6 +73,8 @@ const CHAIN_LABELS: Record<string, string> = {
 
 function chainLabel(raw?: string) {
   if (!raw) return ''
+  // A chain the server couldn't name (an old record): never "Unknown" on screen.
+  if (/^unknown$/i.test(raw)) return 'another network'
   if (CHAIN_LABELS[raw]) return CHAIN_LABELS[raw]
   return raw.replace('_Sepolia','').replace('_Testnet','').replace('_Fuji','').replace(/_/g,' ').trim()
 }
