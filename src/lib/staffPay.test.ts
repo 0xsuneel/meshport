@@ -32,10 +32,34 @@ describe('staff salary', () => {
     expect(c.overtime).toBe(3.75); expect(c.otWaitingMinutes).toBe(60); expect(c.earned).toBe(20); expect(c.due).toBe(23.75)
   })
   it('work on a weekly off: an extra day, or overtime for the shift', () => {
+    // Sun 1 Nov off (worked) + Mon 2 Nov worked: the off is paid, and the work on it too.
+    const rows = [day('2026-11-01', 'present'), day('2026-11-02', 'present')]
+    expect(calcSalary(pay(), rows, '2026-11-02').earned).toBe(30)
+    const ot = calcSalary(pay({ offDayWork: 'overtime' }), rows, '2026-11-02')
+    expect(ot.earned).toBe(20); expect(ot.overtime).toBe(15) // 8h × 1.875
+  })
+  it('joining on the weekly off: the off is not paid until a normal working day', () => {
     const rows = [day('2026-11-01', 'present')]
-    expect(calcSalary(pay(), rows, '2026-11-01').earned).toBe(20)
-    const ot = calcSalary(pay({ offDayWork: 'overtime' }), rows, '2026-11-01')
-    expect(ot.earned).toBe(10); expect(ot.overtime).toBe(15) // 8h × 1.875
+    const c = calcSalary(pay(), rows, '2026-11-01', 0, '2026-11-01', () => 8 * 60)
+    expect(c.offUnpaid).toBe(1); expect(c.earned).toBe(10) // only the day worked
+    // A day on leave also counts as a normal day.
+    expect(calcSalary(pay(), [day('2026-11-02', 'leave')], '2026-11-02').earned).toBe(20)
+  })
+  it('hours decide what a self-marked day is worth (owner-set days stay as set)', () => {
+    const p = pay({ weeklyOff: [] }) // 8 h shift: full from 4h48m, half from 30 min
+    const rows = [day('2026-11-02', 'present'), day('2026-11-03', 'present'), day('2026-11-04', 'present'), day('2026-11-05', 'present', { markedBy: 'owner' })]
+    const mins: Record<string, number> = { '2026-11-02': 300, '2026-11-03': 120, '2026-11-04': 1, '2026-11-05': 1 }
+    const c = calcSalary(p, rows, '2026-11-05', 0, '2026-11-02', d => mins[d] ?? null)
+    expect(c.present).toBe(2) // 2 Nov (5 h) and 5 Nov (owner)
+    expect(c.half).toBe(1); expect(c.shortHalf).toBe(1) // 3 Nov, 2 h
+    expect(c.shortNone).toBe(1) // 4 Nov, 1 minute
+    expect(c.earned).toBe(25)
+    // No check-in data: as marked.
+    expect(calcSalary(p, rows, '2026-11-05', 0, '2026-11-02').earned).toBe(40)
+  })
+  it('the 1-minute Sunday from the report earns nothing', () => {
+    const c = calcSalary(pay({ payStart: '2026-11-29' }), [day('2026-11-29', 'present')], '2026-11-29', 0, '2026-11-29', () => 1)
+    expect(c.earned).toBe(0); expect(c.due).toBe(0); expect(c.offUnpaid).toBe(1); expect(c.shortNone).toBe(1)
   })
   it('daily pay: no paid offs or leave; per-hour overtime', () => {
     const p = pay({ type: 'daily', amount: 12, weeklyOff: [0], otMode: 'hourly', otRate: 2 })

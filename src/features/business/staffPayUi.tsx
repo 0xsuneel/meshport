@@ -19,7 +19,7 @@ import { listAttendance, checkIn, checkOut, setStaffAlerts, shiftMinutes, type S
 import type { Counter } from '@/lib/businessCounters'
 import type { StaffMember } from '@/lib/businessTeam'
 import {
-  addDays, askHalfDay, askOvertime, businessDay, calcSalary, dayDiff, hmText, listSalaryPayments, listStaffDays, markPresent, myPayAt,
+  addDays, askHalfDay, askOvertime, businessDay, calcSalary, dayDiff, hmText, listSalaryPayments, listStaffDays, markPresent, minutesByDay, myPayAt,
   openAdvance, periodStart, setOvertime, setStaffDay, shortDay, suggestsHalfDay, todayIn, weekdayOf,
   DAY_STATUS_LABEL, PAY_TYPE_LABEL, WEEKDAYS,
   type DayStatus, type OtMode, type PayType, type SalaryCalc, type SalaryPayment, type StaffDay, type StaffPay,
@@ -82,6 +82,8 @@ function SalaryBreakdown({ c, pay }: { c: SalaryCalc; pay: StaffPay }) {
       {pay.otMode !== 'off' && row(`Overtime ${hmText(c.otMinutes)}`, `+ ${usd(c.overtime)}`)}
       {c.advance > 0 && row('Advance taken back', `− ${usd(c.advance)}`)}
       {row('Due', usd(c.due), true)}
+      {c.offUnpaid > 0 && <p className="text-[12px] text-text-muted">{c.offUnpaid} weekly off{c.offUnpaid === 1 ? '' : 's'} not paid yet - paid once there's a normal working day</p>}
+      {(c.shortHalf > 0 || c.shortNone > 0) && <p className="text-[12px] text-text-muted">{[c.shortHalf && `${c.shortHalf} day${c.shortHalf === 1 ? '' : 's'} counted as half (short hours)`, c.shortNone && `${c.shortNone} day${c.shortNone === 1 ? '' : 's'} not counted (under 30 min)`].filter(Boolean).join(' · ')}</p>}
       {(c.waiting > 0 || c.otWaitingMinutes > 0) && (
         <p className="text-[12px] text-warning">{[c.waiting && `${c.waiting} day${c.waiting === 1 ? '' : 's'}`, c.otWaitingMinutes && `${hmText(c.otWaitingMinutes)} overtime`].filter(Boolean).join(' and ')} waiting for approval - not counted yet</p>
       )}
@@ -187,7 +189,7 @@ export function StaffToday({ owner, counterName }: { owner: string; counterName:
     try { await what(); toast(ok, 'success'); await load() } catch (e) { toast(errorText(e, bad), 'error') } finally { setBusy(false) }
   }
   const mark = () => gate.ask('Mark present', 'Confirm it\'s you', () => void run(() => markPresent(owner), 'Marked present - waiting for approval', 'Could not mark present'))
-  const calc = pay?.type && info ? calcSalary(pay, days, today, openAdvance(slips, slips[0]?.staffUid ?? '')) : null
+  const calc = pay?.type && info ? calcSalary(pay, days, today, openAdvance(slips, slips[0]?.staffUid ?? ''), undefined, minutesByDay(shifts ?? [], (shifts ?? [])[0]?.staffUid ?? days[0]?.staffUid ?? '', info.tz)) : null
   const status: DayStatus | 'none' = row ? row.status : 'none'
 
   return (
@@ -346,7 +348,7 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
   const present = active.filter(s => ['present', 'half'].includes(todayStatus(s.authUid!))).length
 
   const oneStaff = one ? active.find(s => s.authUid === one) : null
-  const oneCalc = oneStaff?.pay?.type && info ? calcSalary(oneStaff.pay, (days ?? []).filter(d => d.staffUid === one), today, openAdvance(slips, one!)) : null
+  const oneCalc = oneStaff?.pay?.type && info ? calcSalary(oneStaff.pay, (days ?? []).filter(d => d.staffUid === one), today, openAdvance(slips, one!), undefined, minutesByDay(shifts, one!, tz)) : null
   const editRow = edit ? dayOf(edit.uid, edit.day) : undefined
 
   return (
@@ -562,6 +564,7 @@ export function SalariesCard({ open, onPay, staff }: { open: boolean; onPay: (ro
   const [info, setInfo] = useState<{ today: string; tz: string } | null>(null)
   const [days, setDays] = useState<StaffDay[] | null>(null)
   const [slips, setSlips] = useState<SalaryPayment[]>([])
+  const [shifts, setShifts] = useState<Shift[]>([])
   const paid = useMemo(() => staff.filter(s => s.status === 'active' && s.authUid && s.pay?.type && s.pay.amount > 0), [staff])
   useEffect(() => {
     if (!open || !paid.length) return
@@ -571,15 +574,16 @@ export function SalariesCard({ open, onPay, staff }: { open: boolean; onPay: (ro
         const { data } = await supabase.auth.getUser()
         const i = await businessDay(data.user?.id ?? '')
         const from = paid.reduce((m, s) => periodStart(s.pay!) < m ? periodStart(s.pay!) : m, i.today)
-        const [d, sl] = await Promise.all([listStaffDays(dayDiff(from, i.today) > 400 ? addDays(i.today, -400) : from), listSalaryPayments()])
-        if (live) { setInfo(i); setDays(d); setSlips(sl) }
+        const since = dayDiff(from, i.today) > 400 ? addDays(i.today, -400) : from
+        const [d, sl, sh] = await Promise.all([listStaffDays(since), listSalaryPayments(), listAttendance(dayDiff(since, i.today) + 2).catch(() => [] as Shift[])])
+        if (live) { setInfo(i); setDays(d); setSlips(sl); setShifts(sh) }
       } catch { if (live) setDays([]) }
     })()
     return () => { live = false }
   }, [open, paid])
   if (!paid.length) return null
   const rows = info && days ? paid.map(s => {
-    const c = calcSalary(s.pay!, days.filter(d => d.staffUid === s.authUid), info.today, openAdvance(slips, s.authUid!))
+    const c = calcSalary(s.pay!, days.filter(d => d.staffUid === s.authUid), info.today, openAdvance(slips, s.authUid!), undefined, minutesByDay(shifts, s.authUid!, info.tz))
     return { s, c }
   }) : null
   const due = rows?.filter(r => r.c.due > 0) ?? []

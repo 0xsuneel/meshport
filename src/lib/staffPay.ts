@@ -68,6 +68,10 @@ export interface SalaryCalc {
   present: number; half: number; absent: number; leave: number
   /** Weekly offs in the period (paid), and those worked. */
   off: number; offWorked: number
+  /** Weekly offs not paid: no normal working day in the period yet. */
+  offUnpaid: number
+  /** Days the hours cut down: counted as a half day, or not at all (under 30 min). */
+  shortHalf: number; shortNone: number
   /** Marked present, waiting for the owner - not paid until approved. */
   waiting: number
   /** Working days with nothing marked (not paid). */
@@ -140,19 +144,58 @@ export function overtimeHourOn(pay: StaffPay, d: string): number {
  * - open advances are taken back (never more than what's earned).
  * Monthly pay: a day is the salary ÷ the days in that month.
  */
-export function calcSalary(pay: StaffPay, days: StaffDay[], to: string, advanceOpen = 0, from = periodStart(pay)): SalaryCalc {
-  const c: SalaryCalc = { from, to, present: 0, half: 0, absent: 0, leave: 0, off: 0, offWorked: 0, waiting: 0, notMarked: 0,
+/** A day the staff member marked themselves, worth what their hours were:
+ *  60% of the shift or more a full day, from 30 minutes a half day, under 30
+ *  minutes nothing. Null minutes (no check-in data) or a day the owner set:
+ *  as marked. */
+export function dayWorth(row: StaffDay | undefined, minutes: number | null | undefined, shiftHours: number): number {
+  const marked = row?.status === 'present' ? 1 : row?.status === 'half' ? 0.5 : 0
+  if (!marked || row!.markedBy === 'owner' || minutes == null) return marked
+  const byHours = minutes >= shiftHours * 60 * 0.6 ? 1 : minutes >= 30 ? 0.5 : 0
+  return Math.min(marked, byHours)
+}
+
+/** Minutes a staff member checked in on each day (the business's time zone),
+ *  for calcSalary. Null for a day without a finished check-in (the day counts
+ *  as marked): days before the loaded history, or still checked in. */
+export function minutesByDay(shifts: { staffUid: string; checkIn: string; checkOut: string | null }[], staffUid: string, tz: string): (day: string) => number | null {
+  const m = new Map<string, number>(), open = new Set<string>()
+  for (const s of shifts) {
+    if (s.staffUid !== staffUid) continue
+    const d = todayIn(tz, new Date(s.checkIn))
+    if (!s.checkOut) { open.add(d); continue }
+    m.set(d, (m.get(d) ?? 0) + Math.max(0, Math.round((Date.parse(s.checkOut) - Date.parse(s.checkIn)) / 60_000)))
+  }
+  return d => open.has(d) ? null : m.has(d) ? m.get(d)! : null
+}
+
+export function calcSalary(pay: StaffPay, days: StaffDay[], to: string, advanceOpen = 0, from = periodStart(pay),
+  /** Minutes checked in on a day (null: unknown - the day counts as marked). */
+  minutesOn?: (day: string) => number | null): SalaryCalc {
+  const c: SalaryCalc = { from, to, present: 0, half: 0, absent: 0, leave: 0, off: 0, offWorked: 0, offUnpaid: 0, shortHalf: 0, shortNone: 0, waiting: 0, notMarked: 0,
     otMinutes: 0, otWaitingMinutes: 0, earned: 0, overtime: 0, advanceOpen: r2(Math.max(0, advanceOpen)), advance: 0, due: 0,
     dayPay: r2(dayPayOn(pay, to)), hourPay: r2(dayPayOn(pay, to) / (pay.shiftHours || 8)) }
   const byDay = new Map(days.map(d => [d.day, d]))
+  const shift = pay.shiftHours || 8
+  const worth = (d: string) => dayWorth(byDay.get(d), minutesOn ? minutesOn(d) : null, shift)
+  const isOffDay = (d: string) => pay.type !== 'daily' && pay.weeklyOff.includes(weekdayOf(d))
+  // A weekly off is paid once there's a normal working day (worked or on
+  // leave) in the period - joining on the off day doesn't earn it.
+  let offsPaid = false
+  for (let d = from; d <= to && !offsPaid; d = addDays(d, 1)) {
+    if (!isOffDay(d) && (worth(d) > 0 || byDay.get(d)?.status === 'leave')) offsPaid = true
+  }
   let earned = 0, overtime = 0
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const row = byDay.get(d)
     const dp = dayPayOn(pay, d)
-    const isOff = pay.type !== 'daily' && pay.weeklyOff.includes(weekdayOf(d))
-    const worked = row?.status === 'present' ? 1 : row?.status === 'half' ? 0.5 : 0
+    const isOff = isOffDay(d)
+    const marked = row?.status === 'present' ? 1 : row?.status === 'half' ? 0.5 : 0
+    const worked = worth(d)
+    if (worked < marked) { if (worked === 0) c.shortNone++; else c.shortHalf++ }
     if (isOff) {
-      c.off++; earned += dp
+      c.off++
+      if (offsPaid) earned += dp; else c.offUnpaid++
       if (worked) {
         c.offWorked++
         if (pay.offDayWork === 'overtime') overtime += worked * pay.shiftHours * overtimeHourOn(pay, d)
@@ -162,8 +205,11 @@ export function calcSalary(pay: StaffPay, days: StaffDay[], to: string, advanceO
       c.notMarked++
     } else {
       switch (row.status) {
-        case 'present': c.present++; earned += dp; break
-        case 'half': c.half++; earned += dp / 2; break
+        // Marked present or half: paid by the hours (dayWorth); a day under
+        // 30 minutes counts in shortNone only.
+        case 'present': case 'half':
+          if (worked === 1) { c.present++; earned += dp } else if (worked === 0.5) { c.half++; earned += dp / 2 }
+          break
         case 'leave': c.leave++; if (pay.type !== 'daily') earned += dp; break
         case 'waiting': c.waiting++; break
         default: c.absent++
