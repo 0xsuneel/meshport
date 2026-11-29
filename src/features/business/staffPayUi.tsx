@@ -14,6 +14,7 @@ import { useUIStore } from '@/store'
 import { supabase } from '@/lib/supabase'
 import { errorText } from '@/lib/errorText'
 import { ActionSheet } from '@/components/ui/ActionSheet'
+import { createPortal } from 'react-dom'
 import { listAttendance, checkIn, checkOut, setStaffAlerts, shiftMinutes, type Shift } from '@/lib/businessLedger'
 import type { Counter } from '@/lib/businessCounters'
 import type { StaffMember } from '@/lib/businessTeam'
@@ -217,7 +218,7 @@ export function StaffToday({ owner, counterName }: { owner: string; counterName:
       </div>
       {info && <p className="text-[11.5px] text-text-muted">Days in {info.tz.replace(/_/g, ' ')} time{!row ? ' · uses your location once, when your phone allows it' : ''}</p>}
 
-      <ActionSheet open={sheet === 'pay'} onClose={() => setSheet(null)} id="staff-my-pay">
+      {typeof document !== 'undefined' && createPortal((<ActionSheet open={sheet === 'pay'} onClose={() => setSheet(null)} id="staff-my-pay" fixed zIndex={9991}>
         <div className="px-5 pt-2 pb-6 flex flex-col gap-4">
           <div><p className="text-base font-bold text-text-primary">My pay</p><p className="text-[13px] text-text-muted">{payLine(pay ?? undefined)}{pay?.otMode && pay.otMode !== 'off' ? ` · overtime ${pay.otMode === 'hourly' ? `${usd(pay.otRate)}/h` : `${pay.otRate}× hourly`}` : ''}</p></div>
           {calc && pay ? <div className={`${card} px-4 py-3.5`}><p className="text-[12px] font-semibold text-text-secondary mb-1">This period so far</p><SalaryBreakdown c={calc} pay={pay} /></div>
@@ -225,9 +226,9 @@ export function StaffToday({ owner, counterName }: { owner: string; counterName:
           <DayStrip days={days} from={calc?.from ?? addDays(today || todayIn(null), -13)} to={today || todayIn(null)} pay={pay} />
           <Slips slips={slips} />
         </div>
-      </ActionSheet>
+      </ActionSheet>), document.body)}
 
-      <ActionSheet open={sheet === 'ot'} onClose={() => setSheet(null)} id="staff-ask-ot">
+      {typeof document !== 'undefined' && createPortal((<ActionSheet open={sheet === 'ot'} onClose={() => setSheet(null)} id="staff-ask-ot" fixed zIndex={9991}>
         <div className="px-5 pt-2 pb-6 flex flex-col gap-4">
           <p className="text-base font-bold text-text-primary">Ask for overtime</p>
           <div><span className={label}>Day</span><div className="flex flex-wrap gap-2">
@@ -240,7 +241,7 @@ export function StaffToday({ owner, counterName }: { owner: string; counterName:
             <input value={ot.note} maxLength={140} onChange={e => setOt({ ...ot, note: e.target.value })} placeholder="Stock count, late customers…" className={input} /></label>
           <Btn busy={busy} onClick={() => void run(async () => { await askOvertime(owner, ot.day, ot.minutes, ot.note); setSheet(null) }, 'Overtime asked - the owner approves it', 'Could not ask')}>Send to the owner</Btn>
         </div>
-      </ActionSheet>
+      </ActionSheet>), document.body)}
     </div>
   )
 }
@@ -326,6 +327,8 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
   const nameOf = (uid: string) => `${active.find(s => s.authUid === uid)?.username ?? 'staff'}.arc`
   const dayOf = (uid: string, day: string) => (days ?? []).find(d => d.staffUid === uid && d.day === day)
   const worked = (uid: string, day: string) => shifts.filter(s => s.staffUid === uid && todayIn(tz, new Date(s.checkIn)) === day).reduce((t, s) => t + shiftMinutes(s), 0)
+  // Times in the business's own time zone ("9:02 AM").
+  const clock = (iso: string) => { try { return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: tz }) } catch { return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) } }
   const counterOf = (uid: string) => counters.find(c => c.staffUids.includes(uid))?.name ?? null
   const payOf = (uid: string) => active.find(s => s.authUid === uid)?.pay
   const openDay = (uid: string, day: string) => { const p = payOf(uid); return day <= today && (!p?.paidUntil || day > p.paidUntil) }
@@ -400,11 +403,11 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
           <p className="text-[13px] font-semibold text-text-secondary px-0.5 mt-1">Today{info ? ` · ${shortDay(today)}` : ''}</p>
           <div className={`${card} overflow-hidden divide-y divide-border`}>
             {active.map(s => {
-              const uid = s.authUid!, st = todayStatus(uid), w = worked(uid, today), inNow = shifts.some(x => x.staffUid === uid && !x.checkOut)
+              const uid = s.authUid!, st = todayStatus(uid), w = worked(uid, today), openShift = shifts.find(x => x.staffUid === uid && !x.checkOut)
               return (
                 <button key={s.id} type="button" onClick={() => setOne(uid)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20">
                   <span className="flex-1 min-w-0"><span className="block text-[14.5px] font-semibold truncate">{s.username}.arc</span>
-                    <span className="block text-[12px] text-text-muted truncate">{[counterOf(uid), inNow ? 'in now' : w ? `${hmText(w)} today` : null, payLine(s.pay)].filter(Boolean).join(' · ')}</span></span>
+                    <span className="block text-[12px] text-text-muted truncate">{[counterOf(uid), openShift ? `in since ${clock(openShift.checkIn)}` : w ? `${hmText(w)} today` : null, payLine(s.pay)].filter(Boolean).join(' · ')}</span></span>
                   <StatusChip s={st} />
                   <ChevronRight className="size-4 text-text-muted shrink-0" />
                 </button>
@@ -440,6 +443,7 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
         <p className="text-[13px] font-semibold text-text-secondary px-0.5 inline-flex items-center gap-1.5"><CalendarDays className="size-4" /> Days · tap one to change it</p>
         <CalendarGrid from={oneCalc?.from ?? addDays(today || todayIn(null), -27)} to={today || todayIn(null)} days={(days ?? []).filter(d => d.staffUid === one)} pay={oneStaff.pay}
           worked={d => worked(one!, d)} onDay={d => { if (openDay(one!, d)) setEdit({ uid: one!, day: d }); else toast('That day is in a paid salary', 'info') }} />
+        <CheckTimes shifts={shifts.filter(x => x.staffUid === one)} dayOf={iso => todayIn(tz, new Date(iso))} today={today} clock={clock} counterName={id => counters.find(c => c.id === id)?.name ?? null} />
         <Slips slips={slips.filter(s => s.staffUid === one)} />
       </div>
       )}
@@ -454,6 +458,40 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
       </ActionSheet>
     </BusinessScreen>
   )
+}
+
+/** Owner: when a staff member checked in and out, newest first (by day). */
+function CheckTimes({ shifts, dayOf, today, clock, counterName }: { shifts: Shift[]; dayOf: (iso: string) => string; today: string; clock: (iso: string) => string; counterName: (id: string) => string | null }) {
+  const [all, setAll] = useState(false)
+  const byDay = new Map<string, Shift[]>()
+  for (const s of [...shifts].sort((a, b) => Date.parse(b.checkIn) - Date.parse(a.checkIn))) {
+    const d = dayOf(s.checkIn); byDay.set(d, [...(byDay.get(d) ?? []), s])
+  }
+  const list = [...byDay.entries()]
+  const shown = all ? list : list.slice(0, 7)
+  return (<>
+    <p className="text-[13px] font-semibold text-text-secondary px-0.5 inline-flex items-center gap-1.5 mt-1"><Clock className="size-4" /> Check-in &amp; out</p>
+    <div className="rounded-[20px] bg-card border border-border overflow-hidden divide-y divide-border">
+      {list.length === 0 ? <p className="px-4 py-3.5 text-[13px] text-text-muted">No check-ins yet. They show here when this person marks present and checks out.</p>
+        : shown.map(([d, ss]) => {
+          const total = ss.reduce((t, s) => t + shiftMinutes(s), 0)
+          return (
+            <div key={d} className="px-4 py-3">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-[14px] font-semibold text-text-primary">{d === today ? 'Today' : shortDay(d)}</span>
+                <span className="text-[12.5px] font-semibold tabular-nums text-text-secondary">{ss.some(s => !s.checkOut) ? 'Working now' : hmText(total)}</span>
+              </div>
+              {[...ss].reverse().map(s => (
+                <p key={s.id} className="text-[12.5px] text-text-muted tabular-nums mt-0.5">
+                  In {clock(s.checkIn)} · {s.checkOut ? `Out ${clock(s.checkOut)} · ${hmText(shiftMinutes(s))}` : 'not checked out yet'}{s.counterId && counterName(s.counterId) ? ` · ${counterName(s.counterId)}` : ''}
+                </p>
+              ))}
+            </div>
+          )
+        })}
+      {list.length > 7 && <button type="button" onClick={() => setAll(v => !v)} className="w-full px-4 py-3 text-[13px] font-semibold text-brand-text text-left">{all ? 'Show less' : `Show all ${list.length} days`}</button>}
+    </div>
+  </>)
 }
 
 function CalendarGrid({ from, to, days, pay, worked, onDay }: { from: string; to: string; days: StaffDay[]; pay?: StaffPay; worked: (d: string) => number; onDay: (d: string) => void }) {
