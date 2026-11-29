@@ -1016,8 +1016,8 @@ html.mp-theme-curtain::view-transition-new(root) { animation: mpThemeCurtain 0.5
   mask-image: linear-gradient(#000 calc(100% - 24px), transparent calc(100% - 24px));
   background: linear-gradient(var(--frost-tint, var(--bg)), transparent var(--mp-top-fade)), color-mix(in srgb, var(--frost-tint, var(--bg)) 55%, transparent);
 }
-/* Drawn under the phone's status bar (the app draws edge to edge, e.g.
-   Median with its status bar over the page, or an installed iPhone web app):
+/* Drawn under the phone's status bar (the app draws edge to edge, e.g. an
+   installed iPhone web app):
    the glass runs up behind the status bar too, no plain strip on top. Only
    a page that can't draw there keeps the fade into the bar's colour. 28px
    with no top inset, 0 with one (any inset × 1000 takes it below zero). */

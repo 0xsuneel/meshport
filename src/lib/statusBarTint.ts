@@ -4,15 +4,13 @@
 // A screen that is all colour at its top - the success flash, the success
 // page's band, Home's teal band - would otherwise sit under a white / black
 // strip (19 Nov 2026). While such a screen is up it tints the bar to its own
-// top colour; when it goes, the page's colour comes back. Inside the Median
-// app shell the native bar is set through its bridge instead (lib/median.ts).
+// top colour; when it goes, the page's colour comes back.
 //
 // Instant (29 Nov): the tint goes on before the screen's first paint
 // (layout effect) and comes off the moment the screen goes - no hold through
 // the page slide, which read as the bar lagging / animating behind the page. The theme (light / dark) goes through refreshStatusBar
 // too, so it never writes over a tint that is up.
 import { useLayoutEffect } from 'react'
-import { setMedianStatusBarColor } from './median'
 
 type Entry = { hex: string }
 const stack: Entry[] = []
@@ -94,15 +92,13 @@ if (typeof window !== 'undefined' && !(window as unknown as { __mpBarHooked?: bo
   window.addEventListener('popstate', later)
 }
 
-let shown: string | null | undefined
 /** Puts the bar in the top tint, or the page's colour when none is up. Safe to call any time. */
-export function refreshStatusBar(force = false) {
+export function refreshStatusBar() {
   if (typeof document === 'undefined') return
   const top = stack.length ? stack[stack.length - 1].hex : routeTint()
   const color = top ?? pageColor()
   const meta = document.getElementById('mp-theme-color')
   if (meta && meta.getAttribute('content') !== color) meta.setAttribute('content', color)
-  if (force || shown !== top) { shown = top; setMedianStatusBarColor(top) }
 }
 
 /**

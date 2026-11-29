@@ -1,5 +1,5 @@
 // ── Back gestures the browser animates itself ──────────────────────────────
-// On iPhone (Safari, and the Median app's web view) swiping in from the left
+// On iPhone (Safari, and the installed web app) swiping in from the left
 // edge goes back with iOS's own slide - the old page is dragged off under the
 // finger. Chrome on Android does the same with its predictive back gesture.
 // The app then got a normal history "back" and played its own back slide on

@@ -9,15 +9,14 @@
 // already below the status bar - but some in-app browsers (OKX Wallet's)
 // still report the status bar's height as the top inset, so every page got a
 // band of empty space above its header. In a browser tab (not the home-screen
-// app, not the Median app shell) the page now stays inside the browser's
+// app) the page now stays inside the browser's
 // area, so the insets are 0 there.
       (function () {
         try {
           var installed = (typeof window.matchMedia === 'function'
               && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches))
             || window.navigator.standalone === true;
-          var shell = /median|gonative/i.test(navigator.userAgent || '') || 'median' in window;
-          if (installed || shell) return;
+          if (installed) return;
           // index.html: --safe-top is 0 here, whatever inset the browser reports.
           document.documentElement.setAttribute('data-browser-tab', '');
           var vp = document.querySelector('meta[name="viewport"]');
