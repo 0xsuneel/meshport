@@ -131,6 +131,8 @@ export function AmountKeypad({
   // over the 44px touch minimum) so the keys and the button under them fit
   // with the amount above - every page's keypad, inline or in a sheet.
   const short = useMediaQuery('(max-height: 820px)')
+  // Small phones (≤ 640px tall): shorter keys, so the keys fit with the page around them.
+  const tiny = useMediaQuery('(max-height: 640px)')
 
   // Opening the keypad closes the phone's own keyboard. On iPhone, tapping
   // the amount box doesn't take focus away from a text field typed in just
@@ -304,7 +306,7 @@ export function AmountKeypad({
   })()
 
   const keyGrid = (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: short ? 8 : 10, maxWidth: 320, margin: short ? '0 auto 10px' : '0 auto 14px' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: tiny ? 6 : short ? 8 : 10, maxWidth: 320, margin: tiny ? '0 auto 4px' : short ? '0 auto 10px' : '0 auto 14px' }}>
       {KEYS.map((key, i) => key === '.' && !decimalCap ? <span key={i} aria-hidden /> : (
         <button
           key={i}
@@ -312,7 +314,7 @@ export function AmountKeypad({
           aria-label={key === 'del' ? 'Delete' : key === '.' ? 'Decimal point' : key}
           onClick={() => handleKey(key)}
           style={{
-            height: short ? 46 : 56, borderRadius: 14, width: '100%',
+            height: tiny ? 40 : short ? 46 : 56, borderRadius: tiny ? 12 : 14, width: '100%',
             background: 'var(--surface)',
             border: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'center',
             cursor: 'pointer', fontSize: key === '.' ? 28 : 24, fontWeight: 600, color: key === 'del' ? 'var(--text-secondary)' : 'var(--text-primary)',

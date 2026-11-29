@@ -2,7 +2,7 @@
 // the amount, shop_open_order creates an order for that exact store, and
 // the normal order page (/paylink/r/<code>) takes the payment - so every
 // Shop QR payment is recorded in the owner's Business tab with its store.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, BadgeCheck, MapPin, Phone, Store } from 'lucide-react'
 import { businessCurrency } from '@/lib/localCurrency'
@@ -57,23 +57,29 @@ function ShopAmount({ value, onType, balance, compact = false, approx }: {
 }) {
   const shown = value || '0'
   const full = shown.length <= 4 ? 64 : shown.length <= 6 ? 54 : shown.length <= 8 ? 44 : 36
-  const size = compact ? Math.round(full * 0.8) : full
+  const size = compact ? Math.round(full * 0.72) : full
   const color = value ? 'var(--text-primary)' : 'var(--text-muted)'
   const digits = { fontSize: size, fontWeight: 700, lineHeight: 1.1, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' as const, color, opacity: value ? 1 : 0.45 }
   return (
-    <div className={`flex flex-col items-center ${compact ? 'py-1' : 'py-6'}`}>
+    <div className={`flex flex-col items-center ${compact ? 'py-0.5' : 'py-4'}`}>
       <div className="flex items-start justify-center max-w-full" aria-live="polite">
         <span style={{ fontSize: Math.round(size * 0.45), fontWeight: 600, lineHeight: 1, marginTop: Math.round(size * 0.12), marginRight: 4, color: 'var(--text-muted)' }}>$</span>
         {onType ? (
-          <input autoFocus inputMode="decimal" value={value} placeholder="0" aria-label="Amount in USDC"
-            onChange={e => onType(e.target.value)}
-            className="bg-transparent outline-none text-center p-0 border-0 placeholder:text-text-muted"
-            style={{ ...digits, width: `${Math.max(1, shown.length) + 0.4}ch`, minWidth: '1ch' }} />
+          // Sized by an invisible copy of the text, so the "$" sits right
+          // against the number (a ch-wide box left a gap before "12.5").
+          <span className="relative inline-block">
+            <span aria-hidden style={{ ...digits, visibility: 'hidden', whiteSpace: 'pre' }}>{shown}</span>
+            <input autoFocus inputMode="decimal" value={value} placeholder="0" aria-label="Amount in USDC"
+              onChange={e => onType(e.target.value)}
+              className="absolute inset-0 w-full bg-transparent outline-none text-left p-0 border-0 placeholder:text-text-muted caret-[var(--brand)]"
+              style={digits} />
+          </span>
         ) : (
           <span style={digits} aria-label={`Amount ${shown} USDC`}>{shown}</span>
         )}
       </div>
-      <span className={`${compact ? 'mt-2' : 'mt-3'} inline-flex items-center gap-1.5 rounded-full bg-surface border border-border px-3 py-1 text-xs font-semibold text-text-secondary`}>
+      {onType && !value && <p className="mt-1 text-[12.5px] text-text-muted">Type an amount, or use the keys below</p>}
+      <span className={`${compact ? 'mt-1.5' : 'mt-3'} inline-flex items-center gap-1.5 rounded-full bg-surface border border-border px-3 py-1 text-xs font-semibold text-text-secondary`}>
         <img decoding="async" src="/logos/tokens/usdc.png" alt="" width={16} height={16} className="rounded-full" /> USDC
       </span>
       {approx && <p className="mt-1.5 text-[13px] text-text-muted tabular-nums">{approx}</p>}
@@ -103,6 +109,10 @@ export function ShopPayPage({ shop, initialAmount, wallet, counterId = null, lin
   // A short screen (an in-app browser's bars take ~150px; OKX leaves ~790px): everything above
   // the keys tightens so the whole keypad stays above the Pay button.
   const short = useMediaQuery('(max-height: 820px)') && !isDesktop
+  // Small phones (≤ 640px tall, e.g. 320×568): everything tighter, so the
+  // keys and the Pay button fit without the keys being cut off (29 Nov).
+  const tiny = useMediaQuery('(max-height: 640px)') && !isDesktop
+  const nameRef = useRef<HTMLInputElement>(null)
   const toast = useUIStore(s => s.showToastMessage)
   const signedIn = useAuthStore(s => s.isAuthenticated)
   // Signed in to MeshPort, a shop is paid on the normal pay screen, shown as
@@ -146,7 +156,11 @@ export function ShopPayPage({ shop, initialAmount, wallet, counterId = null, lin
     if (Number(next) <= SHOP_MAX) setAmount(next)
   }
   const value = Number(amount) || 0
-  const limitError = link ? (!link.info.open ? "This link isn't taking payments right now" : link.info.askContact && value && !payer.name.trim() ? 'Add your name' : null)
+  // "Add your name" only once they tried to pay without it - not before
+  // they've had a chance to type (29 Nov).
+  const [tried, setTried] = useState(false)
+  const needsName = !!link?.info.askContact && !payer.name.trim()
+  const limitError = link ? (!link.info.open ? "This link isn't taking payments right now" : tried && value && needsName ? 'Add your name' : null)
     : !value ? null
     : limits.min != null && value < limits.min ? `The smallest payment here is ${money(limits.min)}`
     : limits.max != null && value > limits.max ? `The largest payment here is ${money(limits.max)}` : null
@@ -202,8 +216,10 @@ export function ShopPayPage({ shop, initialAmount, wallet, counterId = null, lin
   if (toPayScreen) return null
 
   return (
-    <div className="h-full flex flex-col bg-bg">
-      <div className="flex items-center justify-between px-5 pb-2" style={{ paddingTop: 'calc(var(--safe-top) + 20px)' }}>
+    // Desktop, a fixed price (no keys): the content and the Pay button sit
+    // together in the middle of the card, not with an empty gap between.
+    <div className={`h-full flex flex-col bg-bg ${isDesktop && fixed !== null ? 'justify-center' : ''}`}>
+      <div className={`flex items-center justify-between px-5 ${tiny ? 'pb-1' : 'pb-2'}`} style={{ paddingTop: tiny ? 'calc(var(--safe-top) + 10px)' : 'calc(var(--safe-top) + 20px)' }}>
         {!isDesktop ? <button onClick={() => navigate('/')} className="back-btn" aria-label="Back"><ArrowLeft className="w-5 h-5 text-text-primary" /></button> : <span />}
         <div className="flex items-center gap-2">
           <img decoding="async" src="/favicon.svg" alt="MeshPort" className="w-6 h-6 rounded-lg" />
@@ -215,11 +231,11 @@ export function ShopPayPage({ shop, initialAmount, wallet, counterId = null, lin
       {/* Phone: a column that fills the space above the Pay button - the
           amount takes whatever room is left (centred in it), so the note and
           keys sit right above the button with no empty band under them. */}
-      <div className={`flex-1 overflow-y-auto ${isDesktop ? '' : 'flex flex-col'}`}>
+      <div className={`${isDesktop && fixed !== null ? 'shrink-0' : 'flex-1'} overflow-y-auto ${isDesktop ? '' : 'flex flex-col'}`}>
         {/* Who is being paid: photo, then the name with its badge. */}
         <div className="shrink-0 mx-auto w-full max-w-md flex flex-col items-center text-center px-5 pt-2">
-          <Avatar src={shop.avatarUrl ?? undefined} name={shopTitle(shop)} size={short ? 'md' : 'lg'} />
-          <h1 className={`${short ? 'mt-2 text-[20px]' : 'mt-4 text-[22px]'} leading-tight font-bold text-text-primary flex items-center justify-center gap-2 max-w-full`}>
+          <Avatar src={shop.avatarUrl ?? undefined} name={shopTitle(shop)} size={tiny ? 'sm' : short ? 'md' : 'lg'} />
+          <h1 className={`${tiny ? 'mt-1.5 text-[18px]' : short ? 'mt-2 text-[20px]' : 'mt-4 text-[22px]'} leading-tight font-bold text-text-primary flex items-center justify-center gap-2 max-w-full`}>
             <span className="truncate">{shopTitle(shop)}</span>
             {shop.verified && <BadgeCheck className="w-6 h-6 shrink-0 text-brand-text" aria-label="Verified business" />}
           </h1>
@@ -236,9 +252,9 @@ export function ShopPayPage({ shop, initialAmount, wallet, counterId = null, lin
             </p>
           )}
           {link && (
-            <div className="mt-3 w-full rounded-2xl bg-surface border border-border px-4 py-3 text-left">
+            <div className={`${tiny ? 'mt-2 py-2' : 'mt-3 py-3'} w-full rounded-2xl bg-surface border border-border px-4 text-left`}>
               <p className="text-[15px] font-bold text-text-primary">{link.info.title}</p>
-              {link.info.description && <p className="text-[13px] text-text-secondary mt-0.5">{link.info.description}</p>}
+              {link.info.description && <p className={`text-[13px] text-text-secondary mt-0.5 ${tiny ? 'line-clamp-1' : ''}`}>{link.info.description}</p>}
             </div>
           )}
           {shop.address && !short && !link && (
@@ -247,7 +263,7 @@ export function ShopPayPage({ shop, initialAmount, wallet, counterId = null, lin
             </p>
           )}
         </div>
-        <div className={`mx-auto w-full max-w-md flex flex-col px-5 ${isDesktop ? '' : 'flex-1'} ${short ? 'gap-3 pt-3' : 'gap-5 pt-6'}`}>
+        <div className={`mx-auto w-full max-w-md flex flex-col px-5 ${isDesktop ? '' : 'flex-1'} ${tiny ? 'gap-2 pt-1' : short ? 'gap-3 pt-3' : 'gap-5 pt-6'}`}>
           {/* The amount, large and centred: typed straight in on desktop; on
               a phone the keys sit right in the page under it. */}
           <div className={isDesktop ? '' : 'flex-1 flex flex-col justify-center'}>
@@ -256,10 +272,10 @@ export function ShopPayPage({ shop, initialAmount, wallet, counterId = null, lin
           </div>
           {link?.info.askContact && (
             <div className="shrink-0 w-full flex flex-col gap-2">
-              <input value={payer.name} onChange={e => setPayer(p => ({ ...p, name: e.target.value.slice(0, 80) }))} placeholder="Your name" aria-label="Your name"
-                className="w-full h-12 px-4 rounded-2xl bg-card border border-border text-[15px] text-text-primary focus:outline-none focus:ring-2 focus:ring-brand/40" />
+              <input ref={nameRef} value={payer.name} onChange={e => setPayer(p => ({ ...p, name: e.target.value.slice(0, 80) }))} placeholder="Your name" aria-label="Your name"
+                className={`w-full ${tiny ? 'h-11' : 'h-12'} px-4 rounded-2xl bg-card border text-[15px] text-text-primary focus:outline-none focus:ring-2 focus:ring-brand/40 ${tried && needsName ? 'border-danger' : 'border-border'}`} />
               <input value={payer.contact} onChange={e => setPayer(p => ({ ...p, contact: e.target.value.slice(0, 120) }))} placeholder="Phone (with country code) or email" aria-label="Your phone or email" inputMode="email"
-                className="w-full h-12 px-4 rounded-2xl bg-card border border-border text-[15px] text-text-primary focus:outline-none focus:ring-2 focus:ring-brand/40" />
+                className={`w-full ${tiny ? 'h-11' : 'h-12'} px-4 rounded-2xl bg-card border border-border text-[15px] text-text-primary focus:outline-none focus:ring-2 focus:ring-brand/40`} />
             </div>
           )}
           {!link && <div className="shrink-0 w-full max-w-[280px] mx-auto">
@@ -273,23 +289,25 @@ export function ShopPayPage({ shop, initialAmount, wallet, counterId = null, lin
               aria-label="Payment note"
             />
           </div>}
-          {!isDesktop && fixed === null && (
-            <div className="shrink-0 pb-2"><AmountKeypad variant="inline" open value={amount} onChange={setAmount} token="USDC"
+          {/* The keys: on a phone, and on desktop too (smaller) for mouse users. */}
+          {fixed === null && (
+            <div className={`shrink-0 pb-2 ${isDesktop ? 'mx-auto w-full max-w-[300px]' : ''}`}><AmountKeypad variant="inline" open value={amount} onChange={setAmount} token="USDC"
               decimals={SHOP_DECIMALS} maxValue={SHOP_MAX} showMax={false} /></div>
           )}
         </div>
       </div>
 
-      <div className="mx-auto w-full max-w-md px-5 pt-3" style={{ paddingBottom: 'calc(var(--safe-bottom) + 16px)' }}>
+      <div className={`mx-auto w-full max-w-md px-5 ${tiny ? 'pt-2' : 'pt-3'}`} style={{ paddingBottom: tiny ? 'calc(var(--safe-bottom) + 10px)' : 'calc(var(--safe-bottom) + 16px)' }}>
         {(limitError || limitHint) && (
           <p className={`mb-2 text-xs text-center ${limitError ? 'text-danger font-semibold' : 'text-text-muted'}`}>{limitError ?? `Payments here: ${limitHint}`}</p>
         )}
-        <button type="button" disabled={!(value >= 0.01) || !!limitError || busy} onClick={go}
-          className="w-full min-h-[52px] rounded-2xl bg-brand text-white font-bold text-base disabled:opacity-40 transition-opacity">
+        <button type="button" disabled={!(value >= 0.01) || !!limitError || busy}
+          onClick={() => { if (needsName) { setTried(true); nameRef.current?.focus(); return } void go() }}
+          className={`w-full ${tiny ? 'min-h-[48px]' : 'min-h-[52px]'} rounded-2xl bg-brand text-white font-bold text-base disabled:opacity-40 transition-opacity`}>
           {/* In the app the next screen is Review; a payment link's visitor pays from their own wallet. */}
           {busy ? 'Starting…' : value >= 0.01 ? (signedIn ? 'Review' : `Pay ${money(value)}`) : 'Enter amount'}
         </button>
-        <p className="mt-2 text-[11px] text-center text-text-muted">Pay in USDC from Arc or any supported chain</p>
+        {!tiny && <p className="mt-2 text-[11px] text-center text-text-muted">Pay in USDC from Arc or any supported chain</p>}
       </div>
     </div>
   )
