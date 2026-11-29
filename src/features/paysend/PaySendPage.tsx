@@ -786,7 +786,7 @@ export function PaySendPage() {
     // from a previous recipient - go back and pick someone new, and
     // whatever you'd typed for the last person was still sitting there.
     // Clearing here means every fresh recipient selection starts blank,
-    // matching what you'd expect from Venmo/Cash App/etc.
+    // matching what you'd expect from a payment app.
     setAmount(''); setAmountError(''); setNote('')
     setQuery(''); goForward('amount')
   }
@@ -929,8 +929,8 @@ export function PaySendPage() {
       memo: orderMemo('USDC'),
     })).catch(() => {})
     // A Shop QR payment: "Pay" on the shop page goes straight to confirming
-    // (passcode / fingerprint, showing who and how much), as PhonePe and
-    // Google Pay do - no second screen with a second Pay button. Closing the
+    // (passcode / fingerprint, showing who and how much), as payment apps
+    // do - no second screen with a second Pay button. Closing the
     // sheet leaves this Review screen, with its Pay button, underneath.
     if (reviewEntry && merchantOrderKind === 'shop') openPasscodeSheet()
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1189,8 +1189,8 @@ export function PaySendPage() {
           // Paying an order by link / QR: the chat gets the same payment card
           // as paying the request in chat - with "Bill ORD-… · Paid in full".
           const orderTag = merchantPayCode && (merchantOrderNumber || merchantOrderKind === 'shop') ? paymentOrderTag(merchantOrderKind, merchantOrderNumber) : ''
-          // A Shop QR payment is a counter payment, not a conversation (as in
-          // Google Pay, PhonePe, Venmo): no chat card. Both sides already get
+          // A Shop QR payment is a counter payment, not a conversation:
+          // no chat card. Both sides already get
           // it in Activity and a notification (merchant-pay: "Payment
           // Received" / "Payment Paid"); the details screen's History lists
           // past payments to the shop and Chat starts a conversation only
@@ -1379,7 +1379,7 @@ export function PaySendPage() {
 
             <div className="flex-1 overflow-y-auto px-5 pb-6 space-y-5">
 
-              {/* Split expense (as PhonePe's Send Money): every split and where you stand. */}
+              {/* Split expense: every split and where you stand. */}
               {/* Not for a business (28 Nov): splitting a bill with friends is personal. */}
               {!query.trim() && !isBusinessAcct && <SplitSummaryRow />}
 

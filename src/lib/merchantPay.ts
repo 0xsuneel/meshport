@@ -939,8 +939,8 @@ function e2eSamplePayments(): MerchantPayment[] {
   ]
 }
 
-/** Payment charges given back on refunds (28 Nov, like Paytm's "Payment
- *  Charges Reversed"): sent so far, per payment id. */
+/** Payment charges given back on refunds (28 Nov,
+ *  "Payment Charges Reversed"): sent so far, per payment id. */
 export async function listFeeReturns(): Promise<Map<string, number>> {
   const { data } = await supabase.from('merchant_fee_returns').select('payment_id, amount, status').eq('status', 'sent')
   const m = new Map<string, number>()

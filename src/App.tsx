@@ -759,7 +759,7 @@ export default function App() {
   // in place (useOnReconnect). This used to reload the whole page, which
   // also threw away the open wallet - wallet apps keep it open until their
   // own auto-lock. Short backgrounds (switching apps briefly) do nothing.
-  // No lock while the app is on screen (like UPI apps): the phone's own
+  // No lock while the app is on screen (as payment apps do): the phone's own
   // screen timeout turns the screen off, which is the background rule below.
   useEffect(() => {
     let hiddenAt: number | null = null
@@ -781,7 +781,7 @@ export default function App() {
         hiddenAt = null
         try { sessionStorage.removeItem(HIDDEN_AT_KEY) } catch { /* private mode */ }
         // Back after more than 5 minutes in the background (lib/autoLock.ts,
-        // like UPI apps): the lock screen, before anything else is drawn.
+        // as payment apps do): the lock screen, before anything else is drawn.
         if (awayPastAutoLock(hiddenAt0, Date.now())) {
           const { isAuthenticated, passcodeLockEnabled, isLocked, lock } = useAuthStore.getState()
           if (isAuthenticated && passcodeLockEnabled && !isLocked) {

@@ -1,5 +1,4 @@
--- The Shop QR page names the business the way payment apps do (Google Pay,
--- PhonePe, Paytm, Square checkout): logo, registered name, verified badge,
+-- The Shop QR page names the business the way payment apps do: logo, registered name, verified badge,
 -- then what kind of business it is and where - not its username. shop_info
 -- now also returns the category (the store's own type, else the type the
 -- business applied with) and the store's address.

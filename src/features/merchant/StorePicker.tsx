@@ -13,7 +13,7 @@ import { StoreSwitcher } from '@/features/business/ui/Stores'
 export type PickerStore = { id: string; name: string; isDefault?: boolean; personal?: boolean }
 
 /** A screen's title as the business: logo, name, and under it the store
- *  (with ▾ when it switches) or the handle - like Square / PhonePe Business. */
+ *  (with ▾ when it switches) or the handle. */
 export function BusinessTitle({ business, avatar, line, onClick, label }: {
   business: string; avatar?: string | null
   /** Under the name: the store, or the handle with one store. */

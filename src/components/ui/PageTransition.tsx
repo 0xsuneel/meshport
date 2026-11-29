@@ -15,7 +15,7 @@ interface PageTransitionProps {
   locationKey: string
 }
 
-// ── Native page push (like PhonePe / Google Pay on a phone) ────────────────
+// ── Native page push ────────────────
 // Open:  the new page slides in from the right edge while the old page shifts
 //        left and dims behind it.
 // Back:  the current page slides off to the right while the previous page
@@ -109,7 +109,7 @@ export function PageTransition({ children, locationKey }: PageTransitionProps) {
   // Scan): a short cross-fade, the bar switching halfway - as a slide does.
   const prevPath = useRef(typeof window !== 'undefined' ? window.location.pathname : '/')
   // Off (29 Nov): measured on a phone, the fade put the page's top a few
-  // frames ahead of the bar. Tabs cut instantly, like PhonePe; the bar is
+  // frames ahead of the bar. Tabs cut instantly, like a native app; the bar is
   // asked for at the tap (BottomNav) to be ready with the tab.
   const willFade = TAB_FADE && !isDesktop && !reduceMotion && nav === 'tab'
     && typeof window !== 'undefined' && tintForPath(prevPath.current) !== tintForPath(window.location.pathname)

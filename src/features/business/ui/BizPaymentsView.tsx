@@ -96,7 +96,7 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
 
   const total = shown.filter(p => p.status !== 'refunded').reduce((t, p) => t + num(p.amount), 0)
   const refunded = shown.reduce((t, p) => t + refundedOf(p.id), 0)
-  // Payment charges (like Paytm's): what MeshPort kept, less what came back on refunds.
+  // Payment charges: what MeshPort kept, less what came back on refunds.
   const charges = shown.filter(p => p.status !== 'refunded').reduce((t, p) => t + (p.charges ?? 0) - (p.chargesReturned ?? 0), 0)
   const groups = useMemo(() => {
     const m = new Map<string, Payment[]>()

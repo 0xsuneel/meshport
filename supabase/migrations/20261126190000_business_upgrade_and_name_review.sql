@@ -1,7 +1,7 @@
--- Two changes to business accounts, after comparing with how Venmo, Stripe
--- and Square run theirs.
+-- Two changes to business accounts, after comparing with how other payment apps
+-- run theirs.
 --
--- 1. A personal account can become a business (Venmo: a business profile on
+-- 1. A personal account can become a business (a business profile on
 --    top of the personal account, one login). The person applies from their
 --    personal account and stays personal while MeshPort reviews it - a
 --    business account that isn't approved can't spend (account_can_spend),
@@ -13,8 +13,8 @@
 --    sign-up keep today's rules.
 --
 -- 2. An approved business's new name is reviewed before customers see it
---    (Stripe only accepts a public name that matches the verified business;
---    Square allows a location's name to change 3 times). Until then the
+--    (only a public name that matches the verified business is accepted;
+--    a location's name can change 3 times). Until then the
 --    approved name stays on the pay page, receipts and the verified badge.
 --    Clearing the name (back to the approved name) or typing the approved
 --    name again needs no review. Businesses not yet approved name themselves

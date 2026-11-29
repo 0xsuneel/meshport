@@ -16,8 +16,8 @@ export type ShopInfo = {
   contact: string | null
 }
 
-/** What a business is called to its customers (28 Nov, like Paytm's
- *  Display Name - "your customers see this when they make payment"): its
+/** What a business is called to its customers (28 Nov,
+ *  its Display Name - "your customers see this when they make payment"): its
  *  one reviewed display name, everywhere. A store is never the title. */
 export function shopTitle(s: Pick<ShopInfo, 'businessName' | 'storeName'>): string {
   return s.businessName?.trim() || s.storeName?.trim() || ''

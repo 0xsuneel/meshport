@@ -1,4 +1,4 @@
-// The auto-lock policy, like UPI apps (Google Pay, PhonePe, Paytm):
+// The auto-lock policy, as payment apps do:
 //  - a fresh open (app / browser closed, phone restarted) always locks
 //    (main.tsx: no session flag);
 //  - coming back after more than BACKGROUND_LOCK_MS in the background

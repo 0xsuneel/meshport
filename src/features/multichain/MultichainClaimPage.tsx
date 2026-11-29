@@ -10,7 +10,7 @@
  *
  * No deposit step. No wallet balance tab. No second confirmation.
  * 
- * MeshPort V2: Inspired by PayPal/Revolut/Cash App
+ * MeshPort V2: consumer-friendly wording -
  * "Sending money to friends" not "Managing blockchain infrastructure"
  */
 import { prepareSigner, getReadySigner } from '@/lib/paymentReadiness'

@@ -1,4 +1,4 @@
-// Business → Credit book (28 Nov, like Paytm's Khata): what each customer owes
+// Business → Credit book (28 Nov): what each customer owes
 // ("Gave credit") and what they've paid ("Got paid"). A pay link sent from
 // here is entered for you when it's paid (ledger_enter_payment).
 import { supabase } from '@/lib/supabase'

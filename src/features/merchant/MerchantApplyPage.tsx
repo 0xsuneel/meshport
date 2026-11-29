@@ -3,7 +3,7 @@
 // status (pending / approved / rejected / revoked), lets a rejected or
 // revoked business apply again, and lets a business whose sign-up
 // application didn't go through send it. Every application needs a reason.
-// A personal account can apply too (like Venmo's business profile on a
+// A personal account can apply too (a business profile on top of the
 // personal account): it stays personal while MeshPort reviews it and becomes
 // a business account - same username, wallet and history - once approved.
 import { useState } from 'react'

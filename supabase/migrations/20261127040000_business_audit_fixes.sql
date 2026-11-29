@@ -1,5 +1,4 @@
--- Business audit fixes (27 Nov), compared with PhonePe / Paytm Business,
--- Google Pay for Business and Square.
+-- Business audit fixes (27 Nov), compared with other business payment apps.
 --
 -- 1. Payment notifications read like a payments app:
 --    business, Shop QR: "Received on Sharma Jeneral Store" · "$1.00 USDC from vrsun.arc"
@@ -10,7 +9,7 @@
 --    one was sent as "H".
 -- 3. A business can show a public contact (phone / email / site) on its
 --    Shop QR page and receipts - only what it chooses (users.shop_contact).
--- 4. End-of-day summary, like PhonePe / Paytm Business: at 9 pm in the
+-- 4. End-of-day summary: at 9 pm in the
 --    business's own time zone, "Today: $42.00 in 7 payments" (days with
 --    payments only). One database job an hour - no Edge Function.
 

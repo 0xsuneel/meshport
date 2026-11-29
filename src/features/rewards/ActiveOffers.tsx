@@ -1,4 +1,4 @@
-// "Your active offers" on the Rewards page (18 Nov 2026), like Paytm's:
+// "Your active offers" on the Rewards page (18 Nov 2026):
 // activate an offer, then each qualifying payment fills its ring (1 of 3,
 // 2 of 3...) - counted by the server when it confirms the payment. Finishing
 // it in time wins a bonus scratch card with real USDC inside. Tapping an

@@ -104,7 +104,7 @@ function SubLayer({ root, open, covered, children }: { root: boolean; open: bool
   return <PushLayer open={open} covered={covered} zIndex={40}>{children}</PushLayer>
 }
 
-/** The business's ID for support and the bank (like Paytm's Merchant ID): from its application. */
+/** The business's ID for support and the bank: from its application. */
 const businessIdOf = (applicationId: string) => `MB-${applicationId.replace(/-/g, '').slice(0, 10).toUpperCase()}`
 
 export function BusinessPage({ root = 'home' }: { root?: BusinessRoot } = {}) {
@@ -269,7 +269,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   // A payment's store is its order's store; anything without one (taken
   // before stores, other-chain receipts, plain transfers) is the main store's.
   const mainStoreId = stores.find(s => s.isDefault)?.id ?? stores[0]?.id ?? null
-  // Paid to the business's username or address (28 Nov, like Paytm): the
+  // Paid to the business's username or address (28 Nov): the
   // business's, not one store's - with several stores it counts in the
   // business's total, in no store's (a store's sales come from its own QR).
   const multiStore = stores.length > 1
@@ -314,7 +314,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const avatars = useUserAvatars(storeRaw.map(p => p.customerUsername))
   // A payment on another chain is "to settle" while that chain still holds USDC.
   // How a payment was collected - what the business sees instead of an
-  // order number (27 Nov, like Paytm): Shop QR · counter, Charge · what for,
+  // order number (27 Nov): Shop QR · counter, Charge · what for,
   // Bill #N (a bill is a document), or a direct transfer.
   const storeNameOf = (p: MerchantPayment) => stores.length > 1 ? stores.find(st => st.id === storeOf(p))?.name ?? null : null
   const viaOf = (p: MerchantPayment): PaymentVia => {
@@ -351,7 +351,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     const t = netOf(periodRaw)
     const total = t.reduce((s, p) => s + p.amount, 0)
     const onArc = t.filter(p => p.chain === 'Arc_Testnet').reduce((s, p) => s + p.amount, 0)
-    // Payment charges in the period (less any given back on refunds), like Paytm's Net Settled.
+    // Payment charges in the period (less any given back on refunds): what the business keeps.
     const charges = t.reduce((s, p) => s + (p.fee ?? 0) - (p.fee ? feeReturns.get(p.id) ?? 0 : 0), 0)
     return { total, count: t.length, average: t.length ? total / t.length : 0, customers: new Set(t.map(who)).size, onArc, charges }
   }, [periodRaw, netOf, feeReturns])
@@ -495,7 +495,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the tab changes
   }, [tab])
   // Home's Charge / Bill open Collect payment on that part.
-  // Pay link: the business's payment page, shared (or copied) - like Paytm's links.
+  // Pay link: the business's payment page, shared (or copied).
   const sharePayLink = () => {
     const url = `${window.location.origin}/paylink/${(username || '').replace(/\.arc$/i, '')}${stores.length > 1 && activeStore ? `?store=${encodeURIComponent(activeStore.id)}` : ''}`
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> }
@@ -804,7 +804,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                 hint: 'By username or address - not counted in a store',
                 onClick: () => navigate('/biz/payments?counter=Business'),
               } : undefined}
-              // Like Paytm's Home (27 Nov): Today / Yesterday / 7 days on the sales
+              // Home (27 Nov): Today / Yesterday / 7 days on the sales
               // card, then titled groups of four with View all.
               periodTabs={(['today', 'yesterday', 'week'] as const).map(id => ({ id, label: id === 'today' ? 'Today' : id === 'yesterday' ? 'Yesterday' : '7 days',
                 on: period.id === id, onPick: () => choosePeriod({ id, from: '', to: '' }) }))}
@@ -1040,7 +1040,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
             child(id as ScreenId)
           }}
           header={rootScreen === 'tools' ? (
-            // The business card (28 Nov, as Paytm's profile header): name, badge, handle, Business ID.
+            // The business card (28 Nov): name, badge, handle, Business ID.
             <button type="button" onClick={() => child('profile')}
               className="w-full flex items-center gap-3 rounded-2xl bg-card soft-card px-4 py-4 text-left active:bg-border/20">
               <Avatar name={accountStoreName || storeName} src={userAvatar ?? undefined} size="lg" />
@@ -1148,7 +1148,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
           refundedAmount={receiptFor ? refundedOf(receiptFor.id) : 0} />
       ))}
       {level('appsettings', (
-        // My app → App settings (28 Nov, like Paytm's App Settings): everything for this app in one place.
+        // My app → App settings (28 Nov): everything for this app in one place.
         <ToolsScreen open={stack.includes('appsettings')} onBack={back} title="App settings"
           onOpen={(id: ToolId) => {
             if (id === 'voice') { setVoiceOpen(true); return }

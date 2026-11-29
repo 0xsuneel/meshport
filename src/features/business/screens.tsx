@@ -753,7 +753,7 @@ function ShopLimitsCard({ open, handle }: { open: boolean; handle: string }) {
 }
 
 /** The contact customers see on the Shop QR page and receipts - only what
- *  the business chooses to share (Square receipts show the seller's contact). */
+ *  the business chooses to share (receipts show the seller's contact). */
 function ShopContactCard({ open }: { open: boolean }) {
   const toast = useUIStore(s => s.showToastMessage)
   const { shopContact } = useMerchant()
@@ -795,8 +795,8 @@ export function ProfileScreen({ open, onBack, handle }: { open: boolean; onBack:
     setSavingName(true)
     try {
       const { pending } = await setBusinessName(bizName)
-      // Approved businesses: a new name is checked first (as Stripe and
-      // Square do), so a verified shop can't take another brand's name.
+      // Approved businesses: a new name is checked first (as payment
+      // platforms do), so a verified shop can't take another brand's name.
       if (pending) { toast('Sent for review - customers see your current name until it’s approved', 'info'); setBizName(storeName ?? '') }
       else toast(bizName.trim() ? 'Business name saved' : 'Business name removed', 'success')
     }
@@ -857,7 +857,7 @@ export function ProfileScreen({ open, onBack, handle }: { open: boolean; onBack:
               </div>
             </Field>
           )}
-          {/* The registered name from the application (as Paytm's "Registered Business Name"): the owner's own record. */}
+          {/* The registered name from the application: the owner's own record. */}
           {!canApply && application?.businessName && (
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="text-text-muted">Registered business name</span>

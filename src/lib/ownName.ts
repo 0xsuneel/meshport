@@ -1,7 +1,7 @@
 import { useAuthStore } from '@/store'
 import { getRegisteredBusinessName } from './orderLabels'
 
-/** How the signed-in account is named on its own receipts - like Paytm's
+/** How the signed-in account is named on its own receipts -
  *  "From Sunil Vittal Rathod", never "You": a business by its registered
  *  name, a person by their display name, else their MeshPort username. */
 export function ownAccountName(): string {

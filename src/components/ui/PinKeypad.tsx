@@ -324,7 +324,7 @@ export function PinKeypad({
       ) : (
       <>
       {/* Keypad - wide rounded-rectangle keys that fill their full grid cell
-          (no dead space around a small circle), matching the Paytm-style
+          (no dead space around a small circle), matching the design
           reference and the same change made to AmountKeypad. Biometric key
           (when available) fills the grid's empty bottom-left cell instead
           of sitting in a separate button above - tap it to try again after

@@ -1,4 +1,4 @@
-// A split group in the Chats list (like PhonePe's group rows): the group's own
+// A split group in the Chats list: the group's own
 // name and icon (they stay when new expenses are added), and the latest in it -
 // a message, or the latest expense and how many have paid it.
 import { useEffect, useState } from 'react'

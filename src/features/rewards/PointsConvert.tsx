@@ -1,4 +1,4 @@
-// Points → USDC (18 Nov 2026, like Paytm's Gold Coins page): the balance on a
+// Points → USDC (18 Nov 2026): the balance on a
 // coin, what it's worth, and "Slide to convert to USDC" - the claim runs
 // through the rewards contract (no passcode: the wallet frame signs reward
 // claims freely). Opened from the Points tile; Back closes it.

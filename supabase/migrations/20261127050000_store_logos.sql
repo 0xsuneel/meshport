@@ -1,4 +1,4 @@
--- Per-store logos (Square: each location has its own logo and branding).
+-- Per-store logos (each location has its own logo and branding).
 -- Like store names (20261126210000), a logo is checked before customers see
 -- it - a branch could otherwise show another brand's logo next to a verified
 -- badge:

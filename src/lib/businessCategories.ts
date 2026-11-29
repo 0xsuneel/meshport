@@ -1,4 +1,4 @@
-// Business categories (29 Nov, like Paytm's "Select Business Category &
+// Business categories (29 Nov, "Select Business Category &
 // Sub-Category" - MeshPort's own list, for any country): 16 main categories
 // and their sub-categories. Only businesses that can take USDC: nothing USDC
 // may not be used for (gambling, alcohol / tobacco / cannabis, weapons,
@@ -300,7 +300,7 @@ export function nameAskFor(category: string | null | undefined): { label: string
   return { label, example }
 }
 /** A display name customers will see: 2-50 characters; letters, numbers,
- *  spaces and & ' . , - only (Paytm: "between 2-50 chars, no special char"). */
+ *  spaces and & ' . , - only ("between 2-50 chars, no special char"). */
 export function displayNameError(name: string): string | null {
   const n = name.trim()
   if (n.length < 2) return 'Use at least 2 characters'
@@ -322,7 +322,7 @@ export function paidForOf(category: string | null | undefined): string | null {
 }
 
 // The category of the store the Business tab works as (28 Nov: a category
-// belongs to each store, like Paytm's shops) - BusinessPage sets it when the
+// belongs to each store) - BusinessPage sets it when the
 // store changes. null until then: the category the business applied with.
 let activeCategory: string | null = null
 const categoryListeners = new Set<() => void>()

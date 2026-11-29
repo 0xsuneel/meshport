@@ -782,8 +782,8 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
   const moveLbl = moveLabels(isTransfer ? 'transfer' : 'bring', (record as any).counterpartyAddress, (record as any).walletAddress)
   // A payment to or from a business (order, bill, Shop QR): it has a receipt number.
   const isBusinessPayment = !!((metadata as any)?.merchantPayment || (metadata as any)?.merchantVia === 'shop_qr' || (metadata as any)?.merchantOrderKind)
-  // The business on the other side (Paytm / PhonePe show a shop's name, type
-  // and logo on its payment - never its username). Personal accounts: null.
+  // The business on the other side (a shop's name, type and logo on its
+  // payment - never its username). Personal accounts: null.
   // A payment you made: the business you paid. A Shop QR payment you got:
   // your own store, so the receipt reads "From <customer> -> To <your store>".
   const [biz, setBiz] = useState<ShopInfo | null>(null)
@@ -1058,8 +1058,8 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
     const shop = activityOrderKind(metadata) === 'shop'
     const theirHandle = cpName ? `${cpName}.arc` : undefined
     const theirLabel = (biz ? shopTitle(biz) : '') || (shop ? shopNameOf(metadata) : '') || theirHandle || shortAddr(counterparty)
-    // A business: its store's name, type and logo (as Paytm shows "Madivaleshvar
-    // Kirani Store" with its icon, never the UPI handle as the name).
+    // A business: its store's name, type and logo (with its icon,
+    // never its username as the name).
     const bizName = type !== 'send' ? '' : biz ? shopTitle(biz) : (shop ? shopNameOf(metadata) : '')
     const theirName = bizName || (cpName ? cpName.charAt(0).toUpperCase() + cpName.slice(1) : shortAddr(counterparty))
     // The store the money was credited to - by its name, type and logo (never "You").

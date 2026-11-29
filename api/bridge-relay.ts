@@ -1202,7 +1202,7 @@ function internalSecretOk(req: VercelRequest): boolean {
   for (let i = 0; i < secret.length; i++) diff |= secret.charCodeAt(i) ^ provided.charCodeAt(i)
   return diff === 0
 }
-// ── fee_return: payment charges given back on a refund (28 Nov, like Paytm's
+// ── fee_return: payment charges given back on a refund (28 Nov,
 // "Payment Charges Reversed on Void/Reversal"). When a business refunds a
 // payment, MeshPort returns the refunded share of the 0.6% it kept: the
 // database queues it (merchant_fee_returns), this sends it from MeshPort's

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { BACKGROUND_LOCK_MS, awayPastAutoLock } from './autoLock'
 
-describe('auto-lock policy (like UPI apps)', () => {
+describe('auto-lock policy', () => {
   it('locks after 5 minutes in the background', () => {
     expect(BACKGROUND_LOCK_MS).toBe(5 * 60_000)
   })

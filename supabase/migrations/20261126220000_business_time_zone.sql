@@ -1,7 +1,7 @@
 -- Business days follow each business's own time zone (MeshPort is used in
 -- every country). Six functions assumed India time (Asia/Kolkata): bill due
 -- dates and their reminders, payout reminders and the cashier's "today".
--- Like Square's per-location time zone, each account now keeps the IANA zone
+-- A per-location time zone: each account now keeps the IANA zone
 -- of its phone (set by the app, set_my_time_zone); until it's known, UTC.
 
 alter table public.users add column if not exists time_zone text;

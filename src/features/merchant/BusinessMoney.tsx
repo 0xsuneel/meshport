@@ -186,8 +186,8 @@ function MoneyHome({ loaded, intents, payments, receipts, chains, claimChains, o
   const allCustomers = useMemo(() => customersOf(payments), [payments])
   const needle = q.trim().toLowerCase().replace(/^@/, '')
   const customers = allCustomers.filter(c => !needle || c.search.includes(needle))
-  // What the business asked to be paid. A Shop QR scan isn't an order (as on
-  // PhonePe / Paytm Business, only money that arrived shows): its payment is
+  // What the business asked to be paid. A Shop QR scan isn't an order (only
+  // money that arrived shows): its payment is
   // in Payments; an abandoned scan shows nowhere.
   const asked = intents.filter(i => i.via !== 'shop_qr')
   const openRequests = asked.filter(i => ['pending', 'partially_paid', 'processing'].includes(i.status))

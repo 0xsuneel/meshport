@@ -1,5 +1,5 @@
 // business-direct (28 Nov): every payment into a business is a business
-// payment, like Paytm for Business - its Shop QR, its username, its wallet
+// payment - its Shop QR, its username, its wallet
 // address all pay the shop. USDC that lands in an approved business's Arc
 // wallet without paying an order (sent by username or address, from
 // MeshPort or any wallet) is checked on-chain and recorded as a Shop QR

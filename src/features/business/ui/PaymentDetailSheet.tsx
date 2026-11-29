@@ -32,7 +32,7 @@ export interface PaymentDetailSheetProps {
   refunds?: RefundInfo[]
   /** Refunded so far and what can still go back (pre-formatted) */
   refundTotals?: { refunded: string; left: string }
-  /** Payment charges (like Paytm's): the fee, any of it returned on a refund, and what the business kept. */
+  /** Payment charges: the fee, any of it returned on a refund, and what the business kept. */
   charges?: { fee: string; returned?: string; received: string }
   /** This customer's history with the business, for the customer card */
   customer?: { payments: number; total: string }

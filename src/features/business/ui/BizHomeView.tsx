@@ -1,6 +1,6 @@
 /**
  * BizHomeView — a business account's Home (27 Nov): the business app's first
- * screen, like PhonePe Business / Paytm for Business / Square. Today's sales
+ * screen of a business app. Today's sales
  * (payments, average, open orders), the ways to get paid one tap away, the
  * money (available, arriving from other networks, cash out, pay staff), what
  * needs attention, and the latest payments.
@@ -13,7 +13,7 @@ import { PaymentRow } from './OverviewView'
 
 export interface BizHomeQuick { id: string; label: string; icon: React.ElementType; tint: string; onClick: () => void }
 
-/** A titled group of four on Home (27 Nov, like Paytm's Home): "Accept payments", "Manage business", "Money". */
+/** A titled group of four on Home (27 Nov): "Accept payments", "Manage business", "Money". */
 export interface BizHomeSection { id: string; title: string; onViewAll?: () => void; items: BizHomeQuick[] }
 
 export interface BizHomeAttention { id: string; label: string; onClick: () => void; tone?: 'warning' | 'brand' }
@@ -24,7 +24,7 @@ export interface BizHomeViewProps {
   periodLabel: string
   onPeriod?: () => void
   total: string
-  /** "Net $3.98 · after $0.02 charges" (payment charges, like Paytm's Net Settled). */
+  /** "Net $3.98 · after $0.02 charges" (payment charges: what the business keeps). */
   net?: string
   /** Several stores: payments to the business's username or address, which count in no store. */
   businessWide?: { text: string; hint: string; onClick: () => void }

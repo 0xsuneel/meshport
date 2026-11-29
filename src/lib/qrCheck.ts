@@ -1,4 +1,4 @@
-// Business → Check a QR (28 Nov, like Paytm's QR check): is the QR at the
+// Business → Check a QR (28 Nov): is the QR at the
 // counter really yours? Someone can stick their own QR over a shop's.
 
 export type QrCheck =

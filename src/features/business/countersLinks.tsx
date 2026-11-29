@@ -1,4 +1,4 @@
-// Business → Counters and Payment links (28 Nov, like Paytm for Business).
+// Business → Counters and Payment links (28 Nov).
 // A counter has its own Shop QR; payments on it show which counter took them.
 // A payment link sells one thing (a fixed price or any amount), paid once or
 // many times, and lists the payments it brought in.

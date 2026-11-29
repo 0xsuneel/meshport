@@ -1,4 +1,4 @@
--- Payment charges (28 Nov, like Paytm's "Payment Charges"): MeshPort's fee
+-- Payment charges (28 Nov): MeshPort's fee
 -- on each business payment, shown to the business - and given back when it
 -- refunds the payment ("Payment Charges Reversed on Void/Reversal").
 --

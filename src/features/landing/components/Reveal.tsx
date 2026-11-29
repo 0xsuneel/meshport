@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 // duration/offset system everywhere instead of every section inventing its
 // own, per motion-consistency (unify duration/easing tokens globally).
 // easeOutExpo-ish curve + modest Y-offset is the standard premium-site
-// pattern (Stripe/Linear-class sites), not a bouncy/springy entrance.
+// pattern, not a bouncy/springy entrance.
 const EASE = [0.16, 1, 0.3, 1] as const
 
 export function Reveal({

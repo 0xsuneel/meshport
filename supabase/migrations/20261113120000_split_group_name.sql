@@ -1,4 +1,4 @@
--- A split group has its own name (Google Pay / PhonePe style): "🛍️ Shopping"
+-- A split group has its own name: "🛍️ Shopping"
 -- stays the group's name when a 🍕 Dinner expense is added - before, the group
 -- showed as its latest expense's title, so its name kept changing.
 --

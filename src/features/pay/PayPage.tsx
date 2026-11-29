@@ -99,7 +99,7 @@ export function PayPage() {
   const personal = searchParams.get('personal') === '1'
   const [shop, setShop] = useState<ShopInfo | null | undefined>(token === 'USDC' && !personal ? undefined : null)
   // A business's Personal QR opened in a wallet app: the payer picks the
-  // network (like Stripe's checkout) - Arc, or any network MeshPort watches for
+  // network - Arc, or any network MeshPort watches for
   // business payments. Those wait under the business's Settlements until it
   // settles them to Arc.
   const [netId, setNetId] = useState('Arc_Testnet')

@@ -1,4 +1,4 @@
-// Business → Counters (28 Nov, like Paytm): each counter has its own Shop QR
+// Business → Counters (28 Nov): each counter has its own Shop QR
 // (/paylink/<shop>?counter=<id>) and payments on it are tagged with it.
 // Payment links: a product or a fixed price (or any amount), paid once or
 // many times at /l/<shop>/<slug>.

@@ -1,5 +1,5 @@
 -- A business with one store has no store name for customers (28 Nov, like
--- Paytm: stores only matter with several outlets). Its only store's public
+-- stores only matter with several outlets). Its only store's public
 -- name is the business's display name, so no screen shows a second name
 -- (every screen leaves out a store line that repeats the business's name).
 -- The owner's own label for it (business_stores.name) stays, for their

@@ -1,4 +1,4 @@
-// Small touch + sound cues, like PhonePe / Google Pay.
+// Small touch + sound cues, as payment apps give.
 // Every call is best-effort: phones or browsers without vibration or audio
 // simply do nothing, and nothing here can ever throw into app logic.
 

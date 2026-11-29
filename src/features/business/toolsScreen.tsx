@@ -9,7 +9,7 @@ import { BusinessScreen } from './ui'
 export type ToolId = 'team' | 'customers' | 'reports' | 'activity' | 'payouts' | 'cashout' | 'profile' | 'voice' | 'help'
   // Account tab (27 Nov): links out of Business - pay, swap, cross-chain, the app's settings.
   | 'pay' | 'swap' | 'multichain' | 'settings' | 'summaries' | 'counters' | 'links' | 'credit' | 'attendance' | 'checkqr' | 'limits'
-  // App settings (28 Nov, like Paytm's My App → App Settings).
+  // App settings (28 Nov).
   | 'appsettings' | 'security' | 'appearance' | 'backup' | 'language' | 'legal' | 'about' | 'logout'
 
 const ICONS: Record<ToolId, React.ElementType> = {

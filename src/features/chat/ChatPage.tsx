@@ -2793,7 +2793,7 @@ export function ChatConversationPage() {
   // and Pay quietly opens a Shop QR order for the amount, so the payment
   // carries it and the business gets it at once.
   const [chatBiz, setChatBiz] = useState<string | null>(null)
-  // A business's chat (28 Nov, like Paytm's payments to a merchant): its own
+  // A business's chat (28 Nov): its own
   // name and logo, a business badge, and payments read "Paid to <business>".
   const [chatBizName, setChatBizName] = useState<string | null>(null)
   const [chatBizCategory, setChatBizCategory] = useState<string | null>(null)

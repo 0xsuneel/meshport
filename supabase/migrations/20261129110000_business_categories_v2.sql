@@ -1,4 +1,4 @@
--- Business categories v2 (29 Nov, like Paytm's category & sub-category,
+-- Business categories v2 (29 Nov, category & sub-category,
 -- MeshPort's own list for any country): 16 main categories, ~140
 -- sub-categories (src/lib/businessCategories.ts). What's saved is now the
 -- sub-category's id ("health.dentist"); earlier names map to theirs.

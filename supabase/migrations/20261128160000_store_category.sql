@@ -1,4 +1,4 @@
--- A category belongs to each store (28 Nov, like Paytm: every shop has its
+-- A category belongs to each store (28 Nov: every shop has its
 -- own Business Category). A restaurant and a salon of one owner each show
 -- their own category - and its merchant category code - to customers. The
 -- business's category is its main store's. Paying by username, chat or

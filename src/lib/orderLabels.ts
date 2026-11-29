@@ -1,7 +1,7 @@
 // How bills and payment requests are named on screen. Pure (no network), so
 // chat text helpers and tests can use it.
 //
-// Every order has an Order ID (28 Nov, like Paytm's): MP + date + 6 random
+// Every order has an Order ID (28 Nov): MP + date + 6 random
 // letters/digits, e.g. MP261128K7Q2XA. It is a reference - shown labelled
 // "Order ID" in details, receipts, PDFs and exports, never in a title
 // ("Bill", "Payment Request", "Shop Payment"). Orders made before that
@@ -38,7 +38,7 @@ export function orderKindOf(v: { kind?: string | null; personal?: boolean | null
   return v.personal === false ? 'merchant_request' : 'request'
 }
 /**
- * Titles never carry the Order ID (28 Nov, like Paytm).
+ * Titles never carry the Order ID (28 Nov).
  * Waiting: "Bill" / "Payment Request" (a person's request or a business's
  * charge). Paid, payer's side: "Paid Bill" / "Request Paid" / "Payment
  * Request Paid". Paid, receiver's side (`received`): "Bill Received" /

@@ -1,4 +1,4 @@
--- One name customers see (28 Nov, like Paytm's "Display Name - your
+-- One name customers see (28 Nov, its "Display Name - your
 -- customers see this when they make payment"). A business has:
 --   * Registered business name - merchant_applications.business_name, from
 --     its application; the owner's own record (Profile → Business details).

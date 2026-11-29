@@ -1,5 +1,5 @@
 -- Store (branch) names are reviewed before customers see them, like the
--- business name (20261126190000). Square's model: a location has the
+-- business name (20261126190000). The model: a location has the
 -- owner's own nickname and a public business name customers see.
 --
 --   name         the owner's label - free to edit, used in their own and

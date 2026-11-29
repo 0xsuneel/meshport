@@ -1,5 +1,4 @@
--- Credit book, staff attendance and staff payment alerts (28 Nov, like Paytm's
--- Khata and staff tools).
+-- Credit book, staff attendance and staff payment alerts (28 Nov).
 
 -- ── Credit book: what each customer owes (or has paid in advance) ──────────
 create table if not exists public.business_ledger_customers (

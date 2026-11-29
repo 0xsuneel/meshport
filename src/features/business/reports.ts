@@ -47,7 +47,7 @@ export function paymentsCsvRows(payments: MerchantPayment[], refunds: { paymentI
       const rate = local ? rateAt(fx, p.createdAt) : null
       return [d.toLocaleDateString('en-CA'), d.toLocaleTimeString('en-GB'), p.orderNumber ? displayOrderNumber(p.orderNumber) : null, p.customerUsername ? `${p.customerUsername}.arc` : '',
         p.from, chainLabel(p.chain), p.amount.toFixed(2),
-        // Payment charges (MeshPort's fee, like Paytm's) and what the business kept.
+        // Payment charges (MeshPort's fee) and what the business kept.
         (p.fee ?? 0).toFixed(6).replace(/0{1,4}$/, ''), (p.amount - (p.fee ?? 0)).toFixed(2),
         ...(local ? [rate ? rate.usdRate.toFixed(4) : '', rate ? (p.amount * rate.usdRate).toFixed(2) : ''] : []),
         back != null ? (back >= p.amount - 1e-6 ? 'Refunded' : 'Partly refunded') : p.status === 'collected' || p.chain === 'Arc_Testnet' ? 'On Arc' : 'On ' + chainLabel(p.chain),

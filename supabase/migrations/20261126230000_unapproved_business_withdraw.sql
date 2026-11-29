@@ -1,5 +1,5 @@
 -- A business account always controls its own money, approved or not (as
--- Venmo and PayPal: verification gates taking business payments, never the
+-- verification gates taking business payments, never the
 -- balance). account_can_spend / wallet_can_spend used to refuse every
 -- business that wasn't approved - a pending or rejected business couldn't
 -- move funds sent to its wallet. They now allow everyone (kept so the

@@ -1,5 +1,5 @@
 // chatListCache.ts - the last Chats list that loaded, per account, so a fresh
-// app open shows your chats at once (like WhatsApp / PhonePe) and refreshes
+// app open shows your chats at once (like a native app) and refreshes
 // in the background, instead of loading placeholders - ~8 s on a weak
 // network, where the database client retries each failed read.
 //

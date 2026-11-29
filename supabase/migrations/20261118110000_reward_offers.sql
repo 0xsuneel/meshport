@@ -1,4 +1,4 @@
--- Active offers (18 Nov 2026), like Paytm's: an offer is activated by the
+-- Active offers (18 Nov 2026): an offer is activated by the
 -- person, then each confirmed Pay payment that qualifies moves its progress
 -- (the ring: 1 of 3, 2 of 3...). Finishing it inside its window wins a bonus
 -- scratch card with real USDC inside.

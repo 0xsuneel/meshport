@@ -1,5 +1,5 @@
 -- The Shop QR page is headed by the store's own (reviewed) name, like
--- Square's per-location business name that customers of that location see.
+-- A per-location business name that customers of that location see.
 -- shop_info now returns the store name for the main store too (a QR without
 -- ?store=); store_id is still only set for a store asked for by the link.
 

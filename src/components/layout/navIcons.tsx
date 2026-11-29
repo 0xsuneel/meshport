@@ -1,7 +1,7 @@
 // Navigation icons - Phosphor Icons (MIT, (c) 2023 Phosphor Icons,
 // https://phosphoricons.com), copied as path data so no icon library ships.
 // Each has an outline (regular) and a solid (fill) version: the phone bar
-// shows the selected tab solid, PhonePe-style.
+// shows the selected tab solid.
 
 export type NavIconName = 'home' | 'chat' | 'rewards' | 'activity' | 'scan' | 'pay' | 'receive' | 'swap' | 'bulk' | 'p2p' | 'multichain' | 'settings'
 

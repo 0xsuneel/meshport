@@ -31,7 +31,7 @@ type Hint = { approved: boolean; business: boolean | null } | null
  * revoked) can't TAKE payments yet - the Receive and Splits screens are
  * locked (isLockedPath) and the server refuses its requests, Shop QR and
  * bills. It can always send, swap, claim and withdraw its own money (as
- * Venmo and PayPal: verification gates business payments, never the
+ * verification gates business payments, never the
  * balance). Loaded: business && status !== 'approved'. Before the load
  * the last known status on this device decides (so an approved business
  * never flashes locked and a locked one never flashes unlocked); with no

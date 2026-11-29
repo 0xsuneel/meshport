@@ -401,7 +401,7 @@ export function ScannerPage({ embedded }: { embedded?: EmbeddedScan } = {}) {
 
       // Paying a business, whatever the QR looked like - its Shop QR, a
       // counter's QR, its wallet address, its username: the normal pay screen,
-      // shown as the business (28 Nov, as UPI apps do). The Shop QR's store
+      // shown as the business (28 Nov). The Shop QR's store
       // and counter ride along, so the payment is that counter's. Only an
       // approved business; its Personal QR stays a normal payment.
       if (user?.username && user.wallet_address && !personalQr) {

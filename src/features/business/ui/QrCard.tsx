@@ -1,5 +1,5 @@
 /**
- * QrCard — the app's one QR card, like payment apps' (PhonePe, Cash App): a
+ * QrCard — the app's one QR card: a
  * teal MeshPort header, who's paid, the QR on a white tile, what to do, and
  * the wallets that can scan it. The card follows the theme (dark in dark
  * mode); the QR always sits black on white so every scanner reads it. Home,

@@ -1,4 +1,4 @@
-// Pay → "Split Expense" (as PhonePe's Send Money): one row to every split,
+// Pay → "Split Expense": one row to every split,
 // with where you stand - all settled, what you're owed, or what you owe.
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'

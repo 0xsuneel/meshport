@@ -1,5 +1,5 @@
 // Business → Credit book, Check a QR and Limits & charges (Attendance: staffPayUi.tsx)
-// (28 Nov, like Paytm for Business's Khata, QR check, staff tools and limits).
+// (28 Nov).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, Trash2, MessageCircle, Link2, ScanLine, ShieldCheck, ShieldAlert, ImagePlus, BookOpen } from 'lucide-react'
 import jsQR from 'jsqr'

@@ -1,4 +1,4 @@
--- MeshPort's own Order ID (28 Nov, like Paytm's order IDs): every order -
+-- MeshPort's own Order ID (28 Nov): every order -
 -- a bill, a charge, a personal request, a Shop QR or payment-link payment -
 -- gets a unique system ID: MP + the date (YYMMDD, UTC) + 6 random letters
 -- and digits (no 0/O/1/I/L), e.g. MP261128K7Q2XA. It's a reference for

@@ -21,7 +21,7 @@ const SHOP_DECIMALS = 2
 const SHOP_MAX = 100000
 
 // The payer's own currency (their phone's region): how much the dollars are
-// locally, as Square shows a foreign card holder. One small read, cached 15 min.
+// locally, for a payer from another country. One small read, cached 15 min.
 const FX_KEY = 'meshport_fx_rate_v1'
 function useLocalRate(): { currency: string; rate: number } | null {
   const [fx, setFx] = useState<{ currency: string; rate: number } | null>(null)
@@ -106,7 +106,7 @@ export function ShopPayPage({ shop, initialAmount, wallet, counterId = null, lin
   const toast = useUIStore(s => s.showToastMessage)
   const signedIn = useAuthStore(s => s.isAuthenticated)
   // Signed in to MeshPort, a shop is paid on the normal pay screen, shown as
-  // the business (28 Nov, as UPI apps do) - this page is for paying from
+  // the business (28 Nov) - this page is for paying from
   // outside MeshPort (another wallet or network). Its store and counter go
   // along. Not a payment link (a product page), not the owner's own page.
   const myWallet = useAuthStore(s => s.walletAddress)

@@ -1,5 +1,5 @@
 -- Every payment into a business counts as a business payment (28 Nov, like
--- Paytm for Business: whatever pays the shop - its QR, its username, its
+-- whatever pays the shop - its QR, its username, its
 -- wallet address - is a sale). A transfer to an approved business's Arc
 -- wallet that pays no order (sent by username or address, from MeshPort or
 -- any wallet) is recorded as a Shop QR payment marked `direct`: it gets the

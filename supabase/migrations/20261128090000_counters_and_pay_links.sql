@@ -1,4 +1,4 @@
--- Counters and payment links (28 Nov, like Paytm for Business).
+-- Counters and payment links (28 Nov).
 --  · Counters: each has its own Shop QR (/paylink/<shop>?counter=<id>); a
 --    payment on it is tagged with the counter, so the business sees which
 --    counter took it - no order number needed.
