@@ -27,11 +27,18 @@ function overlayVerdict(): 'yes' | 'no' | null {
   try { const v = localStorage.getItem(OVERLAY_KEY); return v === 'yes' || v === 'no' ? v : null } catch { return null }
 }
 
-/** Status bar for a page in this theme: the page's background, readable icons. */
+// Like PhonePe (29 Nov): with the page drawn behind the bar (overlay), the
+// bar itself is see-through - the page's own top shows under the clock and
+// moves with it (a page sliding in carries its colour; Home's teal band runs
+// up under the clock). MeshPort only picks dark or light icons. All-zero is
+// transparent whichever way the shell reads the alpha byte.
+const CLEAR = '00000000'
+
+/** Status bar for a page in this theme: see-through over the page (overlay), else the page's colour; readable icons. */
 export function statusBarFor(theme: 'light' | 'dark', overlay = false): StatusBarOptions {
   return theme === 'dark'
-    ? { style: 'light', color: '000000', overlay } // light icons on black
-    : { style: 'dark', color: 'F5F4F0', overlay }  // dark icons on the warm page
+    ? { style: 'light', color: overlay ? CLEAR : '000000', overlay } // light icons on black
+    : { style: 'dark', color: overlay ? CLEAR : 'F5F4F0', overlay }  // dark icons on the warm page
 }
 
 let pending: 'light' | 'dark' | null = null
@@ -99,5 +106,16 @@ export function setMedianStatusBarColor(hex: string | null): void {
   const set = w.median?.statusbar?.set
   if (typeof set !== 'function') return
   if (!hex) { apply(w, currentTheme); return }
-  try { set.call(w.median!.statusbar, { style: 'light', color: hex.replace(/^#/, ''), overlay: overlayVerdict() !== 'no' }) } catch { /* an older app shell */ }
+  const overlay = overlayVerdict() !== 'no'
+  // A coloured top (teal band, black camera, success screen): light icons;
+  // with the overlay the bar stays see-through and the page's colour shows.
+  try { set.call(w.median!.statusbar, { style: 'light', color: overlay ? CLEAR : hex.replace(/^#/, ''), overlay }) } catch { /* an older app shell */ }
+}
+
+/** Inside the app with the page drawn behind a see-through bar: the page's
+ *  own top is the bar's colour, so nothing needs timing (no tab cross-fade). */
+export function medianSeeThroughBar(): boolean {
+  if (typeof window === 'undefined') return false
+  const w = window as MedianWindow
+  return typeof w.median?.statusbar?.set === 'function' && overlayVerdict() !== 'no'
 }

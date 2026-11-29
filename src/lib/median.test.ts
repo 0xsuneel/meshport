@@ -14,7 +14,7 @@ describe('syncMedianStatusBar', () => {
     expect(() => syncMedianStatusBar('dark')).not.toThrow()
   })
 
-  it('sets the page colour with readable icons, drawn behind the page (overlay)', async () => {
+  it('drawn behind the page (overlay): a see-through bar with readable icons, like PhonePe', async () => {
     const set = vi.fn()
     vi.stubGlobal('window', { median: { statusbar: { set } } })
     store.set('mp_statusbar_overlay', 'yes')
@@ -22,8 +22,8 @@ describe('syncMedianStatusBar', () => {
     syncMedianStatusBar('light')
     syncMedianStatusBar('dark')
     expect(set.mock.calls).toEqual([
-      [{ style: 'dark', color: 'F5F4F0', overlay: true }],
-      [{ style: 'light', color: '000000', overlay: true }],
+      [{ style: 'dark', color: '00000000', overlay: true }],
+      [{ style: 'light', color: '00000000', overlay: true }],
     ])
   })
 
@@ -33,7 +33,7 @@ describe('syncMedianStatusBar', () => {
     vi.stubGlobal('window', { median: { statusbar: { set } } })
     const { syncMedianStatusBar } = await import('./median') // no document → top inset 0
     syncMedianStatusBar('light')
-    expect(set).toHaveBeenLastCalledWith({ style: 'dark', color: 'F5F4F0', overlay: true })
+    expect(set).toHaveBeenLastCalledWith({ style: 'dark', color: '00000000', overlay: true })
     vi.advanceTimersByTime(700)
     expect(set).toHaveBeenLastCalledWith({ style: 'dark', color: 'F5F4F0', overlay: false })
     expect(store.get('mp_statusbar_overlay')).toBe('no')
@@ -55,5 +55,16 @@ describe('syncMedianStatusBar', () => {
     expect(earlier).toHaveBeenCalled()
     expect(set).toHaveBeenCalledTimes(1)
     expect(set).toHaveBeenCalledWith({ style: 'light', color: '000000', overlay: false })
+  })
+  it('a coloured top (Home teal) keeps the bar see-through with light icons; solid without the overlay', async () => {
+    const set = vi.fn()
+    vi.stubGlobal('window', { median: { statusbar: { set } } })
+    store.set('mp_statusbar_overlay', 'yes')
+    const m = await import('./median')
+    m.setMedianStatusBarColor('#12665f')
+    expect(set).toHaveBeenLastCalledWith({ style: 'light', color: '00000000', overlay: true })
+    store.set('mp_statusbar_overlay', 'no')
+    m.setMedianStatusBarColor('#12665f')
+    expect(set).toHaveBeenLastCalledWith({ style: 'light', color: '12665f', overlay: false })
   })
 })

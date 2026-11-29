@@ -1,4 +1,5 @@
 import { PUSH_OPEN_MS, PUSH_BACK_MS, PUSH_EASE_CSS, PUSH_PARALLAX, DESKTOP_FADE_KEYFRAMES, DESKTOP_FADE_MS, FRAME_ENTRY_PX, FRAME_ENTRY_MS } from '@/lib/motion'
+import { medianSeeThroughBar } from '@/lib/median'
 import { showPathNow, showPathAfter, tintForPath } from '@/lib/statusBarTint'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useNavigationType } from 'react-router-dom'
@@ -107,7 +108,9 @@ export function PageTransition({ children, locationKey }: PageTransitionProps) {
   // A tab switch that changes the status bar's colour (Home ↔ the others,
   // Scan): a short cross-fade, the bar switching halfway - as a slide does.
   const prevPath = useRef(typeof window !== 'undefined' ? window.location.pathname : '/')
-  const willFade = !isDesktop && !reduceMotion && nav === 'tab'
+  // Not inside the app with a see-through bar: there the page shows through
+  // it, and tabs switch instantly like a native app (PhonePe).
+  const willFade = !isDesktop && !reduceMotion && nav === 'tab' && !medianSeeThroughBar()
     && typeof window !== 'undefined' && tintForPath(prevPath.current) !== tintForPath(window.location.pathname)
 
   // The page is about to change: picture the old one while it's still on
