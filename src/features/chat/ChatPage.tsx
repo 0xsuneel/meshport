@@ -68,7 +68,7 @@ import {
   type ChatMessage,
 } from '@/lib/chatService'
 import { codeFromLink, billCardMessage, orderLabel, orderKindOf, orderTitle, shopReceivedTitle, displayOrderNumber, paymentOrderTag, parsePaymentOrderTag, paidTitleFromTag, orderCardPreview, BILL_PAY_EVENT, type PaymentView, type OrderKind } from '@/lib/merchantPay'
-import { useMerchant } from '@/lib/merchant'
+import { useMerchant, useAccountKind } from '@/lib/merchant'
 import { ChatBillSheet } from '@/features/merchant/InvoiceComposer'
 import { ChatRequestSheet } from './ChatRequestSheet'
 import { MerchantPaymentCard, prefetchPaymentView } from '@/features/merchant/MerchantPaymentCard'
@@ -607,8 +607,11 @@ export function ChatListPage({ newChat = false }: { newChat?: boolean } = {}) {
   // All / Unread / Archived. Archived chats are the hidden ones (hideChat):
   // nothing is deleted, and new activity brings one back to All by itself.
   const [listTab, setListTab] = useState<'all' | 'unread' | 'requests' | 'archived'>('all')
-  // Split groups (lib/splits) appear in All, among the chats, by their latest activity.
-  const splitGroups = useSplitGroups(true)
+  // Split groups (lib/splits) appear in All, among the chats, by their latest
+  // activity - not on a business account (splitting a bill is personal, 29 Nov).
+  const isBusinessAccount = useAccountKind() === 'business'
+  const savedSplitGroups = useSplitGroups(!isBusinessAccount)
+  const splitGroups = isBusinessAccount ? [] : savedSplitGroups
   // Chat privacy (your profile picture): who can message you, payments from
   // strangers. With "Contacts only", strangers' chats sit in Requests.
   const [privacy, setPrivacy] = useState<ChatPrivacy>(() => cachedPrivacy(user?.id))
