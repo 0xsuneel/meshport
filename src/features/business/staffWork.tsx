@@ -6,7 +6,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowRight, Clock, Copy, FileText, ListChecks, Loader2, QrCode, ReceiptText, ShieldCheck, Store, Wallet, ClipboardList } from 'lucide-react'
 import type { Membership } from '@/lib/businessTeam'
-import { businessDay, listStaffDays, myPayAt, payTerms, DAY_STATUS_LABEL, type StaffDay, type StaffPay } from '@/lib/staffPay'
+import { businessDay, listSalaryPayments, listStaffDays, myPayAt, payTerms, DAY_STATUS_LABEL, type SalaryPayment, type StaffDay, type StaffPay } from '@/lib/staffPay'
 import { getShopInfo } from '@/lib/shop'
 import { copyToClipboard } from '@/lib/utils'
 import { useUIStore } from '@/store'
@@ -65,6 +65,18 @@ function usePay(m: Membership): { loaded: boolean; pay: StaffPay | null } {
     return () => { live = false; clearTimeout(late) }
   }, [m.ownerAuthUid, m.status])
   return s
+}
+
+/** The latest salary or advance this shop paid me (newest first from the server). */
+function useLastPaid(m: Membership): SalaryPayment | null {
+  const [last, setLast] = useState<SalaryPayment | null>(null)
+  useEffect(() => {
+    if (m.status !== 'active') return
+    let live = true
+    listSalaryPayments(m.ownerAuthUid).then(list => { if (live) setLast(list[0] ?? null) }).catch(() => {})
+    return () => { live = false }
+  }, [m.ownerAuthUid, m.status])
+  return last
 }
 
 /** "Your pay" on an invite: the salary, shift, days off, overtime and start. */
@@ -130,6 +142,7 @@ function ShopCard({ m, onStart, onAccept, onDecline }: { m: Membership; onStart:
   const today = useToday(m)
   const pay = usePay(m)
   const terms = payTerms(pay.pay)
+  const lastPaid = useLastPaid(m)
   const [busy, setBusy] = useState<null | 'accept' | 'decline'>(null)
   const [confirmDecline, setConfirmDecline] = useState(false)
   const role = m.role === 'manager' ? 'manager' : 'cashier'
@@ -162,6 +175,14 @@ function ShopCard({ m, onStart, onAccept, onDecline }: { m: Membership; onStart:
       {!invited && terms && (
         <div className="mt-2 flex items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-[12.5px] text-text-secondary" style={{ background: 'color-mix(in srgb, var(--text-primary) 4%, transparent)' }}>
           <span>Your pay</span><b className="text-text-primary truncate">{terms.short}</b>
+        </div>
+      )}
+      {!invited && lastPaid && (
+        <div className="mt-2 flex items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-[12.5px] text-text-secondary" style={{ background: 'color-mix(in srgb, var(--text-primary) 4%, transparent)' }}>
+          <span>Last paid</span>
+          <b className="truncate" style={{ color: 'var(--success-text, var(--brand-text))' }}>
+            {lastPaid.kind === 'salary' ? 'Salary' : 'Advance'} ${lastPaid.amount.toFixed(2)} · {new Date(lastPaid.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short' })}
+          </b>
         </div>
       )}
       {invited && <PaySection pay={pay.pay} loaded={pay.loaded} />}

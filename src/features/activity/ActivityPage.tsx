@@ -208,7 +208,24 @@ const P2P_FAILED_TITLES: Record<string, string> = {
 // Business → Pay staff sends a batch tagged 'payroll' (lib/batchPay): it reads
 // as paying staff, never as a bulk payment.
 const isPayroll = (m: any) => m?.kind === 'payroll'
-const bulkWord = (m: any) => isPayroll(m) ? (m?.direction === 'received' ? 'Staff payment' : 'Paid staff') : 'Bulk Payment'
+// A salary or advance received from a business (record_salary_payment, 29 Nov)
+// reads as Salary / Advance; other payroll received as a staff payment.
+const bulkWord = (m: any) => isPayroll(m)
+  ? (m?.direction === 'received' ? (m?.salaryKind === 'salary' ? 'Salary' : m?.salaryKind === 'advance' ? 'Advance' : 'Staff payment') : 'Paid staff')
+  : 'Bulk Payment'
+/** A salary's days ("Present 5 · Half 1 · Off 1") from its slip summary. */
+const salaryDays = (sum: any): string => {
+  if (!sum || typeof sum !== 'object') return ''
+  const n = (k: string) => Number(sum[k]) || 0
+  return [['present', 'Present'], ['half', 'Half'], ['leave', 'Leave'], ['off', 'Off'], ['absent', 'Absent']]
+    .filter(([k]) => n(k) > 0).map(([k, label]) => `${label} ${n(k)}`).join(' · ')
+}
+/** "29 Nov – 5 Dec" for a salary period. */
+const salaryPeriod = (m: any): string => {
+  if (!m?.periodFrom || !m?.periodTo) return ''
+  const f = (d: string) => new Date(d + 'T00:00:00Z').toLocaleDateString([], { day: 'numeric', month: 'short', timeZone: 'UTC' })
+  return f(m.periodFrom) + ' – ' + f(m.periodTo)
+}
 // Selling USDC into a buyer's rupee ad is a cash out to the bank (Business →
 // Cash out, or the same trade from P2P): lib/p2pService tags those rows.
 const cashOutTitle = (type: string, m: any) => !m?.cashOut ? null
@@ -811,9 +828,13 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
     ...(isClaim && (metadata as any)?.merchant && (record as any).walletAddress
       ? [{ label: 'Paid to', value: `${String((record as any).walletAddress).slice(0, 6)}…${String((record as any).walletAddress).slice(-6)}`, copy: String((record as any).walletAddress) }]
       : []),
-    ...(type === 'bulk' && metadata.purpose ? [{ label: 'Purpose', value: metadata.purpose }] : []),
+    // A salary's purpose is its title and period (shown as For below).
+    ...(type === 'bulk' && metadata.purpose && !metadata.salaryKind ? [{ label: 'Purpose', value: metadata.purpose }] : []),
     ...(type === 'bulk' && !isBulkReceived && metadata.recipientCount ? [{ label: isPayroll(metadata) ? 'People' : 'Recipients', value: String(metadata.recipientCount) }] : []),
     ...(isBulkReceived && isPayroll(metadata) && metadata.fromName ? [{ label: 'Business', value: String(metadata.fromName) }] : []),
+    ...(isBulkReceived && isPayroll(metadata) && salaryPeriod(metadata) ? [{ label: 'For', value: salaryPeriod(metadata) }] : []),
+    ...(isBulkReceived && isPayroll(metadata) && salaryDays(metadata.summary) ? [{ label: 'Days', value: salaryDays(metadata.summary) }] : []),
+    ...(isBulkReceived && isPayroll(metadata) && Number(metadata.advanceDeducted) > 0 ? [{ label: 'Advance taken back', value: '−$' + Number(metadata.advanceDeducted).toFixed(2) }] : []),
     ...(isSwapType ? [
       { label: 'From',   value: `${metadata.amountIn || formatAmt(amount)} ${metadata.tokenIn || tokenSymbol || 'USDC'}` },
       { label: 'To',     value: isFailed ? `Not swapped${metadata.tokenOut ? ` (${metadata.tokenOut})` : ''}` : `${metadata.amountOut ? formatAmt(metadata.amountOut) : '?'} ${metadata.tokenOut || '?'}` },
