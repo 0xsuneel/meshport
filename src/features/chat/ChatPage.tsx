@@ -1105,7 +1105,7 @@ export function ChatListPage({ newChat = false }: { newChat?: boolean } = {}) {
         </div>
         <div style={{ maxWidth: 560, margin: '0 auto' }}>
         <div className="px-5 pt-1 pb-5 space-y-4">
-          <SearchField value={newChatSearch} onChange={setNewChatSearch} placeholder="Search contacts or username.arc"
+          <SearchField value={newChatSearch} onChange={setNewChatSearch} placeholder="Search contacts or username.arc" rotate={['Search contacts', 'Type a username.arc', 'Start a new chat from here']}
             ariaLabel="Search contacts or a username"
             trailing={searching ? <Loader2 className="w-4 h-4 mr-2 animate-spin flex-shrink-0" style={{ color: 'var(--brand-text)' }} /> : undefined} />
           {newPeople.length > 0 && (
@@ -1236,7 +1236,8 @@ export function ChatListPage({ newChat = false }: { newChat?: boolean } = {}) {
 
         {searchOpen && (
           <div style={{ marginBottom: 12 }}>
-            <SearchField autoFocus value={search} onChange={setSearch} placeholder="Search chats" />
+            <SearchField autoFocus value={search} onChange={setSearch} placeholder="Search chats" ariaLabel="Search chats"
+              rotate={['Search chats', 'Search a name or username', 'Find a business you paid']} />
           </div>
         )}
 

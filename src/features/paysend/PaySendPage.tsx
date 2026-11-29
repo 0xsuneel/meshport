@@ -1365,6 +1365,7 @@ export function PaySendPage() {
                 value={query}
                 onChange={setQuery}
                 placeholder="Username or 0x address"
+                rotate={['Search a name or username', 'Paste a wallet address', 'Start a new payment from here']}
                 ariaLabel="Search username or wallet address"
                 wrap
               />

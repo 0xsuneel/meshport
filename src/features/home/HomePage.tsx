@@ -3874,7 +3874,8 @@ export function HomePage() {
         }}>
           {searchOpen ? (
             <>
-              <SearchField autoFocus value={searchQuery} onChange={setSearchQuery} placeholder="Search people, services…" />
+              <SearchField autoFocus value={searchQuery} onChange={setSearchQuery} placeholder="Search people, services…"
+                rotate={['Search people and services', 'Find a friend by username', 'Try “Swap” or “Rewards”']} />
               <button onClick={closeSearch} style={{ background: 'none', border: 'none', color: 'var(--brand-text)', fontSize: 14, fontWeight: 600, marginLeft: 10, cursor: 'pointer', flexShrink: 0 }}>
                 Cancel
               </button>
