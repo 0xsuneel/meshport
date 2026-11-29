@@ -5,7 +5,8 @@
 // Statement (with staff_refunds). No balances, refunds, settlements or cash
 // out - those stay with the owner. Pending invites are accepted here.
 import { DesktopTwoColumn } from '@/components/layout/DesktopTwoColumn'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useBackLayer } from '@/lib/backLayers'
 import { useUIStore } from '@/store'
 import { chainLogoSrc } from '@/lib/chainLogos'
 import { myMemberships, acceptInvite, declineInvite, staffCreateRequest, staffPayments, staffBusinessPayments, staffRefunds, type Membership } from '@/lib/businessTeam'
@@ -22,7 +23,7 @@ import { logBusiness } from '@/lib/businessActivity'
 import { StaffModeHeader, PaymentsView, BizHomeView, PaymentRow, Skeleton, BusinessScreen, useHubShift, type Payment } from './ui'
 import { chainLabel } from './settlement'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { DESKTOP_QUERY } from '@/lib/motion'
+import { DESKTOP_QUERY, PUSH_OPEN_MS, PUSH_BACK_MS, PUSH_EASE_CSS, DESKTOP_FADE_KEYFRAMES, DESKTOP_FADE_MS } from '@/lib/motion'
 import { DesktopHistoryPanel, DesktopHistoryEmpty } from '@/components/ui/DesktopHistoryPanel'
 import { errorText } from '@/lib/errorText'
 
@@ -91,20 +92,52 @@ export function StaffModePage() {
   // Like the owner's hub: the home (and the bottom tab bar) parallaxes left
   // under a Business screen pushed over it (phone only).
   const homeShift = useHubShift(!isDesktop && !!active && !!screen)
+  // Start work opens the shop over the Work page like any page: it slides in
+  // (desktop: a quick fade), Exit and the phone's Back slide it out to Work
+  // (29 Nov - Back used to leave staff mode for Home, skipping Work).
+  const shopRef = useRef<HTMLDivElement>(null)
+  const leaving = useRef(false)
+  useLayoutEffect(() => {
+    const el = shopRef.current
+    if (!active || !el) return
+    leaving.current = false
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    if (isDesktop) el.animate(DESKTOP_FADE_KEYFRAMES, { duration: DESKTOP_FADE_MS, easing: PUSH_EASE_CSS })
+    else el.animate([{ transform: 'translateX(100%)' }, { transform: 'translateX(0)' }], { duration: PUSH_OPEN_MS, easing: PUSH_EASE_CSS })
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- when a shop opens
+  }, [active?.id])
+  const exitShop = () => {
+    const el = shopRef.current
+    if (leaving.current) return
+    leaving.current = true
+    const done = () => { setScreen(null); setActiveId(null) }
+    if (!el || isDesktop || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { done(); return }
+    const a = el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(100%)' }], { duration: PUSH_BACK_MS, easing: PUSH_EASE_CSS, fill: 'forwards' })
+    a.onfinish = done
+  }
+  // Phone / browser Back in the shop: back to Work (a screen opened in the
+  // shop - QR, Charge, Payments - takes its own Back first).
+  useBackLayer(!!active, exitShop)
 
   // The Work page's shape while memberships load: title, then a shop card.
   if (!list) return (
-    <div className={`h-full bg-bg ${isDesktop ? 'px-10' : 'px-5'}`} style={{ paddingTop: isDesktop ? 20 : 'calc(var(--safe-top) + 20px)' }} aria-busy="true" aria-label="Loading">
-      <Skeleton className="h-7 w-24" /><Skeleton className="h-3.5 w-36 mt-2" />
+    <div className="relative h-full bg-bg overflow-hidden" aria-busy="true" aria-label="Loading">
+      {!isDesktop && <div aria-hidden className="absolute left-0 right-0 top-0 pointer-events-none" style={{ height: 'calc(var(--safe-top) + 235px)', background: 'var(--home-band)' }} />}
+      <div className={`relative ${isDesktop ? 'px-10' : 'px-5'}`} style={{ paddingTop: isDesktop ? 20 : 'calc(var(--safe-top) + 20px)' }}>
+      <h1 className={`text-[24px] font-bold ${isDesktop ? 'text-text-primary' : 'text-white'}`}>Work</h1>
+      <p className="text-[13px] mt-0.5" style={{ color: isDesktop ? 'var(--text-secondary)' : 'var(--home-band-sub)' }}>Shops you work at</p>
       <div className={`mt-4 rounded-[22px] bg-card border border-border p-4 flex flex-col gap-3 ${isDesktop ? 'max-w-[480px]' : ''}`}>
         <div className="flex items-center gap-3"><Skeleton className="size-[52px] rounded-2xl" /><span className="flex-1 flex flex-col gap-2"><Skeleton className="h-4 w-40" /><Skeleton className="h-3 w-24" /></span></div>
         <Skeleton className="h-10 w-full rounded-[14px]" />
         <Skeleton className="h-[50px] w-full rounded-2xl" />
       </div>
+      </div>
     </div>
   )
 
-  if (!active) return (
+  // The Work page stays under an open shop, so the shop slides in over it and
+  // Exit / Back slide it away to show Work again (no blank screen between).
+  const work = (
     <StaffWork list={list} username={username} isDesktop={isDesktop}
       onStart={m => setActiveId(m.id)}
       onAccept={async m => {
@@ -116,6 +149,7 @@ export function StaffModePage() {
         catch (e) { toast(errorText(e, 'Could not decline'), 'error') }
       }} />
   )
+  if (!active) return work
 
   const manager = active.role === 'manager'
   const myCounter = myCounters.find(c => !active.storeId || !c.storeId || c.storeId === active.storeId) ?? null
@@ -133,6 +167,9 @@ export function StaffModePage() {
   // column, today's payments on the right; its screens open inside the column
   // (a stage: PushLayer is absolute).
   return (
+    <div className="relative h-full">
+    {!isDesktop && <div aria-hidden className="absolute inset-0 pointer-events-none">{work}</div>}
+    <div ref={shopRef} className={`h-full bg-bg ${isDesktop ? '' : 'absolute inset-0'}`} style={isDesktop ? undefined : { boxShadow: '-10px 0 28px rgba(0,0,0,0.18)' }}>
     <DesktopTwoColumn isDesktop={isDesktop} stage className="bg-bg"
       phoneMainClassName="flex flex-col h-full min-h-0 bg-bg"
       main={<>
@@ -144,7 +181,7 @@ export function StaffModePage() {
       <div className="flex-1 overflow-y-auto relative" style={{ paddingBottom: isDesktop ? 24 : 'calc(var(--safe-bottom) + 96px)' }}>
         {!isDesktop && <div aria-hidden className="absolute left-0 right-0 top-0 pointer-events-none" style={{ height: 'calc(var(--safe-top) + 235px)', background: 'var(--home-band)' }} />}
         <div className="relative" style={{ paddingTop: isDesktop ? 0 : 'var(--safe-top)' }}>
-          <StaffModeHeader onBand={!isDesktop} store={active.storeName ? `${active.ownerName} · ${active.storeName}` : active.ownerName} role={active.role} onExit={() => setActiveId(null)} />
+          <StaffModeHeader onBand={!isDesktop} store={active.storeName ? `${active.ownerName} · ${active.storeName}` : active.ownerName} role={active.role} onExit={exitShop} />
         </div>
         {/* Mark present, check out, half day, overtime, My pay (29 Nov). */}
         <div className="relative mb-3"><StaffToday owner={active.ownerAuthUid} counterName={myCounter?.name ?? null} /></div>
@@ -203,9 +240,12 @@ export function StaffModePage() {
       </>}
       side={
         <DesktopHistoryPanel title="Recent payments" onViewAll={payments.length ? () => setScreen('payments') : undefined}>
-          {payments.length === 0 ? <DesktopHistoryEmpty label="No payments yet - show your QR at the counter to get paid" />
+          {!rawLoaded ? <div className="flex flex-col gap-2.5 p-3.5">{[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-11 w-full" />)}</div>
+            : payments.length === 0 ? <DesktopHistoryEmpty label="No payments yet - show your QR at the counter to get paid" />
             : <div className="divide-y divide-border">{payments.slice(0, 30).map(p => <PaymentRow key={p.id} payment={p} onClick={() => {}} />)}</div>}
         </DesktopHistoryPanel>
       } />
+    </div>
+    </div>
   )
 }
