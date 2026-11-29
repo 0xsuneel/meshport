@@ -151,7 +151,7 @@ const line = (w: string | number, h = 12) => <Skeleton className="rounded-full" 
 /** A list of splits (avatar, two lines, a status pill) while it loads. */
 export function SplitListSkeleton({ count = 4 }: { count?: number }) {
   return (
-    <div style={{ ...card, padding: '4px 14px' }} aria-busy="true" aria-label="Loading">
+    <div role="status" style={{ ...card, padding: '4px 14px' }} aria-busy="true" aria-label="Loading">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} style={{ ...rowStyle, padding: '12px 0', borderTop: i ? '1px solid color-mix(in srgb, var(--text-primary) 6%, transparent)' : 'none' }}>
           <Skeleton className="rounded-full flex-shrink-0" style={{ width: 38, height: 38 }} />
@@ -166,7 +166,7 @@ export function SplitListSkeleton({ count = 4 }: { count?: number }) {
 /** People in a split (avatar, name, amount) - an expanded group row loading. */
 export function SplitPeopleSkeleton({ count = 2 }: { count?: number }) {
   return (
-    <div aria-busy="true" aria-label="Loading">
+    <div role="status" aria-busy="true" aria-label="Loading">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} style={{ ...rowStyle, padding: '8px 0' }}>
           <Skeleton className="rounded-full flex-shrink-0" style={{ width: 30, height: 30 }} />
@@ -181,7 +181,7 @@ export function SplitPeopleSkeleton({ count = 2 }: { count?: number }) {
 /** The split group screen: who's in it, the split card, and the thread. */
 export function SplitDetailSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading" style={{ width: '100%', maxWidth: 560, margin: '0 auto' }}>
+    <div role="status" aria-busy="true" aria-label="Loading" style={{ width: '100%', maxWidth: 560, margin: '0 auto' }}>
       <div style={{ padding: '2px 20px 12px' }}>{line('62%', 12)}</div>
       <div style={{ padding: '0 16px 12px' }}>
         <div style={{ ...card, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>

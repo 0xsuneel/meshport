@@ -4814,7 +4814,7 @@ export function ChatConversationPage() {
           </>
         ) : msgSearchOpen ? (
           <>
-            <button onClick={closeMsgSearch} className="back-btn">
+            <button onClick={closeMsgSearch} className="back-btn" aria-label="Back">
               <ArrowLeft className="w-5 h-5 text-text-primary" />
             </button>
             <SearchField autoFocus value={msgSearchQuery} onChange={setMsgSearchQuery} placeholder="Search in conversation…" />
@@ -4839,7 +4839,7 @@ export function ChatConversationPage() {
         ) : (
           <>
             {!isDesktop && (
-              <button onClick={() => (location.key !== 'default' ? navigate(-1) : navigate('/chat', { replace: true }))} className="back-btn">
+              <button onClick={() => (location.key !== 'default' ? navigate(-1) : navigate('/chat', { replace: true }))} className="back-btn" aria-label="Back">
                 <ArrowLeft className="w-5 h-5 text-text-primary" />
               </button>
             )}

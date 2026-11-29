@@ -24,7 +24,7 @@ export function PageHeader({ title, showBack = true, showNotifications = false, 
         {showBack && !isDesktop && (
           <button
             onClick={() => navigate(-1)}
-            className="back-btn"
+            className="back-btn" aria-label="Back"
           >
             <ArrowLeft className="w-5 h-5 text-text-primary" />
           </button>

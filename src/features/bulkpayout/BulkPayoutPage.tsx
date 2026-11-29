@@ -913,7 +913,7 @@ export function BulkPayoutPage() {
       <div className="header-row mp-glass-header sticky top-0 z-20 px-5 pt-header pb-header flex-shrink-0">
         <div className="flex items-center gap-3">
           {!isDesktop && (
-            <button onClick={() => navigate('/')} className="back-btn">
+            <button onClick={() => navigate('/')} className="back-btn" aria-label="Back">
               <ArrowLeft className="w-5 h-5 text-text-primary" />
             </button>
           )}

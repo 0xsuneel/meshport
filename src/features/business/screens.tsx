@@ -952,7 +952,7 @@ export function ReportsScreen({ open, onBack, insights, statement, storePick, lo
         </div>
       </div>
       {loading ? (
-        <div className="px-5 pt-4 flex flex-col gap-3" aria-busy="true" aria-label="Loading">
+        <div role="status" className="px-5 pt-4 flex flex-col gap-3" aria-busy="true" aria-label="Loading">
           <Skeleton className="h-40 w-full rounded-[20px]" />
           <div className="grid grid-cols-3 gap-2"><Skeleton className="h-16 rounded-2xl" /><Skeleton className="h-16 rounded-2xl" /><Skeleton className="h-16 rounded-2xl" /></div>
           <Skeleton className="h-32 w-full rounded-[20px]" />

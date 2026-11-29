@@ -159,7 +159,7 @@ export function PasscodeSetupPage() {
 
   return (
     <div className="flex flex-col h-full overflow-y-auto bg-bg px-6 py-12 short:py-5">
-      <button onClick={handleBack} className="back-btn" style={{marginBottom:14}}>
+      <button onClick={handleBack} className="back-btn" aria-label="Back" style={{marginBottom:14}}>
         <ArrowLeft className="w-5 h-5 text-text-primary" />
       </button>
 

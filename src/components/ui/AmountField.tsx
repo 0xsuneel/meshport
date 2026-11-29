@@ -81,6 +81,9 @@ export function AmountField({
         ref={boxRef}
         role={tapMode ? 'button' : undefined}
         aria-label={tapMode ? ariaLabel : undefined}
+        // A role="button" must also be reachable and pressable from a keyboard.
+        tabIndex={tapMode && !readOnly ? 0 : undefined}
+        onKeyDown={tapMode && !readOnly ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap() } } : undefined}
         onClick={tapMode ? (readOnly ? undefined : e => { e.stopPropagation(); onTap() }) : () => inputRef.current?.focus()}
         style={{
           display: 'flex', alignItems: 'center', gap: 12, minHeight: compact ? 56 : 76, padding: compact ? '8px 12px 8px 16px' : '12px 14px 12px 20px', boxSizing: 'border-box',
@@ -126,7 +129,7 @@ export function AmountField({
         </div>
         {tokenPicker && (
           // Taps on the picker don't open the keypad / focus the input.
-          <div onClick={e => e.stopPropagation()} style={{ flexShrink: 0 }}>{tokenPicker}</div>
+          <div onClick={e => e.stopPropagation()} style={{ flexShrink: 0, maxWidth: '45%', minWidth: 0 }}>{tokenPicker}</div>
         )}
         {token && !tokenPicker && (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexShrink: 0, padding: token.logo && logoOk ? '5px 12px 5px 5px' : '6px 12px',

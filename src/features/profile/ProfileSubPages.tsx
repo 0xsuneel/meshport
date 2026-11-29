@@ -128,7 +128,7 @@ export function SecurityPage() {
     <div className="flex-1 overflow-y-auto pb-6 lg:max-w-[950px] lg:mx-auto">
       <div className="header-row mp-glass-header sticky top-0 z-20 gap-3 px-5 pt-header pb-header">
         {!isDesktop && (
-          <button onClick={() => navigate(-1)} className="back-btn">
+          <button onClick={() => navigate(-1)} className="back-btn" aria-label="Back">
             <ArrowLeft className="w-5 h-5 text-text-primary" />
           </button>
         )}
@@ -324,7 +324,7 @@ export function AppearancePage() {
     <div className="flex-1 overflow-y-auto pb-6 lg:max-w-[950px] lg:mx-auto">
       <div className="header-row mp-glass-header sticky top-0 z-20 gap-3 px-5 pt-header pb-header">
         {!isDesktop && (
-          <button onClick={() => navigate(-1)} className="back-btn">
+          <button onClick={() => navigate(-1)} className="back-btn" aria-label="Back">
             <ArrowLeft className="w-5 h-5 text-text-primary" />
           </button>
         )}
@@ -439,7 +439,7 @@ export function ChangePasscodePage() {
     <div className="flex-1 overflow-y-auto pb-6 lg:max-w-[950px] lg:mx-auto">
       <div className="header-row mp-glass-header sticky top-0 z-20 gap-3 px-5 pt-header pb-header">
         {!isDesktop && (
-          <button onClick={() => navigate(-1)} className="back-btn">
+          <button onClick={() => navigate(-1)} className="back-btn" aria-label="Back">
             <ArrowLeft className="w-5 h-5 text-text-primary" />
           </button>
         )}
@@ -550,7 +550,7 @@ function BackupPrivateKeyOnlyPage() {
     <div className="flex-1 overflow-y-auto pb-6 lg:max-w-[950px] lg:mx-auto">
       <div className="header-row mp-glass-header sticky top-0 z-20 gap-3 px-5 pt-header pb-header">
         {!isDesktop && (
-          <button onClick={() => navigate(-1)} className="back-btn">
+          <button onClick={() => navigate(-1)} className="back-btn" aria-label="Back">
             <ArrowLeft className="w-5 h-5 text-text-primary" />
           </button>
         )}
@@ -904,7 +904,7 @@ export function EditProfilePage() {
     <div className={isDesktop ? "flex-1 overflow-y-auto pb-6" : "flex-1 overflow-y-auto pb-6 lg:max-w-[950px] lg:mx-auto"}>
       <div className="header-row mp-glass-header sticky top-0 z-20 gap-3 px-5 pt-header pb-header">
         {!isDesktop && (
-          <button onClick={() => navigate(-1)} className="back-btn">
+          <button onClick={() => navigate(-1)} className="back-btn" aria-label="Back">
             <ArrowLeft className="w-5 h-5 text-text-primary" />
           </button>
         )}
@@ -1049,7 +1049,7 @@ export function NotificationsPage({ embedded, onClose }: { embedded?: boolean; o
         : 'header-row mp-glass-header sticky top-0 z-20 justify-between px-5 pt-header pb-header'}>
         <div className="flex items-center gap-3">
           {!embedded && !isDesktop && (
-            <button onClick={() => navigate(-1)} className="back-btn">
+            <button onClick={() => navigate(-1)} className="back-btn" aria-label="Back">
               <ArrowLeft className="w-5 h-5 text-text-primary" />
             </button>
           )}

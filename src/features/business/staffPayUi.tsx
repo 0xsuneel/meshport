@@ -195,7 +195,7 @@ export function StaffToday({ owner, counterName }: { owner: string; counterName:
   // Until today's attendance is in: placeholders in the card's shape, not
   // "Start your day" that changes to "Checked in" a moment later.
   if (shifts === null) return (
-    <div className="mx-5 rounded-[20px] bg-card border border-border px-4 py-3.5 flex flex-col gap-3" aria-busy="true" aria-label="Loading">
+    <div role="status" className="mx-5 rounded-[20px] bg-card border border-border px-4 py-3.5 flex flex-col gap-3" aria-busy="true" aria-label="Loading">
       <div className="flex items-center gap-3">
         <span className="flex-1 flex flex-col gap-2"><Skeleton className="h-3 w-24" /><Skeleton className="h-4 w-32" /></span>
         <Skeleton className="h-10 w-32 rounded-2xl" />
@@ -605,7 +605,7 @@ export function SalariesCard({ open, onPay, staff }: { open: boolean; onPay: (ro
     <div>
       <p className="text-xs font-semibold text-text-secondary mb-2">Salaries · from attendance</p>
       <div className="rounded-2xl bg-card soft-card divide-y divide-border">
-        {!rows ? <div className="px-3.5 py-2" aria-busy="true" aria-label="Working out salaries">{paid.slice(0, 3).map(s => (
+        {!rows ? <div role="status" className="px-3.5 py-2" aria-busy="true" aria-label="Working out salaries">{paid.slice(0, 3).map(s => (
           <div key={s.id} className="flex items-center gap-3 py-2.5"><span className="flex-1 flex flex-col gap-2"><Skeleton className="h-3.5 w-28" /><Skeleton className="h-3 w-40" /></span><Skeleton className="h-4 w-14" /></div>
         ))}</div> : rows.map(({ s, c }) => (
           <div key={s.id} className="flex items-center gap-3 px-3.5 py-3">

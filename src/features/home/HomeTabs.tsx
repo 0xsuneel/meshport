@@ -87,7 +87,7 @@ function PayAgainRow({ navigate }: { navigate: NavigateFunction }) {
   const shown = people.filter(p => !p.isSelf)
   if (!loaded && shown.length === 0) {
     return (
-      <div aria-busy="true" aria-label="Loading recent people" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', justifyItems: 'center', paddingBottom: 18 }}>
+      <div role="status" aria-busy="true" aria-label="Loading recent people" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', justifyItems: 'center', paddingBottom: 18 }}>
         {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="rounded-full" style={{ width: FACE, height: FACE }} />)}
       </div>
     )
@@ -142,7 +142,7 @@ function UpdatesRow({ navigate }: { navigate: NavigateFunction }) {
       ? <div style={{ height: ROW_H - 8, display: 'grid', placeItems: 'center', fontSize: 12.5, color: 'var(--text-secondary)' }}>Arc, Circle and MeshPort updates show here</div>
       // Loading: the cards' own shape (cover, two title lines, source).
       : (
-        <div aria-busy="true" aria-label="Loading updates" style={{ display: 'flex', gap: 8, overflow: 'hidden', margin: '0 -12px', padding: '0 12px' }}>
+        <div role="status" aria-busy="true" aria-label="Loading updates" style={{ display: 'flex', gap: 8, overflow: 'hidden', margin: '0 -12px', padding: '0 12px' }}>
           {[0, 1].map(i => (
             <div key={i} style={{ flex: '0 0 262px', display: 'flex', gap: 10, alignItems: 'center', padding: 6, borderRadius: 14, border: '1px solid var(--border)', background: 'var(--surface)' }}>
               <Skeleton className="rounded-[9px]" style={{ width: 96, height: 54, flexShrink: 0 }} />

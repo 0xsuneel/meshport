@@ -16,7 +16,7 @@ const WalletPayPanel = lazyRetry(() => import('./WalletPayPanel').then(m => ({ d
 const SolanaPayPanel = lazyRetry(() => import('./SolanaPayPanel').then(m => ({ default: m.SolanaPayPanel })), 'SolanaPayPanel')
 function PayPanelSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading payment" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div role="status" aria-busy="true" aria-label="Loading payment" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <Skeleton className="h-12 w-full rounded-2xl" />
       <Skeleton className="h-44 w-full rounded-2xl" />
       <Skeleton className="h-12 w-full rounded-2xl" />
@@ -191,7 +191,7 @@ export function PayPage() {
       {/* Header */}
       <div className="flex items-center justify-between px-5 pt-12 pb-4">
         {!isDesktop && (
-          <button onClick={() => navigate('/')} className="back-btn">
+          <button onClick={() => navigate('/')} className="back-btn" aria-label="Back">
             <ArrowLeft className="w-5 h-5 text-text-primary" />
           </button>
         )}

@@ -46,15 +46,27 @@ export function staleBalanceLabel(addr: string | null | undefined, now = Date.no
   return `Updated ${formatAge(now - at)}`
 }
 
-/** Live staleBalanceLabel: re-checked on each read and every 30 s. */
+/** How long Home waits for a wallet's first live read before saying so. */
+export const FIRST_READ_MS = 15_000
+
+/** Live staleBalanceLabel: re-checked on each read and every 30 s. A wallet
+ *  never read on this device (new install, imported wallet) whose first read
+ *  has not landed after FIRST_READ_MS (network down, chain server failing)
+ *  says "Balance not updated yet" - a $0 there is not a confirmed $0
+ *  (29 Nov test run: with the chain server failing it read "$0 · No change"). */
 export function useStaleBalanceLabel(addr: string | null | undefined): string | null {
   const [label, setLabel] = useState(() => staleBalanceLabel(addr))
   useEffect(() => {
-    const update = () => setLabel(staleBalanceLabel(addr))
+    const since = Date.now()
+    const update = () => {
+      const stale = staleBalanceLabel(addr)
+      setLabel(stale ?? (addr && balanceReadAt(addr) == null && Date.now() - since >= FIRST_READ_MS ? 'Balance not updated yet' : null))
+    }
     update()
     listeners.add(update)
     const t = setInterval(update, 30_000)
-    return () => { listeners.delete(update); clearInterval(t) }
+    const first = setTimeout(update, FIRST_READ_MS)
+    return () => { listeners.delete(update); clearInterval(t); clearTimeout(first) }
   }, [addr])
   return label
 }

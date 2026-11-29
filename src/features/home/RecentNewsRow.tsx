@@ -168,7 +168,7 @@ function RecentBox({ navigate, flat }: { navigate: NavigateFunction; flat?: bool
   if (!loaded && n === 0) {
     // Loading: the loaded row's shape (name + "Tap to pay", avatar on the right).
     content = (
-      <div aria-busy="true" aria-label="Loading recent people" style={{ height: ch, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingRight: 6 }}>
+      <div role="status" aria-busy="true" aria-label="Loading recent people" style={{ height: ch, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingRight: 6 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: 1, minWidth: 0 }}>
           <Skeleton className="h-3 w-3/5 rounded-full" />
           <Skeleton className="h-2.5 w-2/5 rounded-full" />

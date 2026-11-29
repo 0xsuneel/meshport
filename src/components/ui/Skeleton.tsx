@@ -23,7 +23,7 @@ export function Skeleton({ className, style }: SkeletonProps) {
  * activity, chat list - used instead of every screen building its own. */
 export function SkeletonRows({ count = 6, className }: { count?: number; className?: string }) {
   return (
-    <div className={cn('flex flex-col gap-1 px-5 py-2', className)} aria-busy="true" aria-label="Loading">
+    <div role="status" className={cn('flex flex-col gap-1 px-5 py-2', className)} aria-busy="true" aria-label="Loading">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="flex items-center gap-3 py-3">
           <Skeleton className="w-11 h-11 rounded-full flex-shrink-0" />
@@ -45,7 +45,7 @@ export function SkeletonCard({ className }: SkeletonProps) {
 /** Rounded list cards (icon, two lines, amount) - Activity, P2P lists. */
 export function SkeletonCards({ count = 5, className }: { count?: number; className?: string }) {
   return (
-    <div className={cn('flex flex-col gap-3', className)} aria-busy="true" aria-label="Loading">
+    <div role="status" className={cn('flex flex-col gap-3', className)} aria-busy="true" aria-label="Loading">
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="rounded-3xl px-4 py-3.5 flex items-center gap-3.5"
           style={{ background: 'var(--surface)', border: '1px solid color-mix(in srgb, var(--text-primary) 6%, transparent)' }}>
@@ -65,7 +65,7 @@ export function SkeletonCards({ count = 5, className }: { count?: number; classN
 export function SkeletonChat() {
   const rows: Array<[boolean, string]> = [[false, 'w-3/5'], [false, 'w-2/5'], [true, 'w-1/2'], [false, 'w-2/3'], [true, 'w-2/5'], [true, 'w-3/5']]
   return (
-    <div className="flex flex-col gap-3 px-4 py-6 w-full" aria-busy="true" aria-label="Loading">
+    <div role="status" className="flex flex-col gap-3 px-4 py-6 w-full" aria-busy="true" aria-label="Loading">
       {rows.map(([mine, w], i) => (
         <div key={i} className={cn('flex', mine ? 'justify-end' : 'justify-start')}>
           <Skeleton className={cn('h-10 rounded-2xl', w)} />

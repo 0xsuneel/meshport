@@ -121,7 +121,7 @@ export function StaffModePage() {
 
   // The Work page's shape while memberships load: title, then a shop card.
   if (!list) return (
-    <div className="relative h-full bg-bg overflow-hidden" aria-busy="true" aria-label="Loading">
+    <div role="status" className="relative h-full bg-bg overflow-hidden" aria-busy="true" aria-label="Loading">
       {!isDesktop && <div aria-hidden className="absolute left-0 right-0 top-0 pointer-events-none" style={{ height: 'calc(var(--safe-top) + 235px)', background: 'var(--home-band)' }} />}
       <div className={`relative ${isDesktop ? 'px-10' : 'px-5'}`} style={{ paddingTop: isDesktop ? 20 : 'calc(var(--safe-top) + 20px)' }}>
       <h1 className={`text-[24px] font-bold ${isDesktop ? 'text-text-primary' : 'text-white'}`}>Work</h1>

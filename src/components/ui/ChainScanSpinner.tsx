@@ -8,7 +8,7 @@ export function ChainScanSpinner({ chain, size = 18 }: { chain: string | null; s
   const logo = Math.round(size * 0.62)
   const inset = (size - logo) / 2
   return (
-    <span aria-label="Loading balances" style={{ position: 'relative', width: size, height: size, flexShrink: 0, display: 'inline-block' }}>
+    <span role="status" aria-label="Loading balances" style={{ position: 'relative', width: size, height: size, flexShrink: 0, display: 'inline-block' }}>
       <style>{'@keyframes chainScanSpin{to{transform:rotate(360deg)}}'}</style>
       <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', border: '1.5px solid color-mix(in srgb, currentColor 25%, transparent)',
         // The text colour around it: white on a teal card, dark on a light one.

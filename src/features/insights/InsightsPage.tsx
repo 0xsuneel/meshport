@@ -508,7 +508,7 @@ export function InsightsPage() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             {!isDesktop && (
-              <button onClick={() => navigate('/')} className="back-btn">
+              <button onClick={() => navigate('/')} className="back-btn" aria-label="Back">
                 <ArrowLeft className="w-5 h-5 text-text-primary"/>
               </button>
             )}
@@ -857,7 +857,7 @@ export function InsightsPage() {
 function InsightsSkeleton() {
   const card = { background: 'var(--surface)', border: '1px solid var(--soft-edge)', boxShadow: 'var(--soft-card)', borderRadius: 20 } as const
   return (
-    <div aria-busy="true" aria-label="Loading insights" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '0 14px 24px' }}>
+    <div role="status" aria-busy="true" aria-label="Loading insights" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '0 14px 24px' }}>
       <div style={{ ...card, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <Skeleton className="h-7 w-48 rounded-full" />
         <Skeleton className="h-3 w-24 rounded-full" />

@@ -15,7 +15,7 @@ const preloadHubFlows = () => { import('./MultichainTransferPage').catch(() => {
 // button) instead of a spinner.
 function InlineSpinner() {
   return (
-    <div aria-busy="true" aria-label="Loading" style={{ margin: '4px 0', padding: 18, borderRadius: 20, background: 'var(--surface)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div role="status" aria-busy="true" aria-label="Loading" style={{ margin: '4px 0', padding: 18, borderRadius: 20, background: 'var(--surface)', border: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
         <Skeleton className="w-11 h-11 rounded-xl flex-shrink-0" />
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 7 }}>

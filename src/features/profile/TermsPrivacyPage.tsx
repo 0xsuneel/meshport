@@ -54,7 +54,7 @@ export function TermsPrivacyPage() {
       <div className="header-row mp-glass-header sticky top-0 z-20 justify-between px-5 pt-header pb-header">
         <div className="flex items-center gap-3">
           {!isDesktop && (
-            <button onClick={() => navigate(-1)} className="back-btn">
+            <button onClick={() => navigate(-1)} className="back-btn" aria-label="Back">
               <ArrowLeft className="w-5 h-5 text-text-primary" />
             </button>
           )}

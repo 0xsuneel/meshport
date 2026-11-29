@@ -4183,7 +4183,7 @@ export function HomePage() {
               {/* Pager dots: the white pill slides to the card on screen. */}
               <div role="tablist" aria-label="Hero cards" style={{ display: 'flex', justifyContent: 'center', gap: 6, marginTop: 10 }}>
                 {[0, 1].map(i => (
-                  <button key={i} type="button" role="tab" aria-selected={heroIdx === i} aria-label={i === 0 ? 'Balance card' : 'Multichain Hub card'}
+                  <button key={i} type="button" role="tab" className="mp-hit" aria-selected={heroIdx === i} aria-label={i === 0 ? 'Balance card' : 'Multichain Hub card'}
                     onClick={() => { const r = heroRailRef.current; if (r) r.scrollTo({ left: i * (r.clientWidth), behavior: 'smooth' }) }}
                     style={{ width: heroIdx === i ? 18 : 6, height: 6, padding: 0, border: 'none', borderRadius: 3, cursor: 'pointer',
                       background: heroIdx === i ? 'var(--hero-pay)' : 'color-mix(in srgb, var(--text-primary) 22%, transparent)',
@@ -4329,7 +4329,7 @@ export function HomePage() {
             </div>
             <div style={{ background: 'var(--glass-fill)', borderRadius: 22, border: '1px solid var(--border)', overflow: 'hidden', boxShadow: 'var(--glass-card)', padding: '2px 0' }}>
               {!homeActivityLoaded ? (
-                <div aria-busy="true" aria-label="Loading recent activity">
+                <div role="status" aria-busy="true" aria-label="Loading recent activity">
                   {[0, 1, 2].map(i => (
                     <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px' }}>
                       <Skeleton className="rounded-full" style={{ width: 40, height: 40, flexShrink: 0 }} />

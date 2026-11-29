@@ -231,7 +231,9 @@ export function BottomNav() {
       boxSizing: 'border-box',
     }}>
       {/* Standard bottom nav bar - flush to the screen edges/bottom */}
-      <div data-frost="bg" className="mp-frost mp-frost-bottom" style={{
+      {/* A real <nav> of buttons: screen readers (TalkBack) announce each tab
+          and which one is open, and a keyboard can reach them (29 Nov test run). */}
+      <nav aria-label="Main" data-frost="bg" className="mp-frost mp-frost-bottom" style={{
         // Frosted (index.css, "Frosted bars"): what scrolls behind it turns
         // into a soft blur of colour (Home's content runs under the bar).
         // Same page-colour glass as Home's header, so both bars match and
@@ -251,11 +253,15 @@ export function BottomNav() {
           const badgeCount = isChat ? unreadChats : 0
 
           return (
-            <div key={tab.id}
+            <button key={tab.id} type="button"
+              aria-current={isActive ? 'page' : undefined}
+              aria-label={badgeCount > 0 ? `${tab.label}, ${badgeCount} unread` : undefined}
               onClick={() => { if (tab.id === 'scanner' && activeTab !== 'scanner') prewarmCamera(); if (!isActive) tabTapped(tab.path); navigate(tab.path, { replace: true }) }}
               style={{
                 display: 'flex', flexDirection: 'column', alignItems: 'center',
                 justifyContent: 'center', gap: 4, cursor: 'pointer', flex: 1,
+                alignSelf: 'stretch', background: 'none', border: 0, padding: 0, margin: 0,
+                color: 'inherit', font: 'inherit', WebkitTapHighlightColor: 'transparent',
               }}>
               {isScanner ? (
                 /* Option A (8 Nov): a brand circle floating above the bar,
@@ -265,7 +271,7 @@ export function BottomNav() {
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, marginTop: -26 }}>
                   <motion.div
                     whileTap={{ scale: 0.92 }}
-                    aria-label={tab.label}
+                    aria-hidden="true"
                     style={{
                       width: 56, height: 56, borderRadius: '50%', boxSizing: 'border-box',
                       background: 'var(--brand)',
@@ -316,7 +322,7 @@ export function BottomNav() {
                     </motion.div>
                     {badgeCount > 0 && (
                       <motion.span
-                        key={badgeCount}
+                        key={badgeCount} aria-hidden="true"
                         initial={{ scale: 0.6 }}
                         animate={{ scale: 1 }}
                         transition={CONTROL_MOTION}
@@ -341,10 +347,10 @@ export function BottomNav() {
                   </span>
                 </>
               )}
-            </div>
+            </button>
           )
         })}
-      </div>
+      </nav>
     </div>
   )
 }

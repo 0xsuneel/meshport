@@ -1339,7 +1339,7 @@ export function PaySendPage() {
 
             <div className="header-row mp-glass-header sticky top-0 z-20 gap-3 px-5 pt-header pb-header flex-shrink-0">
               {!isDesktop && (
-                <button onClick={goBack} className="back-btn">
+                <button onClick={goBack} className="back-btn" aria-label="Back">
                   <ArrowLeft className="w-5 h-5 text-text-primary" />
                 </button>
               )}
@@ -1531,7 +1531,7 @@ export function PaySendPage() {
 
             <div className="header-row mp-glass-header sticky top-0 z-20 gap-3 px-5 pt-header pb-header flex-shrink-0">
               {!isDesktop && (
-                <button onClick={goBack} className="back-btn">
+                <button onClick={goBack} className="back-btn" aria-label="Back">
                   <ArrowLeft className="w-5 h-5 text-text-primary" />
                 </button>
               )}
@@ -1593,7 +1593,7 @@ export function PaySendPage() {
                 tokenPicker={
                   <div className="flex-shrink-0" style={{ position: 'relative', zIndex: showTokenPicker ? 41 : undefined }}>
                     <button onClick={e => { e.stopPropagation(); if (!merchantPayCode && !biz) setShowTokenPicker(v => !v) }}
-                      aria-expanded={showTokenPicker} className="w-full flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full flex-shrink-0 active:opacity-70"
+                      aria-expanded={showTokenPicker} className="w-full max-w-full min-w-0 overflow-hidden flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full flex-shrink-0 active:opacity-70"
                       style={{ background: 'color-mix(in srgb, var(--brand) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 35%, transparent)' }}>
                       {/* BUG FIX: this badge hardcoded the USDC "$" glyph +
                           color regardless of which token was actually selected
@@ -1635,7 +1635,7 @@ export function PaySendPage() {
               )}
 
               {/* Available balance */}
-              <div className="flex items-center justify-between px-1">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 px-1">
                 <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>Available Balance</span>
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold" style={{ color: amountExceedsBalance ? 'var(--danger-text)' : 'var(--text-primary)' }}>{formatAmount(activeBalance, tokenDisplayDecimals(token))} {token}</span>
