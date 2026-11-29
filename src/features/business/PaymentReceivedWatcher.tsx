@@ -205,7 +205,7 @@ export function PaymentReceivedWatcher() {
       spoken={p && isSpoken(p.amount) ? spokenLine(p.amount) : undefined}
       more={Math.max(0, cards.length - 1)} itemKey={p ? keyOf(p) : undefined}
       onRepeat={p ? () => speakPayment(p.amount, { test: true }) : undefined}
-      onMute={voice.enabled ? () => { setVoiceAlerts({ enabled: false }); toast('Voice alerts off - turn them on in Business tools → Payment alerts', 'info') } : undefined}
+      onMute={voice.enabled ? () => { setVoiceAlerts({ enabled: false }); toast('Voice alerts off - turn them on in Account → App settings → Payment alerts', 'info') } : undefined}
       onView={p ? () => { setCards([]); navigate(`/business?pay=${encodeURIComponent(p.txHash)}`) } : undefined}
       onDone={nextCard} />
   )

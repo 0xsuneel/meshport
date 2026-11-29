@@ -33,22 +33,29 @@ export const SERVICES: Service[] = [
 
 // A business account's own screens (Business tab), opened by link.
 const BUSINESS_SERVICES: Service[] = [
-  { label: 'Manage orders',     path: '/business?tab=payments',       keywords: ['orders', 'manage orders', 'payments', 'sales', 'bills', 'requests'] },
-  { label: 'Manage money',      path: '/business?tab=settlements',    keywords: ['money', 'manage money', 'settle', 'settlements', 'balance', 'other chains'] },
-  { label: 'Collect payment',   path: '/business?screen=receive',     keywords: ['collect', 'collect payment', 'request payment', 'bill', 'invoice', 'charge'] },
-  { label: 'Shop QR',           path: '/business?screen=qr',          keywords: ['shop qr', 'qr', 'store qr', 'payment qr'] },
-  { label: 'Guests & customers', path: '/business?screen=customers',  keywords: ['guests', 'customers', 'clients', 'patients', 'students'] },
-  { label: 'Business Insights', path: '/business?screen=reports',     keywords: ['insights', 'reports', 'analytics', 'sales report', 'revenue'] },
-  { label: 'Pay staff',         path: '/business?screen=payouts',     keywords: ['pay staff', 'salary', 'payroll', 'payouts'] },
+  // Names as the business app shows them (tabs, Account rows) - 29 Nov.
+  { label: 'Payments',          path: '/biz/payments',                keywords: ['payments', 'orders', 'sales', 'bills', 'requests', 'refund'] },
+  { label: 'Balance',           path: '/biz/balance',                 keywords: ['balance', 'money', 'settle', 'move to arc', 'other chains', 'other networks'] },
+  { label: 'Customers',         path: '/biz/customers',               keywords: ['customers', 'guests', 'clients', 'patients', 'students'] },
+  { label: 'Account',           path: '/biz/account',                 keywords: ['account', 'tools', 'business tools', 'settings'] },
+  { label: 'Charge or bill',    path: '/business?screen=receive',     keywords: ['collect', 'collect payment', 'charge', 'bill', 'invoice', 'request payment'] },
+  { label: 'Shop QR',           path: '/business?screen=qr',          keywords: ['shop qr', 'qr', 'store qr', 'payment qr', 'show qr'] },
+  { label: 'Counters & QR',     path: '/business?screen=counters',    keywords: ['counters', 'counter qr', 'till', 'check a qr'] },
+  { label: 'Payment links',     path: '/business?screen=links',       keywords: ['payment links', 'pay links', 'link', 'product link'] },
+  { label: 'Credit book',       path: '/business?screen=credit',      keywords: ['credit book', 'credit', 'who owes', 'dues', 'tab', 'on credit'] },
+  { label: 'Reports',           path: '/business?screen=reports',     keywords: ['reports', 'insights', 'business insights', 'analytics', 'statement', 'revenue'] },
+  { label: 'Pay staff & suppliers', path: '/business?screen=payouts', keywords: ['pay staff', 'salary', 'payroll', 'payouts', 'suppliers', 'advance'] },
+  { label: 'Attendance',        path: '/business?screen=attendance',  keywords: ['attendance', 'present', 'check in', 'overtime', 'staff days'] },
   { label: 'Cash out',          path: '/business?screen=cashout',     keywords: ['cash out', 'withdraw', 'sell usdc', 'to bank'] },
-  { label: 'Stores & staff',    path: '/business?screen=team',        keywords: ['stores', 'staff', 'team', 'branches', 'outlets'] },
-  { label: 'Business tools',    path: '/business?screen=tools',       keywords: ['tools', 'business tools', 'settings'] },
-  { label: 'Business profile',  path: '/business?screen=profile',     keywords: ['business profile', 'store name', 'apply', 'approval'] },
+  { label: 'Stores & staff',    path: '/business?screen=team',        keywords: ['stores', 'staff', 'team', 'branches', 'outlets', 'invite staff'] },
+  { label: 'Business details',  path: '/business?screen=profile',     keywords: ['business details', 'business profile', 'store name', 'logo', 'tax id', 'apply', 'approval'] },
+  { label: 'Limits & charges',  path: '/business?screen=limits',      keywords: ['limits', 'charges', 'fees', 'payment limits'] },
   { label: 'Activity log',      path: '/business?screen=activity',    keywords: ['activity log', 'audit', 'log'] },
-  { label: 'Help & disputes',   path: '/business?screen=help',        keywords: ['help', 'disputes', 'refund help'] },
+  { label: 'App settings',      path: '/business?screen=appsettings', keywords: ['app settings', 'payment alerts', 'voice alerts', 'summaries', 'log out'] },
+  { label: 'Help & disputes',   path: '/business?screen=help',        keywords: ['help', 'disputes', 'refund help', 'customer says they paid'] },
 ]
 // Open to a business that isn't approved yet (the rest unlock on approval).
-const OPEN_WHILE_LOCKED = new Set(['/business?screen=profile', '/business?screen=help'])
+const OPEN_WHILE_LOCKED = new Set(['/business?screen=profile', '/business?screen=help', '/biz/account'])
 
 // Business accounts see the Multichain Hub as "Cross-chain Transfer" (same
 // /multichain page, lib/merchant.ts hubLabel).
