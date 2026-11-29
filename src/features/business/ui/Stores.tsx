@@ -8,6 +8,7 @@ import { CategoryPicker } from '@/features/merchant/CategoryPicker'
 import { ActionSheet } from '@/components/ui/ActionSheet'
 import React from 'react'
 import { Store, QrCode, Pencil, Plus, Loader2, ChevronDown, Trash2, CheckCircle2, LayoutGrid, Lock, Star, User } from 'lucide-react'
+import { normalizeDecimalInput } from '@/lib/decimalInput'
 
 // ─── StoreSwitcher ────────────────────────────────────────────────────────────
 
@@ -273,7 +274,7 @@ function BillSettings({ tax, onTax, footer, onFooter }: NonNullable<StoreFormPro
           <div className="px-4 py-3 flex items-center gap-2">
             <span className="text-[11px] text-text-muted font-medium mr-auto">Rate</span>
             <input value={rate} inputMode="decimal" aria-label="Tax rate" placeholder="0"
-              onChange={e => { const v = e.target.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 6); setRate(v); onTax({ ...tax, rate: Math.min(100, Number(v) || 0) }) }}
+              onChange={e => { const v = normalizeDecimalInput(e.target.value).replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 6); setRate(v); onTax({ ...tax, rate: Math.min(100, Number(v) || 0) }) }}
               className="w-24 h-10 px-3 rounded-xl border border-border bg-bg text-right text-sm font-semibold tabular-nums text-text-primary focus:outline-none focus:ring-2 focus:ring-brand/40" />
             <span className="text-sm text-text-muted">%</span>
           </div>

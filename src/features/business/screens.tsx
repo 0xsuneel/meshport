@@ -66,6 +66,7 @@ import { khataByCustomer, customerKey, isOutstanding, totalOutstanding } from '@
 import { sortCustomers, repeatCount, CUSTOMER_SORTS, type CustomerSort } from './customerSort'
 import { Sheet, ShareChannels, ListSkeleton } from './ui'
 import { errorText } from '@/lib/errorText'
+import { normalizeDecimalInput } from '@/lib/decimalInput'
 
 /** How Charge / Payment link / Bill create requests: the owner's own
  *  (createPaymentRequest, for the active store) or, in staff mode, one that
@@ -733,7 +734,7 @@ function ShopLimitsCard({ open, handle }: { open: boolean; handle: string }) {
     catch (e) { toast(errorText(e, 'Could not save'), 'error') }
     setBusy(false)
   }
-  const clean = (v: string) => v.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 9)
+  const clean = (v: string) => normalizeDecimalInput(v).replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 9)
   return (
     <div className="flex flex-col gap-3 rounded-2xl bg-surface soft-card p-4">
       <span>

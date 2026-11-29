@@ -44,6 +44,7 @@ import { readArcBalanceOrThrow } from '@/blockchain/BlockchainManager'
 import { useLeaveGuard } from '@/lib/leaveGuard'
 import { pressable } from '@/lib/pressable'
 import { SkeletonCards } from '@/components/ui/Skeleton'
+import { errorText } from '@/lib/errorText'
 
 // ── Token definitions ─────────────────────────────────────────────────────────
 // Arc Testnet: only USDC, EURC, cirBTC supported for swap (per Arc docs)
@@ -914,7 +915,7 @@ export function SwapPage() {
       // console. Surfacing it here matches what handleReview would show
       // if they tapped Swap anyway, just a beat earlier and without
       // making them take that extra step to find out why.
-      setError(e?.message ?? 'Failed to get quote')
+      setError(errorText(e, "Couldn't get a price right now - try again"))
     } finally {
       if (liveQuoteReqId.current === myReqId) setLiveQuoteLoading(false)
     }
@@ -1076,7 +1077,7 @@ export function SwapPage() {
       setEstimate({ estimatedOutput: est.estimatedOutput, stopLimit: est.stopLimit, fees: est.fees ?? [], gasFee })
       setStep('confirming')
     } catch (e: any) {
-      setError(e?.message ?? 'Failed to get quote')
+      setError(errorText(e, "Couldn't get a price right now - try again"))
       setEstimate(null)
       setStep('idle')
     }
@@ -1528,7 +1529,9 @@ export function SwapPage() {
               // Activity, not a retry. While swapping, Home raises Stay / Leave.
               <button onClick={() => backToForm
                   ? (setStep('idle'), setError(''), setQuoteChangedNotice(''))
-                  : navigate('/')}
+                  // Back where Swap was opened from (Balance, an asset page...),
+                  // like the phone's Back; Home only when opened directly.
+                  : (window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/')}
                 aria-label={backToForm ? 'Back to swap' : 'Back'}
                 className="back-btn">
                 <ArrowLeft className="w-5 h-5 text-text-primary"/>

@@ -20,13 +20,14 @@ import type { SavedItem } from '@/lib/businessItems'
 import { StorePicker, type PickerStore } from './StorePicker'
 import { BarcodeScanner } from './BarcodeScanner'
 import { errorText } from '@/lib/errorText'
+import { normalizeDecimalInput } from '@/lib/decimalInput'
 
 export const MAX_BILL_ITEMS = 50 // the database's limit
 type Row = { id: number; name: string; qty: string; price: string }
 
 const num = (v: string) => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
 const decimal = (v: string, places: number) =>
-  v.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').replace(new RegExp(`^(\\d*\\.\\d{0,${places}}).*$`), '$1')
+  normalizeDecimalInput(v).replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').replace(new RegExp(`^(\\d*\\.\\d{0,${places}}).*$`), '$1')
 const lineTotal = (r: Row) => Math.round(num(r.qty) * num(r.price) * 1e6) / 1e6
 /** Bill money always shows cents: $9.40, not $9.4 (more decimals only when typed). */
 export const billMoney = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 6 })

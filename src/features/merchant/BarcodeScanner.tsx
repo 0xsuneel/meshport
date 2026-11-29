@@ -8,6 +8,7 @@ import { X, Keyboard, ScanLine } from 'lucide-react'
 import { nativeBarcodeDetector, detectNativeBarcode, zxingReader, luminance, centreStrip } from '@/lib/barcodeDecode'
 import { cleanBarcode, itemForBarcode, type SavedItem } from '@/lib/businessItems'
 import { errorText } from '@/lib/errorText'
+import { normalizeDecimalInput } from '@/lib/decimalInput'
 
 const SAME_CODE_MS = 2200 // the same barcode held in view counts once
 const TICK_MS = 140
@@ -158,7 +159,7 @@ export function BarcodeScanner({ open, items, onAdd, onSaveNew, onClose }: {
             <p className="text-xs text-text-muted -mt-1.5">Barcode {unknown} · saved for next time</p>
             <input className={input} placeholder="Name" value={name} maxLength={80} autoFocus onChange={e => { setName(e.target.value); setFormError(null) }} />
             <input className={input} placeholder="Price (USDC)" inputMode="decimal" value={price}
-              onChange={e => { setPrice(e.target.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1')); setFormError(null) }}
+              onChange={e => { setPrice(normalizeDecimalInput(e.target.value).replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1')); setFormError(null) }}
               onKeyDown={e => { if (e.key === 'Enter') void saveNew() }} />
             {formError && <p className="text-xs text-danger">{formError}</p>}
             <div className="flex gap-2.5">

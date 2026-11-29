@@ -3,8 +3,8 @@
 // connection says so plainly, other technical errors fall back to the
 // screen's own message, and a real message from the server is kept.
 
-const NETWORK = /failed to fetch|networkerror|network error|load failed|network request failed|err_internet|err_network|err_connection|offline|timed? ?out|timeout|aborterror|the operation was aborted/i
-const TECHNICAL = /typeerror|referenceerror|syntaxerror|unexpected token|is not valid json|json\.parse|undefined|null|cannot read|is not a function|\bhttp ?\d{3}\b|status code|^\d{3}\b|<!doctype|internal server error|fetch failed/i
+const NETWORK = /failed to send a request to the edge function|failed to fetch|networkerror|network error|load failed|network request failed|err_internet|err_network|err_connection|offline|timed? ?out|timeout|aborterror|the operation was aborted/i
+const TECHNICAL = /server error \(\d{3}\)|service \w+ failed|typeerror|referenceerror|syntaxerror|unexpected token|is not valid json|json\.parse|undefined|null|cannot read|is not a function|\bhttp ?\d{3}\b|status code|^\d{3}\b|<!doctype|internal server error|fetch failed/i
 
 export const NO_CONNECTION = 'No connection - check your internet and try again'
 

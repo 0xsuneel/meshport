@@ -20,6 +20,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { opensKeyboard } from '@/hooks/useKeyboardOpen'
 import { amountFontSize } from '@/lib/amountFontSize'
+import { normalizeDecimalInput } from '@/lib/decimalInput'
 
 // Same digit/decimal sanitizing handleKey already does one keystroke at a
 // time (max one '.', capped at `decimals` typed decimal places - Max still
@@ -32,7 +33,9 @@ import { amountFontSize } from '@/lib/amountFontSize'
 // any real cirBTC balance. Callers now pass the right cap for their token
 // (see the `decimals` prop below).
 export function sanitizeAmountInput(raw: string, decimals: number): string {
-  let cleaned = raw.replace(/[^\d.]/g, '')
+  // A comma with no dot is a decimal comma ("12,50" in much of the world):
+  // read it as 12.50, never as 1250 (29 Nov agent test, pt-BR phone).
+  let cleaned = normalizeDecimalInput(raw).replace(/[^\d.]/g, '')
   const firstDot = cleaned.indexOf('.')
   if (firstDot !== -1) cleaned = cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, '')
   const [intPart, decPart] = cleaned.split('.')

@@ -2495,10 +2495,18 @@ export function P2PMyTradesPage() {
   const [loading, setLoading] = useState(() => !myTradesCache.has(user?.id ?? ''))
   const tradesFlash = useReturnFlash('p2p-my-trades')
 
-  useEffect(() => {
+  // A failed load shows an error with Retry - it used to stay on the
+  // skeleton forever (29 Nov agent test).
+  const [loadFailed, setLoadFailed] = useState(false)
+  const loadTrades = useCallback(() => {
     if (!user?.id) { setLoading(false); return }
-    fetchMyTrades(user.id).then(rows => { myTradesCache.set(user.id!, rows); setTrades(rows); setLoading(false) })
+    setLoadFailed(false)
+    fetchMyTrades(user.id)
+      .then(rows => { myTradesCache.set(user.id!, rows); setTrades(rows) })
+      .catch(() => setLoadFailed(true))
+      .finally(() => setLoading(false))
   }, [user?.id])
+  useEffect(() => { loadTrades() }, [loadTrades])
 
   // Live updates - same reasoning as P2PPage's desktop History panel: a
   // payment marked sent, release, dispute, or a brand-new trade should show
@@ -2507,7 +2515,7 @@ export function P2PMyTradesPage() {
   useEffect(() => {
     if (!user?.id) return
     let debounceTimer: ReturnType<typeof setTimeout> | null = null
-    const refetch = () => fetchMyTrades(user.id!).then(setTrades)
+    const refetch = () => { fetchMyTrades(user.id!).then(setTrades).catch(() => {}) }
     const unsubscribe = subscribeToMyTrades(user.id, () => {
       if (debounceTimer) clearTimeout(debounceTimer)
       debounceTimer = setTimeout(refetch, 400)
@@ -2533,6 +2541,7 @@ export function P2PMyTradesPage() {
       } />
       <div style={{ padding: '8px 16px' }}>
         {loading ? <SkeletonCards count={4} className="pt-2" /> :
+         loadFailed && trades.length === 0 ? <ErrorState title="Couldn't load your trades" description="Check your connection and try again." onRetry={() => { setLoading(true); loadTrades() }} /> :
          trades.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '50px 20px', background: COLORS.surface, borderRadius: 18, border: `1px dashed ${COLORS.border}` }}>
             <p style={{ color: COLORS.muted, fontSize: 13 }}>No trades yet.</p>

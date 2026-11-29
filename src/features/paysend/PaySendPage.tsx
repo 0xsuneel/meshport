@@ -817,6 +817,9 @@ export function PaySendPage() {
     }
     if (returnTo === 'contacts') navigate('/contacts')
     else if (returnTo === 'chat' && returnConvId) navigate(`/chat/${returnConvId}`)
+    // Back to where Pay was opened from (Rewards, an asset page...), like the
+    // phone's Back; Home only when Pay was opened directly (29 Nov agent test).
+    else if ((window.history.state?.idx ?? 0) > 0) navigate(-1)
     else navigate('/')
   }
 
@@ -1490,7 +1493,9 @@ export function PaySendPage() {
                               <PersonRow first={i === 0 || header} name={name} self={isSelf} usernameBelow business={c.account_type === 'business'}
                                 username={c.username?.endsWith('.arc') ? c.username : `${c.username}.arc`}
                                 avatarName={name} avatarUrl={c.avatar_url}
-                                onClick={() => pickResult(c)} />
+                                // Your own row opens Receive (your QR / link) - paying
+                                // yourself was possible from here (29 Nov agent test).
+                                onClick={() => (isSelf ? navigate('/receive') : pickResult(c))} />
                             </div>
                           )
                         })}

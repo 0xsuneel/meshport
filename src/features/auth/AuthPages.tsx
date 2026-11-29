@@ -140,7 +140,7 @@ function AccountKindPicker({ mode, onChoose, onSwitchMode }: {
     // below the bottom edge there with nothing to scroll, so a returning user
     // couldn't reach sign-in. Short screens also get tighter spacing.
     <div className="flex flex-col h-full overflow-y-auto overscroll-contain bg-bg px-6 pt-16 short:pt-8 pb-[max(var(--safe-bottom),2rem)] short:pb-[max(var(--safe-bottom),1.5rem)]">
-      <div className="flex-1 flex flex-col justify-center max-w-sm mx-auto w-full">
+      <div className="flex-1 flex flex-col max-w-sm mx-auto w-full" style={{ justifyContent: 'safe center' }}>
         <div className="text-center mb-10 short:mb-6">
           <MeshPortLogo className="w-20 h-20 mx-auto mb-5 short:w-16 short:h-16 short:mb-3" />
           <h1 className="text-3xl font-bold text-text-primary">{login ? 'Welcome back' : 'MeshPort'}</h1>
@@ -179,8 +179,11 @@ export function LoginPage() {
 
 
   return (
-    <div className="flex flex-col h-full bg-bg px-6 pt-16 pb-8">
-      <div className="flex-1 flex flex-col items-center justify-center">
+    <div className="flex flex-col h-full overflow-y-auto overscroll-contain bg-bg px-6 pt-16 short:pt-8 pb-8">
+      {/* Scrolls when it can't fit (small phone + large text): Create / Import sat
+          below the bottom edge with nothing to scroll (29 Nov agent test). "safe
+          center" keeps the top reachable when it overflows. */}
+      <div className="flex-1 flex flex-col items-center" style={{ justifyContent: 'safe center' }}>
         <div className="text-center mb-8">
           <MeshPortLogo className="w-16 h-16 mx-auto mb-4" />
           <h1 className="text-2xl font-bold text-text-primary">
@@ -282,8 +285,8 @@ export function WalletSetupPage() {
   }
 
   return (
-    <div className="flex flex-col h-full bg-bg px-6 py-12">
-      <div className="flex-1 flex flex-col items-center justify-center space-y-6">
+    <div className="flex flex-col h-full overflow-y-auto overscroll-contain bg-bg px-6 py-12">
+      <div className="flex-1 flex flex-col items-center space-y-6" style={{ justifyContent: 'safe center' }}>
         <div className="text-center">
           <div className="w-20 h-20 rounded-3xl bg-balance-gradient flex items-center justify-center mx-auto mb-5">
             <Wallet className="w-9 h-9 text-white" strokeWidth={1.8} />

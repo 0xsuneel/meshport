@@ -16,6 +16,7 @@ import {
   card, rowStyle, subStyle, nameStyle, amountStyle, SPLIT_CATEGORIES, categoryForTitle, categoryForEmoji,
 } from './splitUi'
 import { errorText } from '@/lib/errorText'
+import { normalizeDecimalInput } from '@/lib/decimalInput'
 
 type Step = 'amount' | 'people' | 'how' | 'review' | 'sent'
 type Mode = 'equal' | 'amounts' | 'percent'
@@ -196,7 +197,8 @@ export function SplitNewPage() {
             <div style={subStyle}>Bill total (USDC)</div>
             <input autoFocus inputMode="decimal" placeholder="$0.00" value={totalText ? `$${totalText}` : ''}
               onChange={e => {
-                const t = e.target.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').replace(/^(\d*\.\d{0,2}).*$/, '$1')
+                // "12,50" (decimal comma) is 12.50, not 1250.
+                const t = normalizeDecimalInput(e.target.value).replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').replace(/^(\d*\.\d{0,2}).*$/, '$1')
                 // Up to $1,000,000 a bill (the server's limit too).
                 if (Number(t) <= 1_000_000) setTotalText(t)
               }}
@@ -438,7 +440,7 @@ function NumField({ value, onChange, prefix, suffix }: { value: string; onChange
   return (
     <label style={{ display: 'flex', alignItems: 'center', height: 40, minWidth: 92, maxWidth: 110, borderRadius: 12, border: '1px solid var(--border)', background: 'var(--bg)', padding: '0 10px', gap: 2 }}>
       {prefix && <span style={{ ...amountStyle, color: 'var(--text-secondary)' }}>{prefix}</span>}
-      <input inputMode="decimal" value={value} onChange={e => onChange(e.target.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').replace(/^(\d*\.\d{0,2}).*$/, '$1'))}
+      <input inputMode="decimal" value={value} onChange={e => onChange(normalizeDecimalInput(e.target.value).replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').replace(/^(\d*\.\d{0,2}).*$/, '$1'))}
         style={{ width: '100%', minWidth: 0, border: 'none', outline: 'none', background: 'transparent', textAlign: 'right', ...amountStyle }} />
       {suffix && <span style={{ ...amountStyle, color: 'var(--text-secondary)' }}>{suffix}</span>}
     </label>

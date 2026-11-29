@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { amountFontSize } from '@/lib/amountFontSize'
 import { useAutoFocus } from '@/hooks/useAutoFocus'
+import { normalizeDecimalInput } from '@/lib/decimalInput'
 
 /**
  * Big amount entry used on Receive (Request payment, Merchant QR) - the same
@@ -24,7 +25,7 @@ export function AmountHero({ value, onChange, symbol = '$', token = 'USDC', auto
   const size = amountFontSize(shown, base)
   const empty = !value
   const faint = 'color-mix(in srgb, var(--text-primary) 22%, transparent)'
-  const clean = (raw: string) => raw
+  const clean = (raw: string) => normalizeDecimalInput(raw)
     .replace(/[^0-9.]/g, '')
     .replace(/(\..*)\./g, '$1')
     .replace(new RegExp(`^(\\d*\\.\\d{0,${maxDecimals}}).*$`), '$1')

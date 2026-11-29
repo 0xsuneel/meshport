@@ -1207,7 +1207,7 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
         paddingLeft: 20, paddingRight: 20, minHeight: 44, boxSizing: 'border-box',
         display: 'flex', alignItems: 'center', gap: 12 }}>
         {!isDesktop && (
-          <button onClick={() => navigate('/')} className="back-btn" aria-label="Back">
+          <button onClick={() => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/'))} className="back-btn" aria-label="Back">
             <ArrowLeft className="w-5 h-5 text-text-primary" />
           </button>
         )}

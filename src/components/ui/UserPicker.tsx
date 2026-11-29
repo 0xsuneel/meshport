@@ -81,7 +81,7 @@ export function UserPicker({ label, hint, query, onQuery, picked, onPick, active
   return (
     <div>
       <SheetLabel>{label}</SheetLabel>
-      <input ref={inputRef} value={query} onChange={e => onQuery(e.target.value)} maxLength={40} placeholder={placeholder} aria-label={label}
+      <input ref={inputRef} value={query} onChange={e => onQuery(e.target.value)} maxLength={64} placeholder={placeholder} aria-label={label}
         role="combobox" aria-expanded={open} aria-autocomplete="list"
         autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} enterKeyHint="done"
         onFocus={() => { setFocused(true); requestAnimationFrame(() => listRef.current?.scrollIntoView({ block: 'nearest' })) }}

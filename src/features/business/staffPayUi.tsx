@@ -26,6 +26,7 @@ import {
 } from '@/lib/staffPay'
 import { BusinessScreen, ListSkeleton, Skeleton } from './ui'
 import { usePasscodeGate } from './passcodeGate'
+import { normalizeDecimalInput } from '@/lib/decimalInput'
 
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const card = 'rounded-[20px] bg-card border border-border'
@@ -108,7 +109,7 @@ export const payProblem = (d: PayDraft): string | null =>
 
 export function PayFields({ value: d, onChange }: { value: PayDraft; onChange: (d: PayDraft) => void }) {
   const set = (p: Partial<PayDraft>) => onChange({ ...d, ...p })
-  const num = (v: string) => v.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 9)
+  const num = (v: string) => normalizeDecimalInput(v).replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 9)
   return (
     <div className="flex flex-col gap-4 rounded-2xl border border-border p-4">
       <div>

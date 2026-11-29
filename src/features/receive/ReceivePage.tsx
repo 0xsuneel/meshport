@@ -282,7 +282,7 @@ export function ReceivePage() {
       {/* Header */}
       <div className={`header-row mp-glass-header sticky top-0 z-20 flex-shrink-0 gap-3 ${isDesktop ? 'px-4 pt-0 pb-3' : 'px-5 pt-header pb-header'}`}>
         {!isDesktop && (
-          <button onClick={() => navigate('/')} className="back-btn" aria-label="Back">
+          <button onClick={() => ((window.history.state?.idx ?? 0) > 0 ? navigate(-1) : navigate('/'))} className="back-btn" aria-label="Back">
             <ArrowLeft className="w-5 h-5 text-text-primary" />
           </button>
         )}

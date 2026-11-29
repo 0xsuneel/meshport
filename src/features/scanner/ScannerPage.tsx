@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { getShopInfo, shopTitle } from '@/lib/shop'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import {Zap, Camera, CheckCircle, AlertCircle, Loader2, Image as ImageIcon, Flashlight, X} from 'lucide-react'
+import {Zap, Camera, CheckCircle, AlertCircle, Loader2, Image as ImageIcon, Flashlight, X, ArrowLeft} from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { DesktopDialogFrame } from '@/components/ui/DesktopDialogFrame'
 import { Button } from '@/components/ui/Button'
@@ -564,7 +564,17 @@ export function ScannerPage({ embedded }: { embedded?: EmbeddedScan } = {}) {
 
         {/* Header */}
         <div className="header-row absolute top-0 left-0 right-0 justify-between px-5 pt-header pb-header bg-gradient-to-b from-black/60 to-transparent z-10">
-          <span className="text-white font-semibold">Scan QR Code</span>
+          {/* Opened from a form (Transfer address, Pay): a way back to it - there
+              was only the tab bar (29 Nov agent test). */}
+          {!embedded && walletMode ? (
+            <span className="flex items-center gap-2">
+              <button type="button" aria-label="Back" onClick={() => { stopCamera(); if ((window.history.state?.idx ?? 0) > 0) navigate(-1); else navigate(returnTo) }}
+                className="w-9 h-9 -ml-2 rounded-full flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.14)' }}>
+                <ArrowLeft className="w-5 h-5 text-white" />
+              </button>
+              <span className="text-white font-semibold">Scan QR Code</span>
+            </span>
+          ) : <span className="text-white font-semibold">Scan QR Code</span>}
           {embedded && (
             <button onClick={() => { stopCamera(); embedded.onClose() }} aria-label="Close scanner"
               className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.14)' }}>

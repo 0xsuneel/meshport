@@ -11,6 +11,7 @@ import type { MerchantPayment } from '@/lib/merchantPay'
 import type { Store, StaffMember } from '@/lib/businessTeam'
 import { BusinessScreen, ListSkeleton } from './ui'
 import { ShopQrBody } from './screens'
+import { normalizeDecimalInput } from '@/lib/decimalInput'
 
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString()
@@ -257,7 +258,7 @@ export function PayLinksScreen({ open, onBack, links, counters, payments, handle
             </div>
             {d.fixed && <div className="relative"><span className="absolute left-4 top-1/2 -translate-y-1/2 text-[20px] font-bold text-text-muted">$</span>
               <input className={`${input} !h-14 pl-9 !text-[22px] font-extrabold tabular-nums`} value={d.amount} inputMode="decimal" placeholder="0.00" aria-label="Price"
-                onChange={e => set({ amount: e.target.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 10) })} /></div>}
+                onChange={e => set({ amount: normalizeDecimalInput(e.target.value).replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 10) })} /></div>}
           </div>
           <div><span className={label}>Description <span className="font-normal text-text-muted">(optional)</span></span>
             <input className={input} value={d.description} maxLength={200} placeholder="What they get, when it's delivered" aria-label="Description" onChange={e => set({ description: e.target.value })} /></div>

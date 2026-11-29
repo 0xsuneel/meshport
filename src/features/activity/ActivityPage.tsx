@@ -35,6 +35,7 @@ import { fetchScratchHistory, fmtUsdcMicro } from '@/lib/scratchCards'
 import { pressable } from '@/lib/pressable'
 import { PersonHistory, InPersonHistory, type HistoryWith } from './PersonHistory'
 import { errorText } from '@/lib/errorText'
+import { useBackLayer } from '@/lib/backLayers'
 
 type ActivityTab = ActivityType | 'all' | 'p2p' | 'merchant' | 'rewards'
 
@@ -1413,6 +1414,8 @@ export function ActivityPage() {
     if (flashId) listScrollRef.current?.querySelector(`[data-activity-id="${CSS.escape(flashId)}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [flashId])
   const [filterOpen, setFilterOpen] = useState(false)
+  // Phone Back closes the filter menu first, like any sheet (29 Nov agent test: it left Activity).
+  useBackLayer(filterOpen, () => setFilterOpen(false))
   // Rewards filter: points earned (point_transactions - not money, never in
   // the activity ledger) or rewards claimed as USDC (activity receives).
   const [rewardsTab, setRewardsTab] = useState<'earned' | 'claimed'>(() => (searchParams.get('rewards') === 'claimed' ? 'claimed' : 'earned'))

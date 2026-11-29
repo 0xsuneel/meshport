@@ -13,6 +13,7 @@ import { nativeQrDetector, detectNative, decodeJsqr, centreSquare } from '@/lib/
 import { CROSS_CHAIN_FEE, SWAP_FEE, MERCHANT_FEE } from '@/lib/feePolicy'
 import type { Counter } from '@/lib/businessCounters'
 import { BusinessScreen, ListSkeleton, Skeleton } from './ui'
+import { normalizeDecimalInput } from '@/lib/decimalInput'
 
 const usd = (n: number) => `$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const card = 'rounded-[20px] bg-card border border-border'
@@ -165,7 +166,7 @@ export function CreditBookScreen({ open, onBack, customers, entries, storeName, 
           <div><span className={label}>Amount</span>
             <div className="relative"><span className="absolute left-4 top-1/2 -translate-y-1/2 text-[20px] font-bold text-text-muted">$</span>
               <input autoFocus className={`${input} !h-14 pl-9 !text-[22px] font-extrabold tabular-nums`} value={form.amount} inputMode="decimal" placeholder="0.00" aria-label="Amount"
-                onChange={e => setForm({ ...form, amount: e.target.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 10) })} /></div></div>
+                onChange={e => setForm({ ...form, amount: normalizeDecimalInput(e.target.value).replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 10) })} /></div></div>
           <div><span className={label}>{view.kind === 'credit' ? 'What did they take?' : 'Note'} <span className="font-normal text-text-muted">(optional)</span></span>
             <input className={input} value={form.note} maxLength={140} placeholder={view.kind === 'credit' ? 'e.g. Groceries' : 'e.g. Paid in cash'} aria-label="Note" onChange={e => setForm({ ...form, note: e.target.value })} /></div>
         </div>

@@ -65,7 +65,7 @@ import { StuckPaymentsBanner } from '@/components/StuckPaymentsBanner'
 import { DueRemindersPopup } from '@/components/DueRemindersPopup'
 import { qrRevealPose } from '@/lib/qrReveal'
 
-function copyText(text: string) { try { void navigator.clipboard.writeText(text).then(() => { try { navigator.vibrate?.(8) } catch { /* no vibration */ } }) } catch {} }
+function copyText(text: string) { try { void navigator.clipboard.writeText(text).then(() => { try { navigator.vibrate?.(8) } catch { /* no vibration */ } }, () => { /* clipboard refused (permission): not an app error */ }) } catch {} }
 
 // ── Insights bucketing - pure, real-data only ───────────────────────────────
 // Builds the full ordered list of time buckets covering `spanDays` ending
@@ -554,12 +554,14 @@ function BiometricFooterRow({ isDesktop }: { isDesktop: boolean }) {
         </button>
       )}
 
-      <PinSheet open={confirmSheet} onClose={closeConfirm} id="biometric-confirm"
+      {/* Over the whole app (tab bar included): inside Home's card it opened
+          under the bottom bar, hiding ".", "0" and Delete (29 Nov agent test). */}
+      {createPortal(<PinSheet open={confirmSheet} onClose={closeConfirm} id="biometric-confirm" zIndex={9990}
         title="Confirm Passcode" subtitle={`Enter your passcode to set up ${label}`}
         value={confirmPass} onChange={v => { setConfirmPass(v); setConfirmError('') }}
         onComplete={handleConfirmAndRegister} error={confirmError || undefined}
         biometricAvailable={false} autoBiometric={false} locked={registering}
-        footer={registering ? <p className="text-xs text-text-secondary text-center mt-3">Verifying…</p> : undefined} />
+        footer={registering ? <p className="text-xs text-text-secondary text-center mt-3">Verifying…</p> : undefined} />, document.body)}
     </div>
   )
 }
@@ -1996,7 +1998,7 @@ const PAY_BUTTONS = [
 const HUB_BUTTONS = [
   { label: 'Transfer', path: '/multichain?tab=transfer', icon: 'hub' as const,     accent: true },
   { label: 'Bring',    path: '/multichain?tab=bring',    icon: 'receive' as const, accent: false },
-  { label: 'Recovery', path: '/multichain?tab=recovery', icon: 'recover' as const, accent: false },
+  { label: 'Recover', path: '/multichain?tab=recovery', icon: 'recover' as const, accent: false },
 ]
 
 // ── Feature promo banner ───────────────────────────────────────────────────

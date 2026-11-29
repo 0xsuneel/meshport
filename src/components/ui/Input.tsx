@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils'
-import { type InputHTMLAttributes, type ReactNode } from 'react'
+import { type InputHTMLAttributes, type ReactNode, useId } from 'react'
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string
@@ -9,10 +9,14 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export function Input({ label, error, leftIcon, rightIcon, className, ...props }: InputProps) {
+  // The visible label names the field for screen readers (29 Nov agent test:
+  // Edit Profile's fields were announced by their value only).
+  const autoId = useId()
+  const id = props.id ?? autoId
   return (
     <div className="w-full">
       {label && (
-        <label className="block text-sm font-medium text-text-secondary mb-1.5">{label}</label>
+        <label htmlFor={id} className="block text-sm font-medium text-text-secondary mb-1.5">{label}</label>
       )}
       <div className="relative">
         {leftIcon && (
@@ -29,6 +33,7 @@ export function Input({ label, error, leftIcon, rightIcon, className, ...props }
             className
           )}
           {...props}
+          id={id}
         />
         {rightIcon && (
           <div className="absolute right-3 top-1/2 -translate-y-1/2 text-text-secondary">{rightIcon}</div>

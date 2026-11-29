@@ -136,15 +136,18 @@ export function SecurityPage() {
       </div>
       <div className="px-4 space-y-5">
         {/* Status */}
-        <div className="rounded-2xl p-4 flex items-center gap-3.5 border bg-success/10 border-success/25">
-          <div className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 bg-success/15">
-            <Shield className="w-6 h-6 text-success" />
+        {/* Says what's really on: with no app lock it isn't "secured" (29 Nov agent test). */}
+        {(() => { const locked = passcodeLockEnabled || biometricEnabled; return (
+        <div className={`rounded-2xl p-4 flex items-center gap-3.5 border ${locked ? 'bg-success/10 border-success/25' : 'bg-warning/10 border-warning/25'}`}>
+          <div className={`w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 ${locked ? 'bg-success/15' : 'bg-warning/15'}`}>
+            <Shield className={`w-6 h-6 ${locked ? 'text-success' : 'text-warning'}`} />
           </div>
           <div className="min-w-0">
-            <p className="text-[15px] font-bold" style={{ color: 'var(--success-text)' }}>Account secured</p>
-            <p className="text-xs text-text-secondary mt-0.5">Your passcode keeps your wallet safe</p>
+            <p className="text-[15px] font-bold" style={{ color: locked ? 'var(--success-text)' : 'var(--warning-text)' }}>{locked ? 'Account secured' : 'App lock is off'}</p>
+            <p className="text-xs text-text-secondary mt-0.5">{locked ? 'Your passcode keeps your wallet safe' : 'Turn on Passcode Lock so no one else can open your wallet'}</p>
           </div>
         </div>
+        ) })()}
 
         <div>
           <SecSectionLabel>App lock</SecSectionLabel>
@@ -1137,7 +1140,7 @@ function ToggleItem({ icon, label, description, enabled, onToggle, disabled, bus
         <p className="text-sm font-semibold text-text-primary">{label}</p>
         <p className="text-xs text-text-secondary mt-0.5">{description}</p>
       </div>
-      <button onClick={disabled || busy ? undefined : onToggle} disabled={disabled || busy} aria-busy={busy || undefined}
+      <button type="button" role="switch" aria-checked={enabled} aria-label={label} onClick={disabled || busy ? undefined : onToggle} disabled={disabled || busy} aria-busy={busy || undefined}
         className={`w-12 h-6 rounded-full transition-colors relative flex-shrink-0 ${enabled ? 'bg-brand' : 'bg-[rgb(var(--text-primary-rgb)/0.12)]'} ${busy ? 'opacity-70' : ''} ${disabled ? 'cursor-not-allowed' : ''}`}>
         <div className={`w-5 h-5 bg-white rounded-full absolute top-0.5 shadow transition-transform ${enabled ? 'translate-x-6' : 'translate-x-0.5'}`} />
       </button>

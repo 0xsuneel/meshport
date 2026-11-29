@@ -11,13 +11,14 @@ import { AmountKeypad } from '@/components/ui/AmountKeypad'
 import { sheetInputClass, sheetInputStyle } from '@/components/ui/ActionSheet'
 import { formatAmount } from '@/lib/utils'
 import { errorText } from '@/lib/errorText'
+import { normalizeDecimalInput } from '@/lib/decimalInput'
 
 export const MAX_REQUEST = 1_000_000 // the database's limit for one request
 const QUICK = ['5', '10', '20', '50']
 
 /** Typed amount → at most `places` decimals (USDC: 6), one dot, no leading zeros. */
 export function cleanRequestAmount(raw: string, places = 6): string {
-  let v = raw.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').replace(new RegExp(`^(\\d*\\.\\d{0,${places}}).*$`), '$1')
+  let v = normalizeDecimalInput(raw).replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').replace(new RegExp(`^(\\d*\\.\\d{0,${places}}).*$`), '$1')
   if (v.startsWith('.')) v = '0' + v
   v = v.replace(/^0+(?=\d)/, '')
   return v

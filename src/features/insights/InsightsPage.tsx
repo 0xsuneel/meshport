@@ -647,7 +647,7 @@ export function InsightsPage() {
               color: c.pct === 0 ? 'var(--text-secondary)' : c.pctPositive
                 ? (c.pct > 0 ? 'var(--success-text)' : 'var(--danger-text)')
                 : (c.pct < 0 ? 'var(--success-text)' : 'var(--danger-text)') }}>
-              {c.pct === 0 ? 'No change vs last month' : <>{(c.pctPositive ? c.pct > 0 : c.pct < 0) ? '↑' : '↓'}{Math.abs(c.pct)}% vs last month</>}
+              {c.pct === 0 ? `No change vs last ${period}` : <>{(c.pctPositive ? c.pct > 0 : c.pct < 0) ? '↑' : '↓'}{Math.abs(c.pct)}% vs last {period}</>}
             </div>
           </div>
         ))}
@@ -815,7 +815,7 @@ export function InsightsPage() {
               icon: <svg viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" strokeWidth="2" strokeLinecap="round" width="12" height="12"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>,
               label: 'You Received',
               value: `${stats.recvPctForPI > 0 ? '+' : ''}${stats.recvPctForPI}%`,
-              sub: 'vs last month', green: stats.recvPctForPI > 0,
+              sub: `vs last ${period}`, green: stats.recvPctForPI > 0,
             },
           ].map((row, i, arr) => (
             <div
