@@ -29,7 +29,8 @@ interface PageTransitionProps {
 // browser's own animation engine (Web Animations on transform/opacity), on
 // the compositor, and the first frame is set before paint: no flicker.
 const OPEN_MS = PUSH_OPEN_MS
-/** A tab switch that changes the bar's colour: a cross-fade this long. */
+/** A tab switch that changes the bar's colour: a cross-fade this long (off - see willFade). */
+const TAB_FADE = false as boolean
 const TAB_FADE_MS = 200
 /** When the slide (EASE_OUT) has covered half the screen, as a share of its time. */
 const BAR_AT = 0.12
@@ -110,7 +111,10 @@ export function PageTransition({ children, locationKey }: PageTransitionProps) {
   const prevPath = useRef(typeof window !== 'undefined' ? window.location.pathname : '/')
   // Not inside the app with a see-through bar: there the page shows through
   // it, and tabs switch instantly like a native app (PhonePe).
-  const willFade = !isDesktop && !reduceMotion && nav === 'tab' && !medianSeeThroughBar()
+  // Off (29 Nov): measured on a phone, the fade put the page's top a few
+  // frames ahead of the bar. Tabs cut instantly, like PhonePe; the bar is
+  // asked for at the tap (BottomNav) to be ready with the tab.
+  const willFade = TAB_FADE && !isDesktop && !reduceMotion && nav === 'tab' && !medianSeeThroughBar()
     && typeof window !== 'undefined' && tintForPath(prevPath.current) !== tintForPath(window.location.pathname)
 
   // The page is about to change: picture the old one while it's still on

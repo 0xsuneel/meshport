@@ -1,4 +1,5 @@
 import { CONTROL_MOTION } from '@/lib/motion'
+import { tabTapped } from '@/lib/statusBarTint'
 import { useBizTerms } from '@/lib/businessCategories'
 import { useEffect, useRef } from 'react'
 import { prewarmCamera } from '@/lib/scannerPrewarm'
@@ -246,7 +247,7 @@ export function BottomNav() {
 
           return (
             <div key={tab.id}
-              onClick={() => { if (tab.id === 'scanner' && activeTab !== 'scanner') prewarmCamera(); navigate(tab.path, { replace: true }) }}
+              onClick={() => { if (tab.id === 'scanner' && activeTab !== 'scanner') prewarmCamera(); if (!isActive) tabTapped(tab.path); navigate(tab.path, { replace: true }) }}
               style={{
                 display: 'flex', flexDirection: 'column', alignItems: 'center',
                 justifyContent: 'center', gap: 4, cursor: 'pointer', flex: 1,

@@ -69,6 +69,11 @@ export function showPathAfter(path: string, ms: number) {
   if (pathTimer) clearTimeout(pathTimer)
   pathTimer = setTimeout(() => { pathTimer = null; shownPath = norm(path); refreshStatusBar() }, Math.max(0, ms))
 }
+/** A bottom tab tapped: the bar is asked for the tab's colour now, before the
+ *  tab is drawn - the phone applies it a few frames late, so asking first
+ *  lands it with the tab. */
+export function tabTapped(path: string) { showPathNow(path) }
+
 /** The bar colour a page would give (null: the page colour) - PageTransition
  *  cross-fades a tab switch only when this changes. */
 export function tintForPath(path: string): string | null {
