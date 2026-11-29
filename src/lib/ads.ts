@@ -31,7 +31,6 @@ const BUILT_IN: Ad[] = [
   { id: 'b-p2p', title: 'P2P Marketplace', body: 'Buy & sell USDC safely with escrow', link: '/p2p', image_url: null, icon: 'p2p', sponsor: null, on_home: true, on_success: true, active: true, feature_flag: 'p2p_enabled', sort: 20 },
   { id: 'b-swap', title: 'Instant Swap', body: 'Change currency in seconds on Arc', link: '/swap', image_url: null, icon: 'swap', sponsor: null, on_home: true, on_success: true, active: true, feature_flag: null, sort: 30 },
   { id: 'b-chat', title: 'Pay in Chat', body: 'Send money as you chat', link: '/chat', image_url: null, icon: 'chat', sponsor: null, on_home: true, on_success: true, active: true, feature_flag: null, sort: 40 },
-  { id: 'b-bulk', title: 'Bulk Payout', body: 'Pay many people at once', link: '/bulk-payout', image_url: null, icon: 'bulk', sponsor: null, on_home: true, on_success: true, active: true, feature_flag: null, sort: 50 },
 ]
 
 const CACHE_KEY = 'mp-ads-v1'

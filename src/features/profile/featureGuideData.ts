@@ -174,15 +174,6 @@ export const SECTIONS: Section[] = [
     heading: 'More tools',
     features: [
       {
-        id: 'bulk', title: 'Bulk payout', image: 'bulk', path: '/bulk-payout',
-        summary: 'Pay many people in a single transaction.',
-        steps: [
-          'Add recipients one by one, or upload a CSV of usernames and amounts.',
-          'Add an optional purpose (e.g. “March salaries”).',
-          'Review the total and confirm once - everyone is paid together.',
-        ],
-      },
-      {
         id: 'rewards', title: 'Rewards', image: 'rewards', path: '/rewards',
         summary: 'Earn points when you pay, then turn them into USDC.',
         steps: [

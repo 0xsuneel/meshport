@@ -571,7 +571,8 @@ function BiometricFooterRow({ isDesktop }: { isDesktop: boolean }) {
 type TileTone = 'peach' | 'mint' | 'butter'
 type TileDef = { id: string; label: string; sub: string; path: string; icon: Parameters<typeof ActionIcon>[0]['name']; tone: TileTone }
 const TILE_DEFS: Record<string, TileDef> = {
-  bulk:     { id: 'bulk',     label: 'Bulk Pay',       sub: 'Pay a team',      path: '/bulk-payout',       icon: 'bulk',     tone: 'peach' },
+  // Bulk Pay is for business accounts (Pay staff & suppliers, 29 Nov); a personal account splits a bill.
+  split:    { id: 'split',    label: 'Split',          sub: 'Share a bill',    path: '/splits',            icon: 'bulk',     tone: 'peach' },
   hub:      { id: 'hub',      label: 'Multichain Hub', sub: 'All your chains', path: '/multichain',        icon: 'hub',      tone: 'mint' },
   p2p:      { id: 'p2p',      label: 'P2P',            sub: 'Buy & sell USDC', path: '/p2p',               icon: 'p2p',      tone: 'butter' },
   request:  { id: 'request',  label: 'Request',        sub: 'Ask for money',   path: '/receive?request=1', icon: 'receive',  tone: 'mint' },
@@ -583,12 +584,12 @@ const TILE_DEFS: Record<string, TileDef> = {
   help:     { id: 'help',     label: 'Help',           sub: 'Get support',     path: '/help-support',      icon: 'chat',     tone: 'mint' },
 }
 const TILE_GROUPS: { title: string; ids: string[] }[] = [
-  { title: 'Move money', ids: ['bulk', 'hub', 'p2p', 'request', 'scan', 'swap'] },
+  { title: 'Move money', ids: ['split', 'hub', 'p2p', 'request', 'scan', 'swap'] },
   { title: 'More', ids: ['rewards', 'insights', 'staff', 'help'] },
 ]
 // Home's Quick Actions tab: four of these, then More (27 Nov: was three).
 const HOME_TILE_COUNT = 4
-const DEFAULT_HOME_TILES = ['hub', 'insights', 'p2p', 'bulk']
+const DEFAULT_HOME_TILES = ['hub', 'insights', 'p2p', 'split']
 const HOME_TILE_TONES: TileTone[] = ['peach', 'mint', 'butter', 'peach'] // Home's row: by position
 const HOME_TILES_KEY = 'mp_home_tiles'
 // Staff mode comes and goes with an invite - never one of Home's three.
@@ -596,7 +597,9 @@ const homeTileAllowed = (id: string, business: boolean) => id in TILE_DEFS && id
 
 function loadHomeTiles(): string[] {
   try {
-    const v = JSON.parse(localStorage.getItem(HOME_TILES_KEY) || 'null')
+    const raw = JSON.parse(localStorage.getItem(HOME_TILES_KEY) || 'null')
+    // A saved Bulk Pay tile (before 29 Nov) becomes Split, keeping the rest of the row.
+    const v = Array.isArray(raw) ? raw.map(id => id === 'bulk' ? 'split' : id) : raw
     // A three-tile save from before Home had four is kept; homeTilesFor tops it up.
     if (Array.isArray(v) && v.length >= 3 && v.length <= HOME_TILE_COUNT && new Set(v).size === v.length && v.every(id => typeof id === 'string' && id in TILE_DEFS)) return v
   } catch { /* none saved */ }
@@ -878,7 +881,7 @@ const QUICK_ACTION_POOL: { id: string; label: string; path: string; icon: React.
     { id: 'pay', label: 'Pay', path: '/pay', icon: <ActionIcon name="pay" size={17} color={c} /> },
     { id: 'receive', label: 'Receive', path: '/receive', icon: <ActionIcon name="receive" size={17} color={c} /> },
     { id: 'swap', label: 'Swap', path: '/swap', icon: <ActionIcon name="swap" size={17} color={c} /> },
-    { id: 'bulk-pay', label: 'Bulk Pay', path: '/bulk-payout', icon: <ActionIcon name="bulk" size={17} color={c} /> },
+    { id: 'split', label: 'Split', path: '/splits', icon: <ActionIcon name="bulk" size={17} color={c} /> },
     { id: 'multichain-hub', label: 'Multichain Hub', path: '/multichain', icon: <ActionIcon name="hub" size={17} color={c} /> },
     { id: 'scan-qr', label: 'Scan QR', path: '/scanner', icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1.2" stroke={c} strokeWidth="1.7"/><rect x="14" y="3" width="7" height="7" rx="1.2" stroke={c} strokeWidth="1.7"/><rect x="3" y="14" width="7" height="7" rx="1.2" stroke={c} strokeWidth="1.7"/><path d="M14 14h3v3h-3zM19 14h2M14 19h2M19 19h2" stroke={c} strokeWidth="1.5" strokeLinecap="round"/></svg> },
     { id: 'claim-rewards', label: 'Claim Rewards', path: '/rewards', icon: <ActionIcon name="rewards" size={17} color={c} /> },
@@ -886,9 +889,10 @@ const QUICK_ACTION_POOL: { id: string; label: string; path: string; icon: React.
     { id: 'insights', label: 'Insights', path: '/insights', icon: <ActionIcon name="insights" size={17} color={c} /> },
   ]
 })()
-const DEFAULT_QUICK_ACTION_IDS = ['pay', 'receive', 'swap', 'bulk-pay', 'multichain-hub', 'p2p', 'scan-qr', 'claim-rewards']
+const DEFAULT_QUICK_ACTION_IDS = ['pay', 'receive', 'swap', 'split', 'multichain-hub', 'p2p', 'scan-qr', 'claim-rewards']
 // Saved grids from before the Hub merge: both old multichain tiles become one Hub tile.
-const LEGACY_QUICK_ACTION_IDS: Record<string, string> = { 'multichain-transfer': 'multichain-hub', 'multichain-claim': 'multichain-hub' }
+// Bulk Pay left personal accounts (29 Nov): a saved Bulk Pay tile becomes Split.
+const LEGACY_QUICK_ACTION_IDS: Record<string, string> = { 'multichain-transfer': 'multichain-hub', 'multichain-claim': 'multichain-hub', 'bulk-pay': 'split' }
 const MAX_QUICK_ACTIONS = 8
 
 /** A Quick Action's label: the Hub's name for it, and for a business the

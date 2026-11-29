@@ -22,7 +22,6 @@ const items = [
   { id: 'receive',          label: 'Receive',             path: '/receive' },
   { id: 'swap',             label: 'Swap',                path: '/swap' },
   { id: 'chat',             label: 'Chats',               path: '/chat' },
-  { id: 'bulk-payout',      label: 'Bulk Pay',            path: '/bulk-payout' },
   { id: 'multichain',       label: 'Multichain Hub',      path: '/multichain' },
   { id: 'p2p',              label: 'P2P',                 path: '/p2p' },
   { id: 'rewards',          label: 'Rewards',             path: '/rewards' },

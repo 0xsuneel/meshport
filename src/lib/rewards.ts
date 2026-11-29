@@ -544,7 +544,6 @@ export const REWARD_TASKS: { type: string; action: ActionIconName; label: string
   { type: 'swap', action: 'swap', label: 'Make a swap', done: 'Swap made', path: '/swap' },
   { type: 'chatpay', action: 'chat', label: 'Pay in chat', done: 'Paid in chat', path: '/chat' },
   { type: 'multichain_transfer', action: 'hub', label: 'Multichain transfer', done: 'Multichain transfer', path: '/multichain' },
-  { type: 'bulkpay', action: 'bulk', label: 'Bulk payment', done: 'Bulk payment sent', path: '/bulk-payout' },
 ]
 export const rewardTaskOf = (reason: string) => REWARD_TASKS.find(t => reason === `tx_reward:${t.type}`)
 

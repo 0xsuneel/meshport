@@ -193,7 +193,7 @@ export function ScratchRewards({ isDesktop, totalPoints, onPointsWon, onClaimUsd
     { to: '/chat', bg: '#12665F', soft: '#E3F2EE', Icon: MessageCircle, k: 'PAY IN CHAT', line: 'Send money as you chat' },
     { to: '/swap', bg: '#2B5CE6', soft: '#E3ECFD', Icon: ArrowLeftRight, k: 'SWAP', line: 'USDC, EURC and cirBTC' },
     { to: '/multichain', bg: '#0E7490', soft: '#DDF3F8', Icon: Globe, k: 'MULTICHAIN', line: 'USDC across 20+ chains' },
-    { to: '/bulk-payout', bg: '#C2410C', soft: '#FDEBDD', Icon: Layers, k: 'BULK PAY', line: 'Pay many people at once' },
+    { to: '/splits', bg: '#C2410C', soft: '#FDEBDD', Icon: Layers, k: 'SPLIT', line: 'Share a bill with friends' },
   ]
 
   return (

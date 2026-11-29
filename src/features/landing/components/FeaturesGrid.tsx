@@ -9,7 +9,7 @@ const GROUPS = [
       { title: 'Username Payments', desc: 'Send USDC using a .arc username instead of copying a long wallet address.' },
       { title: 'Receive & QR', desc: 'Create a payment request and let another user pay directly into your wallet.' },
       { title: 'Chat Payments', desc: 'Send payments directly inside conversations.' },
-      { title: 'Bulk Payments', desc: 'Send USDC to multiple recipients in one flow - payroll, contributors, or group payouts.' },
+      { title: 'Pay your staff', desc: 'Business accounts pay salaries and suppliers in one go - with slips, advances and attendance.' },
     ],
   },
   {

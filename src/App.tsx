@@ -2,9 +2,9 @@ import { awayPastAutoLock } from '@/lib/autoLock'
 import { useState, useEffect, Suspense } from 'react'
 import { useIsStandalone } from './hooks/useIsStandalone'
 import { createBrowserRouter, RouterProvider, Navigate, useLocation, useParams } from 'react-router-dom'
-import { useBusinessTab } from './lib/merchant'
+import { useBusinessTab, useAccountKind, useMerchant } from './lib/merchant'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { useAuthStore } from './store'
+import { useAuthStore, useUIStore } from './store'
 import { markSplashDone } from './lib/splash'
 import { useOnReconnect, isSlowNetwork, whenNetworkOk } from './lib/connectivity'
 import { AppLayout } from './components/layout/AppLayout'
@@ -58,7 +58,6 @@ const SplitDetailPage       = lazyRetry(() => import('./features/split/SplitDeta
 const RecentPaidPage        = lazyRetry(() => import('./features/recent/RecentPaidPage').then(m => ({ default: m.RecentPaidPage })), 'RecentPaidPage')
 const NewsPage              = lazyRetry(() => import('./features/news/NewsPage').then(m => ({ default: m.NewsPage })), 'NewsPage')
 const NewsArticlePage       = lazyRetry(() => import('./features/news/NewsArticlePage').then(m => ({ default: m.NewsArticlePage })), 'NewsArticlePage')
-const BulkPayoutPage        = lazyRetry(() => import('./features/bulkpayout/BulkPayoutPage').then(m => ({ default: m.BulkPayoutPage })), 'BulkPayoutPage')
 const ProfilePage           = lazyRetry(() => import('./features/profile/ProfilePage').then(m => ({ default: m.ProfilePage })), 'ProfilePage')
 const SecurityPage          = lazyRetry(() => import('./features/profile/ProfileSubPages').then(m => ({ default: m.SecurityPage })), 'SecurityPage')
 const AppearancePage        = lazyRetry(() => import('./features/profile/ProfileSubPages').then(m => ({ default: m.AppearancePage })), 'AppearancePage')
@@ -115,6 +114,20 @@ function HomeRoute() {
   return useBusinessTab() ? <BusinessPage root="home" /> : <HomePage />
 }
 // The business tabs are for business accounts; anyone else lands on Home.
+/** /bulk-payout (old links, notifications): a business pays staff and
+ *  suppliers in Business; a personal account shares a bill with Split. */
+function BulkPayMoved() {
+  const kind = useAccountKind()
+  const { loaded } = useMerchant()
+  const toast = useUIStore(s => s.showToastMessage)
+  const business = kind === 'business'
+  useEffect(() => {
+    if (loaded && !business) toast('Bulk Pay is for business accounts. To share a bill, use Split.', 'info')
+  }, [loaded, business, toast])
+  if (!loaded && !business) return <div className="h-full bg-bg" />
+  return <Navigate to={business ? '/business?screen=payouts' : '/splits'} replace />
+}
+
 function BusinessOnly({ children }: { children: React.ReactNode }) {
   return useBusinessTab() ? <>{children}</> : <Navigate to="/" replace />
 }
@@ -545,7 +558,8 @@ const router = createBrowserRouter([
       { path: 'asset/:token',               element: <Unlocked title="Asset"><AssetPage /></Unlocked> },
       { path: 'news',                       element: <Unlocked title="News"><NewsPage /></Unlocked> },
       { path: 'news/:id',                   element: <Unlocked title="News"><NewsArticlePage /></Unlocked> },
-      { path: 'bulk-payout',                element: <Unlocked title="Bulk Pay"><FeatureGate feature="bulk_payments_enabled"><BulkPayoutPage /></FeatureGate></Unlocked> },
+      // Bulk Pay is a business tool now (Pay staff & suppliers): old links go there, or to Split for a personal account.
+      { path: 'bulk-payout',                element: <BulkPayMoved /> },
       { path: 'multichain',                 element: <Unlocked title="Multichain"><MultichainPage /></Unlocked> },
       { path: 'multichain-recovery',        element: <Unlocked title="Multichain"><MultichainRecoveryPage /></Unlocked> },
       // Old standalone Transfer / Claim pages are gone - both live inside the
