@@ -77,10 +77,15 @@ export const businessTabs = [
 // Same "which tab is active" expression BottomNav always used, just given a
 // name so DesktopSidebar can share it exactly instead of hand-copying it.
 export function getActiveTabId(pathname: string, tabList: { id: string; path: string }[]) {
-  return tabList.find(t => {
+  const hit = tabList.find(t => {
     if (t.path === '/') return pathname === '/'
     return pathname.startsWith(t.path)
-  })?.id ?? (pathname.startsWith('/business') ? '' : 'home')
+  })?.id
+  if (hit) return hit
+  // A business's bottom bar has no Chats tab - Chats opens from Customers, so
+  // a chat lights Customers, not Home (29 Nov).
+  if (pathname.startsWith('/chat') && tabList.some(t => t.id === 'customers')) return 'customers'
+  return pathname.startsWith('/business') ? '' : 'home'
 }
 
 export function BottomNav() {
