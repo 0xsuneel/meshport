@@ -595,6 +595,11 @@ const HOME_TILE_COUNT = 4
 const DEFAULT_HOME_TILES = ['hub', 'insights', 'p2p', 'split']
 const HOME_TILE_TONES: TileTone[] = ['peach', 'mint', 'butter', 'peach'] // Home's row: by position
 const HOME_TILES_KEY = 'mp_home_tiles'
+// Staff mode (/business) opens ON TOP of Home - it slides in from the right
+// and back out like every other action, not the instant cut of a tab switch.
+function openAction(navigate: (to: string, opts?: { state?: unknown }) => void, path: string) {
+  navigate(path, path === '/business' ? { state: { navForward: true } } : undefined)
+}
 // Staff mode comes and goes with an invite - never one of Home's three.
 const homeTileAllowed = (id: string, business: boolean) => id in TILE_DEFS && id !== 'staff' && !(business && id === 'rewards')
 
@@ -772,7 +777,7 @@ function MoreSheet({ open, onClose, navigate, hasOngoingP2P, homeTiles, onSaveHo
               }
               const lockedTile = locked && isLockedPath(def.path)
               return <QuickTile key={id} def={def} tone={def.tone} height={92} dim={lockedTile} locked={lockedTile} dot={id === 'p2p' && hasOngoingP2P}
-                onClick={() => { if (def.path === '/scanner') prewarmCamera(); onClose(); navigate(def.path) }} />
+                onClick={() => { if (def.path === '/scanner') prewarmCamera(); onClose(); openAction(navigate, def.path) }} />
             }))}
           </div>
         )
@@ -920,7 +925,7 @@ function QuickActionsCard({ navigate, actionIds, onCustomize, hasOngoingP2P }: {
       <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', marginBottom: 8 }}>Quick Actions</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
         {tiles.map(t => (
-          <div key={t.id} {...pressable(() => { if (t.path === '/scanner') prewarmCamera(); navigate(t.path) })}
+          <div key={t.id} {...pressable(() => { if (t.path === '/scanner') prewarmCamera(); openAction(navigate, t.path) })}
             className="transition-[box-shadow,transform] duration-200 hover:shadow-elevation-2 hover:-translate-y-0.5"
             style={{
               display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
@@ -4232,7 +4237,7 @@ export function HomePage() {
                   const locked = accountLock.locked && isLockedPath(def.path)
                   return <TabAction key={id} icon={def.icon} label={def.label.replace(/ Hub$/, '')} ariaLabel={def.label} tone={HOME_TILE_TONES[i]}
                     locked={locked} dot={id === 'p2p' && ongoingTradesCount > 0}
-                    onClick={() => { if (def.path === '/scanner') prewarmCamera(); navigate(def.path) }} />
+                    onClick={() => { if (def.path === '/scanner') prewarmCamera(); openAction(navigate, def.path) }} />
                 })}
                 {/* An open P2P trade, when P2P isn't one of Home's four: on More. */}
                 <TabAction icon="more" label="More" tone="mint" onClick={() => setShowMore(true)}

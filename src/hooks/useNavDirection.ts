@@ -20,12 +20,18 @@ const TAB_ROOTS = new Set(['/', '/chat', '/scanner', '/rewards', '/business', '/
 const isAncestor = (a: string, b: string) => a !== '/' && b.startsWith(a.endsWith('/') ? a : a + '/')
 
 let last: { path: string; kind: NavKind } = { path: '', kind: 'none' }
+// A tab root opened ON TOP of another (Staff mode, /business, from Home's
+// actions - navigate(path, { state: { navForward: true } })): it slides in,
+// and leaving it for another tab root slides it back out.
+let pushedRoot: string | null = null
 
-function classify(pathname: string, navType: string, navBack = false): NavKind {
+function classify(pathname: string, navType: string, navBack = false, navForward = false): NavKind {
   if (last.path === pathname) return last.kind // same page re-rendering
   const prev = last.path
   let kind: NavKind
   if (!prev) kind = 'none'
+  else if (navForward) { kind = 'forward'; pushedRoot = pathname }
+  else if (pushedRoot && prev === pushedRoot && TAB_ROOTS.has(pathname)) { kind = 'back'; pushedRoot = null }
   // A screen's own back button that navigates (a PUSH) to where it came from.
   else if (navBack && !(TAB_ROOTS.has(pathname) && TAB_ROOTS.has(prev))) kind = 'back'
   else if (TAB_ROOTS.has(pathname) && TAB_ROOTS.has(prev)) kind = 'tab'
@@ -34,6 +40,7 @@ function classify(pathname: string, navType: string, navBack = false): NavKind {
   else if (TAB_ROOTS.has(prev)) kind = 'forward'
   else if (isAncestor(pathname, prev)) kind = 'back'
   else kind = 'forward'
+  if (pushedRoot && pathname !== pushedRoot && TAB_ROOTS.has(pathname) && kind !== 'forward') pushedRoot = null
   last = { path: pathname, kind }
   return kind
 }
@@ -41,5 +48,6 @@ function classify(pathname: string, navType: string, navBack = false): NavKind {
 export function useNavDirection(): NavKind {
   const { pathname, state } = useLocation()
   const navType = useNavigationType()
-  return classify(pathname, navType, !!(state as { navBack?: boolean } | null)?.navBack)
+  const st = state as { navBack?: boolean; navForward?: boolean } | null
+  return classify(pathname, navType, !!st?.navBack, !!st?.navForward)
 }
