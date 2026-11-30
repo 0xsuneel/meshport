@@ -950,7 +950,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       {...(!isDesktop && root === 'home'
         ? { onBand: true, onBell: () => navigate('/notifications'), bellDot: unreadCount > 0 }
         : { onMenu: open(locked ? 'profile' : 'tools') })}
-      avatarName={storeName} avatarUrl={userAvatar ?? undefined} />
+      avatarName={storeName} avatarUrl={userAvatar ?? undefined} address={walletAddress} />
     {stores.length > 1 && activeStore && (
       <div className="px-5 pb-2">
         <StorePicker stores={storePickList} value={activeStore.id} onChange={pickStore} onManage={open('team')}
