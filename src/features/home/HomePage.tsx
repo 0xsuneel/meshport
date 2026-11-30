@@ -3897,11 +3897,11 @@ export function HomePage() {
             </>
           ) : (
             <>
-              {/* "Hello, <first name>", the username under it (tap to copy);
+              {/* "Hi, <first name>", the username under it (tap to copy);
                   search, bell and the profile avatar on the right. */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 22, fontWeight: 700, color: onBand ? '#fff' : 'var(--text-primary)', letterSpacing: '-0.5px', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Hello, {displayName.trim().split(/\s+/)[0]}</div>
+                  <div style={{ fontSize: 22, fontWeight: 700, color: onBand ? '#fff' : 'var(--text-primary)', letterSpacing: '-0.5px', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Hi, {displayName.trim().split(/\s+/)[0]}</div>
                   <button className="mp-hit" aria-label="Copy username"
                     onClick={async (e) => {
                       e.stopPropagation()
