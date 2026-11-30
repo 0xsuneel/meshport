@@ -431,7 +431,27 @@ function deviceDb(): Promise<IDBDatabase> {
     req.onerror = () => reject(req.error)
   })
 }
+// The key handle, once read, is kept for this page load (it is
+// non-extractable: the handle can only encrypt / decrypt here, as the stored
+// one can). Each unlock and passcode check used to open the database 3-5
+// times; on a phone a cold open can take seconds each time.
+let deviceKeyCache: CryptoKey | null = null
+let deviceKeyRead: Promise<CryptoKey | null> | null = null
 async function getDeviceKey(create: boolean): Promise<CryptoKey | null> {
+  if (deviceKeyCache) return deviceKeyCache
+  if (!create) {
+    // Concurrent readers share one database open.
+    deviceKeyRead ??= readDeviceKey(false).finally(() => { deviceKeyRead = null })
+    return deviceKeyRead
+  }
+  return readDeviceKey(true)
+}
+async function readDeviceKey(create: boolean): Promise<CryptoKey | null> {
+  const key = await readDeviceKeyFromDb(create)
+  if (key) deviceKeyCache = key
+  return key
+}
+async function readDeviceKeyFromDb(create: boolean): Promise<CryptoKey | null> {
   const db = await deviceDb()
   try {
     const existing = await new Promise<CryptoKey | null>((resolve, reject) => {
