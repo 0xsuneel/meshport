@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react'
+import { UserPhoto } from '@/components/ui/PhotoFill'
 import { useNavigate } from 'react-router-dom'
 import {ArrowLeft, Calendar, ChevronDown, Link2, Sparkles} from 'lucide-react'
 import { useAuthStore } from '@/store'
@@ -592,12 +593,13 @@ export function InsightsPage() {
                 ) : (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 2, minWidth: 0 }}>
                   <div style={{
-                    width: 26, height: 26, borderRadius: '50%', flexShrink: 0,
+                    width: 26, height: 26, borderRadius: '50%', flexShrink: 0, position: 'relative', overflow: 'hidden',
                     background: 'var(--tile-mint)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                     fontSize: 11, fontWeight: 700, color: 'var(--tile-mint-ink)',
                   }}>
                     {(stats.mostActiveContact[0] || 'U').toUpperCase()}
+                    <UserPhoto name={stats.mostActiveContact} />
                   </div>
                   {/* One line with an ellipsis - breaking mid-name ("tester.ar / c") on narrow phones read as a typo. */}
                   <span style={{ minWidth: 0, fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

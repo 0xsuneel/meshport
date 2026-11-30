@@ -5,6 +5,7 @@
 // the sheet that adds or edits a saved payment account (the pay-to details
 // a buyer sees on an order - see p2pService's p2p_payment_methods notes).
 
+import { UserPhoto } from '@/components/ui/PhotoFill'
 import { useState, type ReactNode } from 'react'
 import { ShieldCheck, X as XIcon, Check } from 'lucide-react'
 import { ActionSheet } from '@/components/ui/ActionSheet'
@@ -53,23 +54,25 @@ export function formatRelease(seconds: number | null | undefined): string | null
   return `${Math.round(seconds / 3600)} h`
 }
 
-export function Avatar({ name, size = 22 }: { name: string; size?: number }) {
+export function Avatar({ name, size = 22, username }: { name: string; size?: number; username?: string | null }) {
   const hue = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)
   return (
     <span style={{ width: size, height: size, borderRadius: '50%', flexShrink: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      position: 'relative', overflow: 'hidden',
       background: `hsl(${hue} 45% 42%)`, color: '#fff', fontSize: size * 0.48, fontWeight: 800 }}>
       {(name || 'U')[0].toUpperCase()}
+      <UserPhoto name={username ?? name} />
     </span>
   )
 }
 
 /** Name + verified tick, then "1,248 orders · 98.6% · ⏱ 2 min". */
-export function MerchantLine({ name, verified, stats, compact }: { name: string; verified?: boolean; stats?: MerchantStats; compact?: boolean }) {
+export function MerchantLine({ name, verified, stats, compact, username }: { name: string; verified?: boolean; stats?: MerchantStats; compact?: boolean; username?: string | null }) {
   const release = formatRelease(stats?.avgReleaseSeconds)
   return (
     <div style={{ minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-        <Avatar name={name} size={compact ? 18 : 22} />
+        <Avatar name={name} size={compact ? 18 : 22} username={username} />
         <span style={{ fontSize: compact ? 12.5 : 13.5, fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
         {verified && <ShieldCheck size={13} color="var(--brand-text)" style={{ flexShrink: 0 }} aria-label="Verified trader" />}
       </div>

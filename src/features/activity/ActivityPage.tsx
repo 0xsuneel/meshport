@@ -1,4 +1,5 @@
 import { DESKTOP_QUERY } from '@/lib/motion'
+import { PhotoFill, UserPhoto } from '@/components/ui/PhotoFill'
 import { categoryLabel } from '@/lib/businessCategories'
 import { useStaggerIn } from '@/lib/staggerIn'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -606,6 +607,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
   const { showToastMessage } = useUIStore()
   const navigate = useNavigate()
   const myUsername = useAuthStore(s => s.user?.username) as string | undefined
+  const myAvatar = useAuthStore(s => s.user?.avatar) as string | null | undefined
   const myUserId = useAuthStore(s => s.user?.id)
   const [openingChat, setOpeningChat] = useState(false)
   // History with this payment's person / address (not again inside it).
@@ -951,8 +953,11 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
   const person = (name: string, sub: string, copy?: string, you?: boolean) => (
     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
       <div style={{ width: 38, height: 38, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800,
+        position: 'relative', overflow: 'hidden',
         color: you ? 'var(--warning-text)' : 'var(--brand-text)', background: you ? 'color-mix(in srgb, var(--warning) 18%, transparent)' : 'color-mix(in srgb, var(--brand) 10%, transparent)' }}>
         {((you && myUsername ? String(myUsername) : name).trim().charAt(0) || '?').toUpperCase()}
+        {/* Their profile photo over the initial (yours for "You"). */}
+        {you ? <PhotoFill src={myAvatar} /> : <UserPhoto name={cpName || null} />}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</div>

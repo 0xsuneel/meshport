@@ -4,6 +4,7 @@
  * StaffBanner — shown to a staff member on the overview.
  * StaffModeHeader — replaces BusinessHeader when in staff mode.
  */
+import { UserPhoto } from '@/components/ui/PhotoFill'
 import React from 'react'
 import {
   UserPlus, Pencil, Trash2, Loader2, ShieldCheck, UserCheck, ExternalLink,
@@ -88,8 +89,9 @@ export function StaffView({ staff, onInvite, onEdit, onRemove }: StaffViewProps)
                 key={member.id}
                 className="bg-card border border-card-border rounded-2xl px-4 py-3.5 flex items-center gap-3"
               >
-                <span className={`size-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${legend.color}`}>
+                <span className={`relative overflow-hidden size-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${legend.color}`}>
                   {member.name[0].toUpperCase()}
+                  <UserPhoto name={member.name} />
                 </span>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-text-primary truncate">

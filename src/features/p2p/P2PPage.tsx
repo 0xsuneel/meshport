@@ -412,7 +412,7 @@ export function P2PHubPage() {
           return (
             <div key={offer.id} {...pressable(() => navigate(`/p2p/offer/${offer.id}`, { state: { offerType: offer.offerType } }))}
               style={{ padding: '14px 16px', borderBottom: `1px solid ${COLORS.border}`, cursor: 'pointer' }}>
-              <MerchantLine name={offer.displayName || offer.username || 'Trader'} verified={offer.isVerifiedMerchant} stats={stats.get(offer.userId)} />
+              <MerchantLine name={offer.displayName || offer.username || 'Trader'} username={offer.username} verified={offer.isVerifiedMerchant} stats={stats.get(offer.userId)} />
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 10, marginTop: 8 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 21, fontWeight: 700, color: COLORS.text, letterSpacing: '-0.3px' }}>
@@ -1080,7 +1080,7 @@ export function P2POfferDetailPage() {
         {/* Price + trader */}
         <div style={{ background: COLORS.surface, borderRadius: 16, padding: 14, border: `1px solid ${COLORS.border}` }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-            <MerchantLine name={offer.displayName || offer.username || 'Trader'} verified={offer.isVerifiedMerchant} stats={stats} />
+            <MerchantLine name={offer.displayName || offer.username || 'Trader'} username={offer.username} verified={offer.isVerifiedMerchant} stats={stats} />
             <div style={{ textAlign: 'right', flexShrink: 0 }}>
               <div style={{ fontSize: 12, color: COLORS.muted }}>Price{offer.priceType === 'floating' ? ' · live' : ''}</div>
               <div style={{ fontSize: 18, fontWeight: 800, color: accent }}>{price ? `${sym}${fmt(price)}` : '—'}</div>
