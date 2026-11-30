@@ -76,7 +76,7 @@ export function RequestRow({
   const s = STATUS_STYLES[status]
 
   return (
-    <div className="rounded-2xl bg-surface border border-border overflow-hidden">
+    <div className="rounded-2xl bg-surface border border-card-border overflow-hidden">
       {/* Header row — always visible */}
       <button
         type="button"

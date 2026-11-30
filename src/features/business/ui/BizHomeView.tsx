@@ -64,7 +64,7 @@ export interface BizHomeViewProps {
   emptyHint?: string
 }
 
-const card = 'rounded-[20px] bg-card border border-border'
+const card = 'rounded-[20px] bg-card border border-card-border'
 
 function Quick({ icon: Icon, label, tint, onClick }: { icon: React.ElementType; label: string; tint: string; onClick: () => void }) {
   return (

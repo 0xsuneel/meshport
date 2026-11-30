@@ -70,7 +70,7 @@ export function AboutPage() {
 
         <div className="space-y-3">
           {PILLARS.map(p => (
-            <div key={p.title} className="bg-surface border border-border rounded-3xl p-5 flex gap-4">
+            <div key={p.title} className="bg-surface border border-card-border rounded-3xl p-5 flex gap-4">
               <div className="w-10 h-10 rounded-xl bg-accent/10 flex items-center justify-center flex-shrink-0">
                 <p.icon className="w-5 h-5 text-accent-text" />
               </div>

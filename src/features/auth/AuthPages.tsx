@@ -701,7 +701,7 @@ export function ImportWalletPage() {
       <button onClick={() => navigate(-1)} className="back-btn" aria-label="Back" style={{marginBottom:14}}><ArrowLeft className="w-5 h-5 text-text-primary" /></button>
       <div className="space-y-5">
         <div><h2 className="text-2xl font-bold text-text-primary">Import Wallet</h2><p className="text-text-secondary mt-1">Works with MetaMask, Trust, OKX, Coinbase</p></div>
-        <div className="flex bg-surface rounded-2xl p-1 border border-border">
+        <div className="flex bg-surface rounded-2xl p-1 border border-card-border">
           {(['mnemonic', 'privatekey'] as const).map(m => (
             <button key={m} onClick={() => { setMethod(m); setInput(''); setError('') }}
               className={`flex-1 py-2.5 rounded-xl text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 ${method === m ? 'bg-brand text-white' : 'text-text-secondary'}`}>
@@ -938,7 +938,7 @@ export function ClaimUsernamePage() {
             <label htmlFor="store-handle" className="block text-sm font-semibold text-text-primary">Business username</label>
           )}
           <div>
-            <div className="flex items-center bg-surface border border-border rounded-2xl focus-within:border-brand transition-colors">
+            <div className="flex items-center bg-surface border border-card-border rounded-2xl focus-within:border-brand transition-colors">
               <input id="store-handle" ref={handleRef} value={handle} onChange={e => handleChange(e.target.value)}
                 placeholder="yourname" maxLength={20}
                 className="flex-1 bg-transparent pl-4 pr-2 py-3.5 text-text-primary placeholder-gray-600 focus:outline-none text-base"

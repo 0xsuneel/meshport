@@ -209,7 +209,7 @@ export function HomeTabs({ navigate, actions }: { navigate: NavigateFunction; ac
     return () => document.removeEventListener('visibilitychange', back)
   }, [])
   return (
-    <div style={{ background: 'var(--glass-fill)', border: '1px solid var(--border)', borderRadius: 20, boxShadow: 'var(--glass-card)', padding: 6 }}>
+    <div style={{ background: 'var(--glass-fill)', border: '1px solid var(--card-border)', borderRadius: 20, boxShadow: 'var(--glass-card)', padding: 6 }}>
       <div role="tablist" aria-label="Home" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 4, padding: 4, borderRadius: 14,
         background: 'color-mix(in srgb, var(--text-primary) 5%, transparent)' }}>
         {TABS.map(t => {
@@ -245,7 +245,7 @@ export function PayAgainCard({ navigate }: { navigate: NavigateFunction }) {
   return (
     <div>
       <div style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-0.3px', color: 'var(--text-primary)', margin: '0 2px 10px' }}>Pay again</div>
-      <div style={{ background: 'var(--glass-fill)', border: '1px solid var(--border)', borderRadius: 20, boxShadow: 'var(--glass-card)', padding: '12px 6px' }}>
+      <div style={{ background: 'var(--glass-fill)', border: '1px solid var(--card-border)', borderRadius: 20, boxShadow: 'var(--glass-card)', padding: '12px 6px' }}>
         <PayAgainRow navigate={navigate} />
       </div>
     </div>

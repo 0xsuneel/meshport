@@ -1981,7 +1981,7 @@ function AssetBox({ icon, fallbackColor, fallbackChar, name, value, amount, hidd
   const [ok, setOk] = useState(true)
   return (
     <button type="button" onClick={onClick} className="mp-press" aria-label={`${name}: ${hidden ? 'hidden' : value}`}
-      style={{ minWidth: 0, textAlign: 'left', padding: '9px 10px', borderRadius: 18, border: '1px solid var(--border)', background: 'var(--glass-fill)',
+      style={{ minWidth: 0, textAlign: 'left', padding: '9px 10px', borderRadius: 18, border: '1px solid var(--card-border)', background: 'var(--glass-fill)',
         boxShadow: 'var(--glass-card)', cursor: 'pointer', font: 'inherit', color: 'var(--text-primary)' }}>
       <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         {ok
@@ -2026,7 +2026,7 @@ function AdTile({ ad, idx, count, title, height, moved, swipe, onOpen }: {
       onClick={onOpen}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } }}
       style={{ position: 'relative', overflow: 'hidden', height, borderRadius: 20, cursor: 'pointer', boxSizing: 'border-box',
-        background: 'var(--glass-fill)', border: '1px solid var(--border)', boxShadow: 'var(--glass-card)',
+        background: 'var(--glass-fill)', border: '1px solid var(--card-border)', boxShadow: 'var(--glass-card)',
         display: 'flex', alignItems: 'center', gap: 14, padding: '6px 14px 6px 6px' }}>
       <div key={idx} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 14, flex: 1, minWidth: 0, alignSelf: 'stretch',
         animation: moved ? 'mpBannerIn 220ms var(--ease-out)' : undefined }}>
@@ -2753,7 +2753,7 @@ export function HomePage() {
   }
   const heroCardStyle: React.CSSProperties = {
     // 27 Nov: the same card as the rest of Home (no brand teal) - dark grey or white with the theme.
-    padding: '12px 0 14px', background: 'var(--glass-fill)', border: '1px solid var(--border)', borderRadius: 20,
+    padding: '12px 0 14px', background: 'var(--glass-fill)', border: '1px solid var(--card-border)', borderRadius: 20,
     boxShadow: 'var(--glass-card)', overflow: 'hidden', minWidth: 0,
     display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxSizing: 'border-box',
     // Brand-tinted text inside the card (deep teal / pale mint, not black / white).
@@ -4273,7 +4273,7 @@ export function HomePage() {
               <span style={{ minWidth: 90, textAlign: 'right' }}>Value (USD)</span>
             </div>
           )}
-          <div style={{ background: 'var(--glass-fill)', borderRadius: isDesktop ? 18 : 22, border: '1px solid var(--border)', overflow: 'hidden', boxShadow: isDesktop ? 'var(--shadow-1)' : 'var(--glass-card)' }}>
+          <div style={{ background: 'var(--glass-fill)', borderRadius: isDesktop ? 18 : 22, border: '1px solid var(--card-border)', overflow: 'hidden', boxShadow: isDesktop ? 'var(--shadow-1)' : 'var(--glass-card)' }}>
             <AssetRow
               icon="/logos/tokens/usdc.png"
               fallbackColor="var(--usdc-icon)" fallbackChar="$"
@@ -4337,7 +4337,7 @@ export function HomePage() {
               <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.3px' }}>Recent activity</span>
               <button type="button" onClick={() => navigate('/activity')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13.5, fontWeight: 500, color: 'var(--brand-text)' }}>View all ›</button>
             </div>
-            <div style={{ background: 'var(--glass-fill)', borderRadius: 22, border: '1px solid var(--border)', overflow: 'hidden', boxShadow: 'var(--glass-card)', padding: '2px 0' }}>
+            <div style={{ background: 'var(--glass-fill)', borderRadius: 22, border: '1px solid var(--card-border)', overflow: 'hidden', boxShadow: 'var(--glass-card)', padding: '2px 0' }}>
               {!homeActivityLoaded ? (
                 <div role="status" aria-busy="true" aria-label="Loading recent activity">
                   {[0, 1, 2].map(i => (

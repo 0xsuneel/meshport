@@ -31,7 +31,7 @@ export interface CashOutAmountCardProps {
  *  bank side (what arrives in the local currency, at what rate) sits under it. */
 export function CashOutAmountCard({ value, onChange, available, quick, onMax, fiat, rate, error, onTap, editing }: CashOutAmountCardProps) {
   return (
-    <div className="rounded-3xl bg-card border border-border p-5 flex flex-col gap-4">
+    <div className="rounded-3xl bg-card border border-card-border p-5 flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <p className="text-xs text-text-muted">Available {available}</p>
         <AmountField value={value} onChange={onChange} ariaLabel="Amount in dollars" autoFocus={false}
@@ -214,7 +214,7 @@ export function CashOutTracker({ amountUsdc, amountFiat, buyer, account, stage, 
         </div>
       )}
       {stage === 'waiting_payment' && (
-        <div className="flex gap-2.5 rounded-2xl bg-card border border-border p-3.5 text-xs text-text-secondary">
+        <div className="flex gap-2.5 rounded-2xl bg-card border border-card-border p-3.5 text-xs text-text-secondary">
           <Clock className="size-4 text-brand-text shrink-0" /> If they don't pay in time, the {amountUsdc} comes back to you automatically.
         </div>
       )}
@@ -301,7 +301,7 @@ export function CashOutHistoryList({ items, onOpen }: { items: CashOutHistoryIte
     )
   }
   return (
-    <div className="rounded-2xl bg-card border border-border divide-y divide-border">
+    <div className="rounded-2xl bg-card border border-card-border divide-y divide-border">
       {items.map(it => (
         <button key={it.id} type="button" onClick={() => onOpen(it.id)} className="w-full flex items-center gap-3 px-4 py-3.5 text-left active:bg-border/20">
           <span className="flex-1 min-w-0">

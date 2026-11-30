@@ -138,7 +138,7 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
       )}
 
       {/* Totals for what's shown */}
-      <div className="mx-4 mt-3 rounded-[20px] bg-card border border-border px-4 py-3 grid grid-cols-3 gap-2">
+      <div className="mx-4 mt-3 rounded-[20px] bg-card border border-card-border px-4 py-3 grid grid-cols-3 gap-2">
         <div><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : shown.length}</p><p className="text-[11.5px] text-text-muted">Payments</p></div>
         <div className="text-center"><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : usd(total)}</p><p className="text-[11.5px] text-text-muted">Total</p></div>
         <div className="text-right"><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : usd(refunded)}</p><p className="text-[11.5px] text-text-muted">Refunded</p></div>
@@ -160,7 +160,7 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
 
       {/* The list, by day */}
       {loading ? (
-        <div className="mx-4 mt-3 rounded-[20px] bg-card border border-border px-4 py-3 flex flex-col gap-3">
+        <div className="mx-4 mt-3 rounded-[20px] bg-card border border-card-border px-4 py-3 flex flex-col gap-3">
           {[0, 1, 2, 3].map(i => <div key={i} className="flex items-center gap-3"><Skeleton className="size-9 rounded-full" /><div className="flex-1"><Skeleton className="h-3.5 w-32 mb-1.5" /><Skeleton className="h-3 w-24" /></div><Skeleton className="h-4 w-14" /></div>)}
         </div>
       ) : shown.length === 0 ? (
@@ -172,7 +172,7 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
       ) : groups.map(([day, list]) => (
         <div key={day} className="mt-3">
           <p className="px-5 mb-1.5 text-[11.5px] font-bold uppercase tracking-[0.06em] text-text-muted">{day}</p>
-          <div className="mx-4 rounded-[20px] bg-card border border-border overflow-hidden divide-y divide-border">
+          <div className="mx-4 rounded-[20px] bg-card border border-card-border overflow-hidden divide-y divide-border">
             {list.map(p => <PaymentRow key={p.id} payment={p} onClick={onPayment} />)}
           </div>
         </div>

@@ -173,7 +173,7 @@ export function CashOutScreen({ open, onBack }: { open: boolean; onBack: () => v
               available={money(arc)} quick={quick} onMax={maxOut > 0 ? () => setAmt(String(maxOut)) : undefined} error={err}
               onTap={isDesktop ? undefined : () => { (document.activeElement as HTMLElement | null)?.blur?.(); setPadOpen(true) }} editing={padOpen}
               fiat={value && rate ? fiat(value * rate, cur) : ''} rate={rate ? rateText(rate, cur) : undefined} />
-            <div className="rounded-2xl bg-card border border-border divide-y divide-border overflow-hidden">
+            <div className="rounded-2xl bg-card border border-card-border divide-y divide-border overflow-hidden">
               <label className="flex items-center gap-3 px-4 py-3">
                 <span className="flex-1 text-[14px] font-semibold text-text-primary">Get paid in</span>
                 <select value={cur} onChange={e => pickCurrency(e.target.value)} aria-label="Currency"
@@ -191,7 +191,7 @@ export function CashOutScreen({ open, onBack }: { open: boolean; onBack: () => v
                 title={chosenAccount ? accountLabel(chosenAccount) : 'Add a payout account'}
                 subtitle={chosenAccount ? (chosenAccount.holderName || 'Get paid here') : `Bank, SEPA, PayPal, Wise… where the buyer sends your ${cur}`} />
             </div>
-            <div className="flex gap-2.5 rounded-2xl bg-card border border-border p-3.5 text-xs text-text-secondary">
+            <div className="flex gap-2.5 rounded-2xl bg-card border border-card-border p-3.5 text-xs text-text-secondary">
               <ShieldCheck className="size-4 text-brand-text shrink-0" /> Your dollars stay locked until you see the money in your account. You release them, never before.
             </div>
           </div>

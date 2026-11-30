@@ -45,7 +45,7 @@ export interface BizBalanceViewProps {
   part?: 'all' | 'main' | 'side'
 }
 
-const card = 'rounded-[20px] bg-card border border-border'
+const card = 'rounded-[20px] bg-card border border-card-border'
 
 function Section({ title, hint, right, children }: { title: string; hint: string; right?: ReactNode; children: ReactNode }) {
   return (

@@ -18,7 +18,7 @@ export function Skeleton({ className = '' }: { className?: string }) {
  *  instead of an empty "No … yet" that flashes before the data arrives. */
 export function ListSkeleton({ rows = 3, className = '' }: { rows?: number; className?: string }) {
   return (
-    <div role="status" className={`rounded-[20px] bg-card border border-border overflow-hidden divide-y divide-border ${className}`} aria-busy="true" aria-label="Loading">
+    <div role="status" className={`rounded-[20px] bg-card border border-card-border overflow-hidden divide-y divide-border ${className}`} aria-busy="true" aria-label="Loading">
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="flex items-center gap-3 px-4 py-3.5">
           <Skeleton className="size-9 rounded-xl shrink-0" />

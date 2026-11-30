@@ -10,7 +10,7 @@ import { appLocale } from '@/lib/appLocale'
 export type TrendRange = 'day' | 'week' | 'month'
 export interface TrendBar { label: string; value: number }
 
-const card = 'rounded-[20px] bg-card border border-border'
+const card = 'rounded-[20px] bg-card border border-card-border'
 
 function Title({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (

@@ -18,7 +18,7 @@ export function ShareLink({ url, copied, onCopy, onShare, channels }: ShareLinkP
   return (
     <div className="flex flex-col gap-3 w-full">
       {/* Link pill */}
-      <div className="flex items-center gap-2 bg-surface border border-border rounded-2xl pl-4 pr-2 py-2 min-h-[52px]">
+      <div className="flex items-center gap-2 bg-surface border border-card-border rounded-2xl pl-4 pr-2 py-2 min-h-[52px]">
         <span className="flex-1 text-xs text-text-muted font-mono truncate select-all">{url}</span>
         <button
           type="button"

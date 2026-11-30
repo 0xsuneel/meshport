@@ -71,7 +71,7 @@ export function StorePicker({ stores, value, onChange, label = 'Request for stor
           <ArrowLeftRight className="size-3.5 shrink-0" />
         </button>
       ) : (
-      <div className="w-full flex items-center gap-3 rounded-2xl px-3 py-2.5 bg-surface border border-border">
+      <div className="w-full flex items-center gap-3 rounded-2xl px-3 py-2.5 bg-surface border border-card-border">
         <span className="size-9 rounded-xl flex items-center justify-center bg-brand text-white shrink-0">
           {picked.personal ? <User className="size-[18px]" /> : <StoreIcon className="size-[18px]" />}
         </span>

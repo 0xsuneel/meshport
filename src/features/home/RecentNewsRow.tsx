@@ -384,7 +384,7 @@ export function RecentNewsRow({ navigate, footer }: { navigate: NavigateFunction
     return (
       // A real border (the light theme's glass edge is transparent): a white
       // card on the warm page lost its sides. Corners as the balance card's.
-      <div style={{ background: 'var(--glass-fill)', border: '1px solid var(--border)', borderRadius: 21, boxShadow: 'var(--glass-card)', overflow: 'hidden' }}>
+      <div style={{ background: 'var(--glass-fill)', border: '1px solid var(--card-border)', borderRadius: 21, boxShadow: 'var(--glass-card)', overflow: 'hidden' }}>
         {ring}
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 1px minmax(0, 1fr)' }}>
           <RecentBox navigate={navigate} flat />

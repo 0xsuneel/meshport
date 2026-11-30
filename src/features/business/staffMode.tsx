@@ -216,7 +216,7 @@ export function StaffModePage() {
           emptyHint="Show the QR at the counter to take the first payment" />
         {/* Managers: the store's requests and its statement. */}
         {manager && (
-          <div className="mx-5 mt-1 rounded-[20px] bg-card border border-border overflow-hidden divide-y divide-border">
+          <div className="mx-5 mt-1 rounded-[20px] bg-card border border-card-border overflow-hidden divide-y divide-border">
             {row(<ClipboardList className="size-[18px]" />, 'Requests', 'Requests and bills · share, cancel your own', () => setScreen('requests'))}
             {row(<FileText className="size-[18px]" />, 'Statement', 'CSV or PDF of the store\'s payments', openStatement)}
           </div>

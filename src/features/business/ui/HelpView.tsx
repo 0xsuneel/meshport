@@ -150,7 +150,7 @@ export function HelpView({
           >
             Transaction hash
           </label>
-          <div className="flex items-center gap-2 bg-surface border border-border rounded-2xl px-3.5 py-3">
+          <div className="flex items-center gap-2 bg-surface border border-card-border rounded-2xl px-3.5 py-3">
             <Search className="size-4 text-text-muted shrink-0" />
             <input
               id="help-txhash"

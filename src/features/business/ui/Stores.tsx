@@ -116,7 +116,7 @@ export function StoresView({ stores, onAdd, onEdit, onQr, onSetPrimary, addLocke
           {stores.map(store => (
             <div
               key={store.id}
-              className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-3"
+              className="bg-card border border-card-border rounded-2xl p-4 flex flex-col gap-3"
             >
               <div className="flex items-start gap-3">
                 {store.logoUrl
@@ -249,7 +249,7 @@ function BillSettings({ tax, onTax, footer, onFooter }: NonNullable<StoreFormPro
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-xs text-text-muted font-medium">Bills from this store</span>
-      <div className="rounded-2xl bg-card border border-border divide-y divide-border">
+      <div className="rounded-2xl bg-card border border-card-border divide-y divide-border">
         <div className="flex items-center gap-3 px-4 py-3">
           <span className="flex-1 min-w-0">
             <span className="block text-sm font-semibold text-text-primary">Charge tax</span>

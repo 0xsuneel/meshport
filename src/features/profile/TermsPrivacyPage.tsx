@@ -63,7 +63,7 @@ export function TermsPrivacyPage() {
       </div>
 
       <div className="px-5 pt-2">
-        <div className="flex gap-2 mb-5 bg-surface border border-border rounded-2xl p-1">
+        <div className="flex gap-2 mb-5 bg-surface border border-card-border rounded-2xl p-1">
           <button onClick={() => selectTab('terms')}
             className={`flex-1 py-2 rounded-xl text-sm font-semibold ${tab === 'terms' ? 'bg-brand text-white' : 'text-text-secondary'}`}>
             Terms of Service

@@ -172,7 +172,7 @@ function ShopCard({ m, onStart, onAccept, onDecline }: { m: Membership; onStart:
   const invited = m.status === 'invited'
   const todayText = today.day ? DAY_STATUS_LABEL[today.day.status] ?? 'Marked' : 'Not marked'
   return (
-    <div className="rounded-[22px] bg-card border border-border p-4 soft-card">
+    <div className="rounded-[22px] bg-card border border-card-border p-4 soft-card">
       {invited && <span className="inline-flex text-[12px] font-semibold px-2.5 py-1 rounded-full mb-3" style={{ background: 'color-mix(in srgb, var(--warning) 14%, transparent)', color: 'var(--warning)' }}>New invite</span>}
       <div className="flex items-center gap-3">
         <ShopLogo m={m} />

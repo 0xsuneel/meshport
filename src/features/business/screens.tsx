@@ -770,7 +770,7 @@ function ShopContactCard({ open }: { open: boolean }) {
     setBusy(false)
   }
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-surface border border-border p-4">
+    <div className="flex flex-col gap-3 rounded-2xl bg-surface border border-card-border p-4">
       <span>
         <span className="block text-sm font-semibold text-text-primary">Contact for customers</span>
         <span className="block text-xs text-text-muted">Shown on your Shop QR page and receipts. Leave empty to keep it private.</span>
@@ -835,7 +835,7 @@ export function ProfileScreen({ open, onBack, handle }: { open: boolean; onBack:
       footer={closed ? <PrimaryBtn onClick={() => { setBizName(n => n || appliedName); setAgain(true) }}>Apply again</PrimaryBtn> : undefined}>
       <div className="flex flex-col gap-6 px-5 pt-5 pb-6">
         {/* Name and logo customers see on the pay page, receipts and notifications */}
-        <div className="flex flex-col gap-4 rounded-2xl bg-surface border border-border p-4">
+        <div className="flex flex-col gap-4 rounded-2xl bg-surface border border-card-border p-4">
           <div className="flex items-center gap-3">
             <Avatar name={bizName || handle} src={avatar ?? undefined} size="lg" />
             <span className="flex-1 min-w-0">
@@ -944,7 +944,7 @@ export function ReportsScreen({ open, onBack, insights, statement, storePick, lo
         </div>
       )}
       <div className="px-5 pt-4">
-        <div className="flex p-1 rounded-2xl bg-surface border border-border" role="tablist" aria-label="Report">
+        <div className="flex p-1 rounded-2xl bg-surface border border-card-border" role="tablist" aria-label="Report">
           {([['insights', 'Insights'], ['statement', 'Statement']] as const).map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
               className={`flex-1 min-h-[40px] rounded-xl text-sm font-semibold transition-colors ${view === id ? 'bg-card text-text-primary shadow-sm' : 'text-text-muted'}`}>
@@ -1273,7 +1273,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
           {current.payments.length > 0 && (
             <div>
               <p className="text-base font-bold text-text-primary mb-3">Payments</p>
-              <div className="rounded-2xl bg-surface border border-border overflow-hidden divide-y divide-border">
+              <div className="rounded-2xl bg-surface border border-card-border overflow-hidden divide-y divide-border">
                 {current.payments.map(p => (
                   <button key={p.id} type="button" onClick={() => onPayment(p)}
                     className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20">
@@ -1356,7 +1356,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
   if (!split) return screen
   // Desktop: the chosen customer in the right column (detailTarget).
   return <>{screen}{createPortal(current ? (
-    <div className="rounded-[20px] bg-card border border-border min-h-full">
+    <div className="rounded-[20px] bg-card border border-card-border min-h-full">
       <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-1">
         <p className="text-[15px] font-bold text-text-primary truncate">{current.name}</p>
         <button type="button" onClick={() => setSelected(null)} aria-label="Close" className="size-8 rounded-full flex items-center justify-center hover:bg-surface">

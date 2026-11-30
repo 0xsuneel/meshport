@@ -16,7 +16,7 @@ import { normalizeDecimalInput } from '@/lib/decimalInput'
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString()
 const TINTS = ['mint', 'butter', 'peach', 'sky'] as const
-const card = 'rounded-[20px] bg-card border border-border'
+const card = 'rounded-[20px] bg-card border border-card-border'
 const label = 'block text-[13px] font-semibold text-text-secondary mb-1.5 px-0.5'
 const input = 'w-full h-12 px-4 rounded-2xl bg-card border border-border text-[15px] text-text-primary focus:outline-none focus:ring-2 focus:ring-brand/40'
 
@@ -250,7 +250,7 @@ export function PayLinksScreen({ open, onBack, links, counters, payments, handle
           <div><span className={label}>What's it for?</span>
             <input className={input} value={d.title} maxLength={80} placeholder="e.g. Weekly veg box" aria-label="What it's for" onChange={e => set({ title: e.target.value })} /></div>
           <div><span className={label}>Price</span>
-            <div className="flex p-1 rounded-2xl bg-surface border border-border mb-2" role="radiogroup" aria-label="Price">
+            <div className="flex p-1 rounded-2xl bg-surface border border-card-border mb-2" role="radiogroup" aria-label="Price">
               {([[true, 'Fixed price'], [false, 'Customer enters']] as const).map(([v, t]) => (
                 <button key={t} type="button" role="radio" aria-checked={d.fixed === v} onClick={() => set({ fixed: v })}
                   className="flex-1 h-9 rounded-xl text-[13px] font-bold" style={d.fixed === v ? { background: 'var(--brand)', color: '#fff' } : { color: 'var(--text-muted)' }}>{t}</button>

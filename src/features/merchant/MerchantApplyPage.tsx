@@ -50,7 +50,7 @@ export function MerchantApplyPage() {
             handle={username ? `${username.replace(/\.arc$/i, '')}.arc` : ''} onSent={() => setReapply(false)}
             onExit={reapply ? () => setReapply(false) : undefined} />
         ) : application && (
-          <div className="bg-surface border border-border rounded-3xl p-6 flex flex-col items-center text-center gap-3">
+          <div className="bg-surface border border-card-border rounded-3xl p-6 flex flex-col items-center text-center gap-3">
             {status === 'pending' && <Clock className="w-10 h-10 text-warning" />}
             {status === 'approved' && <CheckCircle2 className="w-10 h-10 text-success" />}
             {(status === 'rejected' || status === 'revoked') && <XCircle className="w-10 h-10 text-danger" />}

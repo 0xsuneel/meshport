@@ -104,7 +104,7 @@ export function WalletSecretFrame({ address, what, passcode, height, onError, on
         />
       )}
       {!drawn && (
-        <div className="absolute inset-0 rounded-2xl bg-surface border border-border flex flex-col items-center justify-center gap-2 p-4 text-center">
+        <div className="absolute inset-0 rounded-2xl bg-surface border border-card-border flex flex-col items-center justify-center gap-2 p-4 text-center">
           {slow ? (
             <>
               <p className="text-sm text-text-primary font-semibold">Still opening your {label}…</p>

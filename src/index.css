@@ -142,6 +142,7 @@
   --surface:        #111111;
   --card:           #111111;
   --border:         #1F1F1F;
+  --card-border:    var(--border);   /* card outline (light: none - flat cards) */
   --link:           #24A193;
   --avatar-1: #1D9E75; --avatar-2: #97C459; --avatar-3: #7F77DD; --avatar-4: #F0997B;
   --usdc-bg:   #0C447C33;
@@ -236,6 +237,7 @@
   --surface:        #111111;
   --card:           #111111;
   --border:         #1F1F1F;
+  --card-border:    var(--border);   /* card outline (light: none - flat cards) */
   --link:           #24A193;
   --avatar-1: #1D9E75; --avatar-2: #97C459; --avatar-3: #7F77DD; --avatar-4: #F0997B;
   --usdc-bg:   #0C447C33;
@@ -318,6 +320,12 @@
   --surface:        #FFFFFF;
   --card:           #FFFFFF;
   --border:         #E3EAE8;
+  /* Flat cards (30 Nov): white cards sit on the page with no visible outline
+     and no shadow - the page tint alone sets them apart. The outline is the
+     page colour: invisible on the page, a faint edge where a card sits on a
+     white sheet. Dividers and inputs keep --border. */
+  --card-border:    var(--bg);
+  --card-shadow:    none;
   --link:           #0F5C57;
   --avatar-1: #1D9E75; --avatar-2: #639922; --avatar-3: #534AB7; --avatar-4: #D85A30;
   --usdc-bg:   #E6F1FB;
@@ -333,20 +341,20 @@
   --usdc-icon-rgb: 12 68 124;
   /* Soft UI: cards lifted by a wide soft shadow and a white top edge (no hard
      border), action buttons gently raised, small controls gently pressed in. */
-  --soft-edge:  rgba(16,24,32,0.05);
-  --soft-card:  inset 0 1px 0 rgba(255,255,255,0.9), 0 1px 2px rgba(16,24,32,0.04), 0 12px 28px -14px rgba(16,24,32,0.14);
+  --soft-edge:  var(--bg);
+  --soft-card:  none;
   --soft-raise: inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 14px -6px rgba(18,102,95,0.45);
   --soft-inset: inset 0 1px 3px rgba(16,24,32,0.08), inset 0 -1px 0 rgba(255,255,255,0.7);
   --soft-well:  #ECEFF2;
-  /* Home cards: solid white on the soft mint-grey page, a contact + ambient shadow. */
+  /* Home cards: solid white on the page, flat (no shadow). */
   --glass-fill:  #FFFFFF;
   --glass-edge:  transparent;
-  --glass-card:  0 1px 2px rgba(22,32,30,0.04), 0 8px 20px -12px rgba(22,32,30,0.12);
-  --glass-chip:  0 1px 2px rgba(22,32,30,0.05), 0 6px 14px -8px rgba(22,32,30,0.16);
+  --glass-card:  none;
+  --glass-chip:  none;
   --glass-raise: inset 0 1px 0 rgba(255,255,255,0.25), 0 1px 2px rgba(18,102,95,0.25), 0 8px 16px -8px rgba(18,102,95,0.5);
   --glass-sheen: radial-gradient(190px 190px at 88% -12%, rgba(255,255,255,0.12), rgba(255,255,255,0) 70%);
   --glass-wash:  linear-gradient(transparent, transparent);
-  --card-soft:   0 1px 2px rgba(22,32,30,0.04), 0 8px 20px -12px rgba(22,32,30,0.12);
+  --card-soft:   none;
   /* Pastel tiles (quick actions, recent people) and the warm accent. */
   --tile-peach:      #F8E7DB;  --tile-peach-ink:  #A4532A;
   --tile-sky:        #E1ECF8;  --tile-sky-ink:    #2F5E93;
@@ -391,9 +399,9 @@
 /* ── Cards ───────────────────────────────────────────────────────────────────── */
 .card {
   background: var(--card);
-  border: 1px solid var(--border);
+  border: 1px solid var(--card-border);
   border-radius: 20px;
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--card-shadow, var(--shadow-1));
   transition: box-shadow 0.18s ease, border-color 0.18s ease;
 }
 /* Soft UI resting card: a faint edge and the theme's soft lift (--soft-card)
@@ -408,7 +416,7 @@
 }
 .card-surface {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--card-border);
   border-radius: 20px;
 }
 

@@ -184,7 +184,7 @@ export function PaymentDetailSheet({
 
           {/* Payment charges: amount, MeshPort's fee, what the business received. */}
           {charges && (
-            <div className="rounded-2xl bg-card border border-border px-4 py-3 flex flex-col gap-1.5 text-[13.5px] tabular-nums">
+            <div className="rounded-2xl bg-card border border-card-border px-4 py-3 flex flex-col gap-1.5 text-[13.5px] tabular-nums">
               <div className="flex justify-between"><span className="text-text-muted">Amount</span><span className="text-text-primary">{payment.amount}</span></div>
               <div className="flex justify-between"><span className="text-text-muted">Payment charges (0.6%)</span><span className="text-text-primary">−{charges.fee}</span></div>
               {charges.returned && <div className="flex justify-between"><span className="text-text-muted">Charges returned on refund</span><span className="text-success-text">+{charges.returned}</span></div>}

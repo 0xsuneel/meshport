@@ -17,7 +17,7 @@ import { normalizeDecimalInput } from '@/lib/decimalInput'
 import { appLocale } from '@/lib/appLocale'
 
 const usd = (n: number) => `$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-const card = 'rounded-[20px] bg-card border border-border'
+const card = 'rounded-[20px] bg-card border border-card-border'
 const input = 'w-full h-12 px-4 rounded-2xl bg-card border border-border text-[15px] text-text-primary focus:outline-none focus:ring-2 focus:ring-brand/40'
 const label = 'block text-[13px] font-semibold text-text-secondary mb-1.5 px-0.5'
 const TINTS = ['butter', 'peach', 'sky', 'mint'] as const

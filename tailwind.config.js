@@ -52,6 +52,8 @@ export default {
         surface:        withOpacity('--surface-rgb'),
         card:           withOpacity('--card-rgb'),
         border:         withOpacity('--border-rgb'),
+        // Card outline: the line in dark, none in light (flat cards).
+        'card-border':  'var(--card-border)',
         brand:          withOpacity('--brand-rgb'),
         // Brand colour for TEXT and small icons: readable on the background
         // (mint on dark, teal on light). Use for links/highlights, not fills.

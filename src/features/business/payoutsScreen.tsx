@@ -158,7 +158,7 @@ export function PayoutsScreen({ open, onBack }: { open: boolean; onBack: () => v
       <div className="flex flex-col gap-4 px-5 pt-5 pb-6">
         <SalariesCard open={open && !run} staff={staff} onPay={startSalaryRun} />
         {resuming && (
-          <div className="flex items-center gap-2.5 rounded-2xl bg-card border border-border p-3.5 text-sm text-text-secondary">
+          <div className="flex items-center gap-2.5 rounded-2xl bg-card border border-card-border p-3.5 text-sm text-text-secondary">
             <Loader2 className="size-4 animate-spin text-brand-text shrink-0" /> {resuming}
           </div>
         )}
@@ -213,7 +213,7 @@ export function PayoutsScreen({ open, onBack }: { open: boolean; onBack: () => v
             {recent.length > 0 && (
               <div>
                 <p className="text-xs font-semibold text-text-secondary mb-2">Recently paid</p>
-                <div className="rounded-2xl bg-card border border-border divide-y divide-border">
+                <div className="rounded-2xl bg-card border border-card-border divide-y divide-border">
                   {recent.map(p => (
                     <div key={p.id} className="flex items-center gap-3 px-3.5 py-3">
                       <span className="size-5 rounded-full bg-success text-white inline-flex items-center justify-center shrink-0"><Check className="size-3" strokeWidth={3.5} /></span>
@@ -345,7 +345,7 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
             <p className="text-[30px] font-bold tabular-nums text-text-primary">{money(total)}</p>
             <p className="text-sm text-text-secondary">to {people(chosen.length)} in one payment</p>
           </div>
-          <div className="w-full rounded-2xl bg-card border border-border divide-y divide-border">
+          <div className="w-full rounded-2xl bg-card border border-card-border divide-y divide-border">
             {steps.map((s, i) => (
               <div key={s} className="flex items-center gap-3 px-3.5 py-3">
                 {i < at ? <span className="size-5 rounded-full bg-success text-white inline-flex items-center justify-center"><Check className="size-3" strokeWidth={3.5} /></span>
@@ -375,7 +375,7 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
             ))}
           </div>
           {initial.repeat !== 'none' && (
-            <div className="w-full flex items-center gap-2.5 rounded-2xl bg-card border border-border p-3.5 text-xs text-text-secondary">
+            <div className="w-full flex items-center gap-2.5 rounded-2xl bg-card border border-card-border p-3.5 text-xs text-text-secondary">
               <CalendarClock className="size-4 text-brand-text shrink-0" /> Next one is due {initial.repeat === 'weekly' ? 'in a week' : 'next month'}. We'll remind you that morning.
             </div>
           )}
@@ -399,7 +399,7 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
         </PrimaryBtn>, body: (
         <div className="flex flex-col gap-4 px-5 pt-5 pb-6">
           <p className="text-xs text-text-secondary">Untick anyone you're skipping, or change an amount for this time only. The saved group stays the same.</p>
-          <div className="rounded-2xl bg-card border border-border divide-y divide-border">
+          <div className="rounded-2xl bg-card border border-card-border divide-y divide-border">
             {rows.map(r => (
               <div key={r.key} className="flex items-center gap-3 px-3.5 py-3">
                 <button type="button" role="checkbox" aria-checked={r.on} aria-label={`Pay ${name(r)}`} onClick={() => setRow(r.key, { on: !r.on })}
@@ -536,7 +536,7 @@ function DraftScreen({ open, draft, setDraft, onDone, onDelete }: {
               <SearchField wrap value={q} onChange={setQ} ariaLabel="Search people" placeholder={['Search username.arc or wallet address', 'Search people']} />
             </div>
             {(results.length > 0 || typedAddress || searching) && (
-              <div className="rounded-2xl bg-card border border-border divide-y divide-border">
+              <div className="rounded-2xl bg-card border border-card-border divide-y divide-border">
                 {searching && !results.length && <p className="px-3.5 py-3 text-xs text-text-muted">Searching…</p>}
                 {results.map(u => (
                   <button key={u.id} type="button" onClick={() => add({ to: u.username, name: u.display_name || u.username, avatar: u.avatar_url, amount: '', label: '' })}

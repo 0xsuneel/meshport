@@ -704,7 +704,7 @@ function BackupRecoveryPhrasePage() {
           : <span className="text-xs font-bold text-warning bg-warning/15 rounded-full px-2.5 py-1">Not checked</span>}
       </div>
       <div className="px-2.5 space-y-3">
-        <div className="flex items-start gap-2.5 p-3 bg-surface border border-border rounded-2xl">
+        <div className="flex items-start gap-2.5 p-3 bg-surface border border-card-border rounded-2xl">
           {checkedAt
             ? <CheckCircle className="w-[18px] h-[18px] text-success flex-shrink-0 mt-0.5" />
             : <AlertTriangle className="w-[18px] h-[18px] text-warning flex-shrink-0 mt-0.5" />}
@@ -1131,7 +1131,7 @@ export function NotificationsPage({ embedded, onClose }: { embedded?: boolean; o
 
         {notifications.length === 0 && (
           <div className="text-center py-20 text-text-secondary">
-            <div className="w-16 h-16 bg-surface border border-border rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <div className="w-16 h-16 bg-surface border border-card-border rounded-2xl flex items-center justify-center mx-auto mb-4">
               <BellOff className="w-8 h-8 text-text-muted" />
             </div>
             <p className="text-sm font-medium text-text-secondary">No notifications yet</p>

@@ -5280,7 +5280,7 @@ export function ChatConversationPage() {
           </button>
 
           {/* Text input box */}
-          <div className="flex-1 min-w-0 flex items-end gap-2 bg-surface border border-border rounded-3xl px-3.5 py-3 min-h-[48px]">
+          <div className="flex-1 min-w-0 flex items-end gap-2 bg-surface border border-card-border rounded-3xl px-3.5 py-3 min-h-[48px]">
             <textarea
               ref={messageInputRef}
               value={messageText}

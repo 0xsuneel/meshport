@@ -71,7 +71,7 @@ export function FeatureGuidePage({ isPublic = false }: { isPublic?: boolean } = 
           <div key={section.heading} className="space-y-3">
             <p className="text-xs font-bold text-text-secondary px-1">{section.heading}</p>
             {section.features.map(f => (
-              <div key={f.id} id={`guide-${f.id}`} className="scroll-mt-24 bg-surface border border-border rounded-3xl p-4 flex flex-col sm:flex-row gap-4">
+              <div key={f.id} id={`guide-${f.id}`} className="scroll-mt-24 bg-surface border border-card-border rounded-3xl p-4 flex flex-col sm:flex-row gap-4">
                 <div className="self-center sm:self-start flex-shrink-0 flex gap-2">
                   {[f.image, ...(f.more ?? [])].map(img => (
                     <button key={img} onClick={() => setZoom({ title: f.title, image: img })} aria-label={`Enlarge ${f.title} screen`}

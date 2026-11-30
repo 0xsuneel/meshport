@@ -250,7 +250,7 @@ export function SettlementsView({
       {/* ── Settlement history ──────────────────────────────────────────── */}
       <div className="mx-5">
         <p className="text-xs font-semibold text-text-muted mb-2">Settlement history</p>
-        <div className="rounded-2xl bg-surface border border-border px-4 py-1">
+        <div className="rounded-2xl bg-surface border border-card-border px-4 py-1">
           {history.length === 0 ? (
             <div className="flex flex-col items-center py-8 text-center">
               <CheckCircle2 className="size-5 text-text-muted mb-2" />

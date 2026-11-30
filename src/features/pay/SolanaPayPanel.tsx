@@ -83,7 +83,7 @@ export function SolanaPayPanel({ to, amount, code, orderNumber, label, onPaid }:
 
   if (step === 'done') {
     return (
-      <div className="bg-surface border border-border rounded-3xl p-5 flex flex-col items-center gap-2 text-center">
+      <div className="bg-surface border border-card-border rounded-3xl p-5 flex flex-col items-center gap-2 text-center">
         <CheckCircle2 className="w-10 h-10" style={{ color: 'var(--success-text)' }} />
         <p className="text-base font-bold text-text-primary">Paid on Solana</p>
         {sig && <a href={solanaExplorerUrl('tx', sig)} target="_blank" rel="noopener noreferrer" className="text-xs inline-flex items-center gap-1" style={{ color: 'var(--brand-text)' }}>View on Solana Explorer <ExternalLink className="w-3 h-3" /></a>}

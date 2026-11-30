@@ -1391,7 +1391,7 @@ export function PaySendPage() {
               {(addressResolving || addressPreview) && (
                 <div>
                   <p className="text-xs font-semibold mb-2.5" style={{ color: 'var(--text-secondary)', letterSpacing: '0.06em' }}>WALLET</p>
-                  <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+                  <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--card-border)' }}>
                     {addressResolving ? (
                       <div className="py-6 flex items-center justify-center gap-2">
                         <Loader2 className="w-4 h-4 animate-spin" style={{ color: 'var(--brand-text)' }} />
@@ -1423,7 +1423,7 @@ export function PaySendPage() {
               {!addressPreview && !addressResolving && query.trim().replace(/\.arc$/i, '') && (
                 <div>
                   <p className="text-xs font-semibold mb-2.5" style={{ color: 'var(--text-secondary)', letterSpacing: '0.06em' }}>RESULTS</p>
-                  <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+                  <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--card-border)' }}>
                     {searching ? (
                       <div className="py-8 flex items-center justify-center">
                         <Loader2 className="w-5 h-5 animate-spin" style={{ color: 'var(--brand-text)' }} />
@@ -1460,7 +1460,7 @@ export function PaySendPage() {
                         <div className="flex-1"><SectionLabel>Recent</SectionLabel></div>
                         <button onClick={() => navigate('/recent-paid', { state: { from: '/pay' } })} className="text-[13px] font-semibold mb-2 text-link">See all</button>
                       </div>
-                      <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+                      <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--card-border)' }}>
                         {recents.slice(0, 5).map((r, i) => (
                           <PersonRow key={r.id ?? i} first={i === 0}
                             name={r.displayName === 'You' ? 'You' : (r.displayName || midShortenAddress(r.walletAddress))}
@@ -1477,7 +1477,7 @@ export function PaySendPage() {
                   {savedContacts.length > 0 ? (
                     <div>
                       <SectionLabel count={savedContacts.length}>Contacts</SectionLabel>
-                      <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+                      <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--card-border)' }}>
                         {savedContacts.map((c, i) => {
                           const isSelf = c.id === user?.id
                           const name = profileName(c)
@@ -1504,7 +1504,7 @@ export function PaySendPage() {
                   ) : !contactsLoaded && (
                     <div>
                       <SectionLabel>Contacts</SectionLabel>
-                      <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
+                      <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--card-border)' }}>
                         {[0, 1, 2, 3].map(i => (
                           <div key={i} className="flex items-center gap-3 px-3.5 py-3"
                             style={{ borderTop: i > 0 ? '1px solid color-mix(in srgb, var(--text-primary) 6%, transparent)' : undefined }}>

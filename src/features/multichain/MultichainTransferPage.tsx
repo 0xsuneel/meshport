@@ -3731,7 +3731,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
             <motion.div key="form" initial={false} exit={{ opacity: 0, transition: { duration: 0 } }} className="space-y-2.5 pt-1">
 
               {/* ── Transfer Out form (Arc Bridge layout, MeshPort brand) ── */}
-              <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 22, padding: 18, display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div style={{ background: 'var(--surface)', border: '1px solid var(--card-border)', borderRadius: 22, padding: 18, display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {formTitle}
                 {formBalance}
                 <button onClick={() => setFormSheet(1)}

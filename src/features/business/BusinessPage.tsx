@@ -825,7 +825,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       </div>
     )
     if (root === 'payments' && tab === 'payments' && payView === 'payments') return detail ? (
-      <div className="rounded-[20px] bg-card border border-border min-h-full">
+      <div className="rounded-[20px] bg-card border border-card-border min-h-full">
         <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-1">
           <p className="text-[15px] font-bold text-text-primary">Payment</p>
           <button type="button" onClick={() => setDetail(null)} aria-label="Close" className="size-8 rounded-full flex items-center justify-center hover:bg-surface">
@@ -1021,7 +1021,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                 {tab === 'payments' && stores.length > 1 && <span className="ml-auto mr-2 text-xs text-text-muted truncate">{activeStore?.name}</span>}
               </header>
               {tab === 'payments' && !subRoot && <div className="px-5 pt-2">
-                <div className="flex p-1 rounded-2xl bg-surface border border-border" role="tablist" aria-label="Orders or payments">
+                <div className="flex p-1 rounded-2xl bg-surface border border-card-border" role="tablist" aria-label="Orders or payments">
                   {([['requests', terms.orders], ['payments', 'Payments']] as const).map(([id, label]) => (
                     <button key={id} type="button" role="tab" aria-selected={payView === id} onClick={() => setPayView(id)}
                       className={`flex-1 min-h-[40px] rounded-xl text-sm font-semibold transition-colors ${payView === id ? 'bg-card text-text-primary shadow-sm' : 'text-text-muted'}`}>
@@ -1038,7 +1038,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                       initialDate={query.get('refund') === '1' ? 'week' : period.id === 'yesterday' ? 'yesterday' : period.id === 'week' ? 'week' : period.id === 'month' ? 'month' : 'today'}
                       openOrders={pending ? { count: pending.count, onOpen: () => setPayView('requests') } : undefined} onDownload={open('reports')}
                       header={query.get('refund') === '1' ? (
-                        <div className="mx-5 mt-2 mb-1 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
+                        <div className="mx-5 mt-2 mb-1 flex items-center gap-3 rounded-2xl border border-card-border bg-surface px-4 py-3">
                           <Undo2 className="size-5 text-brand-text shrink-0" />
                           <span className="flex-1 min-w-0 text-[13px] text-text-secondary"><b className="block text-text-primary text-sm">Refund a payment</b>Tap the payment to refund, then Refund.</span>
                           <button type="button" aria-label="Close" onClick={() => navigate('/biz/payments', { replace: true })} className="size-8 rounded-full flex items-center justify-center active:bg-border/40">
@@ -1077,7 +1077,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       <ActionSheet open={payChoice} onClose={() => setPayChoice(false)} id="biz-pay-choice">
         <div className="px-5 pt-2 pb-5">
           <p className="text-base font-bold text-text-primary mb-3">Pay</p>
-          <div className="rounded-2xl border border-border bg-surface divide-y divide-border overflow-hidden">
+          <div className="rounded-2xl border border-card-border bg-surface divide-y divide-border overflow-hidden">
             {[
               { icon: <UserRound className="size-5" />, label: 'Pay one person', hint: 'Username, address or contact', go: () => navigate('/pay') },
               { icon: <ScanLine className="size-5" />, label: 'Scan & pay', hint: "A supplier's or shop's QR", go: () => navigate('/scanner') },

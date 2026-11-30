@@ -172,7 +172,7 @@ export function MerchantPayPage() {
 
         {/* Done / closed states */}
         {view.status === 'paid' && (
-          <div className="bg-surface border border-border rounded-3xl p-6 flex flex-col items-center gap-2 text-center">
+          <div className="bg-surface border border-card-border rounded-3xl p-6 flex flex-col items-center gap-2 text-center">
             <CheckCircle2 className="w-12 h-12 text-success" />
             <p className="text-base font-bold text-text-primary">{view.completedByMerchant ? 'Order completed' : 'Payment received'}</p>
             <p className="text-sm text-text-secondary">{view.completedByMerchant
@@ -181,7 +181,7 @@ export function MerchantPayPage() {
           </div>
         )}
         {view.status === 'processing' && (
-          <div className="bg-surface border border-border rounded-3xl p-6 flex flex-col items-center gap-2 text-center">
+          <div className="bg-surface border border-card-border rounded-3xl p-6 flex flex-col items-center gap-2 text-center">
             <Clock className="w-12 h-12 text-warning" />
             <p className="text-base font-bold text-text-primary">Payment sent</p>
             <p className="text-sm text-text-secondary">It reached {view.merchantName} and is being moved to their main balance - nothing more to do.</p>

@@ -159,7 +159,7 @@ export function TeamScreen({ open, onBack, stores, onChanged, onQr, paymentsBySt
     <BusinessScreen open={open} title={editing?.title ?? `${terms.stores} & staff`} onBack={editing?.back ?? onBack} step={editing?.title ?? ''}>
       {!editing && (
         <div className="px-5 pt-4">
-          <div className="flex p-1 rounded-2xl bg-surface border border-border" role="tablist" aria-label="Stores or staff">
+          <div className="flex p-1 rounded-2xl bg-surface border border-card-border" role="tablist" aria-label="Stores or staff">
             {([['stores', terms.stores], ['staff', 'Staff']] as const).map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
                 className={`flex-1 min-h-[40px] rounded-xl text-sm font-semibold transition-colors ${view === id ? 'bg-card text-text-primary shadow-sm' : 'text-text-muted'}`}>

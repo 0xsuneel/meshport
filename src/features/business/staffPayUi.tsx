@@ -31,7 +31,7 @@ import { appLocale } from '@/lib/appLocale'
 import { useAuthStore } from '@/store'
 
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-const card = 'rounded-[20px] bg-card border border-border'
+const card = 'rounded-[20px] bg-card border border-card-border'
 const label = 'block text-[13px] font-semibold text-text-secondary mb-1.5 px-0.5'
 const input = 'w-full h-12 px-4 rounded-2xl bg-card border border-border text-[15px] text-text-primary focus:outline-none focus:ring-2 focus:ring-brand/40'
 
@@ -208,7 +208,7 @@ export function StaffToday({ owner, counterName }: { owner: string; counterName:
   // Until today's attendance is in: placeholders in the card's shape, not
   // "Start your day" that changes to "Checked in" a moment later.
   if (shifts === null) return (
-    <div role="status" className="mx-5 rounded-[20px] bg-card border border-border px-4 py-3.5 flex flex-col gap-3" aria-busy="true" aria-label="Loading">
+    <div role="status" className="mx-5 rounded-[20px] bg-card border border-card-border px-4 py-3.5 flex flex-col gap-3" aria-busy="true" aria-label="Loading">
       <div className="flex items-center gap-3">
         <span className="flex-1 flex flex-col gap-2"><Skeleton className="h-3 w-24" /><Skeleton className="h-4 w-32" /></span>
         <Skeleton className="h-10 w-32 rounded-2xl" />
@@ -220,7 +220,7 @@ export function StaffToday({ owner, counterName }: { owner: string; counterName:
   )
 
   return (
-    <div className="mx-5 rounded-[20px] bg-card border border-border px-4 py-3.5 flex flex-col gap-3">
+    <div className="mx-5 rounded-[20px] bg-card border border-card-border px-4 py-3.5 flex flex-col gap-3">
       {gate.sheet}
       <div className="flex items-center gap-3">
         <span className="flex-1 min-w-0">
@@ -501,7 +501,7 @@ function CheckTimes({ shifts, dayOf, today, clock, counterName }: { shifts: Shif
   const shown = all ? list : list.slice(0, 7)
   return (<>
     <p className="text-[13px] font-semibold text-text-secondary px-0.5 inline-flex items-center gap-1.5 mt-1"><Clock className="size-4" /> Check-in &amp; out</p>
-    <div className="rounded-[20px] bg-card border border-border overflow-hidden divide-y divide-border">
+    <div className="rounded-[20px] bg-card border border-card-border overflow-hidden divide-y divide-border">
       {list.length === 0 ? <p className="px-4 py-3.5 text-[13px] text-text-muted">No check-ins yet. They show here when this person marks present and checks out.</p>
         : shown.map(([d, ss]) => {
           const total = ss.reduce((t, s) => t + shiftMinutes(s), 0)

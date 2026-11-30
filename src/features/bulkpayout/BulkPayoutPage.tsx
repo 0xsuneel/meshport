@@ -440,7 +440,7 @@ export function BulkPayoutPage() {
                 covered the amount being typed. It comes back on Done, so
                 typing the amount first and then tapping a name still works. */}
             {rowResults.length > 0 && !showBulkAmountPad && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-surface border border-border rounded-2xl z-20 divide-y divide-border shadow-xl">
+              <div className="absolute top-full left-0 right-0 mt-1 bg-surface border border-card-border rounded-2xl z-20 divide-y divide-border shadow-xl">
                 {rowResults.map(u => (
                   <button key={u.id} onClick={() => {
                     const amt = parseFloat(rowAmount)
@@ -471,7 +471,7 @@ export function BulkPayoutPage() {
 
             {/* Wallet address entered - checking / MeshPort match / external wallet */}
             {isValidAddress(rowUsername.trim()) && rowResults.length === 0 && !showBulkAmountPad && (
-              <div className="absolute top-full left-0 right-0 mt-1 bg-surface border border-border rounded-2xl z-20 shadow-xl">
+              <div className="absolute top-full left-0 right-0 mt-1 bg-surface border border-card-border rounded-2xl z-20 shadow-xl">
                 {addressChecking ? (
                   <div className="flex items-center gap-3 px-4 py-3">
                     <Loader2 className="w-4 h-4 text-brand-text animate-spin flex-shrink-0" />
@@ -738,7 +738,7 @@ export function BulkPayoutPage() {
         {purpose && <div className="flex justify-between"><span className="text-text-secondary text-sm">Purpose</span><span className="text-text-primary text-sm font-semibold">{purpose}</span></div>}
       </div>
 
-      <div className="bg-surface border border-border rounded-2xl divide-y divide-border overflow-y-auto" style={{ maxHeight: '55vh', WebkitOverflowScrolling: 'touch' }}>
+      <div className="bg-surface border border-card-border rounded-2xl divide-y divide-border overflow-y-auto" style={{ maxHeight: '55vh', WebkitOverflowScrolling: 'touch' }}>
         {recipients.filter(r => r.status === 'resolved').map(r => (
           <div key={r.id} className="flex items-center gap-3 px-4 py-3">
             {!isExternal(r) ? <Avatar name={r.displayName} src={r.avatarUrl} size="sm" /> : <div className="w-8 h-8 bg-surface rounded-full flex items-center justify-center"><User className="w-4 h-4 text-text-secondary" /></div>}
