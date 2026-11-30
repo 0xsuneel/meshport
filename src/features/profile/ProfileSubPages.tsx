@@ -1,5 +1,5 @@
 import { urlFor } from '@/lib/systemNotify'
-import { compressImage } from '@/lib/imageCompress'
+import { PhotoCropper } from '@/components/ui/PhotoCropper'
 import { PinSheet } from '@/components/ui/PinSheet'
 import React, { useState, useRef, useEffect, startTransition } from 'react'
 
@@ -796,33 +796,42 @@ export function EditProfilePage() {
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const [cropFile, setCropFile] = useState<File | null>(null)
 
   if (!user) return null
 
-  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  // A picked photo opens the crop screen first (PhotoCropper); Done uploads
+  // exactly the square in its frame, so the photo is framed the same on
+  // every avatar in the app.
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
+    e.target.value = ''
     if (!file) return
-    // Raw upper bound on the original file before we even try to compress it.
+    // Raw upper bound on the original file before we even try to open it.
     if (file.size > 15 * 1024 * 1024) { showToastMessage('Image too large. Max 15MB.', 'error'); return }
+    if (!file.type.startsWith('image/')) { showToastMessage('Choose a photo', 'error'); return }
+    setCropFile(file)
+  }
+
+  const uploadCropped = async (blob: Blob) => {
+    setCropFile(null)
     setUploading(true)
     try {
       const { supabase } = await import('@/lib/supabase')
-      const compressed = await compressImage(file)
       const fileName = `avatars/${user.id}_${Date.now()}.jpg`
       const { error: upErr } = await supabase.storage
         .from('attachments')
-        .upload(fileName, compressed, { cacheControl: '3600', upsert: true, contentType: 'image/jpeg' })
+        .upload(fileName, blob, { cacheControl: '3600', upsert: true, contentType: 'image/jpeg' })
       if (upErr) { showToastMessage('Upload failed: ' + upErr.message, 'error'); return }
       const { data: urlData } = supabase.storage.from('attachments').getPublicUrl(fileName)
       // Add cache-buster so browsers always fetch the new image, not a cached old one
       const freshUrl = urlData.publicUrl + '?t=' + Date.now()
       setAvatarUrl(freshUrl)
-      showToastMessage('Photo updated! Tap Save to apply.', 'success')
-    } catch (e: any) {
+      showToastMessage('Photo ready - tap Save to apply', 'success')
+    } catch {
       showToastMessage('Upload failed', 'error')
     } finally {
       setUploading(false)
-      e.target.value = ''
     }
   }
 
@@ -904,6 +913,7 @@ export function EditProfilePage() {
           )}
         </div>
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} />
+        {cropFile && <PhotoCropper file={cropFile} onCancel={() => setCropFile(null)} onDone={uploadCropped} />}
         <button onClick={() => fileRef.current?.click()} disabled={uploading}
           className="mt-3 text-sm text-brand-text font-medium disabled:opacity-50">
           {uploading ? 'Uploading...' : 'Change Photo'}
