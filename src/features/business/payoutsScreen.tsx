@@ -5,10 +5,12 @@
 // sent without the owner.
 import { SalariesCard, type SalaryRunRow } from './staffPayUi'
 import { recordSalaryPayment } from '@/lib/staffPay'
+import { logBusiness } from '@/lib/businessActivity'
 import { listStaff, type StaffMember } from '@/lib/businessTeam'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Trash2, Users, CalendarClock, Check, AlertCircle, Loader2, ShieldCheck } from 'lucide-react'
 import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { SuccessReceipt, ReceiptAmount } from '@/components/ui/SuccessReceipt'
 import { MeshLoader } from '@/components/ui/MeshLoader'
@@ -262,6 +264,7 @@ const draftOf = (p: BusinessPayout): Draft => ({
 // ── Check this month's pay, send, done ───────────────────────────────────
 
 function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run: Run; onBack: () => void; onEdit?: () => void }) {
+  const navigate = useNavigate()
   const toast = useUIStore(s => s.showToastMessage)
   const balance = Number(useWalletStore(s => s.balance)) || 0
   const businessName = useMerchant().application?.businessName || ''
@@ -321,7 +324,9 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
       })
       if (outcome.state === 'locked') { setPhase({ kind: 'review' }); return }
       if (outcome.state === 'failed') { setPhase({ kind: 'failed', error: outcome.error }); return }
-      if (initial.payoutId) void markPayoutPaid(initial.payoutId).catch(() => {})
+      if (initial.payoutId) void markPayoutPaid(initial.payoutId, { log: false }).catch(() => {})
+      // Activity log: every run (saved payouts, salaries, one-off), with what was really paid.
+      void logBusiness('payout_paid', { target: initial.name, amount: total, meta: { people: chosen.length } })
       // Salaries: each one recorded (its slip; the period starts again tomorrow).
       if (initial.salary) {
         const tx = (outcome as { txHash?: string }).txHash ?? null
@@ -373,6 +378,10 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
         fullHash={hash || undefined}
         links={hash ? [{ title: 'View on ArcScan', explorer: 'ArcScan', hash, href: `${ARC_EXPLORER}/tx/${hash}` }] : undefined}
         onPrimary={onBack}
+        actions={[
+          { label: 'View in Paid out', onClick: () => navigate('/biz/payments?view=paidout') },
+          { label: 'Done', onClick: onBack, primary: true },
+        ]}
         revealed
       />
     )

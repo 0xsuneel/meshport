@@ -23,6 +23,11 @@ function describe(r: ActivityRow, t: ReturnType<typeof useBizTerms>): string {
     : r.action === 'order_completed' ? `Marked ${t.order} completed`
     : actionLabel(r.action)
   const role = typeof r.meta.role === 'string' && r.action.startsWith('staff_') ? ` (${r.meta.old_role ? `${r.meta.old_role} → ` : ''}${r.meta.role})` : ''
+  // "Paid out · Salaries · 3 people"
+  if (r.action === 'payout_paid') {
+    const n = typeof r.meta.people === 'number' ? r.meta.people : null
+    return [label, target, n != null && `${n} ${n === 1 ? 'person' : 'people'}`].filter(Boolean).join(' · ')
+  }
   const customer = typeof r.meta.customer === 'string' && r.action !== 'reminder_sent' ? `for ${r.meta.customer}.arc` : null
   return [label, target && `${target}${role}`, customer].filter(Boolean).join(' · ')
 }

@@ -12,7 +12,7 @@
 import { useUserAvatars } from '@/lib/userAvatars'
 import { useLatched } from '@/hooks/useLatched'
 import { DesktopTwoColumn } from '@/components/layout/DesktopTwoColumn'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { SalesTrendCard, DesktopTiles, PaymentMixCard, NeedsAttentionCard, SidePlaceholder, trendBars, trendPeak, paymentMix, type TrendRange } from './ui/BizDesktopPanels'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -57,6 +57,7 @@ import { PayoutsScreen } from './payoutsScreen'
 import { ToolsScreen, type ToolId } from './toolsScreen'
 import { StaffModePage } from './staffMode'
 import { ActivityScreen } from './activityScreen'
+const PaidOutView = lazy(() => import('./paidOutView'))
 import { logBusiness } from '@/lib/businessActivity'
 import { readArcBalanceOrThrow, notifyExternalBalanceChanged } from '@/blockchain/BlockchainManager'
 import { refreshBalancesAfterTx } from '@/lib/balanceRefresh'
@@ -249,8 +250,10 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   // Other-chain receipts carry the order number, not the order id.
   const orderStore = useMemo(() => new Map((intents ?? []).filter(i => i.orderNumber).map(i => [i.orderNumber!, i.storeId ?? null] as const)), [intents])
   const [periodSheet, setPeriodSheet] = useState(false)
-  const [payView, setPayView] = useState<'payments' | 'requests'>('payments')
+  const [payView, setPayView] = useState<'payments' | 'requests' | 'paidout'>(() => query.get('view') === 'paidout' ? 'paidout' : 'payments')
   useEffect(() => { if (tab !== 'payments') setPayView('payments') }, [tab])
+  // /biz/payments?view=paidout (the Pay staff success screen) opens Paid out.
+  useEffect(() => { if (new URLSearchParams(location.search).get('view') === 'paidout') setPayView('paidout') }, [location.search])
   const [payFilter, setPayFilter] = useState<'all' | 'refunded'>('all')
   useEffect(() => { listStores().then(setStores).catch(() => {}) }, [])
   // Staff names, for who took a payment (payments name the staff member).
@@ -1020,6 +1023,17 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                 <h1 className="header-title">{subRoot ? (payView === 'requests' ? 'Waiting to be paid' : 'Payments') : tab === 'payments' ? `Manage ${terms.orders.toLowerCase()}` : 'Manage money'}</h1>
                 {tab === 'payments' && stores.length > 1 && <span className="ml-auto mr-2 text-xs text-text-muted truncate">{activeStore?.name}</span>}
               </header>
+              {/* Payments tab: money in, or money the business sent (staff, suppliers). */}
+              {tab === 'payments' && subRoot && payView !== 'requests' && <div className="px-5 pt-1">
+                <div className="flex p-1 rounded-2xl bg-surface border border-card-border" role="tablist" aria-label="Received or paid out">
+                  {([['payments', 'Received'], ['paidout', 'Paid out']] as const).map(([id, label]) => (
+                    <button key={id} type="button" role="tab" aria-selected={payView === id} onClick={() => setPayView(id)}
+                      className={`flex-1 min-h-[40px] rounded-xl text-sm font-semibold transition-colors ${payView === id ? 'bg-card text-text-primary shadow-sm' : 'text-text-muted'}`}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>}
               {tab === 'payments' && !subRoot && <div className="px-5 pt-2">
                 <div className="flex p-1 rounded-2xl bg-surface border border-card-border" role="tablist" aria-label="Orders or payments">
                   {([['requests', terms.orders], ['payments', 'Payments']] as const).map(([id, label]) => (
@@ -1031,6 +1045,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                 </div>
               </div>}
               <div className="flex-1 min-h-0 overflow-y-auto" style={subRoot ? bodyPad : panelPad}>
+                {tab === 'payments' && payView === 'paidout' && <Suspense fallback={null}><PaidOutView walletAddress={walletAddress ?? null} /></Suspense>}
                 {tab === 'payments' && payView === 'requests' && <RequestsList active storeId={activeStore?.id ?? null} mainStoreId={mainStoreId}
                   storeName={storeName} storeNameOf={i => stores.find(st => st.id === (i.storeId ?? mainStoreId))?.name ?? null} paymentsOf={i => paymentsByIntent.get(i.id) ?? []} refundedOf={p => refundedOf(p.id)} onRefund={refundFromOrder} />}
                 {tab === 'payments' && payView === 'payments' && (subRoot
