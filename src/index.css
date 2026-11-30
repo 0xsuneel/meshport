@@ -1058,17 +1058,29 @@ html.mp-theme-curtain::view-transition-new(root) { animation: mpThemeCurtain 0.5
 #root .mp-glass-header[data-scrolled]::before { opacity: 1; }
 /* Home's header on the teal top band: see-through until the page scrolls, so the band's glow shows. */
 .mp-glass-header.mp-on-band:not([data-scrolled]) { background: transparent !important; }
-/* Home's header on the teal band, scrolled: SOLID brand teal - exactly the
-   status bar's colour (theme-color) - not see-through glass. A 55% teal glass
-   over the cream cards turned pale grey-teal under a solid teal status bar,
-   which read as lines (phone screenshot 30 Nov). Only its bottom edge is
-   softened: 10px, so it is neither a hard cut nor a hazy band over the cards
-   (24px showed the cards half-through a teal haze). */
+/* Home's header on the teal band, scrolled: the same see-through glass as
+   every header (55% teal over a blur), with no lines where it begins and ends.
+   The phone's status bar above it is SOLID teal (theme-color), so the glass
+   starts solid and eases into the 55% glass over 44px; it ends by easing out
+   over 24px. Eased (cosine) curves on purpose: a straight ramp has a kink at
+   each end that the eye reads as a line (phone screenshots 30 Nov). */
 #root .mp-glass-header.mp-on-band::before {
-  background: var(--frost-tint) !important;
-  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent calc(100% - 14px));
-  mask-image: linear-gradient(#000 calc(100% - 24px), transparent calc(100% - 14px));
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--frost-tint) 100.0%, transparent) 0px,
+    color-mix(in srgb, var(--frost-tint) 99.1%, transparent) 4px,
+    color-mix(in srgb, var(--frost-tint) 96.4%, transparent) 8px,
+    color-mix(in srgb, var(--frost-tint) 92.2%, transparent) 12px,
+    color-mix(in srgb, var(--frost-tint) 86.8%, transparent) 16px,
+    color-mix(in srgb, var(--frost-tint) 80.7%, transparent) 20px,
+    color-mix(in srgb, var(--frost-tint) 74.3%, transparent) 24px,
+    color-mix(in srgb, var(--frost-tint) 68.2%, transparent) 28px,
+    color-mix(in srgb, var(--frost-tint) 62.8%, transparent) 32px,
+    color-mix(in srgb, var(--frost-tint) 58.6%, transparent) 36px,
+    color-mix(in srgb, var(--frost-tint) 55.9%, transparent) 40px,
+    color-mix(in srgb, var(--frost-tint) 55.0%, transparent) 44px,
+    color-mix(in srgb, var(--frost-tint) 55%, transparent) 100%) !important;
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 24px), rgba(0,0,0,0.962) calc(100% - 21px), rgba(0,0,0,0.854) calc(100% - 18px), rgba(0,0,0,0.691) calc(100% - 15px), rgba(0,0,0,0.500) calc(100% - 12px), rgba(0,0,0,0.309) calc(100% - 9px), rgba(0,0,0,0.146) calc(100% - 6px), rgba(0,0,0,0.038) calc(100% - 3px), rgba(0,0,0,0.000) calc(100% - 0px));
+  mask-image: linear-gradient(180deg, #000 calc(100% - 24px), rgba(0,0,0,0.962) calc(100% - 21px), rgba(0,0,0,0.854) calc(100% - 18px), rgba(0,0,0,0.691) calc(100% - 15px), rgba(0,0,0,0.500) calc(100% - 12px), rgba(0,0,0,0.309) calc(100% - 9px), rgba(0,0,0,0.146) calc(100% - 6px), rgba(0,0,0,0.038) calc(100% - 3px), rgba(0,0,0,0.000) calc(100% - 0px));
 }
 /* The bottom nav's last 3px are solid: at the very bottom of the screen the
    blur has nothing below it to read and drew a dark line there. */
