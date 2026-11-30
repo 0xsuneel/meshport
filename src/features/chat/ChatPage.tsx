@@ -1433,7 +1433,7 @@ export function ChatListPage({ newChat = false }: { newChat?: boolean } = {}) {
     {/* New chat - floats above the bottom navigation */}
     <motion.button whileTap={{ scale: 0.92 }} onClick={() => navigate('/chat/new')} aria-label="New chat"
       className="rounded-full flex items-center justify-center"
-      style={{ position: 'absolute', right: 18, bottom: isDesktopList ? 24 : 'calc(var(--safe-bottom) + 64px)', zIndex: 25,
+      style={{ position: 'absolute', right: 18, bottom: isDesktopList ? 24 : 'calc(var(--safe-bottom) + 90px)', zIndex: 25,
         width: 58, height: 58, background: 'var(--brand)', border: 'none', cursor: 'pointer', boxShadow: '0 8px 22px rgba(0,0,0,0.35)' }}>
       <MessageCirclePlus className="w-[27px] h-[27px]" style={{ color: '#fff' }} strokeWidth={2} />
     </motion.button>

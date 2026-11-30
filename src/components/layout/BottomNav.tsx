@@ -87,6 +87,10 @@ export function getActiveTabId(pathname: string, tabList: { id: string; path: st
   return pathname.startsWith('/business') ? '' : 'home'
 }
 
+/** Floating pill bottom bar: its height and the gap under it (above the gesture bar). */
+export const NAV_PILL_H = 64
+export const NAV_PILL_GAP = 12
+
 export function BottomNav() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -232,16 +236,15 @@ export function BottomNav() {
       {/* Standard bottom nav bar - flush to the screen edges/bottom */}
       {/* A real <nav> of buttons: screen readers (TalkBack) announce each tab
           and which one is open, and a keyboard can reach them (29 Nov test run). */}
-      <nav aria-label="Main" data-frost="bg" className="mp-frost mp-frost-bottom" style={{
-        // Frosted (index.css, "Frosted bars"): what scrolls behind it turns
-        // into a soft blur of colour (Home's content runs under the bar).
-        // Same page-colour glass as Home's header, so both bars match and
-        // the bar runs seamlessly into the phone's gesture-bar strip below
-        // it (drawn in the page colour) - a white tint left a visible band.
-        ['--frost-tint' as string]: 'var(--bg)',
+      <nav aria-label="Main" data-frost="surface" className="mp-nav-pill" style={{
+        // Floating glass pill (30 Nov): rounded, clear of the screen edges and
+        // the gesture bar, with what scrolls behind it showing through as a
+        // soft blur. Colours and glass in index.css (.mp-nav-pill).
         display: 'flex', alignItems: 'center', justifyContent: 'space-around',
-        height: 65,
-        paddingBottom: 'var(--safe-bottom)',
+        height: NAV_PILL_H,
+        margin: `0 14px calc(var(--safe-bottom) + ${NAV_PILL_GAP}px)`,
+        padding: '0 4px',
+        borderRadius: NAV_PILL_H / 2,
         position: 'relative',
         overflow: 'visible',
       }}>
@@ -267,19 +270,21 @@ export function BottomNav() {
                    ringed in the page colour so it reads as cut out of the
                    bar (not outlined in grey), a soft brand shadow, and a
                    "Scan" label like the other tabs. */
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, marginTop: -26 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
+                  {/* Inside the pill (30 Nov): a brand circle in line with the other tabs. */}
                   <motion.div
                     whileTap={{ scale: 0.92 }}
                     aria-hidden="true"
                     style={{
-                      width: 56, height: 56, borderRadius: '50%', boxSizing: 'border-box',
+                      width: 40, height: 40, borderRadius: '50%', boxSizing: 'border-box',
                       background: 'var(--brand)',
-                      border: '4px solid var(--bg)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      boxShadow: '0 6px 16px rgb(var(--brand-rgb) / 0.32)',
+                      boxShadow: '0 4px 10px rgb(var(--brand-rgb) / 0.28)',
                       flexShrink: 0,
                     }}>
-                    {tab.id === 'collect' ? <CollectIcon /> : <ScannerIcon />}
+                    <span style={{ display: 'flex', transform: 'scale(0.82)' }}>
+                      {tab.id === 'collect' ? <CollectIcon /> : <ScannerIcon />}
+                    </span>
                   </motion.div>
                   <span style={{
                     fontSize: 11, fontWeight: 700, color: 'var(--brand-text)',

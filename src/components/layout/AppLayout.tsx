@@ -820,10 +820,10 @@ export function AppLayout() {
       }}>
         {/* Home scrolls under the frosted bottom nav (it pads its own end);
             every other page stops above it. */}
-        <div data-no-scroll="" data-nav-pad="" style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden', paddingBottom: navVisible && !runsUnderNav(location.pathname) ? 'calc(65px + var(--safe-bottom))' : 0, minHeight: 0,
+        <div data-no-scroll="" data-nav-pad="" style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden', paddingBottom: navVisible && !runsUnderNav(location.pathname) ? 'calc(76px + var(--safe-bottom))' : 0, minHeight: 0,
           // How far a page's scroll must end above the bottom nav (the nav
           // pages pad their own scroll box with it, so they scroll under it).
-          ['--nav-space' as string]: navVisible && !navHidden ? 'calc(81px + var(--safe-bottom))' : '0px' }}>
+          ['--nav-space' as string]: navVisible && !navHidden ? 'calc(92px + var(--safe-bottom))' : '0px' }}>
           <PageTransition locationKey={location.pathname}>
             <Outlet key={reloadKey} />
           </PageTransition>
