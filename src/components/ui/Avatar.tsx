@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { cn, getInitials } from '@/lib/utils'
 
 // Letter avatars (no photo): the pastel tiles, picked by the name's first letter.
@@ -37,8 +37,11 @@ export function Avatar({ name, src, size = 'md', className, showRing, style }: A
   // means a stable, cacheable URL reaches the <img> tag regardless of
   // what the caller passed in.
   const stableSrc = src ? src.split('?')[0] : src
+  // A photo that failed to load shows the initials - and a new photo (a
+  // different URL) is tried again (state, not a DOM swap React can't undo).
+  const [failed, setFailed] = useState<string | null>(null)
 
-  if (stableSrc) {
+  if (stableSrc && failed !== stableSrc) {
     return (
       <img decoding="async"
         src={stableSrc}
@@ -50,20 +53,7 @@ export function Avatar({ name, src, size = 'md', className, showRing, style }: A
           showRing && 'ring-2 ring-brand',
           className
         )}
-        onError={(e) => {
-          // On load error, hide img and show initials fallback
-          const el = e.currentTarget
-          el.style.display = 'none'
-          const parent = el.parentElement
-          if (parent) {
-            const div = document.createElement('div')
-            div.className = el.className.replace('object-cover', '') + ' flex items-center justify-center font-semibold'
-            div.style.background = tone.background
-            div.style.color = tone.color
-            div.textContent = initials
-            parent.replaceChild(div, el)
-          }
-        }}
+        onError={() => setFailed(stableSrc)}
       />
     )
   }

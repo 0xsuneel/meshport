@@ -1,4 +1,6 @@
 import { useActivityChangedCount } from '@/lib/activityChanged'
+import { useUserAvatars } from '@/lib/userAvatars'
+import { usernameOf } from '@/components/ui/PhotoFill'
 import { useState, useEffect } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -16,14 +18,19 @@ import { appLocale } from '@/lib/appLocale'
 type RecentPerson = RecentContact
 
 function Avatar({ person, size, color }: { person: RecentPerson; size: number; color: string }) {
-  const [ok, setOk] = useState(true)
+  // The person's photo as it is now (the saved list can hold an old upload's link).
+  const u = usernameOf(person.username)
+  const live = useUserAvatars([u]).get(u ?? '')
+  const src = live || person.avatar_url
+  const [failed, setFailed] = useState<string | null>(null)
+  const ok = !!src && failed !== src
   const initial = person.isSelf
     ? 'Y'
     : ((person.display_name || person.username || person.wallet_address || 'U')
         .replace(/\.arc$/, '')).charAt(0).toUpperCase()
-  if (person.avatar_url && ok) {
+  if (src && ok) {
     return (
-      <img decoding="async" src={person.avatar_url} alt={initial} onError={() => setOk(false)}
+      <img decoding="async" src={src} alt={initial} onError={() => setFailed(src)}
         style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover',
           border: '1px solid var(--border)', flexShrink: 0 }}/>
     )

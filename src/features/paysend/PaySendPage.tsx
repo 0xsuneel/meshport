@@ -1,4 +1,6 @@
 import { ScratchGift } from '@/components/rewards/ScratchGift'
+import { useUserAvatars } from '@/lib/userAvatars'
+import { usernameOf } from '@/components/ui/PhotoFill'
 import { backLayerPop } from '@/lib/backLayers'
 import { prepareSigner, getReadySigner, preparePayments } from '@/lib/paymentReadiness'
 import { displayOrderNumber } from '@/lib/orderLabels'
@@ -152,6 +154,9 @@ export function PaySendPage() {
   const goForward = (s: Screen) => { setDirection('forward'); setScreen(s) }
   const goBack2   = (s: Screen) => { setDirection('back');    setScreen(s) }
   const [recipient, setRecipient] = useState<Recipient | null>(initialRecipient)
+  // The chosen person's photo as it is now (their saved one can be an old upload).
+  const recipientUser = recipient?.isUsername ? usernameOf(recipient.display) : null
+  const recipientLivePhoto = useUserAvatars([recipientUser]).get(recipientUser ?? '')
   // True while we're still waiting on an async recipient resolution (raw
   // address lookup) that will redirect away from the search screen shortly -
   // used to suppress autoFocus so we don't open the keyboard just to close it.
@@ -1552,7 +1557,7 @@ export function PaySendPage() {
               {/* Recipient card */}
               <div className="flex items-center gap-3 p-3.5 rounded-2xl" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
                 {recipient.isUsername
-                  ? <Avatar name={recipient.displayName} src={recipient.avatarUrl} size="md" />
+                  ? <Avatar name={recipient.displayName} src={recipientLivePhoto || recipient.avatarUrl} size="md" />
                   : <div className="w-[46px] h-[46px] rounded-full flex items-center justify-center flex-shrink-0" style={{ background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)' }}><Wallet className="w-5 h-5" style={{ color: 'var(--brand-text)' }} /></div>
                 }
                 <div className="flex-1 min-w-0">
@@ -1951,7 +1956,7 @@ export function PaySendPage() {
                     <div className="rounded-3xl p-4 space-y-1" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
                       <p className="text-xs font-semibold mb-3" style={{ color: 'var(--text-secondary)' }}>To</p>
                       <div className="flex items-center gap-3">
-                        <Avatar name={recipient.displayName} src={recipient.avatarUrl} size="md" />
+                        <Avatar name={recipient.displayName} src={recipientLivePhoto || recipient.avatarUrl} size="md" />
                         <div className="min-w-0 flex-1">
                           {recipient.isUsername ? (
                             <>
@@ -2140,11 +2145,18 @@ function PersonRow({ name, username, avatarName, avatarUrl, self, last, showLast
   usernameBelow?: boolean
   last?: LastPayment; showLast?: boolean; first?: boolean; onClick: () => void
 }) {
+  // The person's photo as it is now (looked up once per session): the lists
+  // are kept on the phone, so their saved photo link can be an old upload.
+  // Your own row: your current photo.
+  const myAvatar = useAuthStore(s => s.user?.avatar)
+  const u = usernameOf(username)
+  const live = useUserAvatars([u]).get(u ?? '')
+  const photo = self ? (myAvatar || avatarUrl) : (live || avatarUrl)
   return (
     <button onClick={onClick}
       className="w-full flex items-center gap-3 px-3.5 py-3 active:bg-text-primary/5 transition-colors text-left"
       style={{ borderTop: first ? undefined : '1px solid color-mix(in srgb, var(--text-primary) 6%, transparent)' }}>
-      <Avatar name={avatarName} src={avatarUrl ?? undefined} size="md" />
+      <Avatar name={avatarName} src={photo ?? undefined} size="md" />
       <div className="flex-1 min-w-0">
         <div className="flex items-baseline gap-1.5 min-w-0">
           <span className="text-[15px] font-semibold text-text-primary truncate" style={{ maxWidth: '60%' }}>{name}</span>
