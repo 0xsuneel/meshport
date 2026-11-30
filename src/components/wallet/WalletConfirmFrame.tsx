@@ -7,6 +7,7 @@
 // wallet deployment, no passcode on this device yet, unreachable),
 // `onUnavailable` hands the step back to the app's own keypad.
 
+import { PhotoFill } from '@/components/ui/PhotoFill'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ConfirmIntent, ConfirmRequest, ConfirmScope, ConfirmSummary } from '@/wallet/protocol'
 import { walletOrigin } from '@/wallet/frameClient'
@@ -320,8 +321,10 @@ export function ConfirmStandIn({ summary, short, desk = false, waiting }: { summ
     <div aria-hidden style={{ pointerEvents: 'none', userSelect: 'none', lineHeight: 1.4, fontSize: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, borderRadius: 18, background: 'var(--bg)', padding: '14px 16px', textAlign: 'left' }}>
         <div style={{ width: 44, height: 44, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          position: 'relative', overflow: 'hidden',
           fontSize: 18, fontWeight: 800, color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 16%, transparent)' }}>
           {summary.name.trim().charAt(0).toUpperCase() || '?'}
+          <PhotoFill src={summary.photo} />
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={{ ...muted, ...clip }}>{summary.label}</p>

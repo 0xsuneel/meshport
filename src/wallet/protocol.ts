@@ -176,7 +176,11 @@ export interface ConfirmScope {
 export interface ConfirmRequest { method: 'sign:transaction' | 'sign:typed-data' | 'sign:message' | 'solana:sign' | 'passkey:begin'; params: Record<string, unknown> }
 
 /** The app's own description of an action (shown as such, never as verified). */
-export interface ConfirmSummary { label: string; name: string; detail?: string; amount?: string; unit?: string }
+export interface ConfirmSummary {
+  label: string; name: string; detail?: string; amount?: string; unit?: string
+  /** The person's profile photo as a small embedded JPEG (data:image/jpeg;base64,...). */
+  photo?: string
+}
 
 /**
  * The fingerprint copy of the passcode (lib/biometric.ts, sealed under the

@@ -8,6 +8,8 @@
 // keypad, so it's still an explicit "are you sure" step.
 import { useHideFloating } from '@/lib/floatingHide'
 import { UserPhoto, usernameOf } from './PhotoFill'
+import { useUserAvatars } from '@/lib/userAvatars'
+import { makeThumb, peekThumb } from '@/lib/photoThumb'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { WalletConfirmFrame, type WalletConfirmRequest } from '@/components/wallet/WalletConfirmFrame'
@@ -178,12 +180,23 @@ export function PinSheet(p: PinSheetProps) {
   const wc = p.walletConfirm
   const inWallet = !!wc && !!(wc.intent || wc.scope || wc.request) && !p.fallbackConfirm && !keypadOnly && !!walletConfirmAddress()
   const subtitleText = typeof p.subtitle === 'string' ? p.subtitle : undefined
-  const request: WalletConfirmRequest | null = inWallet ? {
-    intent: wc!.intent, scope: wc!.scope, request: wc!.request,
-    summary: wc!.summary ? wc!.summary
+  const baseSummary: ConfirmSummary | null = wc ? (wc.summary ? wc.summary
       : p.card
       ? { label: p.card.label, name: p.card.name, detail: p.card.detail, amount: p.card.amount, unit: p.card.unit }
-      : { label: p.title, name: subtitleText || p.title, amount: p.amountLabel },
+      : { label: p.title, name: subtitleText || p.title, amount: p.amountLabel }) : null
+  // The person's photo for the wallet's passcode screen (as an embedded image:
+  // that page loads nothing from the network). Made ahead, while the sheet is
+  // being set up, so it's ready when the wallet's page opens.
+  const payeeUser = baseSummary ? (usernameOf(baseSummary.detail) ?? usernameOf(baseSummary.name)) : null
+  const payeePhotoUrl = useUserAvatars([payeeUser]).get(payeeUser ?? '') ?? null
+  const [, bumpThumb] = useState(0)
+  useEffect(() => {
+    if (payeePhotoUrl && !peekThumb(payeePhotoUrl)) void makeThumb(payeePhotoUrl).then(t => { if (t) bumpThumb(x => x + 1) })
+  }, [payeePhotoUrl])
+  const payeeThumb = peekThumb(payeePhotoUrl)
+  const request: WalletConfirmRequest | null = inWallet && baseSummary ? {
+    intent: wc!.intent, scope: wc!.scope, request: wc!.request,
+    summary: payeeThumb && !baseSummary.photo ? { ...baseSummary, photo: payeeThumb } : baseSummary,
   } : null
   // Only while open: a closed sheet starts no confirmation.
   const walletPad = request && (shownOpen

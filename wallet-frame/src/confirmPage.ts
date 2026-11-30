@@ -123,9 +123,18 @@ const shortAddress = (a: string) => {
 const HIDDEN_ROWS = new Set(['Network fee', 'For', 'May also call', 'Network', 'Signing for', 'Data', 'Transfers', 'Size', 'Contract', 'Paid through', 'Order'])
 const MAX_ROWS = 2
 /** "2.1 EURC" → ["2.1", "EURC"]; anything else (several tokens) stays whole. */
-function summaryCard(o: { label: string; name: string; detail?: string; amount?: string; unit?: string }): HTMLElement {
+function summaryCard(o: { label: string; name: string; detail?: string; amount?: string; unit?: string; photo?: string }): HTMLElement {
   const c = el('section', 'card')
-  c.append(el('div', 'badge', o.name.trim().charAt(0).toUpperCase() || '?'))
+  const badge = el('div', 'badge', o.name.trim().charAt(0).toUpperCase() || '?')
+  // The person's photo over the initial (an embedded image the app sent; a
+  // broken one just leaves the initial).
+  if (o.photo) {
+    const img = document.createElement('img')
+    img.alt = ''; img.src = o.photo
+    img.onerror = () => img.remove()
+    badge.append(img)
+  }
+  c.append(badge)
   const mid = el('div', 'card-mid')
   mid.append(el('p', 'label', o.label), el('p', 'name', o.name))
   if (o.detail) mid.append(el('p', 'detail', o.detail))
@@ -162,8 +171,8 @@ function card(view: IntentView | null, summary: ConfirmSummary | null): HTMLElem
     // when it is what the wallet read - otherwise the wallet's own figure,
     // since that is what gets signed.
     wrap.append(summaryCard(same
-      ? { label, name, detail, amount: summary!.amount, unit: summary!.unit ?? unit }
-      : { label, name, detail, amount: scope ? view.amount : amount, unit: scope ? '' : unit }))
+      ? { label, name, detail, amount: summary!.amount, unit: summary!.unit ?? unit, photo: name === summary?.name ? summary?.photo : undefined }
+      : { label, name, detail, amount: scope ? view.amount : amount, unit: scope ? '' : unit, photo: name === summary?.name ? summary?.photo : undefined }))
     // What else the wallet read (an order, a contract, a message) - not the
     // fee, the time limit, or the extra contracts a limit names (MeshPort's
     // routers: they can't move tokens by themselves, and a raw address on

@@ -311,7 +311,9 @@ function summaryParam(s: unknown): ConfirmSummary | null {
   const r = s as Record<string, unknown>
   const label = short(r.label, 40), name = short(r.name, 80)
   if (!label || !name) return null
-  return { label, name, detail: short(r.detail, 80), amount: short(r.amount, 32), unit: short(r.unit, 16) }
+  // A photo only as a small embedded JPEG/PNG: this page loads nothing from the network.
+  const photo = typeof r.photo === 'string' && r.photo.length <= 24_000 && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+=*$/.test(r.photo) ? r.photo : undefined
+  return { label, name, detail: short(r.detail, 80), amount: short(r.amount, 32), unit: short(r.unit, 16), photo }
 }
 function biometricParam(b: unknown): ConfirmBiometric | null {
   if (!b || typeof b !== 'object') return null
