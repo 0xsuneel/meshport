@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
+import { useBusinessTab } from '@/lib/merchant'
 import { UserPhoto } from './PhotoFill'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { ArrowLeft, Check, ChevronDown, Clock, Copy, ExternalLink, Share2, X, Zap } from 'lucide-react'
@@ -312,7 +313,9 @@ export function SuccessReceipt({
   const showFullHash = !!fullHash && !hashInRows
   const hasMore = !!(steps?.length || detailRows?.length || showFullHash || links?.length || linksNote)
   const hasActions = !!actions?.length
-  const promoShown = !!promo && status === 'success' && !fill
+  // No "For you" promotions on a business account's receipts (30 Nov).
+  const business = useBusinessTab()
+  const promoShown = !!promo && status === 'success' && !fill && !business
   const h5 = { fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', margin: '10px 0 2px' } as const
 
   const heroText = (<>
