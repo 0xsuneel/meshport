@@ -175,8 +175,8 @@ export default defineConfig({
         // app, so both are the light page ground (--bg): the bar matches the
         // default light theme, and the launch screen is the same light ground
         // behind the logo tile. No manifest value can follow the theme.
-        theme_color: '#F1F4F3',
-        background_color: '#F1F4F3',
+        theme_color: '#F5F4F0',
+        background_color: '#F5F4F0',
         display: 'standalone',
         orientation: 'portrait',
         scope: '/',

@@ -401,7 +401,7 @@ export function showUpdating(): void {
     el.setAttribute('role', 'status')
     Object.assign(el.style, {
       position: 'fixed', inset: '0', zIndex: '10001', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: dark ? '#000000' : '#F1F4F3', color: ink, fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+      background: dark ? '#000000' : '#F5F4F0', color: ink, fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
     })
     const logo = document.createElement('div')
     Object.assign(logo.style, { width: '56px', height: '56px' })

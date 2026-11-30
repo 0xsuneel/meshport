@@ -93,7 +93,7 @@
    value sets).
    Both palettes come from values measured on real wallet screens (the
    taste-skill app library), with MeshPort teal as the one brand hue:
-   - Light: soft mint-grey page (#F1F4F3), white cards, near-black ink,
+   - Light: cream page (#F5F4F0), warm-white cards (#FFFEFB), white cards, near-black ink,
      quiet money colours.
    - Dark: true black page (#000000) with cards one lightness step up
      (#111111); elevation is lightness alone, borders (#1F1F1F) barely show.
@@ -316,10 +316,10 @@
   --text-primary:   #1B1D1F;
   --text-secondary: #45494D;
   --text-muted:     #5C6064;
-  --bg:             #F1F4F3;
-  --surface:        #FFFFFF;
-  --card:           #FFFFFF;
-  --border:         #E3EAE8;
+  --bg:             #F5F4F0;
+  --surface:        #FFFEFB;
+  --card:           #FFFEFB;
+  --border:         #ECE8E0;
   /* Flat cards (30 Nov): white cards sit on the page with no visible outline
      and no shadow - the page tint alone sets them apart. The outline is the
      page colour: invisible on the page, a faint edge where a card sits on a
@@ -335,7 +335,7 @@
   --accent-rgb: 30 148 136;    --accent-text-rgb: 15 92 87;
   --success-rgb: 47 122 69;   --warning-rgb: 194 122 18; --danger-rgb: 196 28 41;
   --text-primary-rgb: 27 29 31; --text-secondary-rgb: 69 73 77; --text-muted-rgb: 92 96 100;
-  --bg-rgb: 241 244 243; --surface-rgb: 255 255 255; --card-rgb: 255 255 255; --border-rgb: 227 234 232;
+  --bg-rgb: 245 244 240; --surface-rgb: 255 254 251; --card-rgb: 255 254 251; --border-rgb: 236 232 224;
   --link-rgb: 15 92 87;
   --avatar-1-rgb: 29 158 117; --avatar-2-rgb: 99 153 34; --avatar-3-rgb: 83 74 183; --avatar-4-rgb: 216 90 48;
   --usdc-icon-rgb: 12 68 124;
@@ -346,8 +346,8 @@
   --soft-raise: inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 14px -6px rgba(18,102,95,0.45);
   --soft-inset: inset 0 1px 3px rgba(16,24,32,0.08), inset 0 -1px 0 rgba(255,255,255,0.7);
   --soft-well:  #ECEFF2;
-  /* Home cards: solid white on the page, flat (no shadow). */
-  --glass-fill:  #FFFFFF;
+  /* Home cards: warm white on the cream page, flat (no shadow). */
+  --glass-fill:  #FFFEFB;
   --glass-edge:  transparent;
   --glass-card:  none;
   --glass-chip:  none;
@@ -366,7 +366,7 @@
   --hero-btn: #EEF5F3;  --hero-btn-ink: #0F4F49;  --hero-btn-line: #D9E8E4;  --hero-pay: #12665F;
   /* Home's top band (27 Nov): brand teal fading into the page, ending behind the balance card. */
   --home-band-top: #12665F;  --home-band-sub: #D2EFE8;  --home-chip: #FFFFFF;  --home-pill: rgba(0,0,0,0.18);
-  --home-band: linear-gradient(180deg, #12665F 0%, #2A8077 55%, rgba(241,244,243,0) 100%);
+  --home-band: linear-gradient(180deg, #12665F 0%, #2A8077 55%, rgba(245,244,240,0) 100%);
   --shadow-1: 0 1px 3px rgba(16,24,32,0.06), 0 1px 2px rgba(16,24,32,0.04);
   --shadow-2: 0 4px 16px rgba(16,24,32,0.08), 0 2px 6px rgba(16,24,32,0.04);
   --shadow-3: 0 12px 32px rgba(16,24,32,0.12), 0 4px 12px rgba(16,24,32,0.06);
