@@ -30,10 +30,21 @@ import { errorText } from '@/lib/errorText'
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const who = (p: MerchantPayment) => p.customerUsername ? `${p.customerUsername}.arc` : `${p.from.slice(0, 6)}…${p.from.slice(-4)}`
 
+// Shops and payments as last seen, for the signed-in wallet only.
+const staffSeen: { who: string; list: Membership[] | null; payments: Map<string, { raw: MerchantPayment[]; biz: MerchantPayment[] }> } = { who: '', list: null, payments: new Map() }
+function staffSeenFor(wallet: string | null | undefined) {
+  const who = (wallet ?? '').toLowerCase()
+  if (staffSeen.who !== who) { staffSeen.who = who; staffSeen.list = null; staffSeen.payments = new Map() }
+  return staffSeen
+}
+
 export function StaffModePage() {
   const toast = useUIStore(s => s.showToastMessage)
   const username = useAuthStore(s => s.username)
-  const [list, setList] = useState<Membership[] | null>(null)
+  // Shops and their payments as last seen: opening Work or a shop again draws
+  // them at once and refreshes quietly (30 Nov: everything re-loaded and
+  // jumped on every visit).
+  const [list, setList] = useState<Membership[] | null>(() => staffSeenFor(useAuthStore.getState().walletAddress).list)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [raw, setRaw] = useState<MerchantPayment[]>([])
   // This shop's payments are in (or failed): until then placeholders, not "$0.00 / No payments yet".
@@ -63,16 +74,18 @@ export function StaffModePage() {
         }
       } catch { /* storage off */ }
     }
-    return myMemberships().then(setList).catch(() => setList([]))
+    return myMemberships().then(l => { staffSeen.list = l; setList(l) }).catch(() => setList(cur => cur ?? []))
   }
   useEffect(() => { void load() }, [])
   const active = list?.find(m => m.id === activeId && m.status === 'active') ?? null
   useEffect(() => {
     if (!active) return
-    setRawLoaded(false)
+    const owner = active.ownerAuthUid
+    const was = staffSeen.payments.get(owner)
+    if (was) { setRaw(was.raw); setBizWide(was.biz); setRawLoaded(true) } else setRawLoaded(false)
     const get = () => {
-      void staffPayments(active.ownerAuthUid).then(setRaw).catch(() => {}).finally(() => setRawLoaded(true))
-      void staffBusinessPayments(active.ownerAuthUid).then(setBizWide).catch(() => setBizWide([]))
+      void staffPayments(owner).then(r => { setRaw(r); staffSeen.payments.set(owner, { raw: r, biz: staffSeen.payments.get(owner)?.biz ?? [] }) }).catch(() => {}).finally(() => setRawLoaded(true))
+      void staffBusinessPayments(owner).then(b => { setBizWide(b); const cur = staffSeen.payments.get(owner); if (cur) cur.biz = b }).catch(() => setBizWide(cur => cur))
     }
     void get()
     const t = setInterval(get, 15_000)
@@ -127,8 +140,12 @@ export function StaffModePage() {
       <h1 className={`text-[24px] font-bold ${isDesktop ? 'text-text-primary' : 'text-white'}`}>Work</h1>
       <p className="text-[13px] mt-0.5" style={{ color: isDesktop ? 'var(--text-secondary)' : 'var(--home-band-sub)' }}>Shops you work at</p>
       <div className={`mt-4 rounded-[22px] bg-card border border-border p-4 flex flex-col gap-3 ${isDesktop ? 'max-w-[480px]' : ''}`}>
+        {/* The real card's shape: header, Today / Your pay / Last paid, You can, Start work. */}
         <div className="flex items-center gap-3"><Skeleton className="size-[52px] rounded-2xl" /><span className="flex-1 flex flex-col gap-2"><Skeleton className="h-4 w-40" /><Skeleton className="h-3 w-24" /></span></div>
         <Skeleton className="h-10 w-full rounded-[14px]" />
+        <Skeleton className="h-10 w-full rounded-[14px] -mt-1" />
+        <Skeleton className="h-10 w-full rounded-[14px] -mt-1" />
+        <span className="pt-3 border-t border-border flex flex-col gap-2.5"><Skeleton className="h-3 w-16" /><span className="grid grid-cols-2 gap-2"><Skeleton className="h-7 w-full" /><Skeleton className="h-7 w-full" /><Skeleton className="h-7 w-full" /><Skeleton className="h-7 w-full" /></span></span>
         <Skeleton className="h-[50px] w-full rounded-2xl" />
       </div>
       </div>

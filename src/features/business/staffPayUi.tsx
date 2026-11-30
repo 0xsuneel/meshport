@@ -28,6 +28,7 @@ import { BusinessScreen, ListSkeleton, Skeleton } from './ui'
 import { usePasscodeGate } from './passcodeGate'
 import { normalizeDecimalInput } from '@/lib/decimalInput'
 import { appLocale } from '@/lib/appLocale'
+import { useAuthStore } from '@/store'
 
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const card = 'rounded-[20px] bg-card border border-border'
@@ -161,23 +162,33 @@ export function PayFields({ value: d, onChange }: { value: PayDraft; onChange: (
 }
 
 // ── Staff mode: today ────────────────────────────────────────────────────────
+// The day as last seen per shop: Start work again (after Exit / Back) draws it
+// at once and refreshes quietly - not a placeholder and then a card that grows
+// (30 Nov screen recording: "elements dancing").
+type TodaySeen = { info: { today: string; tz: string }; days: StaffDay[]; shifts: Shift[]; pay: StaffPay | null; slips: SalaryPayment[] }
+const todaySeen = new Map<string, TodaySeen>()
+
 export function StaffToday({ owner, counterName }: { owner: string; counterName: string | null }) {
   const toast = useUIStore(s => s.showToastMessage)
   const gate = usePasscodeGate()
-  const [info, setInfo] = useState<{ today: string; tz: string } | null>(null)
-  const [days, setDays] = useState<StaffDay[]>([])
-  const [shifts, setShifts] = useState<Shift[] | null>(null)
-  const [pay, setPay] = useState<StaffPay | null>(null)
-  const [slips, setSlips] = useState<SalaryPayment[]>([])
+  const seenKey = `${(useAuthStore.getState().walletAddress ?? '').toLowerCase()}:${owner}`
+  const was = todaySeen.get(seenKey)
+  const [info, setInfo] = useState<{ today: string; tz: string } | null>(was?.info ?? null)
+  const [days, setDays] = useState<StaffDay[]>(was?.days ?? [])
+  const [shifts, setShifts] = useState<Shift[] | null>(was?.shifts ?? null)
+  const [pay, setPay] = useState<StaffPay | null>(was?.pay ?? null)
+  const [slips, setSlips] = useState<SalaryPayment[]>(was?.slips ?? [])
   const [busy, setBusy] = useState(false)
   const [sheet, setSheet] = useState<'pay' | 'ot' | null>(null)
   const [ot, setOt] = useState<{ day: string; minutes: number; note: string }>({ day: '', minutes: 60, note: '' })
 
   const load = async () => {
     try {
-      const i = await businessDay(owner); setInfo(i)
+      // Everything lands together (one render), so the card changes once.
+      const i = await businessDay(owner)
       const [d, s, p, sl] = await Promise.all([listStaffDays(addDays(i.today, -62), owner), listAttendance(7), myPayAt(owner), listSalaryPayments(owner)])
-      setDays(d); setShifts(s); setPay(p); setSlips(sl)
+      todaySeen.set(seenKey, { info: i, days: d, shifts: s, pay: p, slips: sl })
+      setInfo(i); setDays(d); setShifts(s); setPay(p); setSlips(sl)
     } catch { setShifts(s => s ?? []) }
   }
   useEffect(() => { void load() }, [owner]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -203,6 +214,8 @@ export function StaffToday({ owner, counterName }: { owner: string; counterName:
         <Skeleton className="h-10 w-32 rounded-2xl" />
       </div>
       <Skeleton className="h-9 w-24 rounded-xl" />
+      {/* The "Days in … time" line, so the card is its real height already. */}
+      <span className="flex flex-col gap-2.5"><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-2/5" /></span>
     </div>
   )
 

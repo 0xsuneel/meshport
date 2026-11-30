@@ -104,7 +104,8 @@ export function BizHomeView(p: BizHomeViewProps) {
               </button>
             )}
           </div>
-          {p.loading ? <Skeleton className="h-10 w-44 rounded-xl mt-2" /> : (
+          {/* Same height as the total it stands for (34px line, mt-1.5): nothing moves when it lands. */}
+          {p.loading ? <Skeleton className="h-[34px] w-44 rounded-xl mt-1.5" /> : (
             <div className="flex flex-wrap items-end gap-x-3 gap-y-1 mt-1.5">
               <p className="text-[34px] font-bold tabular-nums leading-none tracking-tight text-text-primary">{p.total}</p>
               {p.trend}

@@ -111,12 +111,22 @@ function SubLayer({ root, open, covered, children }: { root: boolean; open: bool
 /** The business's ID for support and the bank: from its application. */
 const businessIdOf = (applicationId: string) => `MB-${applicationId.replace(/-/g, '').slice(0, 10).toUpperCase()}`
 
+// Which page the Business tab chose, per wallet. The account check refreshes
+// in the background; while it does, the page already on screen stays - it
+// used to be swapped for a blank and built again, so staff mode re-loaded,
+// jumped and dropped an open shop (30 Nov screen recording).
+const chosenPage = new Map<string, 'owner' | 'staff'>()
+
 export function BusinessPage({ root = 'home' }: { root?: BusinessRoot } = {}) {
   const business = useBusinessTab()
   const { loaded } = useMerchant()
-  // Wait for the account type before choosing (no flash of staff mode).
-  if (!business && !loaded) return <div className="h-full bg-bg" />
-  return business ? <OwnerBusinessPage root={root} /> : <StaffModePage />
+  const wallet = (useAuthStore(s => s.walletAddress) ?? '').toLowerCase()
+  if (business) chosenPage.set(wallet, 'owner')
+  else if (loaded) chosenPage.set(wallet, 'staff')
+  const chosen = chosenPage.get(wallet)
+  // Wait for the account type before the first choice (no flash of staff mode).
+  if (!chosen) return <div className="h-full bg-bg" />
+  return chosen === 'owner' ? <OwnerBusinessPage root={root} /> : <StaffModePage />
 }
 
 function OwnerBusinessPage({ root }: { root: BusinessRoot }) {

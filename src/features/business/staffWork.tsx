@@ -11,6 +11,8 @@ import { getShopInfo } from '@/lib/shop'
 import { copyToClipboard } from '@/lib/utils'
 import { useUIStore } from '@/store'
 import { appLocale } from '@/lib/appLocale'
+import { Skeleton } from '@/components/ui/Skeleton'
+import { useAuthStore } from '@/store'
 
 
 const CAN: Record<'cashier' | 'manager', { icon: ReactNode; label: string }[]> = {
@@ -32,23 +34,38 @@ const CAN: Record<'cashier' | 'manager', { icon: ReactNode; label: string }[]> =
 const roleLabel = (r: string) => r === 'manager' ? 'Manager' : 'Cashier'
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?'
 
+// What each shop card last showed: opening Work again (Exit, Back) draws it
+// at once and refreshes quietly, instead of every row loading and the card
+// growing in steps each time (30 Nov screen recording: "elements dancing").
+const seen = new Map<string, unknown>()
+// Per signed-in wallet: another person signing in on this phone never sees these.
+const me = () => (useAuthStore.getState().walletAddress ?? '').toLowerCase()
+function remembered<T>(key: string): T | undefined { return seen.get(`${me()}:${key}`) as T | undefined }
+function remember(key: string, v: unknown) { seen.set(`${me()}:${key}`, v) }
+
 /** Today at this shop (its own time zone): Present, Waiting… or null = not marked. */
 function useToday(m: Membership): { loaded: boolean; day: StaffDay | null } {
-  const [s, setS] = useState<{ loaded: boolean; day: StaffDay | null }>({ loaded: false, day: null })
+  const key = `today:${m.ownerAuthUid}`
+  const [s, setS] = useState<{ loaded: boolean; day: StaffDay | null }>(() => remembered(key) ?? { loaded: false, day: null })
   useEffect(() => {
     if (m.status !== 'active') return
     let live = true
     businessDay(m.ownerAuthUid)
-      .then(({ today }) => listStaffDays(today, m.ownerAuthUid).then(days => { if (live) setS({ loaded: true, day: days.find(d => d.day === today) ?? null }) }))
-      .catch(() => { if (live) setS({ loaded: false, day: null }) })
+      .then(({ today }) => listStaffDays(today, m.ownerAuthUid).then(days => {
+        const v = { loaded: true, day: days.find(d => d.day === today) ?? null }
+        remember(key, v); if (live) setS(v)
+      }))
+      // A failed read keeps what was shown (or "Not marked"): never a row that vanishes.
+      .catch(() => { if (live) setS(cur => cur.loaded ? cur : { loaded: true, day: null }) })
     return () => { live = false }
-  }, [m.ownerAuthUid, m.status])
+  }, [m.ownerAuthUid, m.status, key])
   return s
 }
 
 /** The salary the owner set for me at this shop (readable from the invite on). */
 function usePay(m: Membership): { loaded: boolean; pay: StaffPay | null } {
-  const [s, setS] = useState<{ loaded: boolean; pay: StaffPay | null }>({ loaded: false, pay: null })
+  const key = `pay:${m.ownerAuthUid}`
+  const [s, setS] = useState<{ loaded: boolean; pay: StaffPay | null }>(() => remembered(key) ?? { loaded: false, pay: null })
   useEffect(() => {
     let live = true
     if (import.meta.env.VITE_E2E === '1') {
@@ -61,23 +78,27 @@ function usePay(m: Membership): { loaded: boolean; pay: StaffPay | null } {
     }
     // Never a skeleton forever: no answer in 8 s reads as "not set yet".
     const late = setTimeout(() => { if (live) setS(cur => cur.loaded ? cur : { loaded: true, pay: null }) }, 8000)
-    myPayAt(m.ownerAuthUid).then(pay => { if (live) setS({ loaded: true, pay }) }).catch(() => { if (live) setS({ loaded: true, pay: null }) })
+    myPayAt(m.ownerAuthUid).then(pay => { const v = { loaded: true, pay }; remember(key, v); if (live) setS(v) })
+      .catch(() => { if (live) setS(cur => cur.loaded ? cur : { loaded: true, pay: null }) })
       .finally(() => clearTimeout(late))
     return () => { live = false; clearTimeout(late) }
-  }, [m.ownerAuthUid, m.status])
+  }, [m.ownerAuthUid, m.status, key])
   return s
 }
 
 /** The latest salary or advance this shop paid me (newest first from the server). */
-function useLastPaid(m: Membership): SalaryPayment | null {
-  const [last, setLast] = useState<SalaryPayment | null>(null)
+function useLastPaid(m: Membership): { loaded: boolean; last: SalaryPayment | null } {
+  const key = `last:${m.ownerAuthUid}`
+  const [s, setS] = useState<{ loaded: boolean; last: SalaryPayment | null }>(() => remembered(key) ?? { loaded: false, last: null })
   useEffect(() => {
     if (m.status !== 'active') return
     let live = true
-    listSalaryPayments(m.ownerAuthUid).then(list => { if (live) setLast(list[0] ?? null) }).catch(() => {})
+    listSalaryPayments(m.ownerAuthUid)
+      .then(list => { const v = { loaded: true, last: list[0] ?? null }; remember(key, v); if (live) setS(v) })
+      .catch(() => { if (live) setS(cur => cur.loaded ? cur : { loaded: true, last: null }) })
     return () => { live = false }
-  }, [m.ownerAuthUid, m.status])
-  return last
+  }, [m.ownerAuthUid, m.status, key])
+  return s
 }
 
 /** "Your pay" on an invite: the salary, shift, days off, overtime and start. */
@@ -143,7 +164,7 @@ function ShopCard({ m, onStart, onAccept, onDecline }: { m: Membership; onStart:
   const today = useToday(m)
   const pay = usePay(m)
   const terms = payTerms(pay.pay)
-  const lastPaid = useLastPaid(m)
+  const { loaded: lastLoaded, last: lastPaid } = useLastPaid(m)
   const [busy, setBusy] = useState<null | 'accept' | 'decline'>(null)
   const [confirmDecline, setConfirmDecline] = useState(false)
   const role = m.role === 'manager' ? 'manager' : 'cashier'
@@ -167,23 +188,31 @@ function ShopCard({ m, onStart, onAccept, onDecline }: { m: Membership; onStart:
           </span>
         )}
       </div>
-      {!invited && today.loaded && (
+      {/* The three rows are always there (a placeholder line until their
+          answer is in), so the card never grows row by row as they load. */}
+      {!invited && (
         <div className="mt-3 flex items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-[12.5px] text-text-secondary" style={{ background: 'color-mix(in srgb, var(--text-primary) 4%, transparent)' }}>
           <span>Today</span>
-          <span className="truncate"><b className="text-text-primary">{todayText}</b>{today.day ? '' : ' · Mark present when you start'}</span>
+          {today.loaded
+            ? <span className="truncate"><b className="text-text-primary">{todayText}</b>{today.day ? '' : ' · Mark present when you start'}</span>
+            : <Skeleton className="h-3.5 w-40" />}
         </div>
       )}
-      {!invited && terms && (
+      {!invited && (
         <div className="mt-2 flex items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-[12.5px] text-text-secondary" style={{ background: 'color-mix(in srgb, var(--text-primary) 4%, transparent)' }}>
-          <span>Your pay</span><b className="text-text-primary truncate">{terms.short}</b>
+          <span>Your pay</span>
+          {pay.loaded ? <b className="text-text-primary truncate">{terms ? terms.short : 'Not set yet'}</b> : <Skeleton className="h-3.5 w-36" />}
         </div>
       )}
-      {!invited && lastPaid && (
+      {!invited && (
         <div className="mt-2 flex items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-[12.5px] text-text-secondary" style={{ background: 'color-mix(in srgb, var(--text-primary) 4%, transparent)' }}>
           <span>Last paid</span>
-          <b className="truncate" style={{ color: 'var(--success-text, var(--brand-text))' }}>
-            {lastPaid.kind === 'salary' ? 'Salary' : 'Advance'} ${lastPaid.amount.toFixed(2)} · {new Date(lastPaid.createdAt).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })}
-          </b>
+          {!lastLoaded ? <Skeleton className="h-3.5 w-32" />
+            : lastPaid ? (
+              <b className="truncate" style={{ color: 'var(--success-text, var(--brand-text))' }}>
+                {lastPaid.kind === 'salary' ? 'Salary' : 'Advance'} ${lastPaid.amount.toFixed(2)} · {new Date(lastPaid.createdAt).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })}
+              </b>
+            ) : <span className="text-text-muted">Nothing yet</span>}
         </div>
       )}
       {invited && <PaySection pay={pay.pay} loaded={pay.loaded} />}
