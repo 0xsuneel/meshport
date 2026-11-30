@@ -254,7 +254,7 @@ export function BottomNav() {
           return (
             <button key={tab.id} type="button"
               aria-current={isActive ? 'page' : undefined}
-              aria-label={badgeCount > 0 ? `${tab.label}, ${badgeCount} unread` : undefined}
+              aria-label={badgeCount > 0 ? `${tab.label}, ${badgeCount} unread` : isScanner ? tab.label : undefined}
               onClick={() => { if (tab.id === 'scanner' && activeTab !== 'scanner') prewarmCamera(); navigate(tab.path, { replace: true }) }}
               style={{
                 display: 'flex', flexDirection: 'column', alignItems: 'center',
@@ -263,35 +263,23 @@ export function BottomNav() {
                 color: 'inherit', font: 'inherit', WebkitTapHighlightColor: 'transparent',
               }}>
               {isScanner ? (
-                /* Option A (8 Nov): a brand circle floating above the bar,
-                   ringed in the page colour so it reads as cut out of the
-                   bar (not outlined in grey), a soft brand shadow, and a
-                   "Scan" label like the other tabs. */
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, transform: 'translateY(-4px)' }}>
-                  {/* Inside the bar (30 Nov), in line with the other tabs; the
-                      circle is ~10% bigger than their icon pill so Scan still
-                      leads. */}
-                  <motion.div
-                    whileTap={{ scale: 0.92 }}
-                    aria-hidden="true"
-                    style={{
-                      width: 44, height: 44, borderRadius: '50%', boxSizing: 'border-box',
-                      background: 'var(--brand)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      boxShadow: '0 3px 10px rgb(var(--brand-rgb) / 0.28)',
-                      flexShrink: 0,
-                    }}>
-                    <span style={{ display: 'flex', transform: 'scale(0.86)' }}>
-                      {tab.id === 'collect' ? <CollectIcon /> : <ScannerIcon />}
-                    </span>
-                  </motion.div>
-                  <span style={{
-                    fontSize: 11, fontWeight: 700, color: 'var(--brand-text)',
-                    lineHeight: 1, fontFamily: 'var(--font-sans)',
+                /* Scan (30 Nov): a bigger brand circle inside the bar with no
+                   label - the bar keeps its height (65px); the circle nearly
+                   fills it. Named for screen readers on the button. */
+                <motion.div
+                  whileTap={{ scale: 0.92 }}
+                  aria-hidden="true"
+                  style={{
+                    width: 54, height: 54, borderRadius: '50%', boxSizing: 'border-box',
+                    background: 'var(--brand)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    boxShadow: '0 3px 10px rgb(var(--brand-rgb) / 0.28)',
+                    flexShrink: 0,
                   }}>
-                    {tab.label}
+                  <span style={{ display: 'flex', transform: 'scale(1.08)' }}>
+                    {tab.id === 'collect' ? <CollectIcon /> : <ScannerIcon />}
                   </span>
-                </div>
+                </motion.div>
               ) : (
                 <>
                   <div style={{
