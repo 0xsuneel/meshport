@@ -15,7 +15,7 @@ import { useLayoutEffect } from 'react'
 type Entry = { hex: string }
 const stack: Entry[] = []
 
-const pageColor = () => document.documentElement.getAttribute('data-theme') === 'dark' ? '#000000' : '#F5F4F0'
+const pageColor = () => document.documentElement.getAttribute('data-theme') === 'dark' ? '#000000' : '#F1F4F3'
 
 /** Any CSS colour (vars, color-mix…) as #rrggbb, read back from a painted pixel. */
 function toHex(css: string): string | null {

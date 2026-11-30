@@ -198,7 +198,7 @@ const APPEARANCE_OPTIONS: { mode: ThemeMode; label: string; description: string;
 // what light/dark actually look like regardless of the page's own current
 // theme - pulled straight from the light/dark blocks in index.css.
 const PREVIEW_PALETTE: Record<'light' | 'dark', { bg: string; surface: string; border: string; text: string; textSecondary: string; brand: string }> = {
-  light: { bg: '#F5F4F0', surface: '#FFFFFF', border: '#E6E6E6', text: '#1B1D1F', textSecondary: '#45494D', brand: '#12665F' },
+  light: { bg: '#F1F4F3', surface: '#FFFFFF', border: '#E3EAE8', text: '#1B1D1F', textSecondary: '#45494D', brand: '#12665F' },
   dark:  { bg: '#000000', surface: '#111111', border: '#1F1F1F', text: '#FFFFFF', textSecondary: '#B4B4B4', brand: '#12665F' },
 }
 
@@ -272,7 +272,7 @@ function AppearanceBanner({ dark, onToggle }: { dark: boolean; onToggle: () => v
         <div style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-0.2px', marginTop: 10 }}>Make MeshPort yours</div>
         <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.82)', marginTop: 2, lineHeight: 1.35 }}>Light, dark, or match your phone.</div>
       </div>
-      {phone('#F5F4F0', 'rgba(0,0,0,0.12)', { right: 74, top: 14, transform: 'rotate(-8deg)' })}
+      {phone('#F1F4F3', 'rgba(0,0,0,0.12)', { right: 74, top: 14, transform: 'rotate(-8deg)' })}
       {phone('#0B0B0B', 'rgba(255,255,255,0.2)', { right: 30, top: 18, transform: 'rotate(8deg)' })}
       <button type="button" role="switch" aria-checked={dark} aria-label="Dark theme" onClick={onToggle}
         style={{ position: 'absolute', right: 14, bottom: 14, width: 60, height: 32, borderRadius: 16, padding: 0, cursor: 'pointer',
