@@ -8,6 +8,11 @@ import { recordSalaryPayment } from '@/lib/staffPay'
 import { listStaff, type StaffMember } from '@/lib/businessTeam'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Trash2, Users, CalendarClock, Check, AlertCircle, Loader2, ShieldCheck } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { motion } from 'framer-motion'
+import { SuccessReceipt, ReceiptAmount } from '@/components/ui/SuccessReceipt'
+import { MeshLoader } from '@/components/ui/MeshLoader'
+import { ARC_EXPLORER } from '@/lib/chainExplorers'
 import { useAuthStore, useUIStore, useWalletStore } from '@/store'
 import { Avatar } from '@/components/ui/Avatar'
 import { useLeaveGuard, useDraftGuard } from '@/lib/leaveGuard'
@@ -15,7 +20,7 @@ import { useMerchant } from '@/lib/merchant'
 import { isValidAddress } from '@/lib/arcService'
 import { searchUsersDb, type DbUser } from '@/lib/supabase'
 import { isFullUsername, pickerProblem } from '@/lib/userSearch'
-import { shortenAddress } from '@/lib/utils'
+import { shortenAddress, copyToClipboard } from '@/lib/utils'
 import { getResumableOperation, clearResumableOperation } from '@/lib/resumableOperation'
 import { hasAnyActivityForTx } from '@/lib/ActivityService'
 import { prepareBatch, findUnpayable, sendBatch, resolvePayee, batchFee, type BatchRecipient } from '@/lib/batchPay'
@@ -69,7 +74,8 @@ type RunRow = {
 type Run = { id: number; payoutId: string | null; name: string; nextDue: string | null; repeat: PayoutRepeat; rows: RunRow[]
   /** Salaries / advances from attendance (29 Nov), by row key: recorded once paid. */
   salary?: Record<string, SalaryRunRow> }
-type Phase = { kind: 'review' } | { kind: 'sending'; status: string } | { kind: 'done'; paid: RunRow[]; total: number } | { kind: 'failed'; error: string }
+type Phase = { kind: 'review' } | { kind: 'sending'; status: string; startedAt: number }
+  | { kind: 'done'; paid: RunRow[]; total: number; txHash: string | null; seconds: number; at: number } | { kind: 'failed'; error: string }
 
 type DraftRow = { to: string; name: string; avatar: string | null; amount: string; label: string }
 type Draft = { id?: string; name: string; repeat: PayoutRepeat; nextDue: string; rows: DraftRow[] }
@@ -296,7 +302,8 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
   const pay = () => {
     if (!canPay) return
     gate.ask('Pay staff', `${money(total)} to ${people(chosen.length)}`, async code => {
-      setPhase({ kind: 'sending', status: 'Checking everyone can be paid…' })
+      const startedAt = Date.now()
+      setPhase({ kind: 'sending', status: 'Checking everyone can be paid…', startedAt })
       const recipients: BatchRecipient[] = chosen.map(r => ({ ...r.payee!, id: r.key, amount: Number(r.amount) }))
       try { await unlockSigner(code) } catch (e) { setPhase({ kind: 'failed', error: errorText(e, 'Wallet is locked') }); return }
       const prepared = prepareBatch(recipients)
@@ -310,7 +317,7 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
       const outcome = await sendBatch(recipients, {
         purpose: initial.name, resumeKey: RESUME_KEY, prepared, payroll: { businessName },
         context: initial.payoutId ? { payoutId: initial.payoutId } : undefined,
-        onStatus: status => setPhase({ kind: 'sending', status }),
+        onStatus: status => setPhase({ kind: 'sending', status, startedAt }),
       })
       if (outcome.state === 'locked') { setPhase({ kind: 'review' }); return }
       if (outcome.state === 'failed') { setPhase({ kind: 'failed', error: outcome.error }); return }
@@ -324,7 +331,8 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
         }))
         if (results.some(x => x.status === 'rejected')) toast('Paid - but a salary slip could not be saved. Check Attendance before paying again.', 'error')
       }
-      setPhase({ kind: 'done', paid: chosen, total })
+      setPhase({ kind: 'done', paid: chosen, total, txHash: (outcome as { txHash?: string }).txHash ?? null,
+        seconds: Math.max(1, Math.round((Date.now() - startedAt) / 1000)), at: Date.now() })
     }, batchPayScope(total + fee))
   }
 
@@ -332,56 +340,72 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
   const name = (r: RunRow) => r.payee?.displayName || r.input
   const handle = (r: RunRow) => r.payee ? (r.payee.username.startsWith('0x') ? shortenAddress(r.payee.walletAddress) : `${r.payee.username.replace(/\.arc$/, '')}.arc`) : r.input
 
+  const doneReceipt = (d: Extract<Phase, { kind: 'done' }>) => {
+    const when = new Date(d.at).toLocaleString(appLocale(), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+    const hash = d.txHash
+    return (
+      <SuccessReceipt promo page={{
+        title: 'Payment successful', chip: 'Paid', onBack,
+        hero: { amount: <ReceiptAmount value={`-${d.total.toFixed(2)}`} unit="USDC" />, line: `Paid ${people(d.paid.length)} · ${initial.name}` },
+        sections: (
+          <div className="flex flex-col gap-2" style={{ marginTop: 12 }}>
+            <p className="text-xs font-bold text-text-secondary">Paid to</p>
+            <PayeeRows rows={d.paid} name={name} handle={handle} state="paid" />
+            {initial.repeat !== 'none' && (
+              <div className="flex items-center gap-2.5 rounded-2xl bg-card p-3.5 text-xs text-text-secondary">
+                <CalendarClock className="size-4 text-brand-text shrink-0" /> Next one is due {initial.repeat === 'weekly' ? 'in a week' : 'next month'}. We'll remind you that morning.
+              </div>
+            )}
+          </div>
+        ),
+      }}
+        title="Payment successful" subtitle={`Paid ${people(d.paid.length)}`}
+        pill={`Completed in ${d.seconds} Second${d.seconds === 1 ? '' : 's'}`}
+        rows={[
+          { label: 'Paid from', value: businessName || 'Your business' },
+          { label: 'Payment', value: initial.name },
+          { label: 'People', value: String(d.paid.length) },
+          { label: 'Total', value: `${d.total.toFixed(2)} USDC` },
+          ...(hash ? [{ label: 'Transaction Hash', value: `${hash.slice(0, 6)}…${hash.slice(-4)}`, onCopy: () => { void copyToClipboard(hash).then(ok => toast(ok ? 'Copied' : "Couldn't copy", ok ? 'success' : 'error')) } }] : []),
+          { label: 'Time', value: when },
+        ]}
+        detailRows={[{ label: 'Network fee', value: `≈ $${fee.toFixed(3)}` }, { label: 'Network', value: 'Arc' }]}
+        fullHash={hash || undefined}
+        links={hash ? [{ title: 'View on ArcScan', explorer: 'ArcScan', hash, href: `${ARC_EXPLORER}/tx/${hash}` }] : undefined}
+        onPrimary={onBack}
+        revealed
+      />
+    )
+  }
+
   // One screen for every phase (each its own step: review → sending → done /
   // failed, and back to the list), so a phase change pushes like any step.
   let screen: { title: string; back: () => void; step: string; footer?: ReactNode; action?: ReactNode; body: ReactNode }
   if (phase.kind === 'sending') {
-    const at = /Confirming/.test(phase.status) ? 2 : /Sending|Preparing|balance|Connecting|signer/i.test(phase.status) ? 1 : 0
-    const steps = [`Checked all ${chosen.length} accounts`, 'Signed on this phone', 'Confirming on Arc · usually 1–2 s']
-    screen = { title: 'Paying your staff', back: () => {}, step: 'sending', body: (
-        <div className="flex flex-col items-center gap-5 px-5 pt-8 pb-6">
-          <Loader2 className="size-14 text-brand-text animate-spin" strokeWidth={1.6} />
+    // The same step list as Swap: what's done, what's running (with a timer), what's next.
+    const at = /Confirming/.test(phase.status) ? 3 : /Sending/.test(phase.status) ? 2 : /Connecting|balance|Preparing|signer/i.test(phase.status) ? 1 : 0
+    const steps = [
+      { label: 'Accounts checked', msg: at > 0 ? `All ${chosen.length} can be paid` : 'Checking each person can be paid' },
+      { label: 'Approved on this phone', msg: at > 1 ? 'Passcode accepted' : 'Getting the payment ready' },
+      { label: 'Payment sent', msg: at > 2 ? `One transaction to ${people(chosen.length)}` : 'Signing & sending to Arc' },
+      { label: 'Arc confirmation', msg: 'Arc · ~1s blocks' },
+    ]
+    screen = { title: 'Paying', back: () => {}, step: 'sending', body: (
+        <div className="flex flex-col gap-4 px-5 pt-6 pb-6">
           <div className="text-center">
-            <p className="text-[30px] font-bold tabular-nums text-text-primary">{money(total)}</p>
-            <p className="text-sm text-text-secondary">to {people(chosen.length)} in one payment</p>
+            <p className="text-[34px] font-bold tabular-nums text-text-primary">{money(total)}</p>
+            <p className="text-sm text-text-secondary">to {people(chosen.length)} · {initial.name}</p>
           </div>
-          <div className="w-full rounded-2xl bg-card border border-card-border divide-y divide-border">
-            {steps.map((s, i) => (
-              <div key={s} className="flex items-center gap-3 px-3.5 py-3">
-                {i < at ? <span className="size-5 rounded-full bg-success text-white inline-flex items-center justify-center"><Check className="size-3" strokeWidth={3.5} /></span>
-                  : <span className={`size-5 rounded-full border-2 ${i === at ? 'border-brand-text' : 'border-border'}`} />}
-                <span className={`text-[13px] ${i <= at ? 'text-text-primary font-medium' : 'text-text-muted'}`}>{s}</span>
-              </div>
-            ))}
-          </div>
-          <p className="text-xs text-text-muted text-center max-w-[280px]">Keep this screen open. If the app closes, it checks how the payment ended when you come back.</p>
+          <PayoutSteps steps={steps} at={at} startedAt={phase.startedAt} />
+          <p className="text-xs font-bold text-text-secondary mt-1">People in this payment</p>
+          <PayeeRows rows={chosen} name={name} handle={handle} state="sending" />
+          <p className="text-xs text-text-muted text-center">Keep this screen open. If the app closes, it checks how the payment ended when you come back.</p>
         </div>
     ) }
   } else if (phase.kind === 'done') {
-    screen = { title: 'Paid', back: onBack, step: 'done', footer: <PrimaryBtn onClick={onBack}>Done</PrimaryBtn>, body: (
-        <div className="flex flex-col items-center gap-4 px-5 pt-8 pb-6">
-          <span className="size-16 rounded-full bg-success/12 text-success inline-flex items-center justify-center"><Check className="size-8" strokeWidth={3} /></span>
-          <div className="text-center">
-            <p className="text-[30px] font-bold tabular-nums text-text-primary">{money(phase.total)}</p>
-            <p className="text-sm text-text-secondary">{initial.name} · {people(phase.paid.length)}</p>
-          </div>
-          <div className="w-full rounded-2xl bg-card soft-card divide-y divide-border">
-            {phase.paid.map(r => (
-              <div key={r.key} className="flex items-center gap-3 px-3.5 py-3">
-                <Avatar name={name(r)} src={r.payee?.avatarUrl ?? undefined} size="sm" />
-                <span className="flex-1 min-w-0 text-[14px] font-medium text-text-primary truncate">{name(r)}</span>
-                <span className="text-[14px] font-semibold tabular-nums text-text-primary">{short(Number(r.amount))}</span>
-              </div>
-            ))}
-          </div>
-          {initial.repeat !== 'none' && (
-            <div className="w-full flex items-center gap-2.5 rounded-2xl bg-card border border-card-border p-3.5 text-xs text-text-secondary">
-              <CalendarClock className="size-4 text-brand-text shrink-0" /> Next one is due {initial.repeat === 'weekly' ? 'in a week' : 'next month'}. We'll remind you that morning.
-            </div>
-          )}
-          <p className="text-xs text-text-muted">Everyone's payment is in Activity.</p>
-        </div>
-    ) }
+    // Phone: the same full success page as Pay (drawn over this screen);
+    // computer: the receipt card in the panel.
+    screen = { title: 'Paid', back: onBack, step: 'done', footer: isDesktop ? undefined : undefined, body: isDesktop ? doneReceipt(phase) : <div className="h-[60vh]" aria-hidden /> }
   } else if (phase.kind === 'failed') {
     screen = { title: initial.name, back: onBack, step: 'failed',
       footer: <div className="flex flex-col gap-2"><PrimaryBtn onClick={() => setPhase({ kind: 'review' })}>Back to the list</PrimaryBtn></div>, body: (
@@ -442,6 +466,11 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
           balance={balance} onChange={v => { if (padRow) setRow(padRow.key, { amount: amountInput(v) }) }} onClose={() => setPadKey(null)} />
       )}
       {gate.sheet}
+      {/* Phone: the success page over the business screen, as after Pay. */}
+      {open && !isDesktop && phase.kind === 'done' && createPortal(
+        <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'var(--bg)', display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
+          {doneReceipt(phase)}
+        </div>, document.body)}
     </>
   )
 }
@@ -598,5 +627,67 @@ function DraftScreen({ open, draft, setDraft, onDone, onDelete }: {
         onChange={v => { if (padIdx != null && padRow) setRow(padIdx, { amount: amountInput(v) }) }} onClose={() => setPadIdx(null)} />
     )}
     </>
+  )
+}
+
+// ── Paying: the Swap-style step list ─────────────────────────────────────
+function PayoutSteps({ steps, at, startedAt }: { steps: { label: string; msg: string }[]; at: number; startedAt: number }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
+  const secs = Math.max(0, Math.floor((now - startedAt) / 1000))
+  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
+  return (
+    <div style={{ background: 'color-mix(in srgb, var(--text-primary) 3%, transparent)', border: '1px solid var(--border)', borderRadius: 16, padding: '18px 18px 18px 16px' }}>
+      {steps.map((s, i) => {
+        const done = i < at, active = i === at, last = i === steps.length - 1
+        return (
+          <div key={s.label} style={{ display: 'flex', gap: 12 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
+              <div style={{ width: 24, height: 24, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                background: done ? 'color-mix(in srgb, var(--success) 15%, transparent)' : active ? 'color-mix(in srgb, var(--brand) 12%, transparent)' : 'transparent',
+                border: done ? '1.5px solid var(--success)' : active ? '1.5px solid var(--brand)' : '1.5px solid color-mix(in srgb, var(--text-primary) 15%, transparent)' }}>
+                {done ? <Check className="size-3" strokeWidth={3.5} style={{ color: 'var(--success)' }} />
+                  : active ? <MeshLoader size={15} label="In progress" />
+                  : <span style={{ fontSize: 11, fontWeight: 700, lineHeight: 1, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>{i + 1}</span>}
+              </div>
+              {!last && (
+                <div style={{ position: 'relative', width: 1.5, flex: 1, minHeight: 22, margin: '2px 0', background: 'var(--border)', overflow: 'hidden' }}>
+                  <motion.div initial={false} animate={{ scaleY: done ? 1 : 0 }} transition={{ duration: 0.35, ease: 'easeOut' }}
+                    style={{ position: 'absolute', inset: 0, background: 'var(--success)', transformOrigin: 'top' }} />
+                </div>
+              )}
+            </div>
+            <div style={{ paddingBottom: last ? 0 : 18, flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px', color: done ? 'var(--success-text)' : active ? 'var(--text-primary)' : 'var(--text-secondary)' }}>{s.label}</p>
+                {active && <span style={{ fontSize: 11, color: 'var(--brand-text)', flexShrink: 0 }}>{clock}</span>}
+              </div>
+              <p style={{ fontSize: 12, margin: 0, color: 'var(--text-secondary)' }}>{s.msg}</p>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Everyone in the payment: photo, name, handle · what it's for, amount, and Sending… / ✓ Paid. */
+function PayeeRows({ rows, name, handle, state }: { rows: RunRow[]; name: (r: RunRow) => string; handle: (r: RunRow) => string; state: 'sending' | 'paid' }) {
+  return (
+    <div className="rounded-2xl bg-card divide-y divide-border">
+      {rows.map(r => (
+        <div key={r.key} className="flex items-center gap-3 px-3.5 py-3">
+          <Avatar name={name(r)} src={r.payee?.avatarUrl ?? undefined} size="sm" />
+          <span className="flex-1 min-w-0">
+            <span className="block text-[14px] font-semibold text-text-primary truncate">{name(r)}</span>
+            <span className="block text-[12px] text-text-secondary truncate">{[handle(r), r.label].filter(Boolean).join(' · ')}</span>
+          </span>
+          <span className="text-right shrink-0">
+            <span className="block text-[14px] font-semibold tabular-nums text-text-primary">${Number(r.amount).toFixed(2)}</span>
+            <span className={`block text-[11px] font-semibold ${state === 'paid' ? 'text-success' : 'text-text-muted'}`}>{state === 'paid' ? '✓ Paid' : 'Sending…'}</span>
+          </span>
+        </div>
+      ))}
+    </div>
   )
 }

@@ -76,7 +76,9 @@ export interface TxDetail {
 
 const short = (a: string) => (a.length > 16 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a)
 const initials = (name: string) => {
-  const w = name.replace(/\.arc$/i, '').replace(/^0x/i, '').split(/[\s._-]+/).filter(Boolean)
+  // A wallet address has no name: "0x", not its first hex digit.
+  if (/^0x[0-9a-f]/i.test(name.trim())) return '0x'
+  const w = name.replace(/\.arc$/i, '').split(/[\s._-]+/).filter(Boolean)
   return ((w[0]?.[0] ?? '?') + (w.length > 1 ? w[1][0] : '')).toUpperCase()
 }
 
