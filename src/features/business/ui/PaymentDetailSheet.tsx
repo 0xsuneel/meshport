@@ -106,7 +106,7 @@ export function PaymentDetailSheet({
           {/* Customer */}
           <div className="flex items-center gap-3 rounded-2xl bg-bg border border-border p-3.5">
             <span className="shrink-0 rounded-full p-[2px] bg-brand" style={{ width: 48, height: 48 }}>
-              <span className="flex items-center justify-center w-full h-full rounded-full bg-brand text-white font-bold" style={{ border: '2px solid var(--bg)' }}>
+              <span className="flex items-center justify-center w-full h-full rounded-full bg-brand text-white font-bold">
                 {bridge ? '⇄' : initial(payment.from)}
               </span>
             </span>

@@ -47,7 +47,7 @@ export function Avatar({ name, src, size = 'md', className, showRing, style }: A
         className={cn(
           sizeMap[size],
           'rounded-full object-cover flex-shrink-0',
-          showRing && 'ring-2 ring-brand ring-offset-2 ring-offset-surface',
+          showRing && 'ring-2 ring-brand',
           className
         )}
         onError={(e) => {
@@ -74,7 +74,7 @@ export function Avatar({ name, src, size = 'md', className, showRing, style }: A
       className={cn(
         sizeMap[size],
         'rounded-full flex items-center justify-center flex-shrink-0 font-semibold',
-        showRing && 'ring-2 ring-brand ring-offset-2 ring-offset-surface',
+        showRing && 'ring-2 ring-brand',
         className
       )}
     >

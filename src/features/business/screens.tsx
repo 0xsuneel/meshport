@@ -1198,7 +1198,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
 
   const avatar = (c: Customer, size: number) => (
     <span className="shrink-0 rounded-full p-[2px] bg-brand" style={{ width: size, height: size }}>
-      <span className="flex items-center justify-center w-full h-full rounded-full bg-brand text-white font-bold text-sm" style={{ border: '2px solid var(--bg)' }}>
+      <span className="flex items-center justify-center w-full h-full rounded-full bg-brand text-white font-bold text-sm">
         {c.bridge ? '⇄' : c.username ? c.username[0].toUpperCase() : '0x'}
       </span>
     </span>

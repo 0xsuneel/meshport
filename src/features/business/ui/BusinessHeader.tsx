@@ -110,10 +110,10 @@ export function BusinessHeader({
         aria-label={onSwitchStore ? `Switch store, now ${storeName}` : undefined}
         className="flex-1 min-w-0 flex items-center gap-2.5 text-left disabled:cursor-default"
       >
-        <span className="shrink-0 rounded-full p-[2px] bg-brand" style={{ width: 47, height: 47, ...(onBand ? { background: '#8FE9CB' } : null) }}>
+        <span className="shrink-0 rounded-full p-[2px] bg-brand" style={{ width: 47, height: 47, ...(onBand ? { background: 'var(--header-subtext)' } : null) }}>
           {avatarUrl
-            ? <img decoding="async" src={avatarUrl.split('?')[0]} alt="" className="w-full h-full rounded-full object-cover" style={{ border: '2px solid var(--bg)' }} />
-            : <span className="flex items-center justify-center w-full h-full rounded-full bg-brand text-white text-[17px] font-bold" style={{ border: '2px solid var(--bg)' }}>
+            ? <img decoding="async" src={avatarUrl.split('?')[0]} alt="" className="w-full h-full rounded-full object-cover" />
+            : <span className="flex items-center justify-center w-full h-full rounded-full bg-brand text-white text-[17px] font-bold">
                 {initials.slice(0, 1)}
               </span>}
         </span>
