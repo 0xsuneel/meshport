@@ -1058,11 +1058,17 @@ html.mp-theme-curtain::view-transition-new(root) { animation: mpThemeCurtain 0.5
 #root .mp-glass-header[data-scrolled]::before { opacity: 1; }
 /* Home's header on the teal top band: see-through until the page scrolls, so the band's glow shows. */
 .mp-glass-header.mp-on-band:not([data-scrolled]) { background: transparent !important; }
-/* Home's teal glass, scrolled: its bottom edge melts into the page over
-   24px instead of stopping in a straight line over the cards. */
+/* Home's header on the teal band, scrolled: SOLID brand teal - exactly the
+   status bar's colour (theme-color) - not see-through glass. A 55% teal glass
+   over the cream cards turned pale grey-teal under a solid teal status bar,
+   which read as lines (phone screenshot 30 Nov). Only its bottom edge is
+   softened: 10px, so it is neither a hard cut nor a hazy band over the cards
+   (24px showed the cards half-through a teal haze). */
 #root .mp-glass-header.mp-on-band::before {
-  -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent 100%);
-  mask-image: linear-gradient(#000 calc(100% - 24px), transparent 100%);
+  background: var(--frost-tint) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent calc(100% - 14px));
+  mask-image: linear-gradient(#000 calc(100% - 24px), transparent calc(100% - 14px));
 }
 /* The bottom nav's last 3px are solid: at the very bottom of the screen the
    blur has nothing below it to read and drew a dark line there. */
