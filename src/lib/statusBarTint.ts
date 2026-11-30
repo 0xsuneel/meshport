@@ -82,9 +82,19 @@ export function tintForPath(path: string): string | null {
   return t
 }
 const FALLBACK_MS = 350
+// Pages inside a PageTransition set the bar when they're actually drawn. The
+// timer below is only for screens without one (sign-in, lock): on a page
+// still loading (Scan's camera code) it turned the bar black over Home for
+// ~12 frames (30 Nov screen recording).
+let transitionHosts = 0
+/** A PageTransition is mounted: it sets the bar itself (returns the unregister). */
+export function registerTransitionHost(): () => void {
+  transitionHosts += 1
+  return () => { transitionHosts = Math.max(0, transitionHosts - 1) }
+}
 if (typeof window !== 'undefined' && !(window as unknown as { __mpBarHooked?: boolean }).__mpBarHooked) {
   (window as unknown as { __mpBarHooked?: boolean }).__mpBarHooked = true
-  const later = () => showPathAfter(window.location.pathname, FALLBACK_MS)
+  const later = () => { if (transitionHosts === 0) showPathAfter(window.location.pathname, FALLBACK_MS) }
   for (const k of ['pushState', 'replaceState'] as const) {
     const orig = history[k].bind(history)
     history[k] = ((...args: Parameters<History['pushState']>) => { orig(...args); later() }) as History['pushState']

@@ -1,5 +1,5 @@
 import { PUSH_OPEN_MS, PUSH_BACK_MS, PUSH_EASE_CSS, PUSH_PARALLAX, DESKTOP_FADE_KEYFRAMES, DESKTOP_FADE_MS, FRAME_ENTRY_PX, FRAME_ENTRY_MS } from '@/lib/motion'
-import { showPathNow, showPathAfter, tintForPath } from '@/lib/statusBarTint'
+import { showPathNow, showPathAfter, tintForPath, registerTransitionHost } from '@/lib/statusBarTint'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { useNavigationType } from 'react-router-dom'
 import { pushLook } from '@/lib/pushLook'
@@ -283,6 +283,8 @@ export function PageTransition({ children, locationKey }: PageTransitionProps) {
 
   // Never leave a picture behind if the shell unmounts mid-animation.
   useLayoutEffect(() => () => cleanup.current?.(), [])
+  // This page sets the status bar when it's drawn (the address-change timer stands down).
+  useLayoutEffect(() => registerTransitionHost(), [])
 
   return (
     <div ref={hostRef} data-no-scroll=""
