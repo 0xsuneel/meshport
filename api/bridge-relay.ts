@@ -1178,9 +1178,26 @@ export async function mintOnArcAfterBurn(chainKey: string, burnTx: string, deadl
     console.log('[bridge-relay] arc mint: not needed', chainKey, burnTx, e?.shortMessage || e?.message || e)
     return null
   }
-  const txHash = await cl.wallet.sendTransaction({ to: MESSAGE_TRANSMITTER_V2 as `0x${string}`, data, ...(await relayFees(cl.pub, cl.pub.chain.id)) })
-  console.log('[bridge-relay] arc mint', JSON.stringify({ chain: chainKey, burnTx, mintTx: txHash, attestMs: attestedAt - started, sendMs: Date.now() - attestedAt }))
-  return txHash
+  // Settle all sends several networks at once, so several of these run in
+  // parallel from the same relayer wallet on Arc and can pick the same nonce
+  // (1 Dec 2026: Arbitrum's mint failed "Transaction creation failed" next to
+  // Polygon's and waited ~2 min for the claim worker's catch-up). A collision
+  // is retried with a fresh nonce after a short random wait; a message another
+  // run already minted is noticed by the simulation and not sent twice.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const txHash = await cl.wallet.sendTransaction({ to: MESSAGE_TRANSMITTER_V2 as `0x${string}`, data, ...(await relayFees(cl.pub, cl.pub.chain.id)) })
+      console.log('[bridge-relay] arc mint', JSON.stringify({ chain: chainKey, burnTx, mintTx: txHash, attestMs: attestedAt - started, sendMs: Date.now() - attestedAt, attempt }))
+      return txHash
+    } catch (e: any) {
+      const text = String(e?.shortMessage || e?.details || e?.message || e)
+      if (attempt >= 4 || Date.now() > deadlineMs || isOutOfGasError(text)) throw e
+      console.warn('[bridge-relay] arc mint retry', chainKey, burnTx, attempt, text.slice(0, 120))
+      await new Promise(res => setTimeout(res, 400 + Math.floor(Math.random() * 900) * attempt))
+      try { await cl.pub.call({ account: cl.wallet.account, to: MESSAGE_TRANSMITTER_V2 as `0x${string}`, data }) }
+      catch { return null } // minted meanwhile (another run, the claim worker, Recover)
+    }
+  }
 }
 
 // ── Bring catch-up: the claim worker asks for the Arc mint (27 Nov audit) ──
