@@ -69,6 +69,7 @@ export function settlementRecordDetail(s: Settlement, me: { handle?: string; add
     return `${amt} · on its way`
   }
   const skipped = s.legs.filter(l => l.status === 'skipped')
+  const arcTransfers = new Set(s.legs.map(l => l.arcTxHash).filter(Boolean)).size
   return {
     title: 'Settlement details', status: ok ? 'success' : failed ? 'failed' : 'pending',
     amountLabel: 'Amount settled', amount: `+$${exact(s.arrivedTotal)}`, unit: 'USDC',
@@ -91,6 +92,8 @@ export function settlementRecordDetail(s: Settlement, me: { handle?: string; add
       { label: 'Status', value: s.status === 'completed' ? 'Completed' : s.status === 'partial' ? 'Completed · some networks need attention' : failed ? 'Not completed' : 'Processing',
         tone: s.status === 'completed' ? 'ok' : failed ? 'bad' : undefined },
       { label: 'Networks', value: counts.skipped ? `${counts.arrived} of ${counts.networks} · ${counts.skipped} skipped` : `${counts.arrived} of ${counts.networks}` },
+      // Each network lands on Arc as its own transfer - what ArcScan shows.
+      ...(arcTransfers > 0 ? [{ label: 'On Arc', value: `Arrived in ${arcTransfers} transfer${arcTransfers === 1 ? '' : 's'} (one per network)` }] : []),
       ...s.legs.map(l => ({ label: chainLabel(l.chain), value: legLine(l),
         tone: l.status === 'arrived' ? 'ok' as const : l.status === 'failed' ? 'bad' as const : undefined })),
       ...(s.feesTotal > 0 ? [{ label: 'MeshPort fee', value: `$${exact(s.feesTotal)} USDC` }] : []),
