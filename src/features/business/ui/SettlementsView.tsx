@@ -5,7 +5,7 @@
  */
 import React from 'react'
 import {
-  RefreshCw, ArrowDownToLine, CheckCircle2, AlertCircle, Loader2, ChevronRight, Layers,
+  RefreshCw, ArrowDownToLine, CheckCircle2, AlertCircle, Loader2, ChevronRight, Layers, Search, X,
 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import type { Chain, SettlementHistoryItem } from './types'
@@ -107,7 +107,7 @@ export function HistoryRow({
       <div className="flex-1 min-w-0 text-left">
         <p className="text-sm font-medium text-text-primary tabular-nums">{item.amount}</p>
         <p className="text-xs text-text-muted mt-0.5 truncate">
-          {item.chainLabels.join(', ')} · {new Date(item.when).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' })}
+          {item.code ? `${item.code} · ` : ''}{item.chainLabels.join(', ')} · {new Date(item.when).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' })}
         </p>
       </div>
       <div className="flex items-center gap-1.5 shrink-0">
@@ -115,6 +115,58 @@ export function HistoryRow({
         <ChevronRight className="size-3.5 text-text-muted" />
       </div>
     </button>
+  )
+}
+
+// ─── History with search ─────────────────────────────────────────────────────
+
+/** Matches a settlement ID (STL-…) or any transaction hash, whole or in part. */
+export function matchesHistory(item: SettlementHistoryItem, query: string): boolean {
+  const q = query.trim().toLowerCase().replace(/\s+/g, '')
+  if (!q) return true
+  return (item.searchText ?? '').includes(q) || (item.code ?? '').toLowerCase().includes(q)
+}
+
+/**
+ * Settlement history with a search box: by settlement ID or transaction hash
+ * (sent on a network, or received on Arc). `limit` rows until the merchant
+ * searches or taps "Show all".
+ */
+export function SettlementHistoryList({ items, onClick, limit }: { items: SettlementHistoryItem[]; onClick: (id: string) => void; limit?: number }) {
+  const [query, setQuery] = React.useState('')
+  const [all, setAll] = React.useState(false)
+  const found = items.filter(i => matchesHistory(i, query))
+  const searching = query.trim().length > 0
+  const shown = searching || all || !limit ? found : found.slice(0, limit)
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="flex items-center gap-2 rounded-xl border border-border bg-bg px-3 h-10">
+        <Search className="size-4 text-text-muted shrink-0" aria-hidden />
+        <input id="settlement-history-search" type="text" inputMode="search" enterKeyHint="search" role="searchbox" value={query} onChange={e => setQuery(e.target.value)}
+          placeholder="Search by settlement ID or transaction hash" aria-label="Search settlements by settlement ID or transaction hash"
+          autoComplete="off" spellCheck={false}
+          className="flex-1 min-w-0 bg-transparent text-[13px] text-text-primary placeholder:text-text-muted outline-none" />
+        {searching && (
+          <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="size-6 inline-flex items-center justify-center rounded-full text-text-muted">
+            <X className="size-3.5" />
+          </button>
+        )}
+      </label>
+      {shown.length === 0 ? (
+        <p className="py-5 text-center text-xs text-text-muted">
+          {searching ? 'No settlement with that ID or transaction hash' : 'No settlements yet'}
+        </p>
+      ) : (
+        <div className="divide-y divide-border">
+          {shown.map(h => <HistoryRow key={h.id} item={h} onClick={onClick} />)}
+        </div>
+      )}
+      {!searching && limit && found.length > limit && (
+        <button type="button" onClick={() => setAll(a => !a)} className="self-center py-1.5 text-xs font-semibold text-brand-text">
+          {all ? 'Show less' : `Show all ${found.length}`}
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -258,12 +310,7 @@ export function SettlementsView({
               <p className="text-xs text-text-muted mt-0.5">Your settlement history will appear here</p>
             </div>
           ) : (
-            history.map((item, i) => (
-              <React.Fragment key={item.id}>
-                {i > 0 && <Divider />}
-                <HistoryRow item={item} onClick={onHistory} />
-              </React.Fragment>
-            ))
+            <div className="py-3"><SettlementHistoryList items={history} onClick={onHistory} /></div>
           )}
         </div>
       </div>

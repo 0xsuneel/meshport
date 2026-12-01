@@ -7,6 +7,12 @@ import { arcExplorerTxUrl, explorerTxUrl } from '@/lib/chainExplorers'
 import { chainLabel } from './settlement'
 import { settlementCounts, type Settlement, type SettlementLeg } from '@/lib/settlements'
 
+/** Each transaction once: the same hash (e.g. one Arc transfer for several networks) isn't listed twice. */
+export function uniqueHashes<T extends { hash: string }>(list: T[]): T[] {
+  const seen = new Set<string>()
+  return list.filter(h => { const k = h.hash.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true })
+}
+
 /** The exact amount (up to 6 decimals, no trailing zeros). */
 const exact = (n: number) => String(Number(n.toFixed(6)))
 
@@ -31,10 +37,10 @@ export function settlementDetail(c: Claim, me: { handle?: string; address?: stri
     ],
     steps: ['Settlement approved', <>Sent on <b>{other}</b></>, <>Confirmed by <b>Circle</b></>, <>Delivered on <b>Arc</b></>],
     whenLabel: 'Settled at', when,
-    hashes: [
-      ...(sourceHash ? [{ label: `Sent on ${other}`, hash: sourceHash }] : []),
-      ...(c.destinationTxHash ? [{ label: 'Received on Arc', hash: c.destinationTxHash }] : []),
-    ],
+    hashes: uniqueHashes([
+      ...(sourceHash ? [{ label: `Sent on ${other}`, hash: sourceHash, href: sourceHref ?? undefined }] : []),
+      ...(c.destinationTxHash ? [{ label: 'Received on Arc', hash: c.destinationTxHash, href: arcHref ?? undefined }] : []),
+    ]),
     detailsTitle: 'Settlement details',
     details: [
       { label: 'Status', value: ok ? 'Completed' : failed ? 'Failed' : 'Processing', tone: ok ? 'ok' : failed ? 'bad' : undefined },
@@ -42,8 +48,6 @@ export function settlementDetail(c: Claim, me: { handle?: string; address?: stri
       ...(c.arrivedAmount != null ? [{ label: 'Received', value: `$${exact(c.arrivedAmount)} USDC` }] : []),
       ...(fee && fee > 0 ? [{ label: 'Fees paid', value: `$${exact(fee)} USDC` }] : []),
       ...(c.meshportFee ? [{ label: 'MeshPort fee', value: `$${exact(c.meshportFee)} USDC` }] : []),
-      ...(sourceHref ? [{ label: 'Source explorer', value: `View on ${other} explorer`, href: sourceHref }] : []),
-      ...(arcHref ? [{ label: 'Arc explorer', value: 'View on ArcScan', href: arcHref }] : []),
     ],
     promo: false,
   }
@@ -82,10 +86,10 @@ export function settlementRecordDetail(s: Settlement, me: { handle?: string; add
     ],
     steps: ['Settle all started', <>Sent on <b>{nets(counts.moved)}</b></>, <>Confirmed by <b>Circle</b></>, <>Delivered on <b>Arc</b></>],
     whenLabel: s.status === 'running' ? 'Started at' : 'Settled at', when,
-    hashes: s.legs.flatMap(l => [
-      ...(l.burnTxHash ? [{ label: `Sent on ${chainLabel(l.chain)}`, hash: l.burnTxHash }] : []),
-      ...(l.arcTxHash ? [{ label: `${chainLabel(l.chain)} received on Arc`, hash: l.arcTxHash }] : []),
-    ]),
+    hashes: uniqueHashes(s.legs.flatMap(l => [
+      ...(l.burnTxHash ? [{ label: `Sent on ${chainLabel(l.chain)}`, hash: l.burnTxHash, href: explorerTxUrl(l.chain, l.burnTxHash) ?? undefined }] : []),
+      ...(l.arcTxHash ? [{ label: `${chainLabel(l.chain)} received on Arc`, hash: l.arcTxHash, href: arcExplorerTxUrl(l.arcTxHash) ?? undefined }] : []),
+    ])),
     detailsTitle: 'Settlement details',
     details: [
       { label: 'Settlement ID', value: s.code },

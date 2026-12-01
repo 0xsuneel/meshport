@@ -711,12 +711,16 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       id: `stl:${r.id}`, amount: money(r.status === 'running' ? r.expectedTotal : r.arrivedTotal),
       chainLabels: r.legs.filter(l => l.status !== 'skipped').map(l => chainLabel(l.chain)), when: r.createdAt,
       status: r.status === 'running' ? 'in_progress' as const : r.status === 'failed' ? 'failed' as const : 'completed' as const,
+      // Found by its settlement ID or any of its transaction hashes.
+      code: r.code,
+      searchText: [r.code, ...r.legs.flatMap(l => [l.burnTxHash, l.arcTxHash])].filter(Boolean).join(' ').toLowerCase(),
     })),
     ...(history ?? []).filter(c => !c.settlementId).map(c => ({
       id: c.id, amount: money(c.arrivedAmount ?? c.amount), chainLabels: [chainLabel(c.sourceChain)], when: c.createdAt,
       status: c.status === 'completed' ? 'completed' as const : c.status === 'failed' ? 'failed' as const : 'in_progress' as const,
+      searchText: [c.txHash, c.bridgeTxHash, c.destinationTxHash].filter(Boolean).join(' ').toLowerCase(),
     })),
-  ].sort((a, b) => Date.parse(b.when) - Date.parse(a.when)).slice(0, 30)
+  ].sort((a, b) => Date.parse(b.when) - Date.parse(a.when)).slice(0, 100)
   const openHistory = (id: string) => {
     setProgressOpen(false)
     if (id.startsWith('stl:')) { setRecordReceiptId(id.slice(4)); return }

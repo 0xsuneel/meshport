@@ -8,7 +8,7 @@
 import { RefreshCw, ArrowDownToLine, Banknote, Send, ArrowLeftRight, Loader2, Globe } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { ChainLogo, Skeleton } from './primitives'
-import { HistoryRow } from './SettlementsView'
+import { SettlementHistoryList } from './SettlementsView'
 import type { SettlementHistoryItem } from './types'
 
 export interface BizBalanceToken { symbol: string; name: string; icon: string; amount: string; value: string | null }
@@ -203,8 +203,8 @@ export function BizBalanceView(p: BizBalanceViewProps) {
 
       {p.history && p.history.length > 0 && p.onHistory && (
         <Section title="Past moves" hint="Money moved from other networks to Arc">
-          <div className={`${card} px-3.5 divide-y divide-border`}>
-            {p.history.slice(0, 5).map(h => <HistoryRow key={h.id} item={h} onClick={p.onHistory!} />)}
+          <div className={`${card} px-3.5 py-3`}>
+            <SettlementHistoryList items={p.history} onClick={p.onHistory} limit={5} />
           </div>
         </Section>
       )}

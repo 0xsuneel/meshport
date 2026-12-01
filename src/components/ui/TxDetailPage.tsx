@@ -61,7 +61,8 @@ export interface TxDetail {
   steps: ReactNode[]
   whenLabel: string
   when: string
-  hashes: { label: string; hash: string }[]
+  /** Each with its explorer link when there is one (shown beside the copy button). */
+  hashes: { label: string; hash: string; href?: string }[]
   detailsTitle: string
   details: { label: string; value: ReactNode; href?: string; tone?: 'ok' | 'bad' }[]
   /** A failure or recovery note under the amount. */
@@ -314,8 +315,15 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
             {d.hashes.length > 0 && line}
             <div style={{ fontSize: 14, lineHeight: 1.9 }}>
               {d.hashes.map(h => (
-                <div key={h.label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div key={`${h.label}:${h.hash}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <span style={{ color: muted }}>{h.label}</span> {short(h.hash)} <CopyBtn value={h.hash} what="Transaction hash" />
+                  {h.href && (
+                    <a href={h.href} target="_blank" rel="noopener noreferrer" aria-label={`Open ${h.label} on the explorer`}
+                      style={{ display: 'inline-grid', placeItems: 'center', width: 30, height: 30, borderRadius: 8, color: 'var(--brand-text)',
+                        background: 'color-mix(in srgb, var(--brand) 10%, transparent)', flex: 'none' }}>
+                      <ExternalLink size={14} />
+                    </a>
+                  )}
                 </div>
               ))}
             </div>

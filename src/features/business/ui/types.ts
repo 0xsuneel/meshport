@@ -54,6 +54,10 @@ export interface SettlementHistoryItem {
   chainLabels: string[]
   when: string        // ISO
   status: 'completed' | 'in_progress' | 'failed'
+  /** Settle all record: its settlement ID (STL-…), shown on the row */
+  code?: string
+  /** Lowercase text the search matches: settlement ID and every transaction hash */
+  searchText?: string
 }
 
 export interface SettleProgressRow {
