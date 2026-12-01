@@ -44,7 +44,9 @@ import { getShopLimits } from '@/lib/shop'
 import { StorePicker } from '@/features/merchant/StorePicker'
 import { useVoiceAlerts, setVoiceAlerts, speakPayment, spokenLine, MIN_AMOUNTS } from '@/lib/voiceAlerts'
 import { useSettlement, useSettlementHistory, useSettlementRecords, chainLabel, claimStage, unlockSigner } from './settlement'
-import { settlementHeadline } from '@/lib/settlements'
+import { watchSettlement, type Settlement } from '@/lib/settlements'
+import { recoverSettlementLeg } from '@/lib/settlementRecovery'
+import { legRows, needsAttention } from './settlementRows'
 import { settlementDetail, settlementRecordDetail } from './settlementDetail'
 import { TxDetailPage } from '@/components/ui/TxDetailPage'
 import { listMyRefunds, subscribeMyRefunds, refundPayment, chainUsdcBalance, canRefundOnChain, checkRefundableSender, type SenderCheck, REFUND_REASONS, type MerchantRefund, type RefundRoute } from '@/lib/merchantRefunds'
@@ -465,6 +467,12 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const [historyAsCard, setHistoryAsCard] = useState(false)
   // A Settle all record's receipt (history row, the sheet's View receipt, or the push's link).
   const [recordReceiptId, setRecordReceiptId] = useState<string | null>(() => query.get('settlement'))
+  // A settlement opened in the Settle all sheet (one still moving, or with a network to recover).
+  const [viewRecordId, setViewRecordId] = useState<string | null>(null)
+  const [viewRecord, setViewRecord] = useState<Settlement | null>(null)
+  useEffect(() => (viewRecordId ? watchSettlement(viewRecordId, setViewRecord) : setViewRecord(null)), [viewRecordId])
+  // Recover's answer per network (settlement leg id).
+  const [legRecover, setLegRecover] = useState<Record<string, { busy?: boolean; text?: string; tone?: 'ok' | 'wait' | 'bad' }>>({})
   const [pin, setPin] = useState<{ kind: 'settle'; retry?: string[] } | { kind: 'one'; chainId: string } | { kind: 'refund' } | null>(null)
   const pinShown = useLatched(pin)
   const [pinError, setPinError] = useState<string | undefined>()
@@ -721,19 +729,49 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       searchText: [c.txHash, c.bridgeTxHash, c.destinationTxHash].filter(Boolean).join(' ').toLowerCase(),
     })),
   ].sort((a, b) => Date.parse(b.when) - Date.parse(a.when)).slice(0, 100)
+  // A settlement: still moving or needing recovery → the Settle all sheet; finished → its receipt.
+  const openRecord = (id: string) => {
+    const rec = (records ?? []).find(r => r.id === id)
+    if (rec && needsAttention(rec)) { setRecordReceiptId(null); setViewRecordId(id) } else setRecordReceiptId(id)
+  }
+  // A push or link (?settlement=) can arrive before the records load.
+  useEffect(() => {
+    if (!recordReceiptId || !records) return
+    const rec = records.find(r => r.id === recordReceiptId)
+    if (rec && needsAttention(rec)) { setRecordReceiptId(null); setViewRecordId(rec.id) }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
+  }, [records])
   const openHistory = (id: string) => {
     setProgressOpen(false)
-    if (id.startsWith('stl:')) { setRecordReceiptId(id.slice(4)); return }
+    if (id.startsWith('stl:')) { openRecord(id.slice(4)); return }
     setHistoryAsCard(true); setHistoryId(id)
   }
   const receiptRecord = recordReceiptId ? (settle.record?.id === recordReceiptId ? settle.record : (records ?? []).find(r => r.id === recordReceiptId)) : undefined
   // The sheet's heading while a Settle all record is open.
-  const sheetRecord = progressOpen ? settle.record : null
+  const sheetRecord = progressOpen ? settle.record : viewRecord
+  const recoverLeg = async (legId: string) => {
+    const leg = sheetRecord?.legs.find(l => l.id === legId)
+    if (!leg?.claimId) return
+    setLegRecover(m => ({ ...m, [legId]: { busy: true } }))
+    const r = await recoverSettlementLeg(leg.claimId)
+    setLegRecover(m => ({ ...m, [legId]: r }))
+  }
+  // Settle a record's skipped networks: this run's rows when it's this run, else from their balances now.
+  const settleSkipped = (rec: Settlement) => {
+    const chainsLeft = rec.legs.filter(l => l.status === 'skipped').map(l => l.chain)
+    const inRun = chainsLeft.filter(c => settle.run.some(r => r.id === c))
+    setViewRecordId(null)
+    if (inRun.length === chainsLeft.length) { beginSettle(inRun); return }
+    if (chainsLeft.length === 1) { setProgressOpen(true); beginSettleOne(chainsLeft[0]); return }
+    beginSettle()
+  }
   const skippedIds = settle.run.filter(r => r.stage === 'skipped').map(r => r.id)
   const historyFound = historyId ? (history ?? []).find(c => c.id === historyId) : undefined
   const historyCard = historyAsCard && historyFound && (historyFound.status === 'completed' || historyFound.status === 'failed') ? historyFound : undefined
   const historyClaim = historyCard ? undefined : historyFound
-  const progressRows: SettleProgressRow[] = progressOpen
+  const progressRows: SettleProgressRow[] = sheetRecord
+    ? legRows(sheetRecord, progressOpen ? settle.run : [], legRecover)
+    : progressOpen
     ? settle.run.map(r => ({ id: r.id, label: r.label, logo: r.logo, amount: money(r.balance), stage: r.stage, message: r.message }))
     : historyClaim ? [{ id: historyClaim.id, label: chainLabel(historyClaim.sourceChain), logo: chainLogoSrc(historyClaim.sourceChain),
         amount: money(historyClaim.arrivedAmount ?? historyClaim.amount), stage: claimStage(historyClaim.status), message: historyClaim.error ?? undefined }]
@@ -887,7 +925,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         via={detail?.via ? [detail.via.tag, detail.via.detail].filter(Boolean).join(' · ') : undefined} staff={detail?.staff ?? undefined} reference={detail?.reference ?? undefined}
         settlement={(() => {
           const rec = rawDetail?.settlementId ? (records ?? []).find(r => r.id === rawDetail.settlementId) : undefined
-          return rec ? { code: rec.code, onOpen: () => { setDetail(null); setRecordReceiptId(rec.id) } } : undefined
+          return rec ? { code: rec.code, onOpen: () => { setDetail(null); openRecord(rec.id) } } : undefined
         })()}
         onChat={rawDetail?.customerUsername ? () => { const u = rawDetail.customerUsername!; setDetail(null); void openChat(u) } : undefined}
         refunds={detailRefunds.map(r => ({ id: r.id, amount: money(r.amount), reason: r.reason, when: r.createdAt, chainLabel: chainLabel(r.chain),
@@ -1158,17 +1196,18 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         note2={refundShown && refundDest === 'chain' ? `Sent from your USDC on ${chainLabel(refundShown.chain)} - MeshPort pays the gas.`
           : refundShown && refundDest === 'origin' ? `Sent from Arc to their wallet on ${chainLabel(refundShown.chain)} by CCTP - Circle's small fee is added on top.` : undefined} />
 
-      <SettleProgressSheet open={progressOpen || !!historyClaim} running={progressOpen && settle.running} rows={progressRows}
-        onClose={() => { setProgressOpen(false); setHistoryId(null) }}
-        onRetryFailed={() => { if (failedIds.length) beginSettle(failedIds) }}
+      <SettleProgressSheet open={progressOpen || !!historyClaim || !!viewRecordId} running={progressOpen && settle.running} rows={progressRows}
+        onClose={() => { setProgressOpen(false); setHistoryId(null); setViewRecordId(null) }}
+        onRetryFailed={() => { if (failedIds.length) beginSettle(failedIds); else { setViewRecordId(null); beginSettle() } }}
         onTrack={id => { const c = settle.run.find(r => r.id === id)?.claimId; if (c) { setProgressOpen(false); setHistoryAsCard(false); setHistoryId(c) } }}
-        title={sheetRecord ? (sheetRecord.status === 'running' ? 'Your funds will be credited soon' : settlementHeadline(sheetRecord)) : undefined}
-        subtitle={sheetRecord ? (sheetRecord.status === 'running'
-          ? `${settlementHeadline(sheetRecord)} · you can close this`
-          : sheetRecord.status === 'failed' ? 'Your funds are still on their networks' : 'Credited to your Arc balance') : undefined}
+        title={historyClaim && !sheetRecord ? `Settling from ${chainLabel(historyClaim.sourceChain)}` : undefined}
         code={sheetRecord?.code}
-        onReceipt={sheetRecord && sheetRecord.status !== 'running' ? () => { setProgressOpen(false); setRecordReceiptId(sheetRecord.id) } : undefined}
-        onSettleSkipped={sheetRecord && skippedIds.length && !settle.running ? () => beginSettle(skippedIds) : undefined} />
+        totals={sheetRecord ? { expected: sheetRecord.expectedTotal, arrived: sheetRecord.arrivedTotal, fees: sheetRecord.feesTotal } : undefined}
+        arcTransfers={sheetRecord ? new Set(sheetRecord.legs.map(l => l.arcTxHash).filter(Boolean)).size : undefined}
+        onReceipt={sheetRecord && sheetRecord.status !== 'running' ? () => { setProgressOpen(false); setViewRecordId(null); setRecordReceiptId(sheetRecord.id) } : undefined}
+        onSettleSkipped={sheetRecord && sheetRecord.legs.some(l => l.status === 'skipped') && !settle.running ? () => settleSkipped(sheetRecord)
+          : !sheetRecord && skippedIds.length && !settle.running ? () => beginSettle(skippedIds) : undefined}
+        onRecover={sheetRecord ? id => { void recoverLeg(id) } : undefined} />
 
       {receiptRecord && <TxDetailPage detail={settlementRecordDetail(receiptRecord, { handle: username ? `${username.replace(/\.arc$/i, '')}.arc` : undefined, address: walletAddress || undefined })}
         onClose={() => setRecordReceiptId(null)} />}

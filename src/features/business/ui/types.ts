@@ -67,6 +67,19 @@ export interface SettleProgressRow {
   amount: string      // pre-formatted
   stage: 'waiting' | 'sending' | 'bridging' | 'verifying' | 'arrived' | 'failed' | 'skipped'
   message?: string
+  /** The amount as a number (sent, or planned before it leaves). */
+  value?: number
+  /** What landed on Arc (after fees). */
+  arrived?: number
+  fee?: number
+  /** It left its network (burned): if it doesn't arrive, it can be recovered. */
+  leftNetwork?: boolean
+  /** Sent a while ago and still not on Arc: offer Recover. */
+  stuck?: boolean
+  /** Recover can run for this network (it has a claim to finish). */
+  recoverable?: boolean
+  /** Recover's answer, shown under the network. */
+  recover?: { busy?: boolean; text?: string; tone?: 'ok' | 'wait' | 'bad' }
 }
 
 // ─── Motion presets ──────────────────────────────────────────────────────────

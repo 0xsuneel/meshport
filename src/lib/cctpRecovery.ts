@@ -64,6 +64,15 @@ export async function listRecoverable(): Promise<{ claims: RecoveryItem[]; trans
   // A transfer that failed before anything left the wallet (lib/failure.ts,
   // metadata.nothing_moved) has nothing to recover. cctp-recovery filters
   // these too; this keeps Recover right with an older deployed function.
+  // A Settle all network (a claim with a settlement) is recovered on its
+  // settlement in Business, never on this page: the two aren't mixed. The
+  // server leaves them out too; this keeps it right with an older function.
+  if (r.claims.length) {
+    const { data } = await supabase.from('claims').select('id')
+      .in('id', r.claims.map(c => c.id)).not('settlement_id', 'is', null)
+    const own = new Set((data ?? []).map((x: { id: string }) => x.id))
+    if (own.size) r.claims = r.claims.filter(c => !own.has(c.id))
+  }
   if (r.transfers.length) {
     const { data } = await supabase.from('activity').select('id')
       .in('id', r.transfers.map(t => t.id)).eq('metadata->>nothing_moved', 'true')

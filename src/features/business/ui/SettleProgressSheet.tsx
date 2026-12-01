@@ -1,17 +1,27 @@
 /**
- * SettleProgressSheet — full-height bottom sheet showing per-chain settlement progress.
- * Each chain row has a 4-step stepper: Send → Bridge → Verify → Arrived.
- * Settle all (settlement record): a heading for the whole settlement, and a
- * skipped network shows its reason (its money never left) instead of a stepper.
+ * SettleProgressSheet - Settle all, as one settlement.
+ *
+ * While it runs: one total ("$349.97 arrived so far, of $899.92") with a bar
+ * that has a piece per network, a "3 networks → Arc" line, and the networks
+ * grouped by where they are - needs attention, on the way, arrived, not
+ * moved - each with one plain sentence instead of a 4-step icon row.
+ *
+ * When it ends: the app's success check, the total added to the Arc
+ * balance, the sum per network minus fees, and why a network was left out
+ * (its money never left it), with a button to settle it now.
+ *
+ * A network that left its chain but didn't arrive (failed, or much slower
+ * than usual) gets Recover right here: settlement recovery stays on the
+ * settlement, it never sends the business to the transfer Recover page.
  */
 import React from 'react'
-import {
-  X, CheckCircle2, Loader2, AlertCircle, ArrowRight, ExternalLink,
-  Send, Shuffle, ShieldCheck, Wallet, MinusCircle, ReceiptText,
-} from 'lucide-react'
+import { X, Loader2, AlertCircle, ArrowRight, ReceiptText, LifeBuoy, Check, Copy } from 'lucide-react'
+import { copyToClipboard } from '@/lib/utils'
+import { useUIStore } from '@/store'
 import { motion } from 'framer-motion'
 import type { SettleProgressRow } from './types'
-import { Sheet, ChainLogo, PrimaryBtn, GhostBtn, Divider } from './primitives'
+import { Sheet, ChainLogo, PrimaryBtn, GhostBtn } from './primitives'
+import { rowLine, rowProgress, summarize, usd } from './settleView'
 
 export interface SettleProgressSheetProps {
   open: boolean
@@ -20,255 +30,267 @@ export interface SettleProgressSheetProps {
   onClose: () => void
   onRetryFailed: () => void
   onTrack: (id: string) => void
-  /** Settlement record: its headline ("Your funds will be credited soon", "Settled $899.92 from 3 of 4 networks"). */
+  /** Settlement record: overrides the heading. */
   title?: string
   subtitle?: string
   /** Settlement ID shown under the heading (STL-…). */
   code?: string
+  /** The record's own totals, when it has them (the server's sum). */
+  totals?: { expected: number; arrived: number; fees: number }
+  /** Transfers that landed on Arc (one per network). */
+  arcTransfers?: number
   /** Once it has ended: open the settlement's receipt. */
   onReceipt?: () => void
   /** Settle the skipped networks again (their money is still on them). */
   onSettleSkipped?: () => void
+  /** Finish a network that left its chain but didn't arrive. */
+  onRecover?: (id: string) => void
 }
 
-type Stage = SettleProgressRow['stage']
-
-const STAGE_ORDER: Stage[] = ['sending', 'bridging', 'verifying', 'arrived']
-const STAGE_LABELS: Record<Stage, string> = {
-  waiting:    'Waiting',
-  sending:    'Send',
-  bridging:   'Bridge',
-  verifying:  'Verify',
-  arrived:    'Arrived',
-  failed:     'Failed',
-  skipped:    'Skipped',
-}
-const STAGE_ICONS: Record<string, React.ElementType> = {
-  sending:   Send,
-  bridging:  Shuffle,
-  verifying: ShieldCheck,
-  arrived:   Wallet,
-}
-
-function stageIndex(stage: Stage): number {
-  if (stage === 'waiting') return -1
-  if (stage === 'failed' || stage === 'skipped')  return -2
-  return STAGE_ORDER.indexOf(stage)
-}
-
-function MiniStepper({ stage }: { stage: Stage }) {
-  const active = stageIndex(stage)
-  if (stage === 'failed' || stage === 'skipped') return null
-
+/** The settlement ID with a copy button (the business quotes it to support or searches by it). */
+function CopyId({ code, onBand }: { code: string; onBand?: boolean }) {
+  const [copied, setCopied] = React.useState(false)
+  const copy = async () => {
+    const ok = await copyToClipboard(code)
+    useUIStore.getState().showToastMessage(ok ? 'Settlement ID copied' : 'Could not copy', ok ? 'success' : 'error')
+    if (ok) { setCopied(true); setTimeout(() => setCopied(false), 1500) }
+  }
+  const Icon = copied ? Check : Copy
   return (
-    <div className="flex items-center gap-0.5 mt-2">
-      {STAGE_ORDER.map((s, i) => {
-        const done    = active > i || stage === 'arrived'
-        const current = active === i
-        const Icon    = STAGE_ICONS[s]
+    <button type="button" onClick={() => { void copy() }} aria-label={`Copy settlement ID ${code}`}
+      className={`inline-flex items-center justify-center rounded-full ${onBand ? 'size-6 text-white' : 'size-6 text-brand-text bg-brand/10'}`}
+      style={onBand ? { background: 'rgba(255,255,255,.18)' } : undefined}>
+      <Icon className="size-3.5" />
+    </button>
+  )
+}
+
+const GROUP_TITLES = { attention: 'Needs attention', moving: 'On the way', arrived: 'Arrived', skipped: 'Not moved' } as const
+
+function Bar({ rows }: { rows: SettleProgressRow[] }) {
+  const moved = rows.filter(r => r.stage !== 'skipped')
+  return (
+    <div className="flex gap-[3px] h-2 my-3" aria-hidden>
+      {moved.map(r => {
+        const p = rowProgress(r)
+        const bad = r.stage === 'failed' || r.stuck
         return (
-          <React.Fragment key={s}>
-            <div
-              className={`flex flex-col items-center`}
-            >
-              <span
-                className={`inline-flex items-center justify-center size-6 rounded-full text-[11px] transition-colors ${
-                  done
-                    ? 'bg-success/15 text-success'
-                    : current
-                    ? 'bg-brand/15 text-brand-text'
-                    : 'bg-border/40 text-text-muted'
-                }`}
-              >
-                {done ? <CheckCircle2 className="size-3" /> : <Icon className="size-3" />}
-              </span>
-              <span className={`text-[11px] mt-0.5 ${current ? 'text-brand-text' : done ? 'text-success' : 'text-text-muted'}`}>
-                {STAGE_LABELS[s]}
-              </span>
-            </div>
-            {i < STAGE_ORDER.length - 1 && (
-              <div className={`h-px flex-1 mx-0.5 mb-3 ${i < active ? 'bg-success/40' : 'bg-border/50'}`} />
-            )}
-          </React.Fragment>
+          <span key={r.id} className="relative overflow-hidden rounded-full bg-brand/15" style={{ flex: Math.max(r.value ?? 1, 0.01) }}>
+            <motion.span className={`absolute inset-y-0 left-0 rounded-full ${p >= 1 ? 'bg-success' : bad ? 'bg-warning' : 'bg-brand'}`}
+              initial={{ width: 0 }} animate={{ width: `${bad && p < 0.2 ? 20 : p * 100}%` }} transition={{ duration: 0.5, ease: 'easeOut' }} />
+          </span>
         )
       })}
     </div>
   )
 }
 
-function ProgressRow({
-  row,
-  onTrack,
-}: {
-  row: SettleProgressRow
-  onTrack: (id: string) => void
-}) {
-  const isFailed    = row.stage === 'failed'
-  const isSkipped   = row.stage === 'skipped'
-  const isArrived   = row.stage === 'arrived'
-  const isActive    = !isFailed && !isSkipped && !isArrived && row.stage !== 'waiting'
-
+function NetworkRow({ row, onRecover }: { row: SettleProgressRow; onRecover?: (id: string) => void }) {
+  const arrived = row.stage === 'arrived'
+  const skipped = row.stage === 'skipped'
+  const attention = row.stage === 'failed' || !!row.stuck
+  const p = rowProgress(row)
+  const amount = arrived ? usd(row.arrived ?? row.value ?? 0) : row.amount
   return (
-    <div className="py-4">
-      <div className="flex items-start gap-3">
-        <div className="relative">
-          <ChainLogo src={row.logo} label={row.label} size={36} />
-          {/* Stage indicator badge */}
-          <span
-            className={`absolute -bottom-0.5 -right-0.5 size-4 rounded-full flex items-center justify-center ring-2 ring-card ${
-              isArrived
-                ? 'bg-success'
-                : isFailed
-                ? 'bg-danger'
-                : isSkipped
-                ? 'bg-text-muted'
-                : isActive
-                ? 'bg-brand'
-                : 'bg-border'
-            }`}
-          >
-            {isArrived ? (
-              <CheckCircle2 className="size-2.5 text-white" />
-            ) : isFailed ? (
-              <AlertCircle className="size-2.5 text-white" />
-            ) : isSkipped ? (
-              <MinusCircle className="size-2.5 text-white" />
-            ) : isActive ? (
-              <Loader2 className="size-2.5 text-white animate-spin" />
-            ) : null}
-          </span>
-        </div>
-
+    <div className="py-2.5">
+      <div className="flex items-center gap-3">
+        <ChainLogo src={row.logo} label={row.label} size={34} />
         <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-text-primary">
-              {row.label}
-              {isSkipped && <span className="ml-2 align-middle rounded-full bg-border/50 px-2 py-0.5 text-[11px] font-semibold text-text-secondary">Skipped</span>}
-            </p>
-            <p className="text-sm font-semibold tabular-nums text-text-primary">{row.amount}</p>
-          </div>
-          {row.message && (
-            <p className={`text-xs mt-0.5 ${isFailed ? 'text-danger' : 'text-text-muted'}`}>{row.message}</p>
+          <p className="text-[14.5px] font-semibold text-text-primary">{row.label}</p>
+          <p className={`text-[12.5px] mt-px ${arrived ? 'text-success' : attention ? 'text-warning' : 'text-text-muted'}`}>
+            {arrived && <Check className="inline size-3.5 -mt-0.5 mr-1" strokeWidth={3} />}{rowLine(row)}
+          </p>
+          {!arrived && !skipped && row.stage !== 'failed' && (
+            <div className="h-1 rounded-full bg-border/60 mt-1.5 overflow-hidden">
+              <motion.div className={`h-full rounded-full ${attention ? 'bg-warning' : 'bg-brand'}`} initial={{ width: 0 }} animate={{ width: `${Math.max(p, 0.08) * 100}%` }} transition={{ duration: 0.5 }} />
+            </div>
           )}
-          {isSkipped ? null : isFailed ? (
-            <button
-              type="button"
-              aria-label={`Track ${row.label} settlement`}
-              onClick={() => onTrack(row.id)}
-              className="mt-2 flex items-center gap-1 text-xs text-brand-text font-medium"
-            >
-              Track on explorer <ExternalLink className="size-3" />
-            </button>
-          ) : (
-            <MiniStepper stage={row.stage} />
-          )}
+        </div>
+        <div className="text-right shrink-0">
+          <p className="text-[14.5px] font-semibold tabular-nums text-text-primary">{amount}</p>
+          {arrived && row.fee ? <p className="text-[11.5px] text-text-muted">fee {usd(row.fee)}</p> : null}
+          {skipped && <p className="text-[11.5px] text-text-muted">still on {row.label}</p>}
         </div>
       </div>
+      {attention && row.recoverable && onRecover && (
+        <div className="ml-[46px] mt-2 flex flex-col gap-1.5">
+          <button type="button" onClick={() => onRecover(row.id)} disabled={row.recover?.busy}
+            aria-label={`Recover ${row.label}`}
+            className="self-start inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-brand text-white text-[12.5px] font-semibold disabled:opacity-60">
+            {row.recover?.busy ? <Loader2 className="size-3.5 animate-spin" /> : <LifeBuoy className="size-3.5" />}
+            {row.recover?.busy ? 'Checking…' : 'Recover'}
+          </button>
+          {row.recover?.text && (
+            <p className={`text-[12px] ${row.recover.tone === 'ok' ? 'text-success' : row.recover.tone === 'bad' ? 'text-danger' : 'text-text-secondary'}`}>{row.recover.text}</p>
+          )}
+        </div>
+      )}
     </div>
   )
 }
 
+function Group({ title, rows, onRecover }: { title: string; rows: SettleProgressRow[]; onRecover?: (id: string) => void }) {
+  if (!rows.length) return null
+  return (
+    <section>
+      <p className="text-[12px] font-bold uppercase tracking-wide text-text-secondary mt-4 mb-1">{title} · {rows.length}</p>
+      {rows.map(r => <NetworkRow key={r.id} row={r} onRecover={onRecover} />)}
+    </section>
+  )
+}
+
 export function SettleProgressSheet({
-  open,
-  running,
-  rows,
-  onClose,
-  onRetryFailed,
-  onTrack,
-  title,
-  subtitle,
-  code,
-  onReceipt,
-  onSettleSkipped,
+  open, running, rows, onClose, onRetryFailed, title, code, totals, arcTransfers,
+  onReceipt, onSettleSkipped, onRecover,
 }: SettleProgressSheetProps) {
-  const arrivedCount = rows.filter((r) => r.stage === 'arrived').length
-  const failedCount  = rows.filter((r) => r.stage === 'failed').length
-  const skippedCount = rows.filter((r) => r.stage === 'skipped').length
-  // Skipped networks never move, so the bar measures the ones that do.
-  const total        = rows.length - skippedCount
+  const s = summarize(rows)
+  const expected = totals?.expected ?? s.expected
+  const arrived = totals?.arrived ?? s.arrived
+  const fees = totals?.fees ?? s.fees
+  const ended = !running && s.finished
+  const skipped = s.groups.skipped
+  const attention = s.groups.attention
+  // Failed before leaving (nothing to recover): settle again instead.
+  const retryable = attention.filter(r => r.stage === 'failed' && !r.leftNetwork)
+  const nothing = ended && s.done === 0
+  const movedRows = rows.filter(r => r.stage !== 'skipped')
 
   return (
     <Sheet open={open} onClose={onClose} height="full">
-      {/* Header */}
-      <div className="flex items-center justify-between px-5 pt-2 pb-4 shrink-0">
-        <div>
-          <p className="text-base font-semibold text-text-primary">{title ?? 'Settlement progress'}</p>
-          <p className="text-xs text-text-muted mt-0.5">
-            {subtitle ?? (running
-              ? `${arrivedCount} of ${total} arrived`
-              : failedCount > 0
-              ? `${failedCount} failed`
-              : skippedCount > 0
-              ? `${arrivedCount} arrived · ${skippedCount} skipped`
-              : 'All arrived')}
-          </p>
-          {code && <p className="text-[11px] text-text-muted mt-0.5 font-mono tracking-wide">{code}</p>}
+      {!ended && (
+        <div className="flex items-start justify-between px-5 pt-1.5 pb-3 shrink-0">
+          <div className="min-w-0">
+            <p className="text-base font-semibold text-text-primary">{title ?? 'Moving to your Arc balance'}</p>
+            {code && (
+              <p className="flex items-center gap-1.5 text-[11px] text-text-muted mt-0.5 font-mono tracking-wide">{code}<CopyId code={code} /></p>
+            )}
+          </div>
+          <button type="button" aria-label="Close settlement" onClick={onClose}
+            className="size-9 flex items-center justify-center rounded-xl text-text-muted hover:bg-border/40 transition-colors">
+            <X className="size-4.5" />
+          </button>
         </div>
-        <button
-          type="button"
-          aria-label="Close settlement progress"
-          onClick={onClose}
-          className="size-9 flex items-center justify-center rounded-xl text-text-muted hover:bg-border/40 transition-colors"
-        >
-          <X className="size-4.5" />
-        </button>
-      </div>
+      )}
 
-      {/* Overall progress bar */}
-      <div className="mx-5 shrink-0">
-        <div className="h-1.5 rounded-full bg-border/50 overflow-hidden">
-          <motion.div
-            className={`h-full rounded-full ${failedCount > 0 ? 'bg-danger' : 'bg-success'}`}
-            initial={{ width: 0 }}
-            animate={{ width: `${total > 0 ? (arrivedCount / total) * 100 : 0}%` }}
-            transition={{ duration: 0.5, ease: 'easeOut' }}
-          />
-        </div>
-      </div>
-
-      {/* Scrollable chain list */}
-      <div className="flex-1 overflow-y-auto px-5 pt-2">
-        {rows.map((row, i) => (
-          <React.Fragment key={row.id}>
-            {i > 0 && <Divider />}
-            <ProgressRow row={row} onTrack={onTrack} />
-          </React.Fragment>
-        ))}
-      </div>
-
-      {/* Footer */}
-      <div className="shrink-0 px-5 pb-6 pt-3 border-t border-border flex flex-col gap-2">
-        {!running && onReceipt && (
-          <PrimaryBtn onClick={onReceipt}>
-            <span className="flex items-center justify-center gap-2"><ReceiptText className="size-4" /> View receipt</span>
-          </PrimaryBtn>
-        )}
-        {!running && skippedCount > 0 && onSettleSkipped && (
-          <GhostBtn onClick={onSettleSkipped}>Settle {skippedCount} skipped network{skippedCount === 1 ? '' : 's'}</GhostBtn>
-        )}
-        {failedCount > 0 ? (
+      <div className="flex-1 overflow-y-auto px-5 pb-4">
+        {!ended ? (
           <>
-            <PrimaryBtn onClick={onRetryFailed}>
-              <span className="flex items-center justify-center gap-2">
-                Retry {failedCount} failed
-                <ArrowRight className="size-4" />
+            {/* One total, the bar with a piece per network */}
+            <div className="rounded-[20px] bg-brand/10 p-[18px]">
+              <p className="text-[12.5px] text-text-secondary">Arrived so far</p>
+              <p className="mt-0.5 text-[32px] leading-tight font-bold tracking-tight tabular-nums text-text-primary">
+                {usd(arrived)} <span className="text-[15px] font-semibold text-text-secondary">of {usd(expected)}</span>
+              </p>
+              <Bar rows={rows} />
+              <div className="flex justify-between text-[12.5px] text-text-secondary">
+                <span>{s.done} of {s.networks} network{s.networks === 1 ? '' : 's'} done</span>
+                <span>{attention.length ? `${attention.length} need${attention.length === 1 ? 's' : ''} attention` : 'Usually a few minutes'}</span>
+              </div>
+            </div>
+
+            {/* Where it's going */}
+            <div className="flex items-center gap-2 mt-3 text-[12px] text-text-secondary" aria-hidden>
+              <span className="flex gap-1">
+                {movedRows.slice(0, 4).map(r => <ChainLogo key={r.id} src={r.logo} label={r.label} size={20} />)}
               </span>
-            </PrimaryBtn>
-            <GhostBtn onClick={onClose}>Done</GhostBtn>
+              <span>{s.networks} network{s.networks === 1 ? '' : 's'}</span>
+              <span className="flex-1 h-0.5 bg-[repeating-linear-gradient(90deg,var(--brand)_0_6px,transparent_6px_11px)]" />
+              <ArrowRight className="size-3.5 text-brand-text" />
+              <span className="font-semibold text-text-primary">Arc</span>
+            </div>
+
+            <Group title={GROUP_TITLES.attention} rows={attention} onRecover={onRecover} />
+            <Group title={GROUP_TITLES.moving} rows={s.groups.moving} />
+            <Group title={GROUP_TITLES.arrived} rows={s.groups.arrived} />
+            <Group title={GROUP_TITLES.skipped} rows={skipped} />
+            <p className="text-[12px] text-text-muted text-center mt-5">You can close this. We'll tell you when it's all in.</p>
           </>
         ) : (
-          (running || !onReceipt) && <PrimaryBtn onClick={onClose} disabled={running}>
-            {running ? (
-              <span className="flex items-center justify-center gap-2">
-                <Loader2 className="size-4 animate-spin" />
-                Settling...
-              </span>
-            ) : (
-              'Done'
+          <>
+            {/* The app's success band: teal gradient, the white check with two
+                slow pulses, white text - the same as every success screen. */}
+            <style>{`.st-pulse{position:absolute;inset:0;border-radius:50%;background:rgba(255,255,255,.22);animation:stPulse 2.8s cubic-bezier(.2,.6,.3,1) infinite;pointer-events:none}@keyframes stPulse{from{transform:scale(1);opacity:.9}to{transform:scale(1.75);opacity:0}}@media (prefers-reduced-motion: reduce){.st-pulse{animation:none;transform:scale(1.58);opacity:.35}.st-pulse+.st-pulse{display:none}}`}</style>
+            <div className={`relative -mx-5 px-5 pt-7 text-center text-white rounded-t-[22px] ${s.groups.arrived.length ? 'pb-[66px]' : 'pb-8 mb-2'}`}
+              style={{ background: nothing
+                ? 'linear-gradient(180deg, color-mix(in srgb, var(--warning) 75%, #fff) 0%, var(--warning) 58%, color-mix(in srgb, var(--warning) 72%, black) 100%)'
+                : 'linear-gradient(180deg, color-mix(in srgb, var(--brand) 70%, #3FD0B8) 0%, var(--brand) 58%, color-mix(in srgb, var(--brand) 72%, black) 100%)' }}>
+              <button type="button" aria-label="Close settlement" onClick={onClose}
+                className="absolute right-3.5 top-3 size-[38px] rounded-full flex items-center justify-center text-white" style={{ background: 'rgba(255,255,255,.16)' }}>
+                <X className="size-4.5" />
+              </button>
+              <div className="relative mx-auto size-[58px]">
+                <span aria-hidden className="st-pulse" /><span aria-hidden className="st-pulse" style={{ animationDelay: '1.4s' }} />
+                <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.32, ease: [0.32, 0.72, 0, 1] }}
+                  className="relative size-[58px] rounded-full bg-white flex items-center justify-center" style={{ boxShadow: '0 0 0 8px rgba(255,255,255,.14)' }}>
+                  {nothing ? <AlertCircle className="size-7" style={{ color: 'var(--warning)' }} /> : (
+                    <svg viewBox="0 0 24 24" width="50%" height="50%" fill="none" stroke="var(--brand)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
+                      <motion.polyline points="20 6 9 17 4 12" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.5, delay: 0.2 }} />
+                    </svg>
+                  )}
+                </motion.div>
+              </div>
+              <p className="mt-5 text-[21px] font-extrabold tracking-[-0.3px]">{nothing ? 'Nothing was moved' : 'Added to your Arc balance'}</p>
+              <p className="mt-1 text-[40px] leading-tight font-extrabold tracking-tight tabular-nums">{nothing ? usd(0) : usd(arrived)}</p>
+              {code && (
+                <span className="inline-flex items-center gap-2 mt-3 pl-3 pr-1.5 py-1.5 rounded-full text-[12px] font-bold font-mono tracking-wide" style={{ background: 'rgba(0,0,0,.18)' }}>
+                  {code}{arcTransfers ? ` · ${arcTransfers} transfer${arcTransfers === 1 ? '' : 's'} on Arc` : ''}
+                  <CopyId code={code} onBand />
+                </span>
+              )}
+            </div>
+
+            {/* The sum: each network, the fees, the total - over the band's lower edge, like the receipt card */}
+            {s.groups.arrived.length > 0 && (
+              <div className="relative -mt-12 rounded-2xl bg-card border border-card-border shadow-[0_6px_20px_rgba(0,0,0,.08)] px-3.5 py-1.5">
+                {s.groups.arrived.map(r => (
+                  <div key={r.id} className="flex items-center justify-between py-[7px] text-[13.5px]">
+                    <span className="flex items-center gap-2 text-text-primary"><ChainLogo src={r.logo} label={r.label} size={20} />{r.label}</span>
+                    <span className="tabular-nums text-text-primary">{usd(r.arrived ?? r.value ?? 0)}</span>
+                  </div>
+                ))}
+                {fees > 0 && (
+                  <div className="flex justify-between py-[7px] text-[13.5px] text-text-muted"><span>Fees</span><span className="tabular-nums">−{usd(fees)}</span></div>
+                )}
+                <div className="flex justify-between pt-2.5 pb-[7px] mt-0.5 border-t border-dashed border-border text-[13.5px] font-bold text-text-primary">
+                  <span>Total on Arc</span><span className="tabular-nums">{usd(arrived)}</span>
+                </div>
+              </div>
             )}
+
+            <Group title={GROUP_TITLES.attention} rows={attention} onRecover={onRecover} />
+
+            {/* Why a network was left out - its money never left it */}
+            {skipped.map(r => (
+              <div key={r.id} className="mt-3 rounded-2xl bg-warning/10 px-3.5 py-3 text-[12.5px] leading-relaxed text-text-secondary">
+                <b className="text-text-primary">{r.label} · {r.amount} not moved.</b> {r.message ?? ''} Your {r.amount} is safe on {r.label}.
+              </div>
+            ))}
+            {nothing && !skipped.length && !attention.length && (
+              <p className="text-[12.5px] text-text-muted text-center">Your funds are still on their networks.</p>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="shrink-0 px-5 pb-6 pt-3 border-t border-border flex flex-col gap-2">
+        {ended && skipped.length > 0 && onSettleSkipped && (
+          <PrimaryBtn onClick={onSettleSkipped}>
+            {skipped.length === 1 ? `Settle ${skipped[0].label} now` : `Settle ${skipped.length} networks now`}
           </PrimaryBtn>
         )}
-        {!running && onReceipt && failedCount === 0 && <GhostBtn onClick={onClose}>Done</GhostBtn>}
+        {!running && retryable.length > 0 && (
+          <PrimaryBtn onClick={onRetryFailed}>
+            <span className="flex items-center justify-center gap-2">Try {retryable.length === 1 ? retryable[0].label : `${retryable.length} networks`} again <ArrowRight className="size-4" /></span>
+          </PrimaryBtn>
+        )}
+        <div className="flex gap-2">
+          {ended && onReceipt && (
+            <GhostBtn onClick={onReceipt} className="flex-1">
+              <span className="flex items-center justify-center gap-2"><ReceiptText className="size-4" /> Receipt</span>
+            </GhostBtn>
+          )}
+          <GhostBtn onClick={onClose} className="flex-1">{ended ? 'Done' : 'Close'}</GhostBtn>
+        </div>
       </div>
     </Sheet>
   )

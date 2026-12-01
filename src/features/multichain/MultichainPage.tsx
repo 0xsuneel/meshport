@@ -440,7 +440,7 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
     if (merchantTransfer && hubTab === 'bring') navigate('/business' + location.search, { replace: true, state: { btab: 'settlements' } })
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   }, [merchantTransfer, hubTab])
-  const [showRecovery, setShowRecovery]   = useState(false)
+  const [showRecovery, setShowRecovery]   = useState(() => initialQuery.get('tab') === 'recovery')
   // Tab requests arriving while already on the Hub (e.g. the inline transfer
   // form's "Open Recover") - location.state changes without a remount.
   useEffect(() => {
@@ -701,7 +701,8 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
             type:       'claim',
             status:     c.status === 'completed' ? 'success' : c.status === 'failed' ? 'failed' : 'pending',
             // A claims row only exists once the burn happened - its money moved.
-            needsRecovery: c.status === 'failed',
+            // A Settle all network is recovered on its settlement, not here.
+            needsRecovery: c.status === 'failed' && !c.settlementId,
             amount:     displayAmount,
             claimedAmount: c.amount,
             arrivedAmount: c.arrivedAmount ?? undefined,

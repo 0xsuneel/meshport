@@ -29,6 +29,9 @@ export type StuckItem = {
   attempts?: number
   readyAt?: string | null
   createdAt: string
+  /** A network of a business Settle all: the business recovers it on that settlement. */
+  settlementId?: string | null
+  settlementCode?: string | null
 }
 
 export type AdminActionResult = Omit<Partial<CctpDiagnosis>, 'state'> & { state?: string; error?: string; detail?: string }

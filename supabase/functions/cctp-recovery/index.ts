@@ -314,7 +314,7 @@ async function audit(caller: Caller, action: string, targetKind: string, targetI
 async function adminList() {
   const cutoff = new Date(Date.now() - RECOVERABLE_AFTER_MS).toISOString()
   const [claims, transfers, ubStuck, ubIntents, ubWithdrawals] = await Promise.all([
-    db.from('claims').select('id, wallet_address, source_chain, amount, status, error, tx_hash, created_at, recovery_action, recovery_action_at, recovery_action_by')
+    db.from('claims').select('id, wallet_address, source_chain, amount, status, error, tx_hash, created_at, recovery_action, recovery_action_at, recovery_action_by, settlement_id')
       .or(`status.eq.failed,and(status.in.(submitted,bridging,verifying,settling),created_at.lt.${cutoff})`)
       .order('created_at', { ascending: false }).limit(200),
     db.from('activity').select('id, wallet_address, destination_chain, counterparty_address, amount, status, error, tx_hash, created_at, metadata')
@@ -352,6 +352,14 @@ async function adminList() {
     }
   }
   const who = (w: string) => ({ wallet: String(w).toLowerCase(), username: names[String(w).toLowerCase()] ?? null })
+  // Claims that are a network of a Settle all: their settlement ID, so the
+  // admin sees it's a settlement (the business recovers it on the settlement).
+  const sids = [...new Set((claims.data ?? []).map((c: any) => c.settlement_id).filter(Boolean))]
+  const codes: Record<string, string> = {}
+  if (sids.length) {
+    const { data: st } = await db.from('settlements').select('id, code').in('id', sids)
+    for (const s of st ?? []) codes[s.id] = s.code
+  }
 
   return {
     items: [
@@ -359,6 +367,7 @@ async function adminList() {
         kind: 'claim', id: c.id, ...who(c.wallet_address), route: 'CCTP', from: c.source_chain, to: 'Arc_Testnet',
         destinationAddress: c.wallet_address, amount: Number(c.amount), status: c.status, error: c.error, txHash: c.tx_hash, createdAt: c.created_at,
         action: activeAction(c.status, readAction(c.recovery_action, c.recovery_action_at, c.recovery_action_by)),
+        settlementId: c.settlement_id ?? null, settlementCode: c.settlement_id ? codes[c.settlement_id] ?? null : null,
       })),
       ...(transfers.data ?? []).map((t: any) => ({
         kind: 'transfer', id: t.id, ...who(t.wallet_address), route: 'CCTP', from: 'Arc_Testnet', to: t.destination_chain,
@@ -383,12 +392,40 @@ async function adminList() {
   }
 }
 
+const APP_BASE_URL = (Deno.env.get('APP_BASE_URL') || 'https://meshport.xyz').trim()
+const PUSH_INTERNAL_SECRET = (Deno.env.get('PUSH_INTERNAL_SECRET') || '').trim()
+const netName = (c: unknown) => String(c ?? '').replace(/_(Sepolia|Testnet|Devnet|Amoy|Fuji)$/i, '').replace(/_/g, ' ')
+
+/** A push to the user's phones, opening where they finish it. Best effort. */
+async function pushUser(userId: string, title: string, body: string, url: string, tag: string) {
+  if (!PUSH_INTERNAL_SECRET) return
+  try {
+    await fetch(`${APP_BASE_URL}/api/push?action=send-internal`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${PUSH_INTERNAL_SECRET}` },
+      body: JSON.stringify({ userId, title, body, url, tag }),
+      signal: AbortSignal.timeout(8000),
+    })
+  } catch (e) { console.warn('[cctp-recovery] reminder push failed (non-fatal):', e instanceof Error ? e.message : e) }
+}
+
+/**
+ * Reminds the user to finish a stuck move, where it's finished: a Settle
+ * all network on its settlement (Business → Balance), anything else in
+ * Multichain → Recover. In-app notification plus a push that opens there.
+ */
 async function notifyUser(kind: string, id: string): Promise<string> {
   let wallet = ''
   let what = 'a cross-chain move'
+  let settlement: { id: string; code: string } | null = null
   if (kind === 'claim') {
-    const { data } = await db.from('claims').select('wallet_address, source_chain, amount').eq('id', id).maybeSingle()
-    wallet = data?.wallet_address ?? ''; what = `your ${Number(data?.amount ?? 0).toFixed(2)} USDC claim from ${String(data?.source_chain ?? '').replace(/_/g, ' ')}`
+    const { data } = await db.from('claims').select('wallet_address, source_chain, amount, settlement_id').eq('id', id).maybeSingle()
+    wallet = data?.wallet_address ?? ''; what = `your ${Number(data?.amount ?? 0).toFixed(2)} USDC claim from ${netName(data?.source_chain)}`
+    if (data?.settlement_id) {
+      const { data: st } = await db.from('settlements').select('id, code').eq('id', data.settlement_id).maybeSingle()
+      settlement = { id: data.settlement_id, code: st?.code ?? '' }
+      what = `${Number(data?.amount ?? 0).toFixed(2)} USDC from ${netName(data?.source_chain)} in settlement ${settlement.code}`.trim()
+    }
   } else if (kind === 'ub_claim') {
     const { data } = await db.from('ub_claim_intents').select('wallet_address, source_chain, amount').eq('id', id).maybeSingle()
     wallet = data?.wallet_address ?? ''; what = `your ${Number(data?.amount ?? 0).toFixed(2)} USDC claim from ${String(data?.source_chain ?? '').replace(/_/g, ' ')}`
@@ -401,13 +438,15 @@ async function notifyUser(kind: string, id: string): Promise<string> {
   if (!wallet) throw new Error('Row not found')
   const { data: u } = await db.from('users').select('id').ilike('wallet_address', wallet).maybeSingle()
   if (!u?.id) throw new Error('User not found')
-  const { error } = await db.from('notifications').insert({
-    user_id: u.id, type: 'recovery_action_needed', title: 'Action needed: finish your transfer',
-    message: `We noticed ${what} didn't finish. Open Multichain Hub → Recover to complete it - your funds are safe.`,
-    read: false,
-  })
+  const title = settlement ? 'Action needed: finish your settlement' : 'Action needed: finish your transfer'
+  const message = settlement
+    ? `We noticed ${what} didn't arrive on Arc. Open Business → Balance, tap the settlement and press Recover - your funds are safe.`
+    : `We noticed ${what} didn't finish. Open Multichain Hub → Recover to complete it - your funds are safe.`
+  const { error } = await db.from('notifications').insert({ user_id: u.id, type: 'recovery_action_needed', title, message, read: false })
   if (error) throw new Error(error.message)
-  return 'User notified'
+  await pushUser(u.id, title, settlement ? `${what} didn't arrive on Arc. Tap to recover it - your funds are safe.` : `${what[0].toUpperCase()}${what.slice(1)} didn't finish. Tap to recover it - your funds are safe.`,
+    settlement ? `/biz/balance?settlement=${settlement.id}` : '/multichain?tab=recovery', `recover-${kind}-${id}`)
+  return settlement ? `User reminded to recover settlement ${settlement.code}` : 'User notified'
 }
 
 Deno.serve(async (req: Request) => {
@@ -456,7 +495,7 @@ Deno.serve(async (req: Request) => {
       const cutoff = new Date(Date.now() - RECOVERABLE_AFTER_MS).toISOString()
       const [claims, transfers] = await Promise.all([
         db.from('claims').select('id, source_chain, amount, status, error, created_at, recovery_action, recovery_action_at, recovery_action_by')
-          .ilike('wallet_address', caller.wallet)
+          .ilike('wallet_address', caller.wallet).is('settlement_id', null) // Settle all networks: recovered on the settlement
           .or(`status.eq.failed,and(status.in.(submitted,bridging,verifying,settling),created_at.lt.${cutoff})`)
           .order('created_at', { ascending: false }).limit(50),
         db.from('activity').select('id, destination_chain, amount, status, error, created_at, metadata')

@@ -16,7 +16,8 @@ type BurstVariant = 'send' | 'swap' | 'chat' | 'transfer' | 'claim'
 
 const DOT_COLORS = ['var(--brand)', 'var(--avatar-3)', 'var(--success)', 'var(--avatar-4)']
 
-function Checkmark({ circle, stroke, delay = 0.2, rotateFrom }: { circle: number; stroke: number; delay?: number; rotateFrom?: number }) {
+/** The app's success check (tinted circle, drawn tick) - every success screen uses it. */
+export function Checkmark({ circle, stroke, delay = 0.2, rotateFrom }: { circle: number; stroke: number; delay?: number; rotateFrom?: number }) {
   const svgSize = Math.round(circle * 0.48)
   return (
     <motion.div

@@ -33,8 +33,10 @@ const KIND_META: Record<StuckKind, { label: string; short: string; tone: string 
   ub_withdrawal: { label: 'UB withdrawal',  short: '7-day withdrawal', tone: 'var(--text-secondary)' },
 }
 
-const FILTERS: Array<{ key: 'all' | StuckKind; label: string }> = [
+type Filter = 'all' | StuckKind | 'settlement'
+const FILTERS: Array<{ key: Filter; label: string }> = [
   { key: 'all', label: 'All' },
+  { key: 'settlement', label: 'Settlements' },
   { key: 'claim', label: 'CCTP claims' },
   { key: 'transfer', label: 'CCTP transfers' },
   { key: 'ub_transfer', label: 'UB transfers' },
@@ -107,7 +109,7 @@ function Detail({ item, onClose, onChanged }: {
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-            <Pill color={meta.tone}>{meta.label}</Pill>
+            <Pill color={meta.tone}>{item.settlementId ? 'Settlement network' : meta.label}</Pill>
             <Pill color={tone.color}>{tone.text}</Pill>
           </div>
           <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.4px' }}>{usd(item.amount)}</div>
@@ -123,6 +125,7 @@ function Detail({ item, onClose, onChanged }: {
 
       <div>
         <Field label="User">{who}</Field>
+        {item.settlementId && <Field label="Settlement">{item.settlementCode || item.settlementId}</Field>}
         <Field label="Wallet" locked><CopyText value={item.wallet} /></Field>
         <Field label="From chain" locked>{chainName(item.from)}</Field>
         <Field label="Destination chain" locked>{chainName(item.to)}</Field>
@@ -195,8 +198,10 @@ function Detail({ item, onClose, onChanged }: {
           </ActionButton>
         )}
         <ActionButton icon={<Bell size={14} />} disabled={!!busy}
-          onClick={() => run('notify', `Send ${who} an in-app notification asking them to finish this in Recover?`, () => adminNotifyUser(item.kind, item.id))}>
-          {busy === 'notify' ? 'Sending…' : 'Notify user'}
+          onClick={() => run('notify', item.settlementId
+            ? `Remind ${who} to recover settlement ${item.settlementCode ?? ''} (notification + push that opens the settlement)?`
+            : `Remind ${who} to finish this in Multichain → Recover (notification + push)?`, () => adminNotifyUser(item.kind, item.id))}>
+          {busy === 'notify' ? 'Sending…' : item.settlementId ? 'Remind to recover settlement' : 'Remind user'}
         </ActionButton>
       </div>
 
@@ -222,7 +227,7 @@ export function StuckFundsPage() {
   const [items, setItems] = useState<StuckItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [filter, setFilter] = useState<'all' | StuckKind>('all')
+  const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [log, setLog] = useState<RecoveryLogRow[]>([])
@@ -242,7 +247,11 @@ export function StuckFundsPage() {
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: items.length }
-    for (const i of items) c[i.kind] = (c[i.kind] ?? 0) + 1
+    for (const i of items) {
+      // A settlement network counts under Settlements, not CCTP claims (no mix).
+      const k = i.settlementId ? 'settlement' : i.kind
+      c[k] = (c[k] ?? 0) + 1
+    }
     return c
   }, [items])
   const totalUsd = useMemo(() => items.filter(i => i.kind !== 'ub_withdrawal').reduce((s, i) => s + i.amount, 0), [items])
@@ -250,8 +259,9 @@ export function StuckFundsPage() {
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return items.filter(i => (filter === 'all' || i.kind === filter) && (!q ||
+    return items.filter(i => (filter === 'all' || (filter === 'settlement' ? !!i.settlementId : i.kind === filter && !i.settlementId)) && (!q ||
       i.wallet.includes(q) || (i.username ?? '').toLowerCase().includes(q) || (i.txHash ?? '').toLowerCase().includes(q) ||
+      (i.settlementCode ?? '').toLowerCase().includes(q) ||
       (i.destinationAddress ?? '').toLowerCase().includes(q) || i.id.includes(q)))
   }, [items, filter, query])
 
@@ -281,7 +291,7 @@ export function StuckFundsPage() {
                   <span>{chainName(item.from)}</span><ArrowRight size={13} color="var(--text-secondary)" /><span>{chainName(item.to)}</span>
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {item.username ? arcHandle(item.username) : short(item.wallet)} · {meta.short} · {ago(item.createdAt)}
+                  {item.username ? arcHandle(item.username) : short(item.wallet)} · {item.settlementId ? `Settlement ${item.settlementCode ?? ''}` : meta.short} · {ago(item.createdAt)}
                 </div>
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
