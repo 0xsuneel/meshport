@@ -1,11 +1,13 @@
 /**
  * SettleProgressSheet — full-height bottom sheet showing per-chain settlement progress.
  * Each chain row has a 4-step stepper: Send → Bridge → Verify → Arrived.
+ * Settle all (settlement record): a heading for the whole settlement, and a
+ * skipped network shows its reason (its money never left) instead of a stepper.
  */
 import React from 'react'
 import {
   X, CheckCircle2, Loader2, AlertCircle, ArrowRight, ExternalLink,
-  Send, Shuffle, ShieldCheck, Wallet,
+  Send, Shuffle, ShieldCheck, Wallet, MinusCircle, ReceiptText,
 } from 'lucide-react'
 import { motion } from 'framer-motion'
 import type { SettleProgressRow } from './types'
@@ -18,6 +20,15 @@ export interface SettleProgressSheetProps {
   onClose: () => void
   onRetryFailed: () => void
   onTrack: (id: string) => void
+  /** Settlement record: its headline ("Your funds will be credited soon", "Settled $899.92 from 3 of 4 networks"). */
+  title?: string
+  subtitle?: string
+  /** Settlement ID shown under the heading (STL-…). */
+  code?: string
+  /** Once it has ended: open the settlement's receipt. */
+  onReceipt?: () => void
+  /** Settle the skipped networks again (their money is still on them). */
+  onSettleSkipped?: () => void
 }
 
 type Stage = SettleProgressRow['stage']
@@ -30,6 +41,7 @@ const STAGE_LABELS: Record<Stage, string> = {
   verifying:  'Verify',
   arrived:    'Arrived',
   failed:     'Failed',
+  skipped:    'Skipped',
 }
 const STAGE_ICONS: Record<string, React.ElementType> = {
   sending:   Send,
@@ -40,13 +52,13 @@ const STAGE_ICONS: Record<string, React.ElementType> = {
 
 function stageIndex(stage: Stage): number {
   if (stage === 'waiting') return -1
-  if (stage === 'failed')  return -2
+  if (stage === 'failed' || stage === 'skipped')  return -2
   return STAGE_ORDER.indexOf(stage)
 }
 
 function MiniStepper({ stage }: { stage: Stage }) {
   const active = stageIndex(stage)
-  if (stage === 'failed') return null
+  if (stage === 'failed' || stage === 'skipped') return null
 
   return (
     <div className="flex items-center gap-0.5 mt-2">
@@ -92,8 +104,9 @@ function ProgressRow({
   onTrack: (id: string) => void
 }) {
   const isFailed    = row.stage === 'failed'
+  const isSkipped   = row.stage === 'skipped'
   const isArrived   = row.stage === 'arrived'
-  const isActive    = !isFailed && !isArrived && row.stage !== 'waiting'
+  const isActive    = !isFailed && !isSkipped && !isArrived && row.stage !== 'waiting'
 
   return (
     <div className="py-4">
@@ -107,6 +120,8 @@ function ProgressRow({
                 ? 'bg-success'
                 : isFailed
                 ? 'bg-danger'
+                : isSkipped
+                ? 'bg-text-muted'
                 : isActive
                 ? 'bg-brand'
                 : 'bg-border'
@@ -116,6 +131,8 @@ function ProgressRow({
               <CheckCircle2 className="size-2.5 text-white" />
             ) : isFailed ? (
               <AlertCircle className="size-2.5 text-white" />
+            ) : isSkipped ? (
+              <MinusCircle className="size-2.5 text-white" />
             ) : isActive ? (
               <Loader2 className="size-2.5 text-white animate-spin" />
             ) : null}
@@ -124,13 +141,16 @@ function ProgressRow({
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-text-primary">{row.label}</p>
+            <p className="text-sm font-medium text-text-primary">
+              {row.label}
+              {isSkipped && <span className="ml-2 align-middle rounded-full bg-border/50 px-2 py-0.5 text-[11px] font-semibold text-text-secondary">Skipped</span>}
+            </p>
             <p className="text-sm font-semibold tabular-nums text-text-primary">{row.amount}</p>
           </div>
           {row.message && (
             <p className={`text-xs mt-0.5 ${isFailed ? 'text-danger' : 'text-text-muted'}`}>{row.message}</p>
           )}
-          {isFailed ? (
+          {isSkipped ? null : isFailed ? (
             <button
               type="button"
               aria-label={`Track ${row.label} settlement`}
@@ -155,24 +175,34 @@ export function SettleProgressSheet({
   onClose,
   onRetryFailed,
   onTrack,
+  title,
+  subtitle,
+  code,
+  onReceipt,
+  onSettleSkipped,
 }: SettleProgressSheetProps) {
   const arrivedCount = rows.filter((r) => r.stage === 'arrived').length
   const failedCount  = rows.filter((r) => r.stage === 'failed').length
-  const total        = rows.length
+  const skippedCount = rows.filter((r) => r.stage === 'skipped').length
+  // Skipped networks never move, so the bar measures the ones that do.
+  const total        = rows.length - skippedCount
 
   return (
     <Sheet open={open} onClose={onClose} height="full">
       {/* Header */}
       <div className="flex items-center justify-between px-5 pt-2 pb-4 shrink-0">
         <div>
-          <p className="text-base font-semibold text-text-primary">Settlement progress</p>
+          <p className="text-base font-semibold text-text-primary">{title ?? 'Settlement progress'}</p>
           <p className="text-xs text-text-muted mt-0.5">
-            {running
+            {subtitle ?? (running
               ? `${arrivedCount} of ${total} arrived`
               : failedCount > 0
               ? `${failedCount} failed`
-              : 'All arrived'}
+              : skippedCount > 0
+              ? `${arrivedCount} arrived · ${skippedCount} skipped`
+              : 'All arrived')}
           </p>
+          {code && <p className="text-[11px] text-text-muted mt-0.5 font-mono tracking-wide">{code}</p>}
         </div>
         <button
           type="button"
@@ -208,6 +238,14 @@ export function SettleProgressSheet({
 
       {/* Footer */}
       <div className="shrink-0 px-5 pb-6 pt-3 border-t border-border flex flex-col gap-2">
+        {!running && onReceipt && (
+          <PrimaryBtn onClick={onReceipt}>
+            <span className="flex items-center justify-center gap-2"><ReceiptText className="size-4" /> View receipt</span>
+          </PrimaryBtn>
+        )}
+        {!running && skippedCount > 0 && onSettleSkipped && (
+          <GhostBtn onClick={onSettleSkipped}>Settle {skippedCount} skipped network{skippedCount === 1 ? '' : 's'}</GhostBtn>
+        )}
         {failedCount > 0 ? (
           <>
             <PrimaryBtn onClick={onRetryFailed}>
@@ -219,7 +257,7 @@ export function SettleProgressSheet({
             <GhostBtn onClick={onClose}>Done</GhostBtn>
           </>
         ) : (
-          <PrimaryBtn onClick={onClose} disabled={running}>
+          (running || !onReceipt) && <PrimaryBtn onClick={onClose} disabled={running}>
             {running ? (
               <span className="flex items-center justify-center gap-2">
                 <Loader2 className="size-4 animate-spin" />
@@ -230,6 +268,7 @@ export function SettleProgressSheet({
             )}
           </PrimaryBtn>
         )}
+        {!running && onReceipt && failedCount === 0 && <GhostBtn onClick={onClose}>Done</GhostBtn>}
       </div>
     </Sheet>
   )

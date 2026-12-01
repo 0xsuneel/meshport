@@ -20,6 +20,8 @@ export type ClaimStatus = 'submitted' | 'bridging' | 'verifying' | 'settling' | 
 
 export interface Claim {
   id: string
+  /** Business Settle all: the settlement record this claim is a leg of. */
+  settlementId?: string | null
   userId: string | null
   walletAddress: string
   sourceChain: string
@@ -81,6 +83,7 @@ function mapRow(row: any): Claim {
     updatedAt:          row.updated_at,
     userNotifiedAt:     row.user_notified_at ?? null,
     meshportFee:        row.meshport_fee != null ? Number(row.meshport_fee) : null,
+    settlementId:       row.settlement_id ?? null,
   }
 }
 

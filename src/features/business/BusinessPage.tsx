@@ -43,8 +43,9 @@ import { listLedger, listAttendance, type LedgerCustomer, type LedgerEntry, type
 import { getShopLimits } from '@/lib/shop'
 import { StorePicker } from '@/features/merchant/StorePicker'
 import { useVoiceAlerts, setVoiceAlerts, speakPayment, spokenLine, MIN_AMOUNTS } from '@/lib/voiceAlerts'
-import { useSettlement, useSettlementHistory, chainLabel, claimStage, unlockSigner } from './settlement'
-import { settlementDetail } from './settlementDetail'
+import { useSettlement, useSettlementHistory, useSettlementRecords, chainLabel, claimStage, unlockSigner } from './settlement'
+import { settlementHeadline } from '@/lib/settlements'
+import { settlementDetail, settlementRecordDetail } from './settlementDetail'
 import { TxDetailPage } from '@/components/ui/TxDetailPage'
 import { listMyRefunds, subscribeMyRefunds, refundPayment, chainUsdcBalance, canRefundOnChain, checkRefundableSender, type SenderCheck, REFUND_REASONS, type MerchantRefund, type RefundRoute } from '@/lib/merchantRefunds'
 import { mergeSales } from '@/lib/businessSales'
@@ -330,6 +331,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const settle = useSettlement()
   const { chains } = settle
   const history = useSettlementHistory()
+  // Settle all records (one per Settle all, every network a leg).
+  const records = useSettlementRecords(settle.record ? `${settle.record.id}:${settle.record.status}` : null)
   const waitingOn = new Set((chains ?? []).map(c => c.id))
 
   // Payers' profile photos (MeshPort users), looked up once.
@@ -460,6 +463,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const [historyId, setHistoryId] = useState<string | null>(() => query.get('claim'))
   // A finished settlement tapped in the history opens as the history card.
   const [historyAsCard, setHistoryAsCard] = useState(false)
+  // A Settle all record's receipt (history row, the sheet's View receipt, or the push's link).
+  const [recordReceiptId, setRecordReceiptId] = useState<string | null>(() => query.get('settlement'))
   const [pin, setPin] = useState<{ kind: 'settle'; retry?: string[] } | { kind: 'one'; chainId: string } | { kind: 'refund' } | null>(null)
   const pinShown = useLatched(pin)
   const [pinError, setPinError] = useState<string | undefined>()
@@ -699,11 +704,28 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         ? <SetupBanner tone="danger" title={status === 'revoked' ? 'Business access removed' : 'Verification not approved'} text={application?.reviewNote || 'Check your details and send them again.'} action="Try again" onAction={open('profile')} />
         : <SetupBanner tone="brand" title="Verify your business" text="Takes about 2 minutes. Once verified, you can take payments, send bills and use all business tools." action="Get verified" onAction={open('profile')} />
 
-  // History rows from claims; a tapped one opens in the progress sheet.
-  const historyItems = (history ?? []).slice(0, 30).map(c => ({
-    id: c.id, amount: money(c.arrivedAmount ?? c.amount), chainLabels: [chainLabel(c.sourceChain)], when: c.createdAt,
-    status: c.status === 'completed' ? 'completed' as const : c.status === 'failed' ? 'failed' as const : 'in_progress' as const,
-  }))
+  // History: one row per Settle all record (its networks inside), plus single-network
+  // settles and older ones that have no record. A tapped record opens its receipt.
+  const historyItems = [
+    ...(records ?? []).map(r => ({
+      id: `stl:${r.id}`, amount: money(r.status === 'running' ? r.expectedTotal : r.arrivedTotal),
+      chainLabels: r.legs.filter(l => l.status !== 'skipped').map(l => chainLabel(l.chain)), when: r.createdAt,
+      status: r.status === 'running' ? 'in_progress' as const : r.status === 'failed' ? 'failed' as const : 'completed' as const,
+    })),
+    ...(history ?? []).filter(c => !c.settlementId).map(c => ({
+      id: c.id, amount: money(c.arrivedAmount ?? c.amount), chainLabels: [chainLabel(c.sourceChain)], when: c.createdAt,
+      status: c.status === 'completed' ? 'completed' as const : c.status === 'failed' ? 'failed' as const : 'in_progress' as const,
+    })),
+  ].sort((a, b) => Date.parse(b.when) - Date.parse(a.when)).slice(0, 30)
+  const openHistory = (id: string) => {
+    setProgressOpen(false)
+    if (id.startsWith('stl:')) { setRecordReceiptId(id.slice(4)); return }
+    setHistoryAsCard(true); setHistoryId(id)
+  }
+  const receiptRecord = recordReceiptId ? (settle.record?.id === recordReceiptId ? settle.record : (records ?? []).find(r => r.id === recordReceiptId)) : undefined
+  // The sheet's heading while a Settle all record is open.
+  const sheetRecord = progressOpen ? settle.record : null
+  const skippedIds = settle.run.filter(r => r.stage === 'skipped').map(r => r.id)
   const historyFound = historyId ? (history ?? []).find(c => c.id === historyId) : undefined
   const historyCard = historyAsCard && historyFound && (historyFound.status === 'completed' || historyFound.status === 'failed') ? historyFound : undefined
   const historyClaim = historyCard ? undefined : historyFound
@@ -859,6 +881,10 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         onCopyWallet={rawDetail ? () => { void copyToClipboard(rawDetail.from).then(ok => toast(ok ? 'Address copied' : 'Could not copy', ok ? 'success' : 'error')) } : undefined}
         customer={detailCustomer} store={rawDetail && stores.length ? stores.find(st => st.id === storeOf(rawDetail))?.name : undefined}
         via={detail?.via ? [detail.via.tag, detail.via.detail].filter(Boolean).join(' · ') : undefined} staff={detail?.staff ?? undefined} reference={detail?.reference ?? undefined}
+        settlement={(() => {
+          const rec = rawDetail?.settlementId ? (records ?? []).find(r => r.id === rawDetail.settlementId) : undefined
+          return rec ? { code: rec.code, onOpen: () => { setDetail(null); setRecordReceiptId(rec.id) } } : undefined
+        })()}
         onChat={rawDetail?.customerUsername ? () => { const u = rawDetail.customerUsername!; setDetail(null); void openChat(u) } : undefined}
         refunds={detailRefunds.map(r => ({ id: r.id, amount: money(r.amount), reason: r.reason, when: r.createdAt, chainLabel: chainLabel(r.chain),
           txUrl: explorerTxUrl(r.route === 'chain' ? r.chain : 'Arc_Testnet', r.txHash) ?? undefined }))}
@@ -883,7 +909,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                 label: settle.running ? 'Moving…' : !settle.ready ? `Move all again in ${inWords(settle.nextAt - Date.now())}` : `Move all to Arc · ${money(settle.total)}` }}
               onMoveAll={() => beginSettle()} onRefresh={settle.rescan}
               onCashOut={open('cashout')} onPayStaff={open('payouts')} onSwap={() => navigate('/swap')} onTransfer={() => navigate('/multichain')}
-              history={historyItems} onHistory={id => { setProgressOpen(false); setHistoryAsCard(true); setHistoryId(id) }}
+              history={historyItems} onHistory={openHistory}
               lastRun={settle.run.length ? { running: settle.running, onOpen: () => { setHistoryId(null); setProgressOpen(true) } } : undefined}
               footer={<AutoSettleCard schedule={autoSettle.settings.schedule} time={autoSettle.settings.time}
                 onSchedule={s => autoSettle.update({ schedule: s })} onTime={t => autoSettle.update({ time: t, lastPrompt: Date.now() })} nextLabel={autoSettle.nextLabel} />} />
@@ -1074,7 +1100,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                     total={money(settle.total)}
                     settle={{ enabled: !scanning && settle.ready && !settle.running && settle.due.length > 0, label: settleLabel, note: settleNote }}
                     onSettle={() => beginSettle()} onRefresh={settle.rescan}
-                    history={historyItems} onHistory={id => { setProgressOpen(false); setHistoryAsCard(true); setHistoryId(id) }}
+                    history={historyItems} onHistory={openHistory}
                     lastRun={settle.run.length ? { running: settle.running, onOpen: () => { setHistoryId(null); setProgressOpen(true) } } : undefined} />
                 )}
                 {tab === 'settlements' && (
@@ -1131,7 +1157,17 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       <SettleProgressSheet open={progressOpen || !!historyClaim} running={progressOpen && settle.running} rows={progressRows}
         onClose={() => { setProgressOpen(false); setHistoryId(null) }}
         onRetryFailed={() => { if (failedIds.length) beginSettle(failedIds) }}
-        onTrack={id => { const c = settle.run.find(r => r.id === id)?.claimId; if (c) { setProgressOpen(false); setHistoryAsCard(false); setHistoryId(c) } }} />
+        onTrack={id => { const c = settle.run.find(r => r.id === id)?.claimId; if (c) { setProgressOpen(false); setHistoryAsCard(false); setHistoryId(c) } }}
+        title={sheetRecord ? (sheetRecord.status === 'running' ? 'Your funds will be credited soon' : settlementHeadline(sheetRecord)) : undefined}
+        subtitle={sheetRecord ? (sheetRecord.status === 'running'
+          ? `${settlementHeadline(sheetRecord)} · you can close this`
+          : sheetRecord.status === 'failed' ? 'Your funds are still on their networks' : 'Credited to your Arc balance') : undefined}
+        code={sheetRecord?.code}
+        onReceipt={sheetRecord && sheetRecord.status !== 'running' ? () => { setProgressOpen(false); setRecordReceiptId(sheetRecord.id) } : undefined}
+        onSettleSkipped={sheetRecord && skippedIds.length && !settle.running ? () => beginSettle(skippedIds) : undefined} />
+
+      {receiptRecord && <TxDetailPage detail={settlementRecordDetail(receiptRecord, { handle: username ? `${username.replace(/\.arc$/i, '')}.arc` : undefined, address: walletAddress || undefined })}
+        onClose={() => setRecordReceiptId(null)} />}
 
       {historyCard && <TxDetailPage detail={settlementDetail(historyCard, { handle: username ? `${username.replace(/\.arc$/i, '')}.arc` : undefined, address: walletAddress || undefined })}
         onClose={() => { setHistoryId(null); setHistoryAsCard(false) }} />}

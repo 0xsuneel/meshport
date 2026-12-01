@@ -808,7 +808,56 @@ const CHAIN_EXPLORER: Record<string, string> = {
   Monad_Testnet:       'https://monad-testnet.socialscan.io',
   Morph_Testnet:       'https://explorer-hoodi.morph.network',
 }
+/**
+ * Settle all (settlement record): the networks of one settlement send ONE
+ * push, when the last of them ends - not one per network. The database keeps
+ * the settlement's totals (trigger on claims); `notified_at` is claimed with a
+ * conditional update so two worker runs can't both send it.
+ * Returns true when the claim belongs to a settlement (its own push is skipped).
+ */
+async function notifySettlementIfDone(supabase: SupabaseClient, claimId: string): Promise<boolean> {
+  try {
+    const { data: c } = await supabase.from('claims').select('settlement_id').eq('id', claimId).maybeSingle()
+    const sid = (c as { settlement_id?: string | null } | null)?.settlement_id
+    if (!sid) return false
+    if (!PUSH_INTERNAL_SECRET) return true
+    const { data: claimed } = await supabase.from('settlements')
+      .update({ notified_at: new Date().toISOString() })
+      .eq('id', sid).neq('status', 'running').is('notified_at', null)
+      .select('wallet_address, status, arrived_total')
+      .maybeSingle()
+    if (!claimed) return true // still running, or already sent
+    const { count } = await supabase.from('settlement_legs').select('id', { count: 'exact', head: true })
+      .eq('settlement_id', sid).eq('status', 'arrived')
+    const { data: user } = await supabase.from('users').select('id')
+      .eq('wallet_address', String(claimed.wallet_address).toLowerCase()).maybeSingle()
+    if (!user?.id) return true
+    const n = count ?? 0
+    const total = Number(claimed.arrived_total) || 0
+    const body = claimed.status === 'failed'
+      ? 'Nothing was moved. Your funds are still on their networks.'
+      : `$${total.toFixed(2)} USDC from ${n} network${n === 1 ? '' : 's'}${claimed.status === 'partial' ? ' · some networks need attention' : ''}`
+    await fetch(`${APP_BASE_URL}/api/push?action=send-internal`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${PUSH_INTERNAL_SECRET}` },
+      body: JSON.stringify({
+        userId: user.id,
+        title: claimed.status === 'failed' ? 'Settlement not completed' : 'Settled to Arc',
+        body,
+        url: `/biz/balance?settlement=${sid}`,
+        tag: `settlement-${sid}`,
+      }),
+    })
+    return true
+  } catch (e) {
+    console.warn('[claim-worker] settlement push failed (non-fatal):', e instanceof Error ? e.message : e)
+    return true
+  }
+}
+
 async function notifyClaimComplete(supabase: SupabaseClient, claim: Claim, amount: number): Promise<void> {
+  // Part of a settlement: one push for the whole settlement instead.
+  if (await notifySettlementIfDone(supabase, claim.id)) return
   if (!PUSH_INTERNAL_SECRET) {
     console.warn('[claim-worker] PUSH_INTERNAL_SECRET not set - skipping completion push, claim itself is unaffected')
     return
@@ -884,6 +933,8 @@ async function markFailed(supabase: SupabaseClient, claim: Claim, errorMsg: stri
   if (latest?.status === 'completed') return
   await updateClaim(supabase, claim.id, { status: 'failed', error: errorMsg.slice(0, 250) })
   await recordClaimActivity(supabase, claim, 'failed')
+  // The last network of a settlement can end in a failure: its push goes then.
+  await notifySettlementIfDone(supabase, claim.id)
 }
 async function advanceClaim(supabase: SupabaseClient, claim: Claim) {
   for (let i = 0; i < 4; i++) {

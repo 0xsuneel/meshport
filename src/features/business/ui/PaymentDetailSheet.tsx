@@ -50,6 +50,8 @@ export interface PaymentDetailSheetProps {
   staff?: string
   /** Reference for refunds and support - never the payment's name. */
   reference?: string
+  /** Paid on another network and settled: the settlement it was moved in (opens its receipt). */
+  settlement?: { code: string; onOpen: () => void }
   /** Desktop Payments: drawn in the right column instead of a sheet. */
   inline?: boolean
 }
@@ -84,7 +86,7 @@ function RoundAction({ label, onClick, href, tone = 'brand', children }: {
 }
 
 export function PaymentDetailSheet({
-  payment: paymentNow, explorerUrl, onClose, onSettle, onRefund, onReceipt, refundNote, refunds = [], refundTotals, charges, customer, onChat, store, wallet, onCopyWallet, via, staff, reference, inline = false,
+  payment: paymentNow, explorerUrl, onClose, onSettle, onRefund, onReceipt, refundNote, refunds = [], refundTotals, charges, customer, onChat, store, wallet, onCopyWallet, via, staff, reference, settlement, inline = false,
 }: PaymentDetailSheetProps) {
   const [refCopied, setRefCopied] = React.useState(false)
   // Still drawn while the sheet slides away (it went empty as it closed).
@@ -200,6 +202,11 @@ export function PaymentDetailSheet({
               <button type="button" className="text-left" aria-label="Copy Order ID"
                 onClick={() => { void navigator.clipboard?.writeText(reference).then(() => { setRefCopied(true); setTimeout(() => setRefCopied(false), 1500) }).catch(() => {}) }}>
                 <Tile label={refCopied ? 'Copied' : 'Order ID · tap to copy'} value={reference} mono />
+              </button>
+            )}
+            {settlement && (
+              <button type="button" className="col-span-2 text-left" aria-label={`Open settlement ${settlement.code}`} onClick={settlement.onOpen}>
+                <Tile label="Settled in · tap to open" value={settlement.code} mono />
               </button>
             )}
             <Tile label="Network" value={payment.chainLabel} />

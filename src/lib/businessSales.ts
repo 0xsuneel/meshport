@@ -14,13 +14,19 @@ import { groupRefunds, refundedSum, netPayments } from './refundTotals'
 /** Order payments + other-chain receipts with no matching order, newest first. */
 export function mergeSales(orders: MerchantPayment[], receipts: ChainReceipt[], walletAddress: string | null | undefined): MerchantPayment[] {
   const known = new Set(orders.map(p => `${p.chain}:${p.txHash.toLowerCase()}`))
+  // An order paid on another network carries the settlement its receipt was moved in.
+  const settledIn = new Map(receipts.filter(r => r.settlementId).map(r => [`${r.chain}:${r.txHash.toLowerCase()}`, r.settlementId!]))
+  const tagged = settledIn.size ? orders.map(p => {
+    const sid = settledIn.get(`${p.chain}:${p.txHash.toLowerCase()}`)
+    return sid ? { ...p, settlementId: sid } : p
+  }) : orders
   const extra: MerchantPayment[] = receipts
     .filter(r => !known.has(`${r.chain}:${r.txHash.toLowerCase()}`))
     .map(r => ({ id: `rcpt_${r.id}`, intentId: '', chain: r.chain, txHash: r.txHash, from: r.from ?? '0x0000000000000000000000000000000000000000',
       amount: r.amount, method: isOwnReceipt(r, walletAddress) ? 'own_transfer' : r.orderNumber ? 'chain_receipt' : 'direct',
       status: r.status === 'converted' ? 'collected' : 'in_ledger', customerUsername: null,
-      createdAt: r.createdAt, orderNumber: r.orderNumber, matchedBy: null, screenFlag: r.screenFlag ?? null }))
-  return [...orders, ...extra].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+      createdAt: r.createdAt, orderNumber: r.orderNumber, matchedBy: null, screenFlag: r.screenFlag ?? null, settlementId: r.settlementId ?? null }))
+  return [...tagged, ...extra].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 }
 
 /** The business's sales: refunds taken off, fully refunded and own transfers left out. */

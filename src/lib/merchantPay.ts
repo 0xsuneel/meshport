@@ -297,6 +297,8 @@ export type MerchantPayment = {
   matchedBy: 'customer' | 'merchant' | 'watcher' | null
   /** Arrived after the order expired. */
   late?: boolean
+  /** Paid on another network: the Settle all record that moved it to Arc. */
+  settlementId?: string | null
   /** Sender failed screening: 'usdc_blocklisted' (USDC's blocklist), 'sanctions', 'frozen' or 'high_risk' (Circle Compliance). */
   screenFlag?: string | null
   /** What its order was (bill, request, Shop QR), when known. */
@@ -890,6 +892,8 @@ export type ChainReceipt = {
   status: 'received' | 'converting' | 'converted'; createdAt: string; convertedAt: string | null
   /** Sender failed screening ('usdc_blocklisted', 'sanctions', 'frozen' or 'high_risk'). */
   screenFlag?: string | null
+  /** The Settle all record that moved it to Arc. */
+  settlementId?: string | null
 }
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000'
 /** The merchant's own Transfer Funds from Arc to that chain (sender = their own address; older rows: no sender). */
@@ -908,7 +912,7 @@ export async function listChainReceipts(limit = 50): Promise<ChainReceipt[]> {
   return (data ?? []).map((r: any) => ({
     id: r.id, chain: r.source_chain, txHash: r.tx_hash, from: r.from_address ?? null, amount: Number(r.amount),
     orderNumber: r.order_number ?? null, status: r.status, createdAt: r.created_at, convertedAt: r.converted_at ?? null,
-    screenFlag: r.screen_flag ?? null,
+    screenFlag: r.screen_flag ?? null, settlementId: r.settlement_id ?? null,
   }))
 }
 

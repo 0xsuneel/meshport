@@ -8,6 +8,11 @@
 //   claimService           live claim rows: each chain's stage until the
 //                          USDC is minted on Arc, plus the settlement history
 //
+// Settle all is ONE settlement record (lib/settlements): every network is a
+// leg, the legs run in parallel, a network that can't go is skipped with its
+// reason (its money never left), and the record totals itself on the server.
+// If the record service isn't on the server yet, Settle all runs as before.
+//
 // The Business tab owns the rules here: a minimum per chain, an optional
 // wait between settlements (Admin → Features), the passcode check and
 // unlocking the wallet key on this device (the key never leaves it).
@@ -23,10 +28,14 @@ import { chainLogoSrc } from '@/lib/chainLogos'
 import { subscribeToClaim, subscribeToWalletClaims, type Claim, type ClaimStatus } from '@/lib/claimService'
 import { lastClaimAllAt, CLAIM_ALL_COOLDOWN_MS, CLAIM_ALL_MIN_CHAIN } from '@/lib/ubClaim'
 import { useLeaveGuard } from '@/lib/leaveGuard'
+import {
+  startSettlement, reportLeg, watchSettlement, listSettlements, lastSettlementAt, planLegs, skipReason, skipCodeFor,
+  SettlementsUnavailable, type Settlement, type SkipCode,
+} from '@/lib/settlements'
 
 const NAMES: Record<string, string> = {
   Arc_Testnet: 'Arc', Ethereum_Sepolia: 'Ethereum', Base_Sepolia: 'Base', Arbitrum_Sepolia: 'Arbitrum', Optimism_Sepolia: 'Optimism',
-  Polygon_Sepolia: 'Polygon', Avalanche_Fuji: 'Avalanche', HyperEVM_Testnet: 'HyperEVM', Sei_Testnet: 'Sei', Unichain_Sepolia: 'Unichain',
+  Polygon_Sepolia: 'Polygon', Polygon_Amoy: 'Polygon', Polygon_Amoy_Testnet: 'Polygon', Avalanche_Fuji: 'Avalanche', HyperEVM_Testnet: 'HyperEVM', Sei_Testnet: 'Sei', Unichain_Sepolia: 'Unichain',
   Linea_Sepolia: 'Linea', World_Chain_Sepolia: 'World Chain', Sonic_Testnet: 'Sonic', Codex_Testnet: 'Codex', Ink_Testnet: 'Ink', Plume_Testnet: 'Plume',
   Solana_Devnet: 'Solana',
 }
@@ -36,7 +45,7 @@ export const chainLabel = (id: string) => /^unknown$/i.test(id || '') ? 'another
 const SINGLE_MIN = 0.5
 
 export type ChainFunds = { id: string; label: string; logo: string; balance: number }
-export type Stage = 'waiting' | 'sending' | 'bridging' | 'verifying' | 'arrived' | 'failed'
+export type Stage = 'waiting' | 'sending' | 'bridging' | 'verifying' | 'arrived' | 'failed' | 'skipped'
 export type RunRow = ChainFunds & { stage: Stage; message?: string; claimId?: string }
 
 /** Where a filed claim is, as a settlement stage. */
@@ -129,7 +138,12 @@ export function useSettlement() {
   const waitHours = waitOn ? (Number(waitSetting) || CLAIM_ALL_COOLDOWN_MS / 3_600_000) : 0
   const [lastAt, setLastAt] = useState<number | null>(null)
   const [now, setNow] = useState(Date.now())
-  useEffect(() => { if (wallet) lastClaimAllAt(wallet).then(setLastAt, () => setLastAt(0)) }, [wallet])
+  // The wait counts from the last settlement on ANY device (the server's record), or this phone's.
+  useEffect(() => {
+    if (!wallet) return
+    Promise.all([lastClaimAllAt(wallet).catch(() => 0), lastSettlementAt(wallet).catch(() => 0)])
+      .then(([a, b]) => setLastAt(Math.max(a, b)), () => setLastAt(0))
+  }, [wallet])
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t) }, [])
   const nextAt = lastAt && waitHours ? lastAt + waitHours * 3_600_000 : 0
 
@@ -145,6 +159,11 @@ export function useSettlement() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   }, [claimKey])
 
+  const recordsOn = useSettingsStore(st => st.isEnabled('settlement_records', true))
+  const [record, setRecord] = useState<Settlement | null>(null)
+  const [recordId, setRecordId] = useState<string | null>(null)
+  useEffect(() => (recordId ? watchSettlement(recordId, setRecord) : undefined), [recordId])
+
   const settle = async (passcode?: string, only?: string[]) => {
     if (!wallet || run.running) return
     const list = only ? run.rows.filter(r => only.includes(r.id)) : due
@@ -153,13 +172,59 @@ export function useSettlement() {
     try {
       const signer = await unlockSigner(passcode)
       const { merchantClaimAll } = await import('@/lib/ubClaim')
+      const rowOf = (id: string) => list.find(c => c.id === id)
+
+      // ── Settlement record: checks first, then every network at once ──
+      let legIds: Map<string, string> | null = null
+      let chainsToMove = list.map(c => ({ chainId: c.id, balance: c.balance }))
+      if (recordsOn) {
+        // Each network's balance again, now, with a time limit: one that
+        // doesn't answer, or holds too little, is skipped before signing.
+        const fresh: Record<string, number | null> = Object.fromEntries(await Promise.all(list.map(async c => {
+          try {
+            const b = await Promise.race([
+              readExternalChainBalance(c.id as never, wallet),
+              new Promise<never>((_, no) => setTimeout(() => no(new Error('timeout')), 8_000)),
+            ])
+            return [c.id, Number(b)] as const
+          } catch { return [c.id, null] as const }
+        })))
+        const plan = planLegs(list, fresh, CLAIM_ALL_MIN_CHAIN)
+        try {
+          const started = await startSettlement(wallet, plan)
+          legIds = new Map(started.legs.map(l => [l.chain, l.id]))
+          setRecordId(started.id)
+          for (const l of plan) if (l.skip) dispatch({ type: 'row', id: l.chain, patch: { stage: 'skipped', message: l.skip.reason } })
+          chainsToMove = plan.filter(l => !l.skip).map(l => ({ chainId: l.chain, balance: l.amount }))
+        } catch (e) {
+          if (!(e instanceof SettlementsUnavailable)) throw e
+          legIds = null // the server doesn't have records yet: settle as before
+        }
+      }
+
       const r = await merchantClaimAll({
         walletAddress: wallet, signer,
-        chains: list.map(c => ({ chainId: c.id, balance: c.balance })),
-        onStep: s => dispatch({ type: 'row', id: s.chainId, patch:
-          s.state === 'error' ? { stage: 'failed', message: s.msg }
-          : s.state === 'done' ? { stage: 'bridging', claimId: s.claimId }
-          : { stage: 'sending', message: s.msg } }),
+        chains: chainsToMove,
+        concurrency: legIds ? 4 : 1,
+        onStep: st => {
+          // A leg that never left its network shows as skipped (below), not failed.
+          if (legIds && st.state === 'error') return
+          dispatch({ type: 'row', id: st.chainId, patch:
+            st.state === 'error' ? { stage: 'failed', message: st.msg }
+            : st.state === 'done' ? { stage: 'bridging', claimId: st.claimId }
+            : { stage: 'sending', message: st.msg } })
+        },
+        onLeg: legIds ? async l => {
+          const legId = legIds!.get(l.chainId)
+          if (!legId) return
+          if (l.kind === 'sending') return reportLeg(legId, { status: 'sending' })
+          if (l.kind === 'sent') return reportLeg(legId, { status: 'sent', burnHash: l.burnHash, claimId: l.claimId, amount: l.amount, fee: l.fee })
+          const code: SkipCode = skipCodeFor(l.error)
+          const c = rowOf(l.chainId)
+          const reason = skipReason(code, c?.label ?? chainLabel(l.chainId), chainsToMove.find(x => x.chainId === l.chainId)?.balance ?? c?.balance ?? 0)
+          dispatch({ type: 'row', id: l.chainId, patch: { stage: 'skipped', message: reason } })
+          return reportLeg(legId, { status: 'skipped', code, reason })
+        } : undefined,
       })
       if (r.cctp > 0 && !only) setLastAt(Date.now())
       rescan()
@@ -206,7 +271,29 @@ export function useSettlement() {
     checked: lastAt !== null, ready: lastAt !== null && now >= nextAt, nextAt, waitHours,
     run: run.rows, running: run.running, needsPasscode: !!passcodeHash,
     checkPasscode, settle,
+    /** The settlement record of the latest Settle all (live), if the server keeps records. */
+    record,
   }
+}
+
+/** This business's settlement records, newest first; refreshed while one runs. */
+export function useSettlementRecords(watchKey?: string | null): Settlement[] | undefined {
+  const wallet = useAuthStore(s => s.walletAddress)
+  const [list, setList] = useState<Settlement[] | undefined>(undefined)
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    if (!wallet) { setList([]); return }
+    let live = true
+    listSettlements(wallet).then(l => { if (live) setList(l) }, () => { if (live) setList(x => x ?? []) })
+    return () => { live = false }
+  }, [wallet, tick, watchKey])
+  const running = !!list?.some(s => s.status === 'running')
+  useEffect(() => {
+    if (!running) return
+    const t = setInterval(() => setTick(x => x + 1), 10_000)
+    return () => clearInterval(t)
+  }, [running])
+  return list
 }
 
 /** This wallet's settlements (claims), live. */

@@ -61,7 +61,7 @@ export interface SettleProgressRow {
   label: string       // chain name
   logo: string
   amount: string      // pre-formatted
-  stage: 'waiting' | 'sending' | 'bridging' | 'verifying' | 'arrived' | 'failed'
+  stage: 'waiting' | 'sending' | 'bridging' | 'verifying' | 'arrived' | 'failed' | 'skipped'
   message?: string
 }
 

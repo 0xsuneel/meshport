@@ -814,50 +814,74 @@ export async function lastClaimAllAt(walletAddress: string): Promise<number> {
 
 /** One chain's progress in Claim All; `claimId` (once sent) opens its Track Progress. */
 export type ClaimAllStep = { chainId: string; state: 'working' | 'done' | 'error'; msg: string; claimId?: string }
+/** One leg's result for its settlement record: sent (burned) or an error before the burn. */
+export type ClaimAllLeg =
+  | { chainId: string; kind: 'sending' }
+  | { chainId: string; kind: 'sent'; burnHash: string; claimId?: string; amount: number; fee: number }
+  | { chainId: string; kind: 'error'; error: unknown }
 let claimingAll = false
+
+/** Runs `work` over `items`, at most `limit` at a time. */
+async function inParallel<T>(items: T[], limit: number, work: (t: T) => Promise<void>): Promise<void> {
+  let next = 0
+  const lane = async () => { while (next < items.length) { const i = next++; await work(items[i]) } }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, lane))
+}
 
 export async function merchantClaimAll(p: {
   walletAddress: string; signer: WalletAccount
-  /** App chain ids with their wallet balance. */
+  /** App chain ids with their wallet balance (Settle all passes the amount checked just before). */
   chains: Array<{ chainId: string; balance: number }>
   onStep?: (s: ClaimAllStep) => void
+  /** Each leg's outcome, for the settlement record. */
+  onLeg?: (l: ClaimAllLeg) => void | Promise<void>
+  /** Networks at once (Settle all: every network in parallel, a few at a time). 1 = one after another. */
+  concurrency?: number
 }): Promise<{ cctp: number; failed: string[] }> {
   if (claimingAll) throw new Error('Claim All is already running')
   claimingAll = true
   const step = (chainId: string, state: ClaimAllStep['state'], msg: string, claimId?: string) => p.onStep?.({ chainId, state, msg, claimId })
+  const leg = async (l: ClaimAllLeg) => { try { await p.onLeg?.(l) } catch { /* progress only */ } }
   const out = { cctp: 0, failed: [] as string[] }
   try {
     const [{ canBringOverCctp, bringFundsGasless }, { submitClaim }] = await Promise.all([
       import('./gaslessBridge'), import('./claimService'),
     ])
     const due = p.chains.filter(c => c.balance >= CLAIM_ALL_MIN_CHAIN && canBringOverCctp(c.chainId))
-    for (const c of due) {
+    await inParallel(due, p.concurrency ?? 1, async c => {
       const amount = floorUsdc(c.balance)
       step(c.chainId, 'working', 'Signing…')
+      await leg({ chainId: c.chainId, kind: 'sending' })
       try {
         // Solana: one burn signed by the account's Solana wallet, MeshPort
         // pays the SOL; Circle's forwarder mints on Arc; a claim like the rest.
         if (c.chainId === 'Solana_Devnet') {
           const { bringAccountSolanaToArc } = await import('./solanaBridge')
           const r = await bringAccountSolanaToArc(p.walletAddress, amount)
-          const claim = await submitClaim({ walletAddress: p.walletAddress, sourceChain: c.chainId, amount: Number(r.amount) / 1e6, txHash: r.signature, meshportFee: Number(r.fee) / 1e6 })
+          const fee = Number(r.fee) / 1e6
+          const burned = Number(r.amount) / 1e6
+          const claim = await submitClaim({ walletAddress: p.walletAddress, sourceChain: c.chainId, amount: burned, txHash: r.signature, meshportFee: fee })
           out.cctp += amount
+          await leg({ chainId: c.chainId, kind: 'sent', burnHash: r.signature, claimId: claim.claimId, amount: burned, fee })
           step(c.chainId, 'done', 'On its way to Arc · about a minute', claim.claimId)
-          continue
+          return
         }
         const r = await bringFundsGasless({
           chainId: c.chainId, amountUsdc: amount, signer: p.signer, walletAddress: p.walletAddress,
           onStatus: msg => step(c.chainId, 'working', msg === 'Submitting…' || msg === 'Confirming…' ? 'MeshPort is sending the transfer…' : msg),
         })
         // The claim is the burned amount: MeshPort's fee was taken before the burn.
-        const claim = await submitClaim({ walletAddress: p.walletAddress, sourceChain: c.chainId, amount: Math.max(0, amount - r.fee), txHash: r.txHash, meshportFee: r.fee })
+        const burned = Math.max(0, amount - r.fee)
+        const claim = await submitClaim({ walletAddress: p.walletAddress, sourceChain: c.chainId, amount: burned, txHash: r.txHash, meshportFee: r.fee })
         out.cctp += amount
+        await leg({ chainId: c.chainId, kind: 'sent', burnHash: r.txHash, claimId: claim.claimId, amount: burned, fee: r.fee })
         step(c.chainId, 'done', 'On its way to Arc · a few minutes', claim.claimId)
       } catch (e) {
         out.failed.push(c.chainId)
+        await leg({ chainId: c.chainId, kind: 'error', error: e })
         step(c.chainId, 'error', (e instanceof Error ? e.message : 'Claim failed').slice(0, 90))
       }
-    }
+    })
     // The 6-hour wait starts only when something actually moved.
     if (out.cctp > 0) {
       try { localStorage.setItem(claimAllKey(p.walletAddress), String(Date.now())) } catch { /* storage off */ }
@@ -868,7 +892,6 @@ export async function merchantClaimAll(p: {
   }
 }
 
-/** @deprecated Merchants collect with Claim All (merchantClaimAll). */
 export async function autoCollectMerchantPayments(_p: { walletAddress: string; signer: WalletAccount; makeAdapter: () => Promise<any> }): Promise<number> {
   return 0
 }

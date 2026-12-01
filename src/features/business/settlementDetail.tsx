@@ -5,6 +5,7 @@ import { ownAccountName } from '@/lib/ownName'
 import type { Claim } from '@/lib/claimService'
 import { arcExplorerTxUrl, explorerTxUrl } from '@/lib/chainExplorers'
 import { chainLabel } from './settlement'
+import { settlementCounts, type Settlement, type SettlementLeg } from '@/lib/settlements'
 
 /** The exact amount (up to 6 decimals, no trailing zeros). */
 const exact = (n: number) => String(Number(n.toFixed(6)))
@@ -43,6 +44,56 @@ export function settlementDetail(c: Claim, me: { handle?: string; address?: stri
       ...(c.meshportFee ? [{ label: 'MeshPort fee', value: `$${exact(c.meshportFee)} USDC` }] : []),
       ...(sourceHref ? [{ label: 'Source explorer', value: `View on ${other} explorer`, href: sourceHref }] : []),
       ...(arcHref ? [{ label: 'Arc explorer', value: 'View on ArcScan', href: arcHref }] : []),
+    ],
+    promo: false,
+  }
+}
+
+/**
+ * A Settle all record as one receipt: the settlement ID and total, then each
+ * network - its amount and both hashes (sent on it, received on Arc), or why
+ * it was skipped (its money never left).
+ */
+export function settlementRecordDetail(s: Settlement, me: { handle?: string; address?: string }): TxDetail {
+  const counts = settlementCounts(s)
+  const ok = s.status === 'completed' || s.status === 'partial'
+  const failed = s.status === 'failed'
+  const at = new Date(s.finishedAt || s.createdAt)
+  const when = `${at.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}, ${at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
+  const nets = (n: number) => `${n} network${n === 1 ? '' : 's'}`
+  const legLine = (l: SettlementLeg) => {
+    const amt = `$${exact(l.arrivedAmount ?? l.amount ?? l.plannedAmount)}`
+    if (l.status === 'arrived') return `${amt} · arrived`
+    if (l.status === 'skipped') return `Skipped · ${l.reason ?? 'not sent'}`
+    if (l.status === 'failed') return `${amt} · needs attention`
+    return `${amt} · on its way`
+  }
+  const skipped = s.legs.filter(l => l.status === 'skipped')
+  return {
+    title: 'Settlement details', status: ok ? 'success' : failed ? 'failed' : 'pending',
+    amountLabel: 'Amount settled', amount: `+$${exact(s.arrivedTotal)}`, unit: 'USDC',
+    pill: { icon: 'hub', text: counts.arrived === counts.networks ? nets(counts.networks) : `${counts.arrived} of ${nets(counts.networks)}` },
+    // Why a network was left out, in plain sight (its money never left it).
+    reason: skipped.length ? <>{skipped.map(l => <span key={l.id} className="block"><b>{chainLabel(l.chain)} skipped.</b> {l.reason ?? 'Not sent.'}</span>)}</> : undefined,
+    parties: [
+      { label: 'From', name: ownAccountName(), address: s.walletAddress || undefined, chain: nets(counts.moved) },
+      { label: 'To', name: 'You', you: true, handle: me.handle, address: me.address, chain: 'Arc' },
+    ],
+    steps: ['Settle all started', <>Sent on <b>{nets(counts.moved)}</b></>, <>Confirmed by <b>Circle</b></>, <>Delivered on <b>Arc</b></>],
+    whenLabel: s.status === 'running' ? 'Started at' : 'Settled at', when,
+    hashes: s.legs.flatMap(l => [
+      ...(l.burnTxHash ? [{ label: `Sent on ${chainLabel(l.chain)}`, hash: l.burnTxHash }] : []),
+      ...(l.arcTxHash ? [{ label: `${chainLabel(l.chain)} received on Arc`, hash: l.arcTxHash }] : []),
+    ]),
+    detailsTitle: 'Settlement details',
+    details: [
+      { label: 'Settlement ID', value: s.code },
+      { label: 'Status', value: s.status === 'completed' ? 'Completed' : s.status === 'partial' ? 'Completed · some networks need attention' : failed ? 'Not completed' : 'Processing',
+        tone: s.status === 'completed' ? 'ok' : failed ? 'bad' : undefined },
+      { label: 'Networks', value: counts.skipped ? `${counts.arrived} of ${counts.networks} · ${counts.skipped} skipped` : `${counts.arrived} of ${counts.networks}` },
+      ...s.legs.map(l => ({ label: chainLabel(l.chain), value: legLine(l),
+        tone: l.status === 'arrived' ? 'ok' as const : l.status === 'failed' ? 'bad' as const : undefined })),
+      ...(s.feesTotal > 0 ? [{ label: 'MeshPort fee', value: `$${exact(s.feesTotal)} USDC` }] : []),
     ],
     promo: false,
   }
