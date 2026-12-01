@@ -107,9 +107,10 @@ export function settlementRecordDetail(s: Settlement, me: { handle?: string; add
         }
       }).filter(g => g.steps.length)
     })(),
+    reference: { label: 'Settlement ID', value: s.code },
     detailsTitle: 'Settlement details',
     details: [
-      { label: 'Settlement ID', value: s.code },
+      { label: 'Settlement ID', value: s.code, copy: s.code },
       { label: 'Status', value: s.status === 'completed' ? 'Completed' : s.status === 'partial' ? 'Completed · some networks need attention' : failed ? 'Not completed' : 'Processing',
         tone: s.status === 'completed' ? 'ok' : failed ? 'bad' : undefined },
       { label: 'Networks', value: counts.skipped ? `${counts.arrived} of ${counts.networks} · ${counts.skipped} skipped` : `${counts.arrived} of ${counts.networks}` },

@@ -5,6 +5,7 @@ import type { Settlement, SettlementLeg } from '@/lib/settlements'
 import type { SettleProgressRow } from './ui/types'
 import { LEG_STUCK_AFTER_MS } from '@/lib/settlementRecovery'
 import { chainLogoSrc } from '@/lib/chainLogos'
+import { arcExplorerTxUrl, explorerTxUrl } from '@/lib/chainExplorers'
 import { chainLabel, type RunRow } from './settlement'
 
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -49,6 +50,11 @@ export function legRows(s: Settlement, live: RunRow[] = [], recover: Record<stri
       // Only a leg that left its network and has a claim can be finished.
       recoverable: left && !!l.claimId,
       recover: recover[l.id],
+      burnHash: l.burnTxHash ?? undefined, burnHref: l.burnTxHash ? explorerTxUrl(l.chain, l.burnTxHash) ?? undefined : undefined,
+      arcHash: l.arcTxHash ?? undefined, arcHref: l.arcTxHash ? arcExplorerTxUrl(l.arcTxHash) ?? undefined : undefined,
+      // A leg's last change: when it was sent (still moving) or when it landed.
+      sentAt: stage !== 'arrived' ? l.updatedAt : undefined,
+      arrivedAt: stage === 'arrived' ? l.updatedAt : undefined,
     }
   })
 }

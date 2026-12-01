@@ -70,7 +70,9 @@ export interface TxDetail {
    */
   hashGroups?: { title: string; amount?: string; note?: string; steps: { label: string; hash: string; href?: string }[] }[]
   detailsTitle: string
-  details: { label: string; value: ReactNode; href?: string; tone?: 'ok' | 'bad' }[]
+  details: { label: string; value: ReactNode; href?: string; tone?: 'ok' | 'bad'; copy?: string }[]
+  /** A reference on the band with a copy button, e.g. { label: 'Settlement ID', value: 'STL-…' }. */
+  reference?: { label: string; value: string }
   /** A failure or recovery note under the amount. */
   reason?: ReactNode
   /** A button at the foot (e.g. "Open Recover"). */
@@ -98,6 +100,21 @@ function CopyBtn({ value, what }: { value: string; what: string }) {
     <button type="button" onClick={() => { void copy() }} aria-label={`Copy ${what.toLowerCase()}`}
       style={{ width: 24, height: 24, borderRadius: 7, border: 0, flexShrink: 0, display: 'inline-grid', placeItems: 'center', cursor: 'pointer',
         color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>
+      <Copy size={13} strokeWidth={2.4} />
+    </button>
+  )
+}
+
+/** A copy button on the coloured band (white on a soft tint). */
+function BandCopy({ value, what }: { value: string; what: string }) {
+  const copy = async () => {
+    const ok = await copyToClipboard(value)
+    useUIStore.getState().showToastMessage(ok ? `${what} copied` : `Could not copy ${what.toLowerCase()}`, ok ? 'success' : 'error')
+  }
+  return (
+    <button type="button" onClick={() => { void copy() }} aria-label={`Copy ${what.toLowerCase()}`}
+      style={{ width: 24, height: 24, borderRadius: 7, border: 0, flexShrink: 0, display: 'inline-grid', placeItems: 'center', cursor: 'pointer',
+        color: '#fff', background: 'rgba(255,255,255,.18)' }}>
       <Copy size={13} strokeWidth={2.4} />
     </button>
   )
@@ -208,6 +225,13 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
               <b style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-1.5px', overflowWrap: 'anywhere' }}>{d.amount}</b>
               {d.unit && <span style={{ fontSize: 18, fontWeight: 700, opacity: 0.8 }}>{d.unit}</span>}
             </div>
+            {d.reference && (
+              <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600 }}>
+                <span style={{ opacity: 0.8 }}>{d.reference.label}</span>
+                <span style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontWeight: 700, letterSpacing: '.3px' }}>{d.reference.value}</span>
+                <BandCopy value={d.reference.value} what={d.reference.label} />
+              </div>
+            )}
             {/* The tag on the left, when it happened on the right (19 Nov 2026). */}
             {/* One row, side by side: the date never wraps, a long tag shortens with "…". */}
             <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -399,7 +423,10 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                   {infoRows.map(r => (
                     <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', gap: 14, fontSize: 14, padding: '8px 0' }}>
                       <span style={{ color: muted, flexShrink: 0 }}>{r.label}</span>
-                      <span style={{ fontWeight: 600, textAlign: 'right', overflowWrap: 'anywhere', color: r.tone === 'ok' ? 'var(--success-text)' : r.tone === 'bad' ? 'var(--danger-text)' : undefined }}>{r.value}</span>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, justifyContent: 'flex-end', minWidth: 0 }}>
+                        <span style={{ fontWeight: 600, textAlign: 'right', overflowWrap: 'anywhere', color: r.tone === 'ok' ? 'var(--success-text)' : r.tone === 'bad' ? 'var(--danger-text)' : undefined }}>{r.value}</span>
+                        {r.copy && <CopyBtn value={r.copy} what={r.label} />}
+                      </span>
                     </div>
                   ))}
                 </div>

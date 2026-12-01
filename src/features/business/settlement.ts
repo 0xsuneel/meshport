@@ -239,22 +239,44 @@ export function useSettlement() {
     const c = (chains ?? []).find(x => x.id === chainId)
     if (!wallet || run.running || !c) return
     dispatch({ type: 'start', rows: [c] })
+    // The sheet shows this move, not the last Settle all.
+    setRecordId(null); setRecord(null)
+    let legId: string | null = null
+    let burned = false
     try {
       if (c.balance < SINGLE_MIN) throw new Error(`Needs at least $${SINGLE_MIN.toFixed(2)} on ${c.label}`)
       const signer = await unlockSigner(passcode)
       const [{ bringFundsGasless }, { submitClaim }] = await Promise.all([import('@/lib/gaslessBridge'), import('@/lib/claimService')])
       const amount = Math.floor(c.balance * 1e6) / 1e6
+      // One network is a settlement too: its own ID, steps and receipt. If
+      // the record can't start (another one running, or no record service),
+      // the move goes ahead without it.
+      if (recordsOn) {
+        try {
+          const started = await startSettlement(wallet, [{ chain: c.id, amount }])
+          legId = started.legs[0]?.id ?? null
+          setRecordId(started.id)
+          if (legId) await reportLeg(legId, { status: 'sending' })
+        } catch { legId = null }
+      }
       dispatch({ type: 'row', id: c.id, patch: { stage: 'sending', message: 'Signing…' } })
       const r = await bringFundsGasless({ chainId: c.id, amountUsdc: amount, signer, walletAddress: wallet,
         onStatus: msg => dispatch({ type: 'row', id: c.id, patch: { stage: 'sending', message: msg } }) })
+      burned = true
       notifyExternalBalanceChanged(c.id, wallet, { spent: amount })
       // The claim is the burned amount: MeshPort's fee was taken before the burn.
       const claim = await submitClaim({ walletAddress: wallet, sourceChain: c.id, amount: Math.max(0, amount - r.fee), txHash: r.txHash, meshportFee: r.fee })
+      if (legId) await reportLeg(legId, { status: 'sent', burnHash: r.txHash, claimId: claim.claimId ?? undefined, amount: Math.max(0, amount - r.fee), fee: r.fee })
       dispatch({ type: 'row', id: c.id, patch: claim.success
         ? { stage: 'bridging', message: undefined, claimId: claim.claimId ?? undefined }
         : { stage: 'bridging', message: 'Sent - it will show in history shortly' } })
       rescan()
     } catch (e) {
+      // Never left its network: the settlement says why (no fee).
+      if (legId && !burned) {
+        const code = skipCodeFor(e)
+        await reportLeg(legId, { status: 'skipped', code, reason: skipReason(code, c.label, c.balance) })
+      }
       dispatch({ type: 'fail', ids: [c.id], message: e instanceof Error ? e.message.slice(0, 120) : 'Settle failed' })
     }
     dispatch({ type: 'end' })

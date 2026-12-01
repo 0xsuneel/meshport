@@ -78,6 +78,14 @@ export interface SettleProgressRow {
   stuck?: boolean
   /** Recover can run for this network (it has a claim to finish). */
   recoverable?: boolean
+  /** Its transactions: sent on its network, received on Arc (with explorer links). */
+  burnHash?: string
+  burnHref?: string
+  arcHash?: string
+  arcHref?: string
+  /** When it left its network / landed on Arc. */
+  sentAt?: string
+  arrivedAt?: string
   /** Recover's answer, shown under the network. */
   recover?: { busy?: boolean; text?: string; tone?: 'ok' | 'wait' | 'bad' }
 }

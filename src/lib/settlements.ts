@@ -151,8 +151,9 @@ export async function listSettlements(wallet: string, limit = 30): Promise<Settl
 
 /** When this business last started a settlement that moved money (any device). */
 export async function lastSettlementAt(wallet: string): Promise<number> {
+  // Only Settle all counts (several networks): moving one network has no wait.
   const { data } = await supabase.from('settlements').select('created_at, status')
-    .eq('wallet_address', wallet.toLowerCase()).neq('status', 'failed').order('created_at', { ascending: false }).limit(1)
+    .eq('wallet_address', wallet.toLowerCase()).neq('status', 'failed').gt('legs_count', 1).order('created_at', { ascending: false }).limit(1)
   return data?.[0] ? Date.parse(data[0].created_at) || 0 : 0
 }
 

@@ -1,10 +1,13 @@
 /**
- * SettleProgressSheet - Settle all, as one settlement.
+ * SettleProgressSheet - a settlement (Settle all, or moving one network).
  *
- * While it runs: one total ("$349.97 arrived so far, of $899.92") with a bar
- * that has a piece per network, a "3 networks → Arc" line, and the networks
- * grouped by where they are - needs attention, on the way, arrived, not
- * moved - each with one plain sentence instead of a 4-step icon row.
+ * Moving one network: the amount and its route, then 4 steps on a line -
+ * you approved it, sent from the network (time, fee, transaction link),
+ * Circle is confirming, credited to the Arc balance.
+ *
+ * Settle all: one total with a bar per network, the overall steps (balances
+ * checked, sent from N networks, arriving on Arc "1 of 3", complete), and a
+ * card per network that opens to its own steps.
  *
  * When it ends: the app's success check, the total added to the Arc
  * balance, the sum per network minus fees, and why a network was left out
@@ -15,13 +18,13 @@
  * settlement, it never sends the business to the transfer Recover page.
  */
 import React from 'react'
-import { X, Loader2, AlertCircle, ArrowRight, ReceiptText, LifeBuoy, Check, Copy } from 'lucide-react'
+import { X, Loader2, AlertCircle, ArrowRight, ReceiptText, LifeBuoy, Check, Copy, ChevronDown, ExternalLink } from 'lucide-react'
 import { copyToClipboard } from '@/lib/utils'
 import { useUIStore } from '@/store'
 import { motion } from 'framer-motion'
 import type { SettleProgressRow } from './types'
 import { Sheet, ChainLogo, PrimaryBtn, GhostBtn } from './primitives'
-import { rowLine, rowProgress, summarize, usd } from './settleView'
+import { rowLine, rowProgress, summarize, usd, networkSteps, singleSteps, overallSteps, type Step } from './settleView'
 
 export interface SettleProgressSheetProps {
   open: boolean
@@ -45,6 +48,87 @@ export interface SettleProgressSheetProps {
   onSettleSkipped?: () => void
   /** Finish a network that left its chain but didn't arrive. */
   onRecover?: (id: string) => void
+  /** When the settlement started (its first step). */
+  startedAt?: string | null
+}
+
+const shortHash = (h: string) => (h.length > 14 ? `${h.slice(0, 6)}…${h.slice(-4)}` : h)
+
+/** Steps on a line: green tick when done, a spinning ring for the current one, grey to come, amber when stuck. */
+function Steps({ steps, row, onRecover }: { steps: Step[]; row?: SettleProgressRow; onRecover?: (id: string) => void }) {
+  return (
+    <ol className="relative">
+      {steps.map((st, i) => {
+        const last = i === steps.length - 1
+        return (
+          <li key={st.title + i} className={`relative flex gap-3 ${last ? '' : 'pb-3.5'}`}>
+            {!last && <span aria-hidden className={`absolute left-[11px] top-6 bottom-0 w-0.5 ${st.state === 'done' ? 'bg-success' : 'bg-border'}`} />}
+            <span aria-hidden className={`relative z-[1] size-6 shrink-0 rounded-full flex items-center justify-center text-[11px] font-extrabold ${
+              st.state === 'done' ? 'bg-success text-white' : st.state === 'now' ? 'bg-brand text-white ring-[5px] ring-brand/15'
+              : st.state === 'warn' ? 'bg-warning text-white' : 'bg-border/60 text-text-muted'}`}>
+              {st.state === 'done' ? <Check className="size-3.5" strokeWidth={3} /> : st.state === 'now' ? <Loader2 className="size-3.5 animate-spin" />
+                : st.state === 'warn' ? '!' : i + 1}
+            </span>
+            <div className="flex-1 min-w-0 pt-0.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className={`text-[14px] ${st.state === 'todo' ? 'font-medium text-text-muted' : st.state === 'warn' ? 'font-semibold text-warning' : 'font-semibold text-text-primary'}`}>{st.title}</p>
+                {st.aside && <span className="text-[11.5px] text-text-muted tabular-nums shrink-0">{st.aside}</span>}
+              </div>
+              {st.sub && <p className="text-[12.5px] text-text-muted mt-0.5">{st.sub}</p>}
+              {st.link && (st.link.href
+                ? <a href={st.link.href} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-brand-text tabular-nums">{shortHash(st.link.hash)} <ExternalLink className="size-3" /></a>
+                : <p className="mt-1 text-[12px] font-semibold text-text-secondary tabular-nums">{shortHash(st.link.hash)}</p>)}
+              {st.recover && row && onRecover && (
+                <div className="mt-2 flex flex-col gap-1.5">
+                  <button type="button" onClick={() => onRecover(row.id)} disabled={row.recover?.busy} aria-label={`Recover ${row.label}`}
+                    className="self-start inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-brand text-white text-[12.5px] font-semibold disabled:opacity-60">
+                    {row.recover?.busy ? <Loader2 className="size-3.5 animate-spin" /> : <LifeBuoy className="size-3.5" />}
+                    {row.recover?.busy ? 'Checking…' : 'Recover'}
+                  </button>
+                  {row.recover?.text && (
+                    <p className={`text-[12px] ${row.recover.tone === 'ok' ? 'text-success' : row.recover.tone === 'bad' ? 'text-danger' : 'text-text-secondary'}`}>{row.recover.text}</p>
+                  )}
+                </div>
+              )}
+            </div>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** A network of Settle all: one line, and its own steps when opened (open by itself when it needs attention). */
+function NetworkCard({ row, onRecover }: { row: SettleProgressRow; onRecover?: (id: string) => void }) {
+  const attention = row.stage === 'failed' || !!row.stuck
+  const [open, setOpen] = React.useState(attention)
+  React.useEffect(() => { if (attention) setOpen(true) }, [attention])
+  const arrived = row.stage === 'arrived'
+  const skipped = row.stage === 'skipped'
+  return (
+    <div className={`mt-2 rounded-2xl border px-3 py-2.5 ${open && !skipped ? 'border-brand/50 bg-brand/[0.03]' : 'border-border'}`}>
+      <button type="button" disabled={skipped} onClick={() => setOpen(o => !o)} aria-expanded={open} aria-label={`${row.label} steps`}
+        className="w-full flex items-center gap-2.5 text-left">
+        <ChainLogo src={row.logo} label={row.label} size={32} />
+        <span className="flex-1 min-w-0">
+          <span className="block text-[14.5px] font-semibold text-text-primary">{row.label}</span>
+          <span className={`block text-[12px] mt-px ${arrived ? 'text-success' : attention ? 'text-warning' : 'text-text-muted'}`}>
+            {arrived && <Check className="inline size-3 -mt-0.5 mr-1" strokeWidth={3} />}{rowLine(row)}
+          </span>
+        </span>
+        <span className="text-right shrink-0">
+          <span className="block text-[14.5px] font-semibold tabular-nums text-text-primary">{arrived ? usd(row.arrived ?? row.value ?? 0) : row.amount}</span>
+          {skipped && <span className="block text-[11px] text-text-muted">still on {row.label}</span>}
+        </span>
+        {!skipped && <ChevronDown className={`size-4 text-text-muted transition-transform ${open ? 'rotate-180' : ''}`} />}
+      </button>
+      {open && !skipped && (
+        <div className="mt-3 pt-3 border-t border-dashed border-border">
+          <Steps steps={networkSteps(row)} row={row} onRecover={onRecover} />
+        </div>
+      )}
+    </div>
+  )
 }
 
 /** The settlement ID with a copy button (the business quotes it to support or searches by it). */
@@ -65,8 +149,6 @@ function CopyId({ code, onBand }: { code: string; onBand?: boolean }) {
   )
 }
 
-const GROUP_TITLES = { attention: 'Needs attention', moving: 'On the way', arrived: 'Arrived', skipped: 'Not moved' } as const
-
 function Bar({ rows }: { rows: SettleProgressRow[] }) {
   const moved = rows.filter(r => r.stage !== 'skipped')
   return (
@@ -85,63 +167,9 @@ function Bar({ rows }: { rows: SettleProgressRow[] }) {
   )
 }
 
-function NetworkRow({ row, onRecover }: { row: SettleProgressRow; onRecover?: (id: string) => void }) {
-  const arrived = row.stage === 'arrived'
-  const skipped = row.stage === 'skipped'
-  const attention = row.stage === 'failed' || !!row.stuck
-  const p = rowProgress(row)
-  const amount = arrived ? usd(row.arrived ?? row.value ?? 0) : row.amount
-  return (
-    <div className="py-2.5">
-      <div className="flex items-center gap-3">
-        <ChainLogo src={row.logo} label={row.label} size={34} />
-        <div className="flex-1 min-w-0">
-          <p className="text-[14.5px] font-semibold text-text-primary">{row.label}</p>
-          <p className={`text-[12.5px] mt-px ${arrived ? 'text-success' : attention ? 'text-warning' : 'text-text-muted'}`}>
-            {arrived && <Check className="inline size-3.5 -mt-0.5 mr-1" strokeWidth={3} />}{rowLine(row)}
-          </p>
-          {!arrived && !skipped && row.stage !== 'failed' && (
-            <div className="h-1 rounded-full bg-border/60 mt-1.5 overflow-hidden">
-              <motion.div className={`h-full rounded-full ${attention ? 'bg-warning' : 'bg-brand'}`} initial={{ width: 0 }} animate={{ width: `${Math.max(p, 0.08) * 100}%` }} transition={{ duration: 0.5 }} />
-            </div>
-          )}
-        </div>
-        <div className="text-right shrink-0">
-          <p className="text-[14.5px] font-semibold tabular-nums text-text-primary">{amount}</p>
-          {arrived && row.fee ? <p className="text-[11.5px] text-text-muted">fee {usd(row.fee)}</p> : null}
-          {skipped && <p className="text-[11.5px] text-text-muted">still on {row.label}</p>}
-        </div>
-      </div>
-      {attention && row.recoverable && onRecover && (
-        <div className="ml-[46px] mt-2 flex flex-col gap-1.5">
-          <button type="button" onClick={() => onRecover(row.id)} disabled={row.recover?.busy}
-            aria-label={`Recover ${row.label}`}
-            className="self-start inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-brand text-white text-[12.5px] font-semibold disabled:opacity-60">
-            {row.recover?.busy ? <Loader2 className="size-3.5 animate-spin" /> : <LifeBuoy className="size-3.5" />}
-            {row.recover?.busy ? 'Checking…' : 'Recover'}
-          </button>
-          {row.recover?.text && (
-            <p className={`text-[12px] ${row.recover.tone === 'ok' ? 'text-success' : row.recover.tone === 'bad' ? 'text-danger' : 'text-text-secondary'}`}>{row.recover.text}</p>
-          )}
-        </div>
-      )}
-    </div>
-  )
-}
-
-function Group({ title, rows, onRecover }: { title: string; rows: SettleProgressRow[]; onRecover?: (id: string) => void }) {
-  if (!rows.length) return null
-  return (
-    <section>
-      <p className="text-[12px] font-bold uppercase tracking-wide text-text-secondary mt-4 mb-1">{title} · {rows.length}</p>
-      {rows.map(r => <NetworkRow key={r.id} row={r} onRecover={onRecover} />)}
-    </section>
-  )
-}
-
 export function SettleProgressSheet({
   open, running, rows, onClose, onRetryFailed, title, code, totals, arcTransfers,
-  onReceipt, onSettleSkipped, onRecover,
+  onReceipt, onSettleSkipped, onRecover, startedAt,
 }: SettleProgressSheetProps) {
   const s = summarize(rows)
   const expected = totals?.expected ?? s.expected
@@ -153,7 +181,8 @@ export function SettleProgressSheet({
   // Failed before leaving (nothing to recover): settle again instead.
   const retryable = attention.filter(r => r.stage === 'failed' && !r.leftNetwork)
   const nothing = ended && s.done === 0
-  const movedRows = rows.filter(r => r.stage !== 'skipped')
+  // Moving one network: its own steps instead of the Settle all layout.
+  const single = rows.length === 1 && rows[0].stage !== 'skipped' ? rows[0] : null
 
   return (
     <Sheet open={open} onClose={onClose} height="full">
@@ -175,35 +204,44 @@ export function SettleProgressSheet({
       <div className="flex-1 overflow-y-auto px-5 pb-4">
         {!ended ? (
           <>
-            {/* One total, the bar with a piece per network */}
-            <div className="rounded-[20px] bg-brand/10 p-[18px]">
-              <p className="text-[12.5px] text-text-secondary">Arrived so far</p>
-              <p className="mt-0.5 text-[32px] leading-tight font-bold tracking-tight tabular-nums text-text-primary">
-                {usd(arrived)} <span className="text-[15px] font-semibold text-text-secondary">of {usd(expected)}</span>
-              </p>
-              <Bar rows={rows} />
-              <div className="flex justify-between text-[12.5px] text-text-secondary">
-                <span>{s.done} of {s.networks} network{s.networks === 1 ? '' : 's'} done</span>
-                <span>{attention.length ? `${attention.length} need${attention.length === 1 ? 's' : ''} attention` : 'Usually a few minutes'}</span>
-              </div>
-            </div>
-
-            {/* Where it's going */}
-            <div className="flex items-center gap-2 mt-3 text-[12px] text-text-secondary" aria-hidden>
-              <span className="flex gap-1">
-                {movedRows.slice(0, 4).map(r => <ChainLogo key={r.id} src={r.logo} label={r.label} size={20} />)}
-              </span>
-              <span>{s.networks} network{s.networks === 1 ? '' : 's'}</span>
-              <span className="flex-1 h-0.5 bg-[repeating-linear-gradient(90deg,var(--brand)_0_6px,transparent_6px_11px)]" />
-              <ArrowRight className="size-3.5 text-brand-text" />
-              <span className="font-semibold text-text-primary">Arc</span>
-            </div>
-
-            <Group title={GROUP_TITLES.attention} rows={attention} onRecover={onRecover} />
-            <Group title={GROUP_TITLES.moving} rows={s.groups.moving} />
-            <Group title={GROUP_TITLES.arrived} rows={s.groups.arrived} />
-            <Group title={GROUP_TITLES.skipped} rows={skipped} />
-            <p className="text-[12px] text-text-muted text-center mt-5">You can close this. We'll tell you when it's all in.</p>
+            {single ? (
+              <>
+                {/* One network: the amount and its route, then its steps */}
+                <div className="rounded-[20px] bg-brand/10 p-[18px]">
+                  <p className="text-[12.5px] text-text-secondary">Moving to your Arc balance</p>
+                  <p className="mt-0.5 text-[32px] leading-tight font-bold tracking-tight tabular-nums text-text-primary">
+                    {usd(single.value ?? 0)} <span className="text-[15px] font-semibold text-text-secondary">USDC</span>
+                  </p>
+                  <div className="flex items-center gap-2.5 mt-3 text-[13px] text-text-secondary">
+                    <ChainLogo src={single.logo} label={single.label} size={22} />{single.label}
+                    <span aria-hidden className="flex-1 h-0.5 bg-[repeating-linear-gradient(90deg,var(--brand)_0_6px,transparent_6px_11px)]" />
+                    <span className="inline-flex items-center justify-center size-[22px] rounded-full bg-brand text-white text-[10px] font-bold">A</span>Arc
+                  </div>
+                </div>
+                <p className="text-[12px] font-bold uppercase tracking-wide text-text-secondary mt-4 mb-2">Steps</p>
+                <Steps steps={singleSteps(single, startedAt)} row={single} onRecover={onRecover} />
+              </>
+            ) : (
+              <>
+                {/* One total, the bar with a piece per network */}
+                <div className="rounded-[20px] bg-brand/10 p-[18px]">
+                  <p className="text-[12.5px] text-text-secondary">Arrived so far</p>
+                  <p className="mt-0.5 text-[32px] leading-tight font-bold tracking-tight tabular-nums text-text-primary">
+                    {usd(arrived)} <span className="text-[15px] font-semibold text-text-secondary">of {usd(expected)}</span>
+                  </p>
+                  <Bar rows={rows} />
+                  <div className="flex justify-between text-[12.5px] text-text-secondary">
+                    <span>{s.done} of {s.networks} network{s.networks === 1 ? '' : 's'} done</span>
+                    <span>{attention.length ? `${attention.length} need${attention.length === 1 ? 's' : ''} attention` : 'Usually a few minutes'}</span>
+                  </div>
+                </div>
+                <p className="text-[12px] font-bold uppercase tracking-wide text-text-secondary mt-4 mb-2">Steps</p>
+                <Steps steps={overallSteps(rows, startedAt, { expected, arrived })} />
+                <p className="text-[12px] font-bold uppercase tracking-wide text-text-secondary mt-5 mb-0.5">Networks · tap for steps</p>
+                {[...attention, ...s.groups.moving, ...s.groups.arrived, ...skipped].map(r => <NetworkCard key={r.id} row={r} onRecover={onRecover} />)}
+              </>
+            )}
+            <p className="text-[12px] text-text-muted text-center mt-5">You can close this. We'll tell you when it's {single ? 'in' : 'all in'}.</p>
           </>
         ) : (
           <>
@@ -257,7 +295,12 @@ export function SettleProgressSheet({
               </div>
             )}
 
-            <Group title={GROUP_TITLES.attention} rows={attention} onRecover={onRecover} />
+            {attention.length > 0 && (
+              <>
+                <p className="text-[12px] font-bold uppercase tracking-wide text-text-secondary mt-4 mb-0.5">Needs attention · {attention.length}</p>
+                {attention.map(r => <NetworkCard key={r.id} row={r} onRecover={onRecover} />)}
+              </>
+            )}
 
             {/* Why a network was left out - its money never left it */}
             {skipped.map(r => (

@@ -1200,7 +1200,9 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         onClose={() => { setProgressOpen(false); setHistoryId(null); setViewRecordId(null) }}
         onRetryFailed={() => { if (failedIds.length) beginSettle(failedIds); else { setViewRecordId(null); beginSettle() } }}
         onTrack={id => { const c = settle.run.find(r => r.id === id)?.claimId; if (c) { setProgressOpen(false); setHistoryAsCard(false); setHistoryId(c) } }}
-        title={historyClaim && !sheetRecord ? `Settling from ${chainLabel(historyClaim.sourceChain)}` : undefined}
+        title={historyClaim && !sheetRecord ? `Moving from ${chainLabel(historyClaim.sourceChain)}`
+          : progressRows.length === 1 && progressRows[0].stage !== 'skipped' ? `Moving from ${progressRows[0].label}` : undefined}
+        startedAt={sheetRecord?.createdAt ?? historyClaim?.createdAt}
         code={sheetRecord?.code}
         totals={sheetRecord ? { expected: sheetRecord.expectedTotal, arrived: sheetRecord.arrivedTotal, fees: sheetRecord.feesTotal } : undefined}
         arcTransfers={sheetRecord ? new Set(sheetRecord.legs.map(l => l.arcTxHash).filter(Boolean)).size : undefined}
