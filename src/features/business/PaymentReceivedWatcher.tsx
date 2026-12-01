@@ -15,6 +15,7 @@ import { chainLabel } from './settlement'
 import { notifyExternalBalanceChanged } from '@/blockchain/BlockchainManager'
 import { EXTERNAL_CHAINS } from '@/blockchain/chains'
 import { logPaymentAlert, alertEventFor } from '@/lib/paymentAlertLog'
+import { subscribeBusinessArrivals, isOwnBridgeArrival } from '@/lib/businessArrivals'
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
@@ -143,7 +144,7 @@ export function PaymentReceivedWatcher() {
       // New since the last look - or, on the first look (app just opened, e.g.
       // from the payment's notification), recent ones this phone hasn't
       // announced yet.
-      const fresh = list.filter(p => isFresh(p.createdAt) && (seen.current ? !seen.current.has(key(p)) : !announced.current.has(key(p))))
+      const fresh = list.filter(p => isFresh(p.createdAt) && !announced.current.has(key(p)) && (seen.current ? !seen.current.has(key(p)) : true))
       if (fresh.length) {
         if (visible()) showCards(fresh)
         for (const p of [...fresh].reverse()) announce(key(p), p.amount, p.createdAt, p)
@@ -157,7 +158,22 @@ export function PaymentReceivedWatcher() {
     // together (speaking from the live row first put the voice ahead of the card).
     const stopOrders = subscribeMerchantPayments(wallet, () => { void check() })
     const stopReceipts = subscribeChainReceipts(wallet, () => { void check() })
-    const stop = () => { stopOrders(); stopReceipts() }
+    // The first signal (1-3 s after it lands): USDC arriving in this wallet on
+    // another network raises the card and voice now; the payment check's own
+    // record comes ~15 s later under the same chain + tx and isn't told again.
+    const stopArrivals = subscribeBusinessArrivals(wallet, a => {
+      void (async () => {
+        if (!live || await isOwnBridgeArrival(wallet, a)) return
+        const p: MerchantPayment = { id: `evt_${a.id}`, intentId: '', chain: a.chain, txHash: a.txHash, from: a.from, amount: a.amount,
+          method: 'direct', status: 'in_ledger', customerUsername: null, createdAt: a.createdAt, orderNumber: null, matchedBy: null }
+        const k = keyOf(p)
+        if (announced.current.has(k) || seen.current?.has(k)) return
+        notifyExternalBalanceChanged(a.chain, wallet)
+        if (visible()) showCards([p])
+        announce(k, p.amount, p.createdAt, p)
+      })()
+    })
+    const stop = () => { stopOrders(); stopReceipts(); stopArrivals() }
     // A fallback if the live feed drops - look every 20 s.
     const t = setInterval(() => { if (document.visibilityState === 'visible') void check() }, 20_000)
     // Back in the app: look at once - the live feed was asleep with the phone,
