@@ -2545,6 +2545,11 @@ export function ChatConversationPage() {
   // otherwise a fresh fetch resolving shortly after the cached content was
   // already correctly positioned would cause a second, unwanted jump.
   const hasPositionedInitialScrollRef = useRef(false)
+  // Opened at the bottom from the cache: keep it there while cards finish
+  // drawing (payment cards, decrypted text, the fresh copy of the messages)
+  // until the opening position is final - otherwise the newest card sat half
+  // under the composer and then jumped down once the messages had loaded.
+  const pinOpenBottomRef = useRef(false)
 
   // Filter out messages deleted-for-me (stored in localStorage)
   const filterDeleted = (msgs: ChatMessage[]) => {
@@ -2587,6 +2592,7 @@ export function ChatConversationPage() {
     firstUnreadAtRef.current = _initFirstUnreadAt
     unreadCountRef.current = _initUnreadCount
     hasPositionedInitialScrollRef.current = false
+    pinOpenBottomRef.current = false
 
     const el = messagesAreaRef.current
     if (el && _initMsgs.length > 0) {
@@ -2632,6 +2638,9 @@ export function ChatConversationPage() {
         // sitting at the bottom, behind the composer, instead of properly
         // showing the divider.
         el.scrollTop = el.scrollHeight
+        // Until then, stay at the bottom as the cards grow (keepAnchor).
+        pinOpenBottomRef.current = true
+        wasNearBottomRef.current = true
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -4302,9 +4311,15 @@ export function ChatConversationPage() {
   }
   const keepAnchor = () => {
     const el = messagesAreaRef.current
+    if (!el) return
     // Until the chat has been positioned (bottom, or the unread divider),
-    // the opening code owns the scroll position.
-    if (!el || !hasPositionedInitialScrollRef.current) return
+    // the opening code owns the scroll position - except that a chat opened
+    // at the bottom stays at the bottom while its cards finish drawing
+    // (unless the person has already scrolled up).
+    if (!hasPositionedInitialScrollRef.current) {
+      if (pinOpenBottomRef.current && wasNearBottomRef.current) el.scrollTop = el.scrollHeight
+      return
+    }
     if (wasNearBottomRef.current) { el.scrollTop = el.scrollHeight; return }
     // Browsers skip their own anchoring when the list is scrolled right to
     // the top - exactly where older history gets added - so a history load
@@ -4330,7 +4345,7 @@ export function ChatConversationPage() {
     return () => ro.disconnect()
   }, [messagesReady])
   // Messages added / removed: correct in the same frame, before paint.
-  useLayoutEffect(() => { if (hasPositionedInitialScrollRef.current) keepAnchorRef.current() }, [messages])
+  useLayoutEffect(() => { keepAnchorRef.current() }, [messages])
 
   // Decrypt every loaded message up front (one batch), so albums, search and
   // previews know what each message is before it's drawn - no regrouping
