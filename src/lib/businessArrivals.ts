@@ -53,6 +53,21 @@ export async function isOwnBridgeArrival(wallet: string, a: Arrival): Promise<bo
   }
 }
 
+/**
+ * Who sent a bridged payment (a mint names no sender): the payer's own
+ * MeshPort transfer to this business (business_bridge_sender). Waits at most
+ * `waitMs`; null when unknown (then the card says "from a bridge").
+ */
+export async function bridgeSender(wallet: string, a: Arrival, waitMs = 1500): Promise<{ wallet: string; username: string | null } | null> {
+  if (!a.mint) return null
+  const ask = Promise.resolve(supabase.rpc('business_bridge_sender', { p_wallet: wallet, p_chain: a.chain, p_tx: a.txHash, p_amount: a.amount }))
+    .then(({ data }) => {
+      const w = typeof data?.wallet === 'string' && /^0x[0-9a-f]{40}$/.test(data.wallet) ? data.wallet : null
+      return w ? { wallet: w, username: typeof data?.username === 'string' && data.username ? String(data.username).replace(/\.arc$/i, '') : null } : null
+    }, () => null)
+  return Promise.race([ask, new Promise<null>(r => setTimeout(() => r(null), waitMs))])
+}
+
 /** New arrivals into this business wallet on other networks, live. */
 export function subscribeBusinessArrivals(wallet: string, onArrival: (a: Arrival) => void): () => void {
   const w = wallet.toLowerCase()

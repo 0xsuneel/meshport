@@ -15,7 +15,7 @@ import { chainLabel } from './settlement'
 import { notifyExternalBalanceChanged } from '@/blockchain/BlockchainManager'
 import { EXTERNAL_CHAINS } from '@/blockchain/chains'
 import { logPaymentAlert, alertEventFor } from '@/lib/paymentAlertLog'
-import { subscribeBusinessArrivals, isOwnBridgeArrival } from '@/lib/businessArrivals'
+import { subscribeBusinessArrivals, isOwnBridgeArrival, bridgeSender } from '@/lib/businessArrivals'
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
@@ -163,9 +163,11 @@ export function PaymentReceivedWatcher() {
     // record comes ~15 s later under the same chain + tx and isn't told again.
     const stopArrivals = subscribeBusinessArrivals(wallet, a => {
       void (async () => {
-        if (!live || await isOwnBridgeArrival(wallet, a)) return
-        const p: MerchantPayment = { id: `evt_${a.id}`, intentId: '', chain: a.chain, txHash: a.txHash, from: a.from, amount: a.amount,
-          method: 'direct', status: 'in_ledger', customerUsername: null, createdAt: a.createdAt, orderNumber: null, matchedBy: null }
+        // A bridged payment names no sender: the payer is looked up alongside (under 1.5 s).
+        const [own, sender] = await Promise.all([isOwnBridgeArrival(wallet, a), bridgeSender(wallet, a)])
+        if (!live || own) return
+        const p: MerchantPayment = { id: `evt_${a.id}`, intentId: '', chain: a.chain, txHash: a.txHash, from: sender?.wallet ?? a.from, amount: a.amount,
+          method: 'direct', status: 'in_ledger', customerUsername: sender?.username ?? null, createdAt: a.createdAt, orderNumber: null, matchedBy: null }
         const k = keyOf(p)
         if (announced.current.has(k) || seen.current?.has(k)) return
         notifyExternalBalanceChanged(a.chain, wallet)
