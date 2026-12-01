@@ -945,10 +945,12 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                 amount: `${r.symbol === 'cirBTC' ? trimZeros(r.amount.toFixed(r.amount && r.amount < 0.0001 ? 8 : 6)) : r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${r.symbol}`,
                 value: r.usd === null ? null : money(r.usd) }))}
               chains={(settle.chains ?? []).map(c => ({ id: c.id, label: c.label, logo: c.logo, amount: c.balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-                onMove: () => beginSettleOne(c.id), moveDisabled: settle.running || c.balance < settle.singleMin }))}
+                onMove: () => beginSettleOne(c.id), moveDisabled: settle.running || c.balance < settle.singleMin,
+                note: c.balance < settle.singleMin ? `Needs ${money(settle.singleMin)} to move` : undefined }))}
               networks={(settle.allChains ?? []).map(c => ({ id: c.id, label: c.label, logo: c.logo }))}
               moveAll={{ enabled: !scanning && settle.ready && !settle.running && settle.due.length > 0, running: settle.running,
-                label: settle.running ? 'Moving…' : !settle.ready ? `Move all again in ${inWords(settle.nextAt - Date.now())}` : `Move all to Arc · ${money(settle.total)}` }}
+                label: settle.running ? 'Moving…' : settle.due.length === 0 ? `Needs ${money(settle.singleMin)} on a network to move`
+                  : !settle.ready ? `Move all again in ${inWords(settle.nextAt - Date.now())}` : `Move all to Arc · ${money(settle.total)}` }}
               onMoveAll={() => beginSettle()} onRefresh={settle.rescan}
               onCashOut={open('cashout')} onPayStaff={open('payouts')} onSwap={() => navigate('/swap')} onTransfer={() => navigate('/multichain')}
               history={historyItems} onHistory={openHistory}

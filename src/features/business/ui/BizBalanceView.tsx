@@ -12,7 +12,7 @@ import { SettlementHistoryList } from './SettlementsView'
 import type { SettlementHistoryItem } from './types'
 
 export interface BizBalanceToken { symbol: string; name: string; icon: string; amount: string; value: string | null }
-export interface BizBalanceChain { id: string; label: string; logo?: string; amount: string; onMove: () => void; moveDisabled?: boolean }
+export interface BizBalanceChain { id: string; label: string; logo?: string; amount: string; onMove: () => void; moveDisabled?: boolean; /** Why it can't move yet, e.g. "Needs $1.00 to move". */ note?: string }
 
 export interface BizBalanceViewProps {
   total: string
@@ -163,7 +163,7 @@ export function BizBalanceView(p: BizBalanceViewProps) {
                     <ChainLogo src={c.logo} label={c.label} size={36} />
                     <div className="flex-1 min-w-0">
                       <p className="text-[14.5px] font-semibold text-text-primary truncate">{c.label}</p>
-                      <p className="text-[12px] tabular-nums text-text-muted">{c.amount} USDC</p>
+                      <p className="text-[12px] tabular-nums text-text-muted">{c.amount} USDC{c.note ? <span className="text-text-muted"> · {c.note}</span> : null}</p>
                     </div>
                     <button type="button" onClick={c.onMove} disabled={c.moveDisabled}
                       className="shrink-0 min-h-[34px] px-3.5 rounded-full text-[13px] font-semibold text-brand-text active:opacity-75 disabled:opacity-40"

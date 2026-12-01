@@ -42,7 +42,8 @@ const NAMES: Record<string, string> = {
 export const chainLabel = (id: string) => /^unknown$/i.test(id || '') ? 'another network' : NAMES[id] ?? id.replace(/_(Sepolia|Testnet|Fuji)$/, '').replace(/_/g, ' ')
 
 /** Smallest amount worth settling from one chain (the CCTP fee comes out of it). */
-const SINGLE_MIN = 0.5
+// Same as Settle all: below $1 a network's fees and limits make the move fail.
+const SINGLE_MIN = CLAIM_ALL_MIN_CHAIN
 
 export type ChainFunds = { id: string; label: string; logo: string; balance: number }
 export type Stage = 'waiting' | 'sending' | 'bridging' | 'verifying' | 'arrived' | 'failed' | 'skipped'
