@@ -26,6 +26,8 @@ export interface PaymentReceivedOverlayProps {
   more?: number
   /** Say this payment again (tapping the spoken words) */
   onRepeat?: () => void
+  /** The phone blocked the voice (no tap since the app opened): invite a tap to hear it */
+  tapToHear?: boolean
   /** Turn voice alerts off (shown while they're on) */
   onMute?: () => void
   /** Open this payment */
@@ -36,7 +38,7 @@ export interface PaymentReceivedOverlayProps {
 }
 
 export function PaymentReceivedOverlay({
-  open, amount, from, chainLabel, order, store, spoken, more = 0, onRepeat, onMute, onView, itemKey, onDone,
+  open, amount, from, chainLabel, order, store, spoken, more = 0, onRepeat, tapToHear, onMute, onView, itemKey, onDone,
 }: PaymentReceivedOverlayProps) {
   const [whole, cents] = amount.split('.')
   const band = [order, store].filter(Boolean).join(' · ')
@@ -92,7 +94,9 @@ export function PaymentReceivedOverlay({
                         <span key={i} className="w-[3px] rounded-full bg-brand" style={{ height: h }} />
                       ))}
                     </span>
-                    <span className="text-[13px] font-semibold text-brand-text leading-snug text-pretty">&ldquo;{spoken}&rdquo;</span>
+                    <span className="text-[13px] font-semibold text-brand-text leading-snug text-pretty">
+                      {tapToHear ? <><span className="block text-[14px]">Tap to hear</span><span className="block font-normal text-text-secondary">Your phone paused sound until you tap</span></> : <>&ldquo;{spoken}&rdquo;</>}
+                    </span>
                   </button>
                 )}
 

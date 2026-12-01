@@ -203,3 +203,53 @@ describe('spokenLine and payment alert settings', () => {
   })
 })
 
+describe('an alert the phone blocks (no tap yet) is said on the next tap', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+  const flush = () => new Promise(r => setTimeout(r, 0))
+  // A tap: every pointerdown listener the page registered (the sound one among them).
+  const tapHandler = (win: any) => () => win.addEventListener.mock.calls.filter((c: any[]) => c[0] === 'pointerdown').forEach((c: any[]) => c[1]())
+
+  it('speech refused (not-allowed): reported blocked, spoken on the next tap', async () => {
+    const b = fakeBrowser(['en-GB'])
+    const v = await load()
+    const outcomes: string[] = []
+    void v.speakPayment(4, { onOutcome: o => outcomes.push(o) })
+    await flush(); await flush()
+    ;(b.utterances[0] as any).onerror?.({ error: 'not-allowed' })
+    await flush()
+    expect(outcomes).toEqual(['blocked'])
+    tapHandler(b.win)()
+    await flush(); await flush()
+    expect(b.spoken.map(s => s.text)).toEqual(['Received 4 dollars on Mesport', 'Received 4 dollars on Mesport'])
+    ;(b.utterances[1] as any).onend?.()
+    await flush()
+    expect(outcomes).toEqual(['blocked', 'tap'])
+  })
+
+  it('page never tapped (Chrome blocks speech): not attempted, waits for the tap', async () => {
+    const b = fakeBrowser(['en-GB'])
+    vi.stubGlobal('navigator', { vibrate: vi.fn(), userActivation: { hasBeenActive: false } })
+    const v = await load()
+    const outcomes: string[] = []
+    void v.speakPayment(7, { onOutcome: o => outcomes.push(o) })
+    await flush(); await flush()
+    expect(b.spoken).toEqual([])
+    expect(outcomes).toEqual(['blocked'])
+    vi.stubGlobal('navigator', { vibrate: vi.fn(), userActivation: { hasBeenActive: true } })
+    tapHandler(b.win)()
+    await flush(); await flush()
+    expect(b.spoken.map(s => s.text)).toEqual(['Received 7 dollars on Mesport'])
+  })
+
+  it('spoken normally: reported as speech', async () => {
+    const b = fakeBrowser(['en-GB'])
+    const v = await load()
+    const outcomes: string[] = []
+    void v.speakPayment(3, { onOutcome: o => outcomes.push(o) })
+    await flush(); await flush()
+    b.utterances[0].onend?.()
+    await flush()
+    expect(outcomes).toEqual(['speech'])
+  })
+})
+

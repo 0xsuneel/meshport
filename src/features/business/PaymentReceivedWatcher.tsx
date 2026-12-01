@@ -14,6 +14,7 @@ import { PaymentReceivedOverlay } from './ui'
 import { chainLabel } from './settlement'
 import { notifyExternalBalanceChanged } from '@/blockchain/BlockchainManager'
 import { EXTERNAL_CHAINS } from '@/blockchain/chains'
+import { logPaymentAlert, alertEventFor } from '@/lib/paymentAlertLog'
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
@@ -54,6 +55,9 @@ export function PaymentReceivedWatcher() {
   // reload, on this phone - so none is said twice (lives across restarts).
   const announced = useRef<Set<string>>(new Set())
   const voice = useVoiceAlerts()
+  // The card whose voice the phone blocked (no tap since the app opened):
+  // it shows "Tap to hear", and the next tap says it.
+  const [blockedKey, setBlockedKey] = useState<string | null>(null)
   const keyOf = (p: MerchantPayment) => `${p.chain}:${p.txHash.toLowerCase()}`
   const showCards = (list: MerchantPayment[]) => {
     if (!list.length) return
@@ -172,8 +176,17 @@ export function PaymentReceivedWatcher() {
     if (!shown) return
     const k = keyOf(shown)
     let t: ReturnType<typeof setTimeout> | undefined
+    // When this card reached the merchant (logged once per card).
+    if (voiceFor.current?.key !== k && !loggedCards.current.has(k)) { loggedCards.current.add(k); logPaymentAlert(wallet, shown, 'card') }
     if (!speakOnShow.current.has(k)) { t = setTimeout(nextCard, 8000); return () => clearTimeout(t) }
-    if (voiceFor.current?.key !== k) voiceFor.current = { key: k, done: speakPayment(shown.amount), at: Date.now() }
+    if (voiceFor.current?.key !== k) {
+      const payment = shown
+      voiceFor.current = { key: k, at: Date.now(), done: speakPayment(payment.amount, { onOutcome: o => {
+        logPaymentAlert(wallet, payment, alertEventFor(o))
+        if (o === 'blocked') setBlockedKey(k)
+        else if (o === 'tap') setBlockedKey(b => (b === k ? null : b))
+      } }) }
+    }
     const v = voiceFor.current
     let live = true
     void v.done.then(() => {
@@ -189,6 +202,7 @@ export function PaymentReceivedWatcher() {
 
   // The last payment shown stays drawn while the popup animates away -
   // clearing it with the popup still on screen blanked it mid-close (flicker).
+  const loggedCards = useRef<Set<string>>(new Set())
   const lastShown = useRef<MerchantPayment | null>(null)
   if (shown) lastShown.current = shown
   const p = shown ?? lastShown.current
@@ -204,7 +218,9 @@ export function PaymentReceivedWatcher() {
       // What the voice said - shown when this payment was said out loud.
       spoken={p && isSpoken(p.amount) ? spokenLine(p.amount) : undefined}
       more={Math.max(0, cards.length - 1)} itemKey={p ? keyOf(p) : undefined}
-      onRepeat={p ? () => speakPayment(p.amount, { test: true }) : undefined}
+      // Blocked: the tap itself says it (the pending alert), so the button only invites the tap.
+      tapToHear={!!p && blockedKey === keyOf(p)}
+      onRepeat={p ? () => { if (blockedKey !== keyOf(p)) void speakPayment(p.amount, { test: true }) } : undefined}
       onMute={voice.enabled ? () => { setVoiceAlerts({ enabled: false }); toast('Voice alerts off - turn them on in Account → App settings → Payment alerts', 'info') } : undefined}
       onView={p ? () => { setCards([]); navigate(`/business?pay=${encodeURIComponent(p.txHash)}`) } : undefined}
       onDone={nextCard} />

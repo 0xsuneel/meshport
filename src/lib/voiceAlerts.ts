@@ -190,7 +190,18 @@ function audioContext(): AudioContext | null {
 }
 
 let unlocked = false
+// Alerts that couldn't play: the phone keeps audio paused until the app is
+// tapped (just opened, or back from the background). Said on the next tap,
+// if it comes within 2 minutes - never silently dropped, never long after.
+const PENDING_MS = 120_000
+const pending: Array<{ amount: number; at: number; onOutcome?: (o: VoiceOutcome) => void }> = []
 function unlock() {
+  const late = pending.splice(0).filter(x => Date.now() - x.at < PENDING_MS)
+  if (late.length) {
+    const go = () => late.forEach(x => speakPayment(x.amount, { onOutcome: o => x.onOutcome?.(o === 'blocked' ? 'blocked' : 'tap') }))
+    const c = audioContext()
+    if (c && c.state !== 'running') void c.resume().then(go, go); else go()
+  }
   // Every tap: iOS suspends the context again after a call or Siri. Only
   // resumed here - the context is made while the page is idle (below), as
   // making it inside a tap held that tap up.
@@ -259,7 +270,9 @@ function play(ctx: AudioContext, buf: AudioBuffer, at: number) {
 async function playClips(names: string[]): Promise<boolean> {
   const ctx = audioContext()
   if (!ctx) return false
-  if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
+  // A paused player (no tap since the app opened or came back) would take the
+  // clips and play nothing - then this alert counted as said (1 Dec 2026).
+  if (!(await audioRunning(ctx))) return false
   const timeout = new Promise<null>(r => setTimeout(() => r(null), CLIP_WAIT_MS))
   const speech = Promise.race([Promise.all(names.map(clip)), timeout])
   let t = Math.max(ctx.currentTime + 0.02, queueEnd)
@@ -275,6 +288,19 @@ async function playClips(names: string[]): Promise<boolean> {
   })
   queueEnd = t
   return true
+}
+
+/** The audio player is playing, or wakes within a moment (it can't without a tap). */
+async function audioRunning(ctx: AudioContext): Promise<boolean> {
+  if (ctx.state === 'running') return true
+  try { await Promise.race([ctx.resume(), new Promise(r => setTimeout(r, 400))]) } catch { /* still paused */ }
+  return (ctx.state as string) === 'running'
+}
+
+/** Chrome blocks speech until the page has been tapped once. */
+function speechBlocked(): boolean {
+  const ua = (navigator as unknown as { userActivation?: { hasBeenActive: boolean } }).userActivation
+  return !!ua && ua.hasBeenActive === false
 }
 
 // ── Device speech (fallback) ────────────────────────────────────────────────
@@ -296,8 +322,8 @@ function englishVoice(): SpeechSynthesisVoice | null {
 // pending one and never say it.
 const speaking = new Set<SpeechSynthesisUtterance>()
 
-/** Resolves when the utterance has finished (or failed; at most ~10 s). */
-function say(text: string): Promise<void> {
+/** Resolves when the utterance has finished (or failed; at most ~10 s): true if it was spoken. */
+function say(text: string): Promise<boolean> {
   const s = window.speechSynthesis
   const voice = englishVoice()
   const u = new SpeechSynthesisUtterance(text)
@@ -305,11 +331,12 @@ function say(text: string): Promise<void> {
   if (voice) u.voice = voice
   u.rate = 1
   u.volume = 1
-  return new Promise<void>(resolve => {
-    const cap = setTimeout(resolve, 10_000)
-    const done = () => { speaking.delete(u); clearTimeout(cap); resolve() }
-    u.onend = done
-    u.onerror = done
+  return new Promise<boolean>(resolve => {
+    const cap = setTimeout(() => resolve(true), 10_000)
+    const done = (ok: boolean) => { speaking.delete(u); clearTimeout(cap); resolve(ok) }
+    u.onend = () => done(true)
+    // 'not-allowed': no tap yet - the alert waits for one instead.
+    u.onerror = (e: SpeechSynthesisErrorEvent | Event) => done((e as SpeechSynthesisErrorEvent)?.error !== 'not-allowed')
     speaking.add(u)
     // Chrome sometimes leaves the queue paused (after a tab switch).
     if (s.paused) s.resume()
@@ -330,7 +357,10 @@ function untilAudioTime(t: number): Promise<void> {
  * Resolves when this alert has finished playing (at once when nothing plays),
  * so the payment card on screen can wait for its own voice.
  */
-export function speakPayment(amount: number, opts: { test?: boolean } = {}): Promise<void> {
+/** How an alert's voice came out: clips, device speech, the chime alone, after a tap, or blocked (waiting for a tap). */
+export type VoiceOutcome = 'clips' | 'speech' | 'chime' | 'tap' | 'blocked'
+
+export function speakPayment(amount: number, opts: { test?: boolean; onOutcome?: (o: VoiceOutcome) => void } = {}): Promise<void> {
   if (typeof window === 'undefined' || (!settings.enabled && !opts.test)) return Promise.resolve()
   if (opts.test) unlock()
   if (settings.vibrate) { try { navigator.vibrate?.([120, 60, 120]) } catch { /* no vibration */ } }
@@ -344,10 +374,13 @@ export function speakPayment(amount: number, opts: { test?: boolean } = {}): Pro
   // One alert is scheduled at a time, so two payments together never overlap.
   // `queue` moves on once this one is scheduled; `done` once it has played.
   let done: Promise<void> = Promise.resolve()
+  const blocked = () => { pending.push({ amount, at: Date.now(), onOutcome: opts.onOutcome }); opts.onOutcome?.('blocked') }
   queue = queue.then(() => names ? playClips(names) : false).then(ok => {
-    if (ok) { done = untilAudioTime(queueEnd); return }
-    if (!voiceSupported()) return
-    try { done = say(spokenText(amount)) } catch { /* speech unavailable */ }
+    if (ok) { done = untilAudioTime(queueEnd); opts.onOutcome?.('clips'); return }
+    if (!voiceSupported() || speechBlocked()) { blocked(); return }
+    try {
+      done = say(spokenText(amount)).then(spoken => { if (spoken) opts.onOutcome?.('speech'); else blocked() })
+    } catch { blocked() }
   }, () => {})
   return queue.then(() => done)
 }
