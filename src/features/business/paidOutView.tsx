@@ -1,5 +1,6 @@
 // Business → Payments → Paid out: money the business sent - Pay staff and
-// supplier runs (one row per run, everyone paid inside) and single payments -
+// supplier runs (one row per run, everyone paid inside), single payments and
+// cross-chain (Multichain) transfers from Arc to another network -
 // newest first, by day. Rows and the detail page are the wallet's own
 // Activity ones, so a run reads the same everywhere.
 import { useEffect, useMemo, useState } from 'react'
@@ -12,10 +13,12 @@ import { Skeleton } from './ui'
 const LIMIT = 60
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-/** What counts as paid out: sent payments and sent bulk runs that didn't fail. */
+/** What counts as paid out: sent payments, sent bulk runs and cross-chain transfers out of Arc that didn't fail. */
 export function isPaidOut(r: ActivityRecord): boolean {
   if (r.status === 'failed') return false
   if (r.activityType === 'send') return true
+  // Multichain transfer: USDC (or EURC / cirBTC) sent from Arc to another network.
+  if (r.activityType === 'bridge') return !r.sourceChain || /^arc/i.test(r.sourceChain)
   return r.activityType === 'bulk' && r.metadata?.direction !== 'received'
 }
 
@@ -32,10 +35,11 @@ export default function PaidOutView({ walletAddress }: { walletAddress: string |
     Promise.all([
       fetchActivity(walletAddress, { activityType: 'bulk', limit: LIMIT, meta }),
       fetchActivity(walletAddress, { activityType: 'send', limit: LIMIT, meta }),
-    ]).then(([bulk, send]) => {
+      fetchActivity(walletAddress, { activityType: 'bridge', limit: LIMIT, meta }),
+    ]).then(([bulk, send, bridge]) => {
       if (!live) return
       const seen = new Set<string>()
-      const list = [...bulk, ...send].filter(isPaidOut).filter(r => !seen.has(r.id) && !!seen.add(r.id))
+      const list = [...bulk, ...send, ...bridge].filter(isPaidOut).filter(r => !seen.has(r.id) && !!seen.add(r.id))
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       setRows(list); setFailed(meta.failed)
     }).catch(() => { if (live) { setRows([]); setFailed(true) } })
@@ -58,7 +62,7 @@ export default function PaidOutView({ walletAddress }: { walletAddress: string |
         <div className="flex flex-col items-center text-center py-14 px-8">
           <span className="inline-flex items-center justify-center size-12 rounded-2xl bg-surface border border-border mb-3"><ArrowUpRight className="size-5 text-text-muted" /></span>
           <p className="text-sm font-medium text-text-secondary">{failed ? 'Could not load payments sent' : 'Nothing paid out yet'}</p>
-          <p className="text-xs text-text-muted mt-1 max-w-[260px]">Payments to staff and suppliers show up here, with everyone paid and the transaction.</p>
+          <p className="text-xs text-text-muted mt-1 max-w-[260px]">Payments to staff and suppliers and transfers to other networks show up here, with everyone paid and the transaction.</p>
         </div>
       ) : (
         <>

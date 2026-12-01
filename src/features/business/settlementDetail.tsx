@@ -90,6 +90,23 @@ export function settlementRecordDetail(s: Settlement, me: { handle?: string; add
       ...(l.burnTxHash ? [{ label: `Sent on ${chainLabel(l.chain)}`, hash: l.burnTxHash, href: explorerTxUrl(l.chain, l.burnTxHash) ?? undefined }] : []),
       ...(l.arcTxHash ? [{ label: `${chainLabel(l.chain)} received on Arc`, hash: l.arcTxHash, href: arcExplorerTxUrl(l.arcTxHash) ?? undefined }] : []),
     ])),
+    // Each network as its own journey: sent there, received on Arc.
+    hashGroups: (() => {
+      const seen = new Set<string>()
+      return s.legs.filter(l => l.burnTxHash || l.arcTxHash).map(l => {
+        const net = chainLabel(l.chain)
+        const steps = [
+          ...(l.burnTxHash ? [{ label: `Sent on ${net}`, hash: l.burnTxHash, href: explorerTxUrl(l.chain, l.burnTxHash) ?? undefined }] : []),
+          ...(l.arcTxHash ? [{ label: 'Received on Arc', hash: l.arcTxHash, href: arcExplorerTxUrl(l.arcTxHash) ?? undefined }] : []),
+        ].filter(h => { const k = h.hash.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true })
+        const amt = l.arrivedAmount ?? l.amount ?? l.plannedAmount
+        return {
+          title: `${net} → Arc`, amount: `$${exact(amt)}`,
+          note: l.status === 'arrived' ? undefined : l.status === 'failed' ? 'Needs attention' : 'On its way to Arc',
+          steps,
+        }
+      }).filter(g => g.steps.length)
+    })(),
     detailsTitle: 'Settlement details',
     details: [
       { label: 'Settlement ID', value: s.code },

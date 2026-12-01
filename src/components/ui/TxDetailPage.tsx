@@ -63,6 +63,12 @@ export interface TxDetail {
   when: string
   /** Each with its explorer link when there is one (shown beside the copy button). */
   hashes: { label: string; hash: string; href?: string }[]
+  /**
+   * The same hashes as a journey per network (a settlement): a heading
+   * ("Polygon → Arc · $4.90") and its steps joined by a line - sent there,
+   * received on Arc. Shown instead of the flat list when given.
+   */
+  hashGroups?: { title: string; amount?: string; note?: string; steps: { label: string; hash: string; href?: string }[] }[]
   detailsTitle: string
   details: { label: string; value: ReactNode; href?: string; tone?: 'ok' | 'bad' }[]
   /** A failure or recovery note under the amount. */
@@ -312,7 +318,44 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
             </Rv>)}
 
             <Rv i={2 + Math.max(d.parties?.length ?? 0, d.recipients?.length ? 1 : 0)}>
-            {d.hashes.length > 0 && line}
+            {(d.hashGroups?.length || d.hashes.length > 0) && line}
+            {d.hashGroups?.length ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {d.hashGroups.map(g => (
+                  <div key={g.title}>
+                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+                      <b style={{ fontSize: 14.5, fontWeight: 700 }}>{g.title}</b>
+                      {g.amount && <b style={{ fontSize: 14, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{g.amount}</b>}
+                    </div>
+                    {g.note && <p style={{ margin: '0 0 6px', fontSize: 13, color: muted }}>{g.note}</p>}
+                    {g.steps.map((h, i) => (
+                      <div key={`${h.label}:${h.hash}`} style={{ display: 'flex', alignItems: 'stretch', gap: 10 }}>
+                        {/* The journey: a dot per step, joined by a line */}
+                        <span aria-hidden style={{ position: 'relative', width: 12, flex: 'none', display: 'flex', justifyContent: 'center' }}>
+                          {i > 0 && <span style={{ position: 'absolute', top: 0, height: '50%', width: 2, background: 'color-mix(in srgb, var(--brand) 35%, transparent)' }} />}
+                          {i < g.steps.length - 1 && <span style={{ position: 'absolute', top: '50%', bottom: 0, width: 2, background: 'color-mix(in srgb, var(--brand) 35%, transparent)' }} />}
+                          <span style={{ position: 'relative', alignSelf: 'center', width: 10, height: 10, borderRadius: '50%', background: 'var(--brand)' }} />
+                        </span>
+                        <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '5px 0', fontSize: 14 }}>
+                          <span style={{ flex: 1, minWidth: 0 }}>
+                            <span style={{ display: 'block', color: muted, fontSize: 12.5 }}>{h.label}</span>
+                            <span style={{ fontVariantNumeric: 'tabular-nums' }}>{short(h.hash)}</span>
+                          </span>
+                          <CopyBtn value={h.hash} what="Transaction hash" />
+                          {h.href && (
+                            <a href={h.href} target="_blank" rel="noopener noreferrer" aria-label={`Open ${h.label} on the explorer`}
+                              style={{ display: 'inline-grid', placeItems: 'center', width: 30, height: 30, borderRadius: 8, color: 'var(--brand-text)',
+                                background: 'color-mix(in srgb, var(--brand) 10%, transparent)', flex: 'none' }}>
+                              <ExternalLink size={14} />
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ) : (
             <div style={{ fontSize: 14, lineHeight: 1.9 }}>
               {d.hashes.map(h => (
                 <div key={`${h.label}:${h.hash}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -327,6 +370,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                 </div>
               ))}
             </div>
+            )}
 
             {/* Explorer links stay visible under the details toggle (19 Nov
                 2026); the details open above them and push them down. */}
