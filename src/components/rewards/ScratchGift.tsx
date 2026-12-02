@@ -88,14 +88,18 @@ export function ScratchGift({ watch = true, light = false }: { watch?: boolean; 
       setWon(true)
       timer = setTimeout(() => {
         if (!live) return
-        const from = cardRef.current?.getBoundingClientRect(), to = btn.current?.getBoundingClientRect()
+        const card = cardRef.current
+        const from = card?.getBoundingClientRect(), to = btn.current?.getBoundingClientRect()
+        // The card itself flies to the gift - a copy of it, gift icon and
+        // words included (it used to be an empty teal box on the way).
+        const f = card ? card.cloneNode(true) as HTMLDivElement : null
         setWon(false)
-        if (!from || !to) { setCount(total); pulse(); return }
-        const f = document.createElement('div')
+        if (!from || !to || !f) { setCount(total); pulse(); return }
         Object.assign(f.style, {
           position: 'fixed', left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`, zIndex: '1300',
-          borderRadius: '22px', background: 'linear-gradient(135deg, #12665F, #2BA393)', pointerEvents: 'none',
+          margin: '0', pointerEvents: 'none', transformOrigin: 'center',
         })
+        f.setAttribute('aria-hidden', 'true')
         document.body.appendChild(f)
         const dx = (to.left + to.width / 2) - (from.left + from.width / 2), dy = (to.top + to.height / 2) - (from.top + from.height / 2)
         const a = f.animate([
