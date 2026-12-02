@@ -1957,7 +1957,7 @@ function AvailableBalanceCard({
           <MeshMark />
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', paddingRight: 64 }}>
-          Total balance
+          Total Balance
           <button onClick={onToggleHidden} aria-label="Toggle balance visibility" className="mp-hit"
             style={{ width: 24, height: 24, borderRadius: '50%', background: 'transparent', border: 'none',
               display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>
@@ -2809,8 +2809,8 @@ export function HomePage() {
     ['--text-primary' as string]: 'var(--hero-ink)', ['--text-secondary' as string]: 'var(--hero-ink-2)', ['--success-text' as string]: 'var(--hero-up)',
   }
   const heroButtons = (items: ReadonlyArray<{ label: string; path: string; icon: 'pay' | 'receive' | 'swap' | 'hub' | 'recover'; accent: boolean }>) => (
-    // Under the card (2 Dec 2026): pill buttons - the main one in teal, the
-    // others framed like the asset cards; the app's own icons.
+    // Under the card (2 Dec 2026): pill buttons with the asset cards' border;
+    // the main one filled teal; the app's own icons.
     // Inset a little so the round ends sit inside the card's line above.
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, marginTop: 12, padding: '0 6px' }}>
       {items.map(a => (
@@ -2821,7 +2821,8 @@ export function HomePage() {
             position: 'relative', display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', columnGap: 'min(7px, 1.6vw)', rowGap: 2, minHeight: 44, borderRadius: 999,
             cursor: 'pointer', font: 'inherit', fontSize: 'min(14px, 3.6vw)', fontWeight: 650, lineHeight: 1.15, overflow: 'hidden', padding: '4px 4px', textAlign: 'center', overflowWrap: 'anywhere',
             // The same height as the Quick Actions bar; framed like the asset cards.
-            border: a.accent ? '1px solid transparent' : '1px solid var(--card-border)', boxShadow: 'var(--glass-card)',
+            // The app's own border colour on all three.
+            border: '1px solid var(--border)', boxShadow: 'var(--glass-card)',
             background: a.accent ? 'var(--hero-pay)' : 'var(--glass-fill)',
             color: a.accent ? '#fff' : 'var(--text-primary)',
             opacity: accountLock.locked && isLockedPath(a.path) ? 0.45 : 1,
