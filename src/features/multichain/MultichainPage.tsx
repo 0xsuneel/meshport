@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { HistoryIcon } from '@/components/ui/HistoryRow'
 import { CHAIN_LOGO_FILE, chainLogoSrc } from '@/lib/chainLogos'
+import { enabledTransferDestinations } from '@/lib/transferDestinations'
 import { RecoveryPanel } from './MultichainRecoveryPage'
 // Transfer and claim forms render inline under the Hub's tabs (no page change).
 const TransferSheetBody = lazy(() => import('./MultichainTransferPage').then(m => ({ default: m.MultichainTransferPage })))
@@ -277,10 +278,12 @@ const SCAN_LOGOS = [...new Set(Object.values(CHAIN_LOGO_FILE))].map(f => ({ src:
 
 // ── Hero card - ticket style. Left: Available To Transfer (on Arc).
 // Right: Available To Bring (USDC on other chains, with their logos).
-function HubHeroCard({ arcAvailable, claimAvailable, scanning, scanChain = null, balanceHidden, onToggleHidden, chains, bringLabel = 'Available To Bring', transferOnly = false }: {
+function HubHeroCard({ arcAvailable, claimAvailable, scanning, scanChain = null, balanceHidden, onToggleHidden, chains, bringLabel = 'Available To Bring', transferOnly = false, sendTo = [] }: {
   arcAvailable: number; claimAvailable: number; scanning: boolean; scanChain?: string | null; balanceHidden: boolean; onToggleHidden: () => void; bringLabel?: string
-  /** Business accounts: Available To Transfer only, no other-chain half. */
+  /** Business accounts: no other-chain money here (that's in Balance) - the right half is where Transfer can send. */
   transferOnly?: boolean
+  /** The networks Transfer offers now (business card's "Send to"). */
+  sendTo?: ReadonlyArray<{ id: string; name: string; sdk: string }>
   chains: Array<{ id: string; label: string; balance: number }>
 }) {
   const amountSize = (n: number) => {
@@ -339,6 +342,30 @@ function HubHeroCard({ arcAvailable, claimAvailable, scanning, scanChain = null,
         <span style={amount(arcAvailable)}>{balanceHidden ? '••••' : `$${formatAmount(arcAvailable)}`}</span>
         <span style={sub}>On Arc</span>
       </div>
+
+      {/* Business (2 Dec 2026): where a transfer can go, so the card isn't half empty. */}
+      {transferOnly && sendTo.length > 0 && <>
+      <div style={{ width: 0, margin: '14px 0', borderLeft: '2px dashed rgba(255,255,255,0.35)' }} />
+      <div style={{ flex: 1, minWidth: 0, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end', textAlign: 'right' }}>
+        <span style={label}>Send To</span>
+        <div style={{ display: 'flex', alignItems: 'center', height: 22 }}>
+          {sendTo.slice(0, 4).map((c, i) => (
+            <img decoding="async" key={c.id} src={chainLogoSrc(c.sdk)} alt={c.name} title={c.name}
+              onError={e => { (e.currentTarget as HTMLImageElement).src = '/logos/chains/_fallback.svg' }}
+              style={logo(i > 0)} />
+          ))}
+          {sendTo.length > 4 && (
+            <span style={{ marginLeft: -7, height: 22, minWidth: 22, padding: '0 5px', boxSizing: 'border-box', borderRadius: 11,
+              background: 'rgba(0,0,0,0.25)', border: '2px solid var(--brand)', fontSize: 11, fontWeight: 800,
+              display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+{sendTo.length - 4}</span>
+          )}
+        </div>
+        <span style={amount(sendTo.length)}>{sendTo.length}</span>
+        <span style={sub}>{sendTo.length === 1 ? 'network' : 'networks'}</span>
+      </div>
+      <div style={{ position: 'absolute', left: '50%', top: -9, width: 18, height: 18, marginLeft: -9, borderRadius: '50%', background: 'var(--bg)' }} />
+      <div style={{ position: 'absolute', left: '50%', bottom: -9, width: 18, height: 18, marginLeft: -9, borderRadius: '50%', background: 'var(--bg)' }} />
+      </>}
 
       {!transferOnly && <>
       {/* Perforation */}
@@ -1246,7 +1273,8 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
           style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <HubHeroCard arcAvailable={arcBalance} scanning={scanning} scanChain={scanChain}
           claimAvailable={isMerchant ? bringRows.reduce((sum, c) => sum + (c.balance >= DUST_USDC ? c.balance : 0), 0) : totalExternal}
-          balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden} chains={bringRows} transferOnly={merchantTransfer} />
+          balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden} chains={bringRows} transferOnly={merchantTransfer}
+          sendTo={merchantTransfer ? enabledTransferDestinations(settingsMap, accountKind) : undefined} />
 
         {/* Tab strip (none in Manage money view) */}
         {!chainsOnly && <div role="tablist" style={{ display: 'flex', gap: 4, padding: 4, borderRadius: 16,

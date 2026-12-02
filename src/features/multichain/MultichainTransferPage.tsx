@@ -407,7 +407,7 @@ function ChainLogoImg({ id, size = 32 }: { id: string; size?: number }) {
   )
 }
 
-const ALL_CHAINS = [
+export const ALL_CHAINS = [
   { id: 'eth',       name: 'Ethereum',    testnet: 'Ethereum Sepolia',    sdk: 'Ethereum_Sepolia', gasToken: 'ETH',  minGas: 0.001, time: '<30s',  bg: 'rgba(98,126,234,0.15)', ub: true,  popular: true,  layer: 'L1' },
   { id: 'base',      name: 'Base',        testnet: 'Base Sepolia',        sdk: 'Base_Sepolia', gasToken: 'ETH',  minGas: 0.0001, time: '<10s', bg: 'rgba(0,82,255,0.15)',   ub: true,  popular: true,  layer: 'L2' },
   { id: 'arb',       name: 'Arbitrum',    testnet: 'Arbitrum Sepolia',    sdk: 'Arbitrum_Sepolia', gasToken: 'ETH',  minGas: 0.0001, time: '<10s', bg: 'rgba(27,74,221,0.15)',  ub: true,  popular: true,  layer: 'L2' },
