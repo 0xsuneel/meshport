@@ -1995,16 +1995,20 @@ function AvailableBalanceCard({
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12, minHeight: 26 }}>
           {/* The 7-day change (or how old the balance is, offline). */}
-          {staleLabel && !balanceHidden ? (
-            <span className={fade} style={{ fontSize: 11.5, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{staleLabel}</span>
-          ) : trend && !balanceHidden ? (
+          {/* Always there: the 7-day change, how old the balance is when it's
+              out of date, dots when hidden - and a loading bar of the same
+              size until the change is known (it used to vanish meanwhile). */}
+          {trend || staleLabel || balanceHidden ? (
             <span className={fade} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 26, padding: '0 10px', borderRadius: 13, fontSize: 11.5, fontWeight: 600,
-              fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden',
+              fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
               // One colour whether up, down or flat: the sign and arrow say which.
               background: 'color-mix(in srgb, var(--hero-pay) 92%, black)', color: '#c4f7d2' }}>
-              {flat ? 'No change · 7d' : <>{change > 0 ? '↗' : '↘'} {change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')} · 7d</>}
+              {balanceHidden ? '•••• · 7d' : staleLabel ? staleLabel
+                : flat ? 'No change · 7d' : <>{change > 0 ? '↗' : '↘'} {change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')} · 7d</>}
             </span>
-          ) : <span />}
+          ) : (
+            <span aria-label="Loading the 7-day change" className="mp-skel" style={{ display: 'inline-block', width: 104, height: 26, borderRadius: 13, flexShrink: 0 }} />
+          )}
           <button type="button" aria-label="Copy wallet address" className="mp-press mp-hit mp-hit-sm"
             onClick={() => { copyText(walletAddress || ''); showToastMessage('Address copied', 'success') }}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 26, padding: '0 10px', borderRadius: 13, border: 'none', cursor: 'pointer', flexShrink: 0,
@@ -2805,7 +2809,7 @@ export function HomePage() {
   }
   const heroButtons = (items: ReadonlyArray<{ label: string; path: string; icon: 'pay' | 'receive' | 'swap' | 'hub' | 'recover'; accent: boolean }>) => (
     // Under the card (2 Dec 2026): pill buttons - the main one in teal, the
-    // others light grey; the app's own icons.
+    // others framed like the asset cards; the app's own icons.
     // Inset a little so the round ends sit inside the card's line above.
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, marginTop: 12, padding: '0 6px' }}>
       {items.map(a => (
@@ -2813,13 +2817,15 @@ export function HomePage() {
           style={{
             // Large phone text: the label wraps under the icon and the button
             // grows, instead of being cut ("Receiv") - 29 Nov agent test.
-            position: 'relative', display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', columnGap: 'min(8px, 1.8vw)', rowGap: 2, minHeight: 47.5, borderRadius: 999,
-            border: 'none', cursor: 'pointer', font: 'inherit', fontSize: 'min(15px, 3.8vw)', fontWeight: 650, lineHeight: 1.15, overflow: 'hidden', padding: '4px 4px', textAlign: 'center', overflowWrap: 'anywhere',
-            background: a.accent ? 'var(--hero-pay)' : 'color-mix(in srgb, var(--text-primary) 7%, transparent)',
+            position: 'relative', display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', columnGap: 'min(7px, 1.6vw)', rowGap: 2, minHeight: 44, borderRadius: 999,
+            cursor: 'pointer', font: 'inherit', fontSize: 'min(14px, 3.6vw)', fontWeight: 650, lineHeight: 1.15, overflow: 'hidden', padding: '4px 4px', textAlign: 'center', overflowWrap: 'anywhere',
+            // The same height as the Quick Actions bar; framed like the asset cards.
+            border: a.accent ? '1px solid transparent' : '1px solid var(--card-border)', boxShadow: 'var(--glass-card)',
+            background: a.accent ? 'var(--hero-pay)' : 'var(--glass-fill)',
             color: a.accent ? '#fff' : 'var(--text-primary)',
             opacity: accountLock.locked && isLockedPath(a.path) ? 0.45 : 1,
           }}>
-          <ActionIcon name={a.icon} size={19} color="currentColor" />{a.label}
+          <ActionIcon name={a.icon} size={17} color="currentColor" />{a.label}
           {accountLock.locked && isLockedPath(a.path) && <LockBadge />}
         </button>
       ))}
