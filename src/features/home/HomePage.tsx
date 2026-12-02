@@ -2801,8 +2801,9 @@ export function HomePage() {
   }
   const heroCardStyle: React.CSSProperties = {
     // 27 Nov: the same card as the rest of Home (no brand teal) - dark grey or white with the theme.
+    // No shadow (2 Dec 2026): with one it looked like it floated over the band.
     padding: '12px 0 14px', background: 'var(--glass-fill)', border: '1px solid var(--card-border)', borderRadius: 20,
-    boxShadow: 'var(--glass-card)', overflow: 'hidden', minWidth: 0,
+    overflow: 'hidden', minWidth: 0,
     display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxSizing: 'border-box',
     // Brand-tinted text inside the card (deep teal / pale mint, not black / white).
     ['--text-primary' as string]: 'var(--hero-ink)', ['--text-secondary' as string]: 'var(--hero-ink-2)', ['--success-text' as string]: 'var(--hero-up)',
