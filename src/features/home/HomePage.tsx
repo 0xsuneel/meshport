@@ -1877,8 +1877,18 @@ function AnimatedBalanceText({ target, children }: { target: number; children: (
   return <>{children(displayed)}</>
 }
 
+/** The MeshPort mark alone (no tile): the logo's lines and rings in the current colour. */
+function MeshMark() {
+  return (
+    <svg viewBox="30 36 140 140" width="100%" height="100%" overflow="visible" style={{ display: 'block' }}>
+      <g stroke="currentColor" strokeWidth="10" strokeLinecap="round"><line x1="100" y1="100" x2="62" y2="64"/><line x1="100" y1="100" x2="146" y2="58"/><line x1="100" y1="100" x2="150" y2="118"/><line x1="100" y1="100" x2="108" y2="152"/><line x1="100" y1="100" x2="54" y2="142"/></g>
+      <g fill="var(--glass-fill)" stroke="currentColor" strokeWidth="10"><circle cx="62" cy="64" r="12"/><circle cx="146" cy="58" r="13"/><circle cx="150" cy="118" r="9"/><circle cx="108" cy="152" r="8"/><circle cx="54" cy="142" r="16"/><circle cx="100" cy="100" r="22"/></g>
+    </svg>
+  )
+}
+
 function AvailableBalanceCard({
-  portfolioTotal, balanceHidden, onToggleHidden, walletAddress, shortAddr, showToastMessage, fmt, cardRef, trend, inlineTrend,
+  portfolioTotal, balanceHidden, onToggleHidden, walletAddress, shortAddr, showToastMessage, fmt, cardRef, trend,
 }: {
   /** The 7-day change on the balance's own line ("+$63.17 · 7d"), for the compact Home card. */
   inlineTrend?: boolean
@@ -1904,8 +1914,16 @@ function AvailableBalanceCard({
   const fade = useFirstShowFade()
   return (
     <BowedShapeCard background="var(--glass-fill)" cardRef={cardRef} flat>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
+      {/* Home balance card (2 Dec 2026): the MeshPort mark floating at top
+          right; "Total balance" + eye; the balance large with its cents
+          smaller and grey; then the 7-day change as a chip and the wallet
+          address with copy. Pay / Receive / Swap sit under the card. */}
+      <div style={{ position: 'relative', padding: '6px 2px 4px' }}>
+        <span aria-hidden style={{ position: 'absolute', right: 6, top: 2, width: 50, height: 50, transform: 'rotate(-12deg)', color: 'var(--hero-pay)',
+          filter: 'drop-shadow(-7px 9px 7px color-mix(in srgb, var(--brand) 28%, transparent))', pointerEvents: 'none' }}>
+          <MeshMark />
+        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', paddingRight: 64 }}>
           Total balance
           <button onClick={onToggleHidden} aria-label="Toggle balance visibility" className="mp-hit"
             style={{ width: 24, height: 24, borderRadius: '50%', background: 'transparent', border: 'none',
@@ -1925,51 +1943,45 @@ function AvailableBalanceCard({
             )}
           </button>
         </div>
-        <button type="button" aria-label="Copy wallet address" className="mp-press mp-hit mp-hit-sm"
-          onClick={() => { copyText(walletAddress || ''); showToastMessage('Address copied', 'success') }}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 4.5, height: 25, padding: '0 9px', borderRadius: 12.5, border: 'none', cursor: 'pointer',
-            background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)', color: 'var(--text-primary)', fontSize: 11.25, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', minWidth: 0 }}>
-          {shortAddr}
-          <Copy size={11} style={{ opacity: 0.8, flexShrink: 0 }} />
-        </button>
-      </div>
 
-      <div style={inlineTrend ? { display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 } : undefined}>
-      <AnimatedBalanceText target={portfolioTotal}>
-        {(displayedBalance) => {
-          // fmt() gives "4,938.79", or "1,420" for a whole number (no
-          // decimal part - so no dangling "." is drawn). Large amounts
-          // shrink so they stay inside the card.
-          const [whole, cents] = fmt(displayedBalance).split('.')
-          const digits = whole.replace(/[^0-9]/g, '').length
-          const size = digits >= 9 ? 20 : digits >= 8 ? 23.4 : digits >= 7 ? 27 : digits >= 6 ? 30.6 : 36
-          return (
-            <div style={{ marginTop: 2, fontSize: `min(${size}px, 9.45vw)`, fontWeight: 600, letterSpacing: '-0.03em', lineHeight: 1.1, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-              {balanceHidden ? '$••••••' : <>${whole}{cents ? <span style={{ color: 'var(--text-secondary)' }}>.{cents}</span> : null}</>}
-            </div>
-          )
-        }}
-      </AnimatedBalanceText>
-      {/* Compact Home card: the change beside the balance. */}
-      {inlineTrend && (
-        <span className={trend || staleLabel ? fade : undefined} style={{ fontSize: 12, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>
-          {staleLabel && !balanceHidden ? staleLabel : !trend || balanceHidden ? null : flat ? 'No change · 7d' : <>
-            <span style={{ fontWeight: 600, color: change > 0 ? 'var(--success-text)' : 'var(--danger-text)' }}>{change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')}</span> · 7d
-          </>}
-        </span>
-      )}
-      </div>
+        <AnimatedBalanceText target={portfolioTotal}>
+          {(displayedBalance) => {
+            // fmt() gives "4,938.79", or "1,420" for a whole number (no
+            // decimal part - so no dangling "." is drawn). Large amounts
+            // shrink so they stay inside the card (and clear of the mark).
+            const [whole, cents] = fmt(displayedBalance).split('.')
+            const digits = whole.replace(/[^0-9]/g, '').length
+            const size = digits >= 9 ? 24 : digits >= 8 ? 28 : digits >= 7 ? 32 : digits >= 6 ? 36 : 40
+            return (
+              <div style={{ marginTop: 4, paddingRight: 56, fontSize: `min(${size}px, 10vw)`, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.05, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                {balanceHidden ? '$••••••' : <>${whole}{cents ? <span style={{ fontSize: '0.5em', fontWeight: 600, letterSpacing: '-0.01em', color: 'var(--text-secondary)' }}>.{cents}</span> : null}</>}
+              </div>
+            )
+          }}
+        </AnimatedBalanceText>
 
-      {/* The 7-day change; room on the right for the pager dots. While the
-          balance shown is the last known one and no live read has landed for
-          over 2 min (offline / 2G), it says how old it is instead. */}
-      {!inlineTrend && (
-      <div className={trend || staleLabel ? fade : undefined} style={{ marginTop: 5, paddingRight: 48, minHeight: 16, fontSize: 11.7, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>
-        {staleLabel && !balanceHidden ? staleLabel : !trend ? null : balanceHidden ? '••••' : flat ? 'No change in the last 7 days' : <>
-          <span style={{ fontWeight: 600, color: change > 0 ? 'var(--success-text)' : 'var(--danger-text)' }}>{change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')}</span> in the last 7 days
-        </>}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12, minHeight: 26 }}>
+          {/* The 7-day change (or how old the balance is, offline). */}
+          {staleLabel && !balanceHidden ? (
+            <span className={fade} style={{ fontSize: 11.5, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{staleLabel}</span>
+          ) : trend && !balanceHidden ? (
+            <span className={fade} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 26, padding: '0 10px', borderRadius: 13, fontSize: 11.5, fontWeight: 600,
+              fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden',
+              ...(flat
+                ? { background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)', color: 'var(--text-secondary)' }
+                : { background: change > 0 ? 'color-mix(in srgb, var(--hero-pay) 92%, black)' : 'color-mix(in srgb, var(--danger) 85%, black)', color: change > 0 ? '#c4f7d2' : '#ffd9d4' }) }}>
+              {flat ? 'No change · 7d' : <>{change > 0 ? '↗' : '↘'} {change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')} · 7d</>}
+            </span>
+          ) : <span />}
+          <button type="button" aria-label="Copy wallet address" className="mp-press mp-hit mp-hit-sm"
+            onClick={() => { copyText(walletAddress || ''); showToastMessage('Address copied', 'success') }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 26, padding: '0 10px', borderRadius: 13, border: 'none', cursor: 'pointer', flexShrink: 0,
+              background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)', color: 'var(--text-primary)', fontSize: 11.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+            {shortAddr}
+            <Copy size={11} style={{ opacity: 0.8, flexShrink: 0 }} />
+          </button>
+        </div>
       </div>
-      )}
     </BowedShapeCard>
   )
 }
@@ -2760,20 +2772,21 @@ export function HomePage() {
     ['--text-primary' as string]: 'var(--hero-ink)', ['--text-secondary' as string]: 'var(--hero-ink-2)', ['--success-text' as string]: 'var(--hero-up)',
   }
   const heroButtons = (items: ReadonlyArray<{ label: string; path: string; icon: 'pay' | 'receive' | 'swap' | 'hub' | 'recover'; accent: boolean }>) => (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 7, padding: '10px 12px 0' }}>
+    // Under the card (2 Dec 2026): pill buttons - the main one in teal, the
+    // others light grey; the app's own icons.
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, marginTop: 12 }}>
       {items.map(a => (
         <button key={a.label} type="button" onClick={() => navigate(a.path, a.path.endsWith('tab=recovery') ? { state: { tab: 'recovery' } } : undefined)} className="mp-press"
           style={{
             // Large phone text: the label wraps under the icon and the button
             // grows, instead of being cut ("Receiv") - 29 Nov agent test.
-            position: 'relative', display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', columnGap: 'min(6px, 1.4vw)', rowGap: 2, minHeight: 40, borderRadius: 16,
-            border: 'none', cursor: 'pointer', font: 'inherit', fontSize: 'min(14.5px, 3.7vw)', fontWeight: 650, lineHeight: 1.15, overflow: 'hidden', padding: '4px 4px', textAlign: 'center', overflowWrap: 'anywhere',
-            background: a.accent ? 'var(--hero-pay)' : 'var(--hero-btn)',
-            color: a.accent ? '#fff' : 'var(--hero-btn-ink)',
-            boxShadow: a.accent ? 'none' : 'inset 0 0 0 1px var(--hero-btn-line)',
+            position: 'relative', display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', columnGap: 'min(8px, 1.8vw)', rowGap: 2, minHeight: 50, borderRadius: 999,
+            border: 'none', cursor: 'pointer', font: 'inherit', fontSize: 'min(15px, 3.8vw)', fontWeight: 650, lineHeight: 1.15, overflow: 'hidden', padding: '4px 4px', textAlign: 'center', overflowWrap: 'anywhere',
+            background: a.accent ? 'var(--hero-pay)' : 'color-mix(in srgb, var(--text-primary) 7%, transparent)',
+            color: a.accent ? '#fff' : 'var(--text-primary)',
             opacity: accountLock.locked && isLockedPath(a.path) ? 0.45 : 1,
           }}>
-          <ActionIcon name={a.icon} size={16} color="currentColor" />{a.label}
+          <ActionIcon name={a.icon} size={19} color="currentColor" />{a.label}
           {accountLock.locked && isLockedPath(a.path) && <LockBadge />}
         </button>
       ))}
@@ -4154,14 +4167,16 @@ export function HomePage() {
           // Recovery. Business accounts: the balance card alone, full width.
           <div style={{ position: 'relative', zIndex: 3, marginTop: 6 }}>
             {businessAccount ? (
+              <>
               <div style={heroCardStyle}>
                 <AvailableBalanceCard
                   portfolioTotal={portfolioTotal} balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden}
                   walletAddress={walletAddress} shortAddr={shortAddr} showToastMessage={showToastMessage} navigate={navigate} fmt={fmt}
                   trend={mobileBalanceTrend} inlineTrend
                 />
-                {heroButtons(PAY_BUTTONS)}
               </div>
+              {heroButtons(PAY_BUTTONS)}
+              </>
             ) : (
               // Personal (27 Nov): full-width cards, the same size as a business
               // account's balance card; swipe (or tap a dot) for the Multichain Hub.
@@ -4176,7 +4191,6 @@ export function HomePage() {
                     walletAddress={walletAddress} shortAddr={shortAddr} showToastMessage={showToastMessage} navigate={navigate} fmt={fmt}
                     trend={mobileBalanceTrend} inlineTrend
                   />
-                  {heroButtons(PAY_BUTTONS)}
                 </div>
                 <div style={{ ...heroCardStyle, flex: '0 0 100%', scrollSnapAlign: 'start', scrollSnapStop: 'always' }}>
                   {/* Same content as before; it fills the card so its figures sit
@@ -4187,7 +4201,6 @@ export function HomePage() {
                       balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden} fmt={fmt} navigate={navigate}
                     />
                   </div>
-                  {heroButtons(HUB_BUTTONS)}
                 </div>
               </div>
               {/* Pager dots: the white pill slides to the card on screen. */}
@@ -4200,6 +4213,8 @@ export function HomePage() {
                       transition: 'width .2s var(--ease-out), background .2s' }} />
                 ))}
               </div>
+              {/* The buttons of the card on screen: Pay / Receive / Swap, or the Hub's. */}
+              {heroButtons(heroIdx === 1 ? HUB_BUTTONS : PAY_BUTTONS)}
               </>
             )}
           </div>
