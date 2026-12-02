@@ -1714,6 +1714,34 @@ function BowedShapeCard({
   )
 }
 
+/** Hub card: "Across all networks $X" and a bar split Arc (teal) / other networks (amber). */
+function HubSplit({ arc, other, hidden, checking, fmt }: {
+  arc: number; other: number; hidden: boolean; checking: boolean; fmt: (n: number, symbol?: string) => string
+}) {
+  const total = arc + other
+  const show = total > 0 && !hidden
+  const arcPct = show ? Math.round((arc / total) * 100) : 0
+  const OTHER = '#e8a33d'
+  return (
+    <div style={{ margin: '8px 0 6px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, fontSize: 11.5, lineHeight: '15px', color: 'var(--text-secondary)' }}>
+        <span>Across all networks</span>
+        <b style={{ fontSize: 12.5, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
+          {hidden ? '••••' : checking ? 'Checking…' : '$' + fmt(total)}
+        </b>
+      </div>
+      <div aria-hidden style={{ display: 'flex', gap: 3, height: 6, marginTop: 6 }}>
+        {show ? <>
+          {arc > 0 && <span style={{ flex: arc, borderRadius: 3, background: 'var(--hero-pay)' }} />}
+          {other > 0 && <span style={{ flex: other, borderRadius: 3, background: OTHER }} />}
+        </> : <span style={{ flex: 1, borderRadius: 3, background: 'color-mix(in srgb, var(--text-primary) 10%, transparent)' }} />}
+      </div>
+      {/* The bar's colours are the dots on the two figures under it. */}
+      <span className="sr-only">{show ? `${arcPct}% on Arc, ${100 - arcPct}% on other networks` : ''}</span>
+    </div>
+  )
+}
+
 function MultichainHubCard({
   arcAvailable, claimAvailable, claimLoading, scanChain = null, balanceHidden, onToggleHidden, fmt,
 }: {
@@ -1795,12 +1823,18 @@ function MultichainHubCard({
         </span>
       </div>
 
+      {/* Where the money is (2 Dec 2026): the total across every network and
+          one bar split between Arc (ready to use) and the other networks (to
+          bring). Compact, so it fills the card's empty middle without making
+          it taller than the balance card beside it. */}
+      <HubSplit arc={arcAvailable} other={claimAvailable} hidden={balanceHidden} checking={!!claimLoading && claimAvailable === 0} fmt={fmt} />
+
       {/* Stat row - Available To Transfer / Available To Bring, sitting
           directly on the card (no separate white pill), each figure
           still shrinking independently via statFontSize() above. */}
       <div style={{ display: 'flex', gap: 9 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 10.8, color: 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.3px', marginBottom: 2, lineHeight: '13px', ...ellipsisLine }}>Available To Transfer</div>
+          <div style={{ fontSize: 10.8, color: 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.3px', marginBottom: 2, lineHeight: '13px', ...ellipsisLine }}><span aria-hidden style={{ color: 'var(--hero-pay)' }}>● </span>Available To Transfer</div>
           <div style={{ fontSize: transferFontSize, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.8px', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', ...ellipsisLine }}>
             {balanceHidden ? '••••' : <>${renderStat(arcAvailable, transferFontSize)}</>}
           </div>
@@ -1809,7 +1843,7 @@ function MultichainHubCard({
           <div style={{ fontSize: 10.8, color: 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.3px', marginBottom: 2, lineHeight: '13px', ...ellipsisLine,
             ...(claimLoading ? { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 5, overflow: 'visible' } : null) }}>
             {claimLoading && <span style={{ margin: '-2px 0', display: 'flex' }}><ChainScanSpinner chain={scanChain} /></span>}
-            <span style={claimLoading ? { minWidth: 0, ...ellipsisLine } : undefined}>{isMerchantHero ? 'On Other Chains' : 'Available To Bring'}</span>
+            <span style={claimLoading ? { minWidth: 0, ...ellipsisLine } : undefined}><span aria-hidden style={{ color: '#e8a33d' }}>● </span>{isMerchantHero ? 'On Other Chains' : 'Available To Bring'}</span>
           </div>
           <div style={{ fontSize: claimFontSize, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.8px', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', ...ellipsisLine }}>
             {balanceHidden ? '••••' : <>${renderStat(claimAvailable, claimFontSize)}</>}
@@ -1919,8 +1953,7 @@ function AvailableBalanceCard({
           smaller and grey; then the 7-day change as a chip and the wallet
           address with copy. Pay / Receive / Swap sit under the card. */}
       <div style={{ position: 'relative', padding: '6px 2px 4px' }}>
-        <span aria-hidden style={{ position: 'absolute', right: 6, top: 2, width: 50, height: 50, transform: 'rotate(-12deg)', color: 'var(--hero-pay)',
-          filter: 'drop-shadow(-7px 9px 7px color-mix(in srgb, var(--brand) 28%, transparent))', pointerEvents: 'none' }}>
+        <span aria-hidden style={{ position: 'absolute', right: 6, top: 2, width: 50, height: 50, transform: 'rotate(-12deg)', color: 'var(--hero-pay)', pointerEvents: 'none' }}>
           <MeshMark />
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', paddingRight: 64 }}>
@@ -1967,9 +2000,8 @@ function AvailableBalanceCard({
           ) : trend && !balanceHidden ? (
             <span className={fade} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 26, padding: '0 10px', borderRadius: 13, fontSize: 11.5, fontWeight: 600,
               fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden',
-              ...(flat
-                ? { background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)', color: 'var(--text-secondary)' }
-                : { background: change > 0 ? 'color-mix(in srgb, var(--hero-pay) 92%, black)' : 'color-mix(in srgb, var(--danger) 85%, black)', color: change > 0 ? '#c4f7d2' : '#ffd9d4' }) }}>
+              // One colour whether up, down or flat: the sign and arrow say which.
+              background: 'color-mix(in srgb, var(--hero-pay) 92%, black)', color: '#c4f7d2' }}>
               {flat ? 'No change · 7d' : <>{change > 0 ? '↗' : '↘'} {change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')} · 7d</>}
             </span>
           ) : <span />}
@@ -2774,13 +2806,14 @@ export function HomePage() {
   const heroButtons = (items: ReadonlyArray<{ label: string; path: string; icon: 'pay' | 'receive' | 'swap' | 'hub' | 'recover'; accent: boolean }>) => (
     // Under the card (2 Dec 2026): pill buttons - the main one in teal, the
     // others light grey; the app's own icons.
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, marginTop: 12 }}>
+    // Inset a little so the round ends sit inside the card's line above.
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, marginTop: 12, padding: '0 6px' }}>
       {items.map(a => (
         <button key={a.label} type="button" onClick={() => navigate(a.path, a.path.endsWith('tab=recovery') ? { state: { tab: 'recovery' } } : undefined)} className="mp-press"
           style={{
             // Large phone text: the label wraps under the icon and the button
             // grows, instead of being cut ("Receiv") - 29 Nov agent test.
-            position: 'relative', display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', columnGap: 'min(8px, 1.8vw)', rowGap: 2, minHeight: 50, borderRadius: 999,
+            position: 'relative', display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', columnGap: 'min(8px, 1.8vw)', rowGap: 2, minHeight: 47.5, borderRadius: 999,
             border: 'none', cursor: 'pointer', font: 'inherit', fontSize: 'min(15px, 3.8vw)', fontWeight: 650, lineHeight: 1.15, overflow: 'hidden', padding: '4px 4px', textAlign: 'center', overflowWrap: 'anywhere',
             background: a.accent ? 'var(--hero-pay)' : 'color-mix(in srgb, var(--text-primary) 7%, transparent)',
             color: a.accent ? '#fff' : 'var(--text-primary)',
