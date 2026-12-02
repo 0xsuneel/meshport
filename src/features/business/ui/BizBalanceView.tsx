@@ -1,8 +1,8 @@
 /**
  * BizBalanceView - a business account's Balance tab (27 Nov): everything the
  * business holds. The total, then "Ready to use" (every token on Arc, with
- * its amount and dollar value - spend, pay staff, cash out) and "Arriving
- * from other networks" (USDC customers paid on other chains, per network,
+ * its amount and dollar value - spend, pay staff, cash out) and "On other
+ * networks" (USDC customers paid on other chains, per network,
  * moved to Arc in one tap).
  */
 import { RefreshCw, ArrowDownToLine, Banknote, Send, ArrowLeftRight, Loader2, Globe } from 'lucide-react'
@@ -89,8 +89,11 @@ export function BizBalanceView(p: BizBalanceViewProps) {
               <p className="text-[11px] text-text-muted">Ready to use</p>
             </div>
             <div className="text-right">
-              <p className="text-[15px] font-bold tabular-nums text-text-primary">{p.scanning ? '–' : p.arriving}</p>
-              <p className="text-[11px] text-text-muted">{p.scanning ? 'Checking other networks…' : 'Arriving from other networks'}</p>
+              {/* While the networks are checked: a loading bar the size of the figure. */}
+              {p.scanning
+                ? <Skeleton className="h-[18px] w-16 rounded-md ml-auto" />
+                : <p className="text-[15px] font-bold tabular-nums text-text-primary">{p.arriving}</p>}
+              <p className="text-[11px] text-text-muted">{p.scanning ? 'Checking other networks…' : 'On other networks'}</p>
             </div>
           </div>
         </div>
@@ -126,7 +129,7 @@ export function BizBalanceView(p: BizBalanceViewProps) {
       </>}
       {part !== 'main' && <>
       {/* Other networks */}
-      <Section title="Arriving from other networks" hint="USDC customers paid on other chains · move it to Arc to use it"
+      <Section title="On other networks" hint="USDC customers paid on other networks · move it to Arc to use it"
         right={
           <button type="button" aria-label="Check networks again" onClick={p.onRefresh}
             className={`size-9 shrink-0 inline-flex items-center justify-center rounded-xl text-text-muted active:bg-border/40 ${p.scanning ? 'opacity-50 pointer-events-none' : ''}`}>

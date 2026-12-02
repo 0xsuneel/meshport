@@ -121,6 +121,15 @@ const businessIdOf = (applicationId: string) => `MB-${applicationId.replace(/-/g
 // jumped and dropped an open shop (30 Nov screen recording).
 const chosenPage = new Map<string, 'owner' | 'staff'>()
 
+// Two-way switches (Received / Paid out, Orders / Payments): the personal
+// Home's Quick Actions / Updates look - the chosen one a white pill with teal
+// text and a soft shadow, so which one is on is plain to see.
+const SEG_BOX: React.CSSProperties = { background: 'color-mix(in srgb, var(--text-primary) 5%, transparent)' }
+const segBtn = (on: boolean): React.CSSProperties => ({
+  background: on ? 'var(--surface)' : 'transparent', color: on ? 'var(--brand-text)' : 'var(--text-secondary)',
+  boxShadow: on ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+})
+
 export function BusinessPage({ root = 'home' }: { root?: BusinessRoot } = {}) {
   const business = useBusinessTab()
   const { loaded } = useMerchant()
@@ -978,6 +987,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               // card, then titled groups of four with View all.
               periodTabs={(['today', 'yesterday', 'week'] as const).map(id => ({ id, label: id === 'today' ? 'Today' : id === 'yesterday' ? 'Yesterday' : '7 days',
                 on: period.id === id, onPick: () => choosePeriod({ id, from: '', to: '' }) }))}
+              address={walletAddress}
               third={{ value: stores.length > 1 ? money(today.onArc) : money(arcBalance), label: 'Ready to cash out', onClick: () => navigate('/biz/balance') }}
               sections={[
                 { id: 'accept', title: 'Accept payments', onViewAll: () => navigate('/biz/account'), items: [
@@ -1023,7 +1033,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       {...(!isDesktop && root === 'home'
         ? { onBand: true, onBell: () => navigate('/notifications'), bellDot: unreadCount > 0 }
         : { onMenu: open(locked ? 'profile' : 'tools') })}
-      avatarName={storeName} avatarUrl={userAvatar ?? undefined} address={walletAddress} />
+      // Phone Home: the address is on the sales card (with copy), not under the name.
+      avatarName={storeName} avatarUrl={userAvatar ?? undefined} address={!isDesktop && root === 'home' && !locked ? undefined : walletAddress} />
     {stores.length > 1 && activeStore && (
       <div className="px-5 pb-2">
         <StorePicker stores={storePickList} value={activeStore.id} onChange={pickStore} onManage={open('team')}
@@ -1095,20 +1106,20 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               </header>
               {/* Payments tab: money in, or money the business sent (staff, suppliers). */}
               {tab === 'payments' && subRoot && payView !== 'requests' && <div className="px-5 pt-1">
-                <div className="flex p-1 rounded-2xl bg-surface border border-card-border" role="tablist" aria-label="Received or paid out">
+                <div className="flex gap-1 p-1 rounded-[14px]" style={SEG_BOX} role="tablist" aria-label="Received or paid out">
                   {([['payments', 'Received'], ['paidout', 'Paid out']] as const).map(([id, label]) => (
                     <button key={id} type="button" role="tab" aria-selected={payView === id} onClick={() => setPayView(id)}
-                      className={`flex-1 min-h-[40px] rounded-xl text-sm font-semibold transition-colors ${payView === id ? 'bg-card text-text-primary shadow-sm' : 'text-text-muted'}`}>
+                      className="flex-1 h-9 rounded-[11px] text-[13.5px] font-semibold transition-colors" style={segBtn(payView === id)}>
                       {label}
                     </button>
                   ))}
                 </div>
               </div>}
               {tab === 'payments' && !subRoot && <div className="px-5 pt-2">
-                <div className="flex p-1 rounded-2xl bg-surface border border-card-border" role="tablist" aria-label="Orders or payments">
+                <div className="flex gap-1 p-1 rounded-[14px]" style={SEG_BOX} role="tablist" aria-label="Orders or payments">
                   {([['requests', terms.orders], ['payments', 'Payments']] as const).map(([id, label]) => (
                     <button key={id} type="button" role="tab" aria-selected={payView === id} onClick={() => setPayView(id)}
-                      className={`flex-1 min-h-[40px] rounded-xl text-sm font-semibold transition-colors ${payView === id ? 'bg-card text-text-primary shadow-sm' : 'text-text-muted'}`}>
+                      className="flex-1 h-9 rounded-[11px] text-[13.5px] font-semibold transition-colors" style={segBtn(payView === id)}>
                       {label}
                     </button>
                   ))}

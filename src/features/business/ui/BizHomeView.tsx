@@ -6,6 +6,9 @@
  * needs attention, and the latest payments.
  */
 import React from 'react'
+import { Copy, Check } from 'lucide-react'
+import { copyToClipboard } from '@/lib/utils'
+import { useUIStore } from '@/store'
 import { ChevronDown, CreditCard, QrCode, BadgeDollarSign, ReceiptText, Link2, ShoppingBag, Users, ChevronRight, ArrowDownToLine } from 'lucide-react'
 import type { Payment, ReactNode } from './types'
 import { Skeleton } from './primitives'
@@ -43,6 +46,8 @@ export interface BizHomeViewProps {
   sections?: BizHomeSection[]
   /** Today / Yesterday / 7 days on the sales card, in place of the period button. */
   periodTabs?: { id: string; label: string; on: boolean; onPick: () => void }[]
+  /** The business wallet address, shown with copy on the sales card. */
+  address?: string | null
   /** The third figure under the sales (default Open orders). */
   third?: { value: string | number; label: string; onClick?: () => void }
   /** Staff: no money card (balances stay with the owner). */
@@ -66,6 +71,58 @@ export interface BizHomeViewProps {
 
 const card = 'rounded-[20px] bg-card border border-card-border'
 
+/** Today / Yesterday / 7 days as one chip that opens a short list, like the swap token picker. */
+function PeriodPicker({ tabs }: { tabs: { id: string; label: string; on: boolean; onPick: () => void }[] }) {
+  const [open, setOpen] = React.useState(false)
+  const ref = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    if (!open) return
+    const close = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [open])
+  const current = tabs.find(t => t.on) ?? tabs[0]
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} aria-haspopup="listbox" aria-label={`Sales for ${current.label}, change`}
+        className="inline-flex items-center gap-1.5 h-[28px] pl-3 pr-2.5 rounded-full text-[13px] font-bold text-text-primary active:opacity-70"
+        style={{ background: 'color-mix(in srgb, var(--text-primary) 7%, transparent)' }}>
+        {current.label}
+        <ChevronDown className="size-3.5 text-text-secondary" style={{ transform: open ? 'rotate(180deg)' : undefined, transition: 'transform .15s' }} />
+      </button>
+      {open && (
+        <div role="listbox" aria-label="Sales for" className="absolute left-0 top-[34px] z-30 min-w-[150px] rounded-2xl border border-border bg-card p-1.5"
+          style={{ boxShadow: '0 12px 30px rgba(0,0,0,.14)' }}>
+          {tabs.map(t => (
+            <button key={t.id} type="button" role="option" aria-selected={t.on} onClick={() => { t.onPick(); setOpen(false) }}
+              className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left text-[14px] font-semibold text-text-primary active:bg-border/40"
+              style={t.on ? { background: 'color-mix(in srgb, var(--brand) 10%, transparent)' } : undefined}>
+              {t.label}
+              {t.on && <Check className="size-4 text-brand-text" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** The wallet address shortened, tap to copy. */
+function AddressPill({ address }: { address: string }) {
+  const short = `${address.slice(0, 6)}…${address.slice(-6)}`
+  const copy = async () => {
+    const ok = await copyToClipboard(address)
+    useUIStore.getState().showToastMessage(ok ? 'Address copied' : 'Could not copy', ok ? 'success' : 'error')
+  }
+  return (
+    <button type="button" onClick={() => { void copy() }} aria-label="Copy wallet address"
+      className="inline-flex items-center gap-1.5 h-[28px] px-2.5 rounded-full text-[11.5px] font-semibold tabular-nums text-text-primary shrink-0 active:opacity-70"
+      style={{ background: 'color-mix(in srgb, var(--text-primary) 7%, transparent)' }}>
+      {short}<Copy className="size-3 opacity-80" />
+    </button>
+  )
+}
+
 function Quick({ icon: Icon, label, tint, onClick }: { icon: React.ElementType; label: string; tint: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className={`${card} flex flex-col items-center gap-1.5 py-2.5 active:scale-[0.97] transition-transform`}>
@@ -86,17 +143,9 @@ export function BizHomeView(p: BizHomeViewProps) {
       <div className="mx-5">
         <div className={`${card} p-4`} style={{ boxShadow: 'var(--glass-card)' }}>
           <div className="flex items-center justify-between gap-3">
-            {p.periodTabs ? (
-              <div className="flex gap-1.5" role="tablist" aria-label="Sales for">
-                {p.periodTabs.map(t => (
-                  <button key={t.id} type="button" role="tab" aria-selected={t.on} onClick={t.onPick}
-                    className="h-[30px] px-3 rounded-full text-[12.5px] font-bold border"
-                    style={t.on ? { background: 'var(--brand)', color: '#fff', borderColor: 'transparent' } : { background: 'var(--surface)', color: 'var(--text-muted)', borderColor: 'var(--border)' }}>
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            ) : <p className="text-[13px] font-semibold text-text-muted">{p.periodLabel === 'Today' ? "Today's sales" : `Sales · ${p.periodLabel}`}</p>}
+            {p.periodTabs ? <PeriodPicker tabs={p.periodTabs} /> : <p className="text-[13px] font-semibold text-text-muted">{p.periodLabel === 'Today' ? "Today's sales" : `Sales · ${p.periodLabel}`}</p>}
+            {/* The business wallet address with copy, as on the personal balance card. */}
+            {p.address && <AddressPill address={p.address} />}
             {p.onPeriod && !p.periodTabs && (
               <button type="button" onClick={p.onPeriod} aria-label="Change period"
                 className="inline-flex items-center gap-1 min-h-[28px] px-2.5 rounded-full bg-surface border border-border text-xs font-semibold text-text-secondary active:bg-border/30">
@@ -105,14 +154,14 @@ export function BizHomeView(p: BizHomeViewProps) {
             )}
           </div>
           {/* Same height as the total it stands for (34px line, mt-1.5): nothing moves when it lands. */}
-          {p.loading ? <Skeleton className="h-[34px] w-44 rounded-xl mt-1.5" /> : (
-            <div className="flex flex-wrap items-end gap-x-3 gap-y-1 mt-1.5">
+          {p.loading ? <Skeleton className="h-[34px] w-44 rounded-xl mt-3" /> : (
+            <div className="flex flex-wrap items-end gap-x-3 gap-y-1 mt-3">
               <p className="text-[34px] font-bold tabular-nums leading-none tracking-tight text-text-primary">{p.total}</p>
               {p.trend}
             </div>
           )}
           {!p.loading && p.net && <p className="text-[12.5px] text-text-muted tabular-nums mt-1.5">{p.net}</p>}
-          <div className="grid grid-cols-3 mt-3.5 pt-3 border-t border-border text-center">
+          <div className="grid grid-cols-3 mt-3 pt-2.5 border-t border-border text-center">
             <div><p className="text-[15px] font-bold tabular-nums text-text-primary">{p.loading ? '–' : p.stats.count}</p><p className="text-[11px] text-text-muted">Payments</p></div>
             <div><p className="text-[15px] font-bold tabular-nums text-text-primary">{p.loading ? '–' : p.stats.average}</p><p className="text-[11px] text-text-muted">Average</p></div>
             {p.third ? (
@@ -183,7 +232,7 @@ export function BizHomeView(p: BizHomeViewProps) {
             <button type="button" onClick={p.onMove}
               className="w-full mt-2.5 flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-[12.5px] active:opacity-80"
               style={{ background: 'color-mix(in srgb, var(--brand) 10%, transparent)' }}>
-              <span className="text-text-secondary truncate">{p.arriving ? `${p.arriving} arriving from other networks` : 'Checking other networks…'}</span>
+              <span className="text-text-secondary truncate">{p.arriving ? `${p.arriving} on other networks` : 'Checking other networks…'}</span>
               {p.arriving && <span className="shrink-0 font-semibold text-brand-text">Move ›</span>}
             </button>
           )}
