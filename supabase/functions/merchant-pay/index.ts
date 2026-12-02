@@ -786,11 +786,17 @@ async function readOpenOrders(): Promise<OpenOrders> {
   // day: a payment for one of those is still recorded against it (late).
   // The late-window rule is applied in SQL too, so only orders that can still
   // be paid are read - not every order of the last 30 days on every pass.
+  // Shop QR orders are left out: a Shop QR payment is a plain payment to the
+  // shop, not an order to match. Matching by amount against the leftover
+  // orders of earlier scans is what produced "Payment needs review" for a
+  // payment that needed no review. Only Charge / Bill / Request orders (the
+  // shop asked for a set amount) are matched here.
   const dayAgo = Date.now() - LATE_WINDOW_MS
   const dayAgoIso = new Date(dayAgo).toISOString()
   const { data: open, error } = await db.from('merchant_payment_intents').select('*')
     .in('status', ['pending', 'partially_paid', 'expired', 'cancelled'])
     .eq('direct', false)
+    .or('via.is.null,via.neq.shop_qr')
     .gt('created_at', new Date(Date.now() - 30 * 86400_000).toISOString())
     .or(`and(status.eq.cancelled,updated_at.gt."${dayAgoIso}"),and(status.eq.cancelled,updated_at.is.null,created_at.gt."${dayAgoIso}"),and(status.neq.cancelled,expires_at.is.null),and(status.neq.cancelled,expires_at.gt."${dayAgoIso}")`)
   if (error) throw new Error(`open orders read failed: ${error.message}`)
@@ -1087,7 +1093,18 @@ async function watchDeposits(pick?: (chainId: string) => boolean, mem?: WatchCur
         if (lateExact.length === 1) { await record(lateExact[0]); return }
         const lateTheirs = lateOnes.filter((i: any) => custOf(i) === from)
         if (lateExact.length === 0 && lateTheirs.length === 1) { await record(lateTheirs[0]); return }
-        // 5) Nothing close - an ordinary transfer, not an order payment.
+        // 5) Nothing close - not an order payment. On another chain it is a
+        //    Shop payment: recorded now (marked direct), one alert, counted in
+        //    Payments and totals. (Arc transfers like this are picked up by
+        //    business-direct.) Never sent for review: no order, nothing to pick.
+        if (!isArc && !minted && merchantWallets.has(to)) {
+          const screenFlag = from !== to ? await screenSender(chainId, from) : null
+          const { error: dErr } = await db.rpc('merchant_record_direct', {
+            p_wallet: to, p_tx: tx, p_from: from, p_amount: amount, p_screen: screenFlag, p_chain: chainId,
+          })
+          if (dErr) console.error('[merchant-pay/watch] direct record', chainId, tx, dErr.message)
+          else matched += 1
+        }
         }
         if (!known && !queued && !minted) await matchOrder()
 
