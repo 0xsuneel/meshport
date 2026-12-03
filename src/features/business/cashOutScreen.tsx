@@ -73,7 +73,6 @@ export function CashOutScreen({ open, onBack }: { open: boolean; onBack: () => v
 
   const load = () => {
     if (!user?.id) return
-    listBuyers(user.id, cur).then(setBuyers).catch(() => setBuyers([]))
     fetchMyPaymentMethods(user.id).then(a => { setAccounts(a); setAccount(x => x ?? a[0]?.id) }).catch(() => setAccounts([]))
     listCashOuts(user.id).then(t => {
       setTrades(t)
@@ -82,21 +81,45 @@ export function CashOutScreen({ open, onBack }: { open: boolean; onBack: () => v
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   useEffect(() => { if (open) { setView('main'); load() } }, [open, user?.id])
-  // Another currency: that currency's buyers.
-  useEffect(() => { if (open && user?.id) listBuyers(user.id, cur).then(setBuyers).catch(() => setBuyers([])) }, [cur])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = Number(amount) || 0
+  // Buyers are looked up when the screen opens, for each currency and each
+  // amount chosen, and every 15s while it's open (ads come and go).
+  const search = `${cur}|${value}`
+  const [searched, setSearched] = useState('')
+  useEffect(() => {
+    if (!open || !user?.id) { setSearched(''); return }
+    let live = true
+    let latest = 0
+    const find = () => {
+      const n = ++latest
+      listBuyers(user.id, cur)
+        .then(b => { if (live && n === latest) setBuyers(b) })
+        .catch(() => { if (live && n === latest) setBuyers(x => x ?? []) })
+        .finally(() => { if (live && n === latest) setSearched(search) })
+    }
+    const first = setTimeout(find, value ? 400 : 0) // typing: wait for a pause
+    const again = setInterval(find, 15_000)
+    return () => { live = false; clearTimeout(first); clearInterval(again) }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `search` covers cur and value
+  }, [open, user?.id, search])
+  const searching = buyers === null || (!!value && searched !== search)
+  // Those who can take this amount (all of them while none is entered).
+  const available = (buyers ?? []).filter(b => !value || fits(b, value))
   // The buyer: the one picked, else the best rate that can take this amount.
-  const auto = buyers?.find(b => !value || fits(b, value)) ?? buyers?.[0]
+  const auto = available[0]
   const buyer = buyers?.find(b => b.offer.id === picked) ?? auto
   const rate = buyer?.offer.pricePerUsdc ?? 0
   const err = !value ? undefined : value > arc ? `More than your balance (${money(arc)})`
     : buyer && value < buyer.offer.minAmount ? `${buyerName(buyer)} takes at least ${short(buyer.offer.minAmount)}`
     : buyer && value > buyerMax(buyer) ? `${buyerName(buyer)} takes up to ${short(buyerMax(buyer))}` : undefined
   const chosenAccount = accounts?.find(a => a.id === account)
-  const maxOut = Math.floor(Math.min(arc, Math.max(0, ...(buyers ?? []).map(buyerMax))) * 100) / 100
+  const balanceCents = Math.floor(arc * 100) / 100
+  // Max: the most a buyer takes, within the balance (the balance with no buyers).
+  const maxOut = buyers?.length ? Math.floor(Math.min(arc, Math.max(...buyers.map(buyerMax))) * 100) / 100 : balanceCents
   const setAmt = (v: string) => setAmount(sanitizeAmountInput(v, 2).slice(0, 10))
-  const quick = [100, 500, 1000].map(n => ({ label: short(n), onClick: () => setAmt(String(n)), disabled: n > maxOut + 1e-9 }))
+  // Always selectable: picking one searches for buyers; too much is said below.
+  const quick = [100, 500, 1000].map(n => ({ label: short(n), onClick: () => setAmt(String(n)) }))
   // Phone: the amount is entered on the app's AmountKeypad sheet.
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const [padOpen, setPadOpen] = useState(false)
@@ -104,7 +127,7 @@ export function CashOutScreen({ open, onBack }: { open: boolean; onBack: () => v
   const active = trades.filter(t => ['escrow', 'waiting_payment', 'payment_sent', 'disputed'].includes(stageOf(t)))
 
   const confirm = () => {
-    if (!buyer || !user?.id || !wallet || err || !value) return
+    if (searching || !buyer || !user?.id || !wallet || err || !value) return
     if (!chosenAccount) { setSheet(accounts?.length ? 'account' : 'add'); return }
     gate.ask('Confirm cash out', `Lock ${money(value)} for ${fiat(value * buyer.offer.pricePerUsdc, cur)} to ${paymentMethodSummary(chosenAccount)}`, async code => {
       setBusy(true)
@@ -154,8 +177,8 @@ export function CashOutScreen({ open, onBack }: { open: boolean; onBack: () => v
       ) : (
         <BusinessScreen open={open} title="Cash out" onBack={onBack}
           action={<button type="button" onClick={() => setView('history')} className="min-h-[36px] px-2 inline-flex items-center gap-1 text-[13px] font-semibold text-brand-text"><History className="size-4" /> History</button>}
-          footer={<PrimaryBtn disabled={busy || !buyer || !value || !!err} onClick={confirm}>
-            {busy ? 'Starting…' : !buyers?.length ? 'No buyers right now' : value && buyer && !err ? `Cash out ${fiat(value * rate, cur)}` : 'Enter an amount'}
+          footer={<PrimaryBtn disabled={busy || searching || !buyer || !value || !!err} onClick={confirm}>
+            {busy ? 'Starting…' : searching ? 'Finding buyers…' : !buyer ? 'No buyers available' : value && !err ? `Cash out ${fiat(value * rate, cur)}` : 'Enter an amount'}
           </PrimaryBtn>}>
           <div className="flex flex-col gap-4 px-5 pt-5 pb-6">
             {active.map(t => (
@@ -172,7 +195,7 @@ export function CashOutScreen({ open, onBack }: { open: boolean; onBack: () => v
             <CashOutAmountCard value={amount} onChange={setAmt}
               available={money(arc)} quick={quick} onMax={maxOut > 0 ? () => setAmt(String(maxOut)) : undefined} error={err}
               onTap={isDesktop ? undefined : () => { (document.activeElement as HTMLElement | null)?.blur?.(); setPadOpen(true) }} editing={padOpen}
-              fiat={value && rate ? fiat(value * rate, cur) : ''} rate={rate ? rateText(rate, cur) : undefined} />
+              fiat={value && rate && !searching ? fiat(value * rate, cur) : ''} rate={rate ? rateText(rate, cur) : undefined} />
             <div className="rounded-2xl bg-card border border-card-border divide-y divide-border overflow-hidden">
               <label className="flex items-center gap-3 px-4 py-3">
                 <span className="flex-1 text-[14px] font-semibold text-text-primary">Get paid in</span>
@@ -183,10 +206,12 @@ export function CashOutScreen({ open, onBack }: { open: boolean; onBack: () => v
                   ))}
                 </select>
               </label>
-              <CashOutPickRow icon="buyer" loading={buyers === null} onClick={() => buyers?.length && setSheet('buyer')}
-                title={buyer ? buyerName(buyer) : 'No buyers right now'}
-                subtitle={buyer ? [buyer === auto && !picked ? 'Best rate' : rateText(buyer.offer.pricePerUsdc, cur), buyer.rating.count ? `★ ${buyer.rating.avg.toFixed(1)} · ${buyer.rating.count} trade${buyer.rating.count === 1 ? '' : 's'}` : 'New buyer'].join(' · ') : `No one is buying USDC for ${cur} right now - try again later or pick another currency`}
-                action={buyers && buyers.length > 1 ? 'Change' : undefined} />
+              <CashOutPickRow icon="buyer" onClick={() => buyers?.length && setSheet('buyer')}
+                title={searching ? 'Finding buyers…' : buyer ? buyerName(buyer) : 'No buyers available'}
+                subtitle={searching ? `Searching P2P for ${cur} buyers`
+                  : buyer ? [`${available.length} buyer${available.length === 1 ? '' : 's'} available`, buyer === auto && !picked ? 'Best rate' : rateText(buyer.offer.pricePerUsdc, cur), buyer.rating.count ? `★ ${buyer.rating.avg.toFixed(1)}` : 'New buyer'].join(' · ')
+                  : buyers?.length ? `None takes ${short(value)} - try another amount` : `No one is buying USDC for ${cur} right now`}
+                action={!searching && buyers && buyers.length > 1 ? 'Change' : undefined} />
               <CashOutPickRow icon="bank" loading={accounts === null} onClick={() => setSheet(accounts?.length ? 'account' : 'add')}
                 title={chosenAccount ? accountLabel(chosenAccount) : 'Add a payout account'}
                 subtitle={chosenAccount ? (chosenAccount.holderName || 'Get paid here') : `Bank, SEPA, PayPal, Wise… where the buyer sends your ${cur}`} />
@@ -204,7 +229,7 @@ export function CashOutScreen({ open, onBack }: { open: boolean; onBack: () => v
 
       {/* Phone: the app's amount keypad for the Cash out amount. */}
       {!isDesktop && (
-        <AmountKeypad open={open && padOpen && !tradeId} value={amount} onChange={setAmt} balance={maxOut} token="USDC"
+        <AmountKeypad open={open && padOpen && !tradeId} value={amount} onChange={setAmt} balance={balanceCents} token="USDC"
           decimals={2} showMax={false} error={err} onClose={() => setPadOpen(false)} />
       )}
 
