@@ -54,8 +54,10 @@ function useLocalRate(): { currency: string; rate: number } | null {
 
 // The amount as a big centred figure with a small raised $, grey while
 // nothing is typed, shrinking as it grows. Desktop types into it directly.
-function ShopAmount({ value, onType, balance, compact = false, approx }: {
+function ShopAmount({ value, onType, onTap, balance, compact = false, approx }: {
   value: string; onType?: (raw: string) => void
+  /** The amount was tapped. */
+  onTap?: () => void
   /** The amount in the payer's own currency ("≈ £0.79"), when it isn't USD. */
   approx?: string | null
   /** Signed in: the payer's Arc USDC balance (shown under the amount); null hides it. */
@@ -70,7 +72,7 @@ function ShopAmount({ value, onType, balance, compact = false, approx }: {
   const digits = { fontSize: size, fontWeight: 700, lineHeight: 1.1, letterSpacing: '-0.02em', fontVariantNumeric: 'tabular-nums' as const, color, opacity: value ? 1 : 0.45 }
   return (
     <div className={`flex flex-col items-center ${compact ? 'py-0.5' : 'py-4'}`}>
-      <div className="flex items-start justify-center max-w-full" aria-live="polite">
+      <div onClick={onTap} className="flex items-start justify-center max-w-full" aria-live="polite">
         <span style={{ fontSize: Math.round(size * 0.45), fontWeight: 600, lineHeight: 1, marginTop: Math.round(size * 0.12), marginRight: 4, color: 'var(--text-muted)' }}>$</span>
         {onType ? (
           // Sized by an invisible copy of the text, so the "$" sits right
@@ -278,7 +280,8 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
             </p>
           )}
         </div>
-        <ShopAmount value={amount} onType={type} compact
+        {/* Tapping the amount after paying clears "Payment sent" too. */}
+        <ShopAmount value={amount} onType={type} onTap={() => { if (paidDone) restartPanel() }} compact
           approx={localRate && value > 0 ? `≈ ${formatFiat(value * localRate.rate, localRate.currency)}` : null} />
         <input type="text" value={note} onChange={e => setNote(e.target.value)} placeholder="Add a note (optional)" maxLength={60} aria-label="Payment note"
           className="w-full max-w-[280px] mx-auto bg-transparent text-sm ![font-size:max(var(--fs-field,0px),0.875rem)] text-center text-text-secondary placeholder:text-text-muted border-b border-border pb-1.5 outline-none focus:border-brand-text transition-colors" />
@@ -302,7 +305,7 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
           )}
         </div>
         <Suspense fallback={<div className="h-40" />}>
-          <WalletPayPanel key={panelKey} to={wallet} amount={value >= 0.01 && !limitError ? value : null} hideTyped chain={payChain} onSent={onSent} onPaid={onPaid} connected={conn?.wallet ?? null} onConnect={w => void connect(w)} connecting={connecting} />
+          <WalletPayPanel key={panelKey} to={wallet} amount={value >= 0.01 && !limitError ? value : null} hideTyped chain={payChain} onSent={onSent} onPaid={onPaid} connected={conn?.wallet ?? null} onConnect={w => void connect(w)} connecting={connecting} onDone={restartPanel} />
         </Suspense>
         {/* MeshPort pays on Arc only: the button is left out while another network is picked. */}
         {net.native && (

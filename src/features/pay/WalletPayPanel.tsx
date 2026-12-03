@@ -38,9 +38,11 @@ type Props = {
    *  `connected` is set, this panel offers Connect through it instead of Pay. */
   onConnect?: (w: BrowserWallet) => void
   connecting?: boolean
+  /** Adds Done to "Payment sent"; the page then clears it for the next payment. */
+  onDone?: () => void
 }
 
-export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_CHAIN, onPaid, onSent, hideTyped, connected, onConnect, connecting }: Props) {
+export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_CHAIN, onPaid, onSent, hideTyped, connected, onConnect, connecting, onDone }: Props) {
   const isArc = chain.id === ARC_CHAIN_KEY
   const netName = MERCHANT_QR_NETWORK_NAME[chain.id] ?? chain.label
   const { showToastMessage } = useUIStore()
@@ -153,6 +155,7 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
             View transaction <ExternalLink size={12} />
           </a>
         )}
+        {onDone && <button type="button" onClick={onDone} style={btn}>Done</button>}
       </div>
     )
   }
