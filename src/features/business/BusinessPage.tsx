@@ -1231,6 +1231,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         onClose={() => { setHistoryId(null); setHistoryAsCard(false) }} />}
 
       <PinSheet open={!!pin} title={pinShown?.kind === 'refund' ? 'Confirm refund' : 'Confirm settle'}
+        // Desktop: the refund popup (z 200) stays open under it - the passcode opened behind it.
+        zIndex={isDesktop ? 210 : undefined}
         // Refund: the amount (+ Circle's fee when it goes back by CCTP); settle: the balances moved to Arc.
         walletConfirm={{ scope: bridgeScope('USDC', pinShown?.kind === 'refund' ? Number(refundAmount) || 0
           : pinShown?.kind === 'one' ? (chains ?? []).find(c => c.id === pinShown.chainId)?.balance ?? 0
