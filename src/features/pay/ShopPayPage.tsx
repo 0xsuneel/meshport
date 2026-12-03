@@ -193,7 +193,10 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
         <Suspense fallback={<div className="h-40" />}>
           <WalletPayPanel key={netId} to={wallet} amount={value >= 0.01 && !limitError ? value : null} hideTyped chain={payChain} onSent={onSent} />
         </Suspense>
-        <button type="button" onClick={signIn} className="w-full min-h-[52px] rounded-2xl bg-brand text-white font-bold text-base">Pay with MeshPort</button>
+        {/* MeshPort pays on Arc only: the button is left out while another network is picked. */}
+        {net.native && (
+          <button type="button" onClick={signIn} className="w-full min-h-[52px] rounded-2xl bg-brand text-white font-bold text-base">Pay with MeshPort</button>
+        )}
         <p className="text-[11px] text-center text-text-muted">Secured by MeshPort · payments are confirmed on-chain</p>
       </div>
     </div>
