@@ -5,7 +5,6 @@
 // it in the owner's Business tab with that store. (A payment link keeps the
 // keypad + order page: its price and payer details need an order.)
 import { Suspense, useEffect, useRef, useState } from 'react'
-import { AnimatePresence } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, BadgeCheck, MapPin, Phone, Store } from 'lucide-react'
 import { businessCurrency } from '@/lib/localCurrency'
@@ -18,8 +17,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { AmountKeypad, sanitizeAmountInput } from '@/components/ui/AmountKeypad'
 import { errorText } from '@/lib/errorText'
 import { openPayLinkOrder, type PublicPayLink } from '@/lib/businessCounters'
-import { TokenMenu } from '@/components/ui/TokenMenu'
-import { MERCHANT_QR_CHAINS, MERCHANT_QR_EXTERNAL, merchantQrChain } from '@/lib/merchantQrChains'
+import { MERCHANT_QR_CHAINS, MERCHANT_QR_EXTERNAL, merchantQrChain, type MerchantQrChain } from '@/lib/merchantQrChains'
 import { ARC_PAY_CHAIN, type PayChain } from '@/lib/merchantPayBasics'
 import { lazyRetry } from '@/lib/lazyRetry'
 
@@ -104,13 +102,41 @@ function ShopAmount({ value, onType, balance, compact = false, approx }: {
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
+function NetLogo({ c, size }: { c: MerchantQrChain; size: number }) {
+  return <img decoding="async" src={c.logo} alt="" width={size} height={size} style={{ borderRadius: '50%', flexShrink: 0 }}
+    onError={e => { (e.currentTarget as HTMLImageElement).src = '/logos/chains/_fallback.svg' }} />
+}
+
+// "Pay on network": every chain as a chip in one sliding row, the same as the
+// Hub's Transfer page - slide and tap to switch, Arc first.
+function NetworkChips({ chains, selected, onSelect }: { chains: MerchantQrChain[]; selected: string; onSelect: (id: string) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Pay on network" className="flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'none', paddingBottom: 2 }}>
+      {chains.map(c => {
+        const on = c.id === selected
+        return (
+          <button key={c.id} type="button" role="radio" aria-checked={on} onClick={() => onSelect(c.id)}
+            className="active:scale-[.97] transition-transform"
+            style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8, height: 44, padding: '0 14px 0 8px', borderRadius: 999, cursor: 'pointer',
+              fontSize: 14, fontWeight: on ? 700 : 600, whiteSpace: 'nowrap',
+              background: on ? 'var(--brand)' : 'color-mix(in srgb, var(--text-primary) 5%, transparent)',
+              color: on ? '#fff' : 'var(--text-primary)', border: on ? '1px solid var(--brand)' : '1px solid var(--border)' }}>
+            <NetLogo c={c} size={28} />
+            {c.label}
+            {c.native && <span style={{ fontSize: 10, fontWeight: 600, opacity: 0.75 }}>MeshPort</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 // The single pay screen for a shop's fixed QR (no order).
 function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopInfo; wallet: string; counterId: string | null; initialAmount?: string | null }) {
   const navigate = useNavigate()
   const [amount, setAmount] = useState(initialAmount && Number(initialAmount) > 0 ? String(Number(initialAmount)) : '')
   const [note, setNote] = useState('')
   const [netId, setNetId] = useState('Arc_Testnet')
-  const [netMenu, setNetMenu] = useState(false)
   const [limits, setLimits] = useState<ShopLimits>({ min: null, max: null })
   const localRate = useLocalRate()
   useEffect(() => { getShopLimits(shop.username).then(setLimits).catch(() => {}) }, [shop.username])
@@ -120,10 +146,7 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
     : limits.max != null && value > limits.max ? `The largest payment here is ${money(limits.max)}` : null
   const net = merchantQrChain(netId)
   const payChain: PayChain = net.native ? ARC_PAY_CHAIN : { id: net.id, label: net.label, chainId: net.chainId, usdc: net.usdc ?? '', route: 'ub' }
-  const netOptions = [MERCHANT_QR_CHAINS[0], ...MERCHANT_QR_EXTERNAL].map(c => ({
-    id: c.id, label: c.label,
-    icon: <img decoding="async" src={c.logo} alt="" width={22} height={22} style={{ borderRadius: '50%' }} onError={e => { (e.currentTarget as HTMLImageElement).src = '/logos/chains/_fallback.svg' }} />,
-  }))
+  const netChains = [MERCHANT_QR_CHAINS[0], ...MERCHANT_QR_EXTERNAL]
   const type = (raw: string) => {
     const next = sanitizeAmountInput(raw, SHOP_DECIMALS)
     if (Number(next) <= SHOP_MAX) setAmount(next)
@@ -174,18 +197,7 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
         )}
         <div className="flex flex-col gap-2">
           <p className="text-xs font-semibold text-text-secondary">Pay on network</p>
-          <div style={{ position: 'relative', zIndex: netMenu ? 41 : undefined }}>
-            <button type="button" onClick={e => { e.stopPropagation(); setNetMenu(v => !v) }} aria-expanded={netMenu} aria-label={`Network: ${net.label}`}
-              className="w-full flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full active:opacity-70"
-              style={{ background: 'color-mix(in srgb, var(--brand) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 35%, transparent)' }}>
-              <img decoding="async" src={net.logo} alt="" width={22} height={22} style={{ borderRadius: '50%' }} />
-              <span className="flex-1 min-w-0 truncate text-left text-sm font-bold text-text-primary">{net.label}</span>
-              <svg className="w-2.5 h-2.5 flex-shrink-0" style={{ color: 'var(--brand-text)', transform: netMenu ? 'rotate(180deg)' : undefined, transition: 'transform 0.15s' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6" /></svg>
-            </button>
-            <AnimatePresence>
-              {netMenu && <TokenMenu ariaLabel="Choose network" maxHeight={320} selected={netId} options={netOptions} onSelect={setNetId} onClose={() => setNetMenu(false)} />}
-            </AnimatePresence>
-          </div>
+          <NetworkChips chains={netChains} selected={netId} onSelect={setNetId} />
           <p className="text-[12px] leading-snug text-text-muted">
             Send only <b className="text-text-primary">USDC on {net.label}</b> - other tokens or networks won't reach {shopTitle(shop)}.
           </p>
