@@ -144,6 +144,18 @@ export async function recordShopPayment(p: { username: string; txHash: string; s
   }
 }
 
+/** Paid from outside MeshPort (any wallet, any supported chain): the server verifies the transfer and records it for the store. */
+export async function recordExternalShopPayment(p: { username: string; chain: string; txHash: string; store?: string | null; counter?: string | null; note?: string }): Promise<boolean> {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    try {
+      const r = await call<{ pending?: boolean }>({ action: 'shop_pay_external', username: p.username, chain: p.chain, txHash: p.txHash, ...(p.store ? { store: p.store } : {}), ...(p.counter ? { counter: p.counter } : {}), ...(p.note ? { note: p.note } : {}) })
+      if (!r.pending) return true
+    } catch (e) { console.warn('[shop_pay_external]', e); return false }
+    await new Promise(r => setTimeout(r, 3000))
+  }
+  return false
+}
+
 export function paymentLink(code: string): string {
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://meshport.xyz'
   return `${origin}/paylink/r/${code}`

@@ -28,9 +28,13 @@ type Props = {
   /** Network to pay on (Merchant QR). Default: Arc. */
   chain?: PayChain
   onPaid?: () => void
+  /** No order code: called with the tx hash once the wallet has sent (the page records it, e.g. for a Shop QR). */
+  /** The page shows the amount field itself. */
+  hideTyped?: boolean
+  onSent?: (txHash: string, amount: number) => Promise<unknown> | void
 }
 
-export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_CHAIN, onPaid }: Props) {
+export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_CHAIN, onPaid, onSent, hideTyped }: Props) {
   const isArc = chain.id === ARC_CHAIN_KEY
   const netName = MERCHANT_QR_NETWORK_NAME[chain.id] ?? chain.label
   const { showToastMessage } = useUIStore()
@@ -60,6 +64,10 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
       if (code) {
         setStep('confirming')
         const ok = await submitPayment(code, chain.id, h, { orderNumber: orderNumber ?? undefined, amount: value }).then(() => true, () => false)
+        setUnconfirmed(!ok)
+      } else if (onSent) {
+        setStep('confirming')
+        const ok = await Promise.resolve(onSent(h, value)).then(r => r !== false, () => false)
         setUnconfirmed(!ok)
       }
       setStep('done')
@@ -118,7 +126,7 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
         <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>Pay from your wallet</span>
       </div>
 
-      {amount == null && (
+      {amount == null && !hideTyped && (
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 4 }}>
           <span style={{ fontSize: 26, fontWeight: 800, color: 'var(--text-secondary)' }}>$</span>
           <input inputMode="decimal" value={typed} placeholder="0.00" aria-label="Amount in USDC"

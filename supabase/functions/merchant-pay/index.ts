@@ -1280,9 +1280,18 @@ Deno.serve(async (req: Request) => {
   // counter and note the QR carried, so the business is told straight away.
   // Nothing is created before the payment and nothing expires. If the
   // background recorder (business-direct) got there first, it only gets tagged.
-  if (action === 'shop_pay') {
-    const who = await caller(req)
-    if (!who?.wallet) return jsonFor(req, { error: 'Unauthorized' }, 401)
+  // A payment to a shop's fixed QR: no order, the store / counter / note come
+  // with it. `shop_pay`: a signed-in MeshPort payer's own Arc transfer (the
+  // sender must be the caller). `shop_pay_external`: a payer outside MeshPort
+  // on any supported EVM chain - the transfer itself is the proof, and it can
+  // only credit the business it paid.
+  if (action === 'shop_pay' || action === 'shop_pay_external') {
+    const external = action === 'shop_pay_external'
+    const who = external ? null : await caller(req)
+    if (!external && !who?.wallet) return jsonFor(req, { error: 'Unauthorized' }, 401)
+    const chainId = external ? String(b.chain ?? '') : 'Arc_Testnet'
+    const chain = PAY_CHAINS[chainId]
+    if (!chain) return jsonFor(req, { error: "This network isn't supported." }, 400)
     const tx = String(b.txHash ?? '').toLowerCase()
     const username = String(b.username ?? '').trim().toLowerCase().replace(/\.arc$/, '')
     if (!/^0x[0-9a-f]{64}$/.test(tx) || !username) return jsonFor(req, { error: 'Invalid payment' }, 400)
@@ -1298,27 +1307,31 @@ Deno.serve(async (req: Request) => {
         : { data: null as any }
       const wallet = app?.wallet_address ? String(app.wallet_address).toLowerCase() : null
       if (!wallet) return jsonFor(req, { error: 'Not found' }, 404)
-      const chain = PAY_CHAINS.Arc_Testnet
       const receipt = await rpc(chain.rpcs, 'eth_getTransactionReceipt', [tx]).catch(() => null)
       if (!receipt) return jsonFor(req, { pending: true })
       if (receipt.status !== '0x1') return jsonFor(req, { error: 'The transaction failed on-chain.' }, 409)
-      const { amount, from } = usdcToMerchant(receipt, chain.usdc, wallet, 'Arc_Testnet')
+      // Other chains: wait for the same depth the watcher uses before counting.
+      if (external && chainId !== 'Arc_Testnet') {
+        const head = parseInt(String(await rpc(chain.rpcs, 'eth_blockNumber', []).catch(() => '0x0')), 16)
+        if (!(head - parseInt(String(receipt.blockNumber), 16) >= confirmationsFor(chainId))) return jsonFor(req, { pending: true })
+      }
+      const { amount, from } = usdcToMerchant(receipt, chain.usdc, wallet, chainId)
       if (!(amount > 0) || !from) return jsonFor(req, { error: "This transaction didn't send USDC to the business." }, 409)
-      if (from !== who.wallet) return jsonFor(req, { error: "This transaction wasn't sent from your wallet." }, 409)
+      if (who && from !== who.wallet) return jsonFor(req, { error: "This transaction wasn't sent from your wallet." }, 409)
       // Naming an order (Arc memo): that order takes it, not a direct payment.
-      if ((await txMemoIds(chain.rpcs, tx)).length) return jsonFor(req, { ok: true, skipped: 'order' })
-      const screen = await screenSender('Arc_Testnet', from)
+      if (chain.route === 'direct' && (await txMemoIds(chain.rpcs, tx)).length) return jsonFor(req, { ok: true, skipped: 'order' })
+      const screen = await screenSender(chainId, from)
       const { data: out, error } = await db.rpc('merchant_record_direct', {
-        p_wallet: wallet, p_tx: tx, p_from: from, p_amount: amount, p_screen: screen,
+        p_wallet: wallet, p_tx: tx, p_from: from, p_amount: amount, p_screen: screen, p_chain: chainId,
         p_store: store, p_counter: counter, p_note: note || null,
       })
       if (error) throw error
-      if (out === 'exists' && (store || counter || note)) {
+      if (out === 'exists' && chainId === 'Arc_Testnet' && (store || counter || note)) {
         await db.rpc('merchant_tag_direct', { p_wallet: wallet, p_tx: tx, p_store: store, p_counter: counter, p_note: note || null })
       }
       return jsonFor(req, { ok: true, result: out })
     } catch (e) {
-      console.error('[merchant-pay/shop_pay]', e instanceof Error ? e.message : e)
+      console.error(`[merchant-pay/${action}]`, e instanceof Error ? e.message : e)
       return jsonFor(req, { error: 'Something went wrong - try again' }, 500)
     }
   }

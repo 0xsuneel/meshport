@@ -1,8 +1,11 @@
-// Public Shop QR page (/paylink/<business>?store=<id>). The customer types
-// the amount, shop_open_order creates an order for that exact store, and
-// the normal order page (/paylink/r/<code>) takes the payment - so every
-// Shop QR payment is recorded in the owner's Business tab with its store.
-import { useEffect, useRef, useState } from 'react'
+// Public Shop QR page (/paylink/<business>?store=<id>). One screen: the
+// payer types the amount, picks a network and pays from their wallet - no
+// order, no timer. The store and counter are fixed in the QR; after sending,
+// merchant-pay `shop_pay_external` verifies the transfer on-chain and records
+// it in the owner's Business tab with that store. (A payment link keeps the
+// keypad + order page: its price and payer details need an order.)
+import { Suspense, useEffect, useRef, useState } from 'react'
+import { AnimatePresence } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, BadgeCheck, MapPin, Phone, Store } from 'lucide-react'
 import { businessCurrency } from '@/lib/localCurrency'
@@ -15,6 +18,12 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { AmountKeypad, sanitizeAmountInput } from '@/components/ui/AmountKeypad'
 import { errorText } from '@/lib/errorText'
 import { openPayLinkOrder, type PublicPayLink } from '@/lib/businessCounters'
+import { TokenMenu } from '@/components/ui/TokenMenu'
+import { MERCHANT_QR_CHAINS, MERCHANT_QR_EXTERNAL, merchantQrChain } from '@/lib/merchantQrChains'
+import { ARC_PAY_CHAIN, type PayChain } from '@/lib/merchantPayBasics'
+import { lazyRetry } from '@/lib/lazyRetry'
+
+const WalletPayPanel = lazyRetry(() => import('./WalletPayPanel').then(m => ({ default: m.WalletPayPanel })), 'WalletPayPanel')
 
 // Shop payments: cents, up to $100,000 - the same caps typed and on the keys.
 const SHOP_DECIMALS = 2
@@ -94,6 +103,104 @@ function ShopAmount({ value, onType, balance, compact = false, approx }: {
 }
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+// The single pay screen for a shop's fixed QR (no order).
+function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopInfo; wallet: string; counterId: string | null; initialAmount?: string | null }) {
+  const navigate = useNavigate()
+  const toast = useUIStore(s => s.showToastMessage)
+  const [amount, setAmount] = useState(initialAmount && Number(initialAmount) > 0 ? String(Number(initialAmount)) : '')
+  const [note, setNote] = useState('')
+  const [netId, setNetId] = useState('Arc_Testnet')
+  const [netMenu, setNetMenu] = useState(false)
+  const [limits, setLimits] = useState<ShopLimits>({ min: null, max: null })
+  const localRate = useLocalRate()
+  useEffect(() => { getShopLimits(shop.username).then(setLimits).catch(() => {}) }, [shop.username])
+  const value = Number(amount) || 0
+  const limitError = !value ? null
+    : limits.min != null && value < limits.min ? `The smallest payment here is ${money(limits.min)}`
+    : limits.max != null && value > limits.max ? `The largest payment here is ${money(limits.max)}` : null
+  const net = merchantQrChain(netId)
+  const payChain: PayChain = net.native ? ARC_PAY_CHAIN : { id: net.id, label: net.label, chainId: net.chainId, usdc: net.usdc ?? '', route: 'ub' }
+  const netOptions = [MERCHANT_QR_CHAINS[0], ...MERCHANT_QR_EXTERNAL].map(c => ({
+    id: c.id, label: c.label,
+    icon: <img decoding="async" src={c.logo} alt="" width={22} height={22} style={{ borderRadius: '50%' }} onError={e => { (e.currentTarget as HTMLImageElement).src = '/logos/chains/_fallback.svg' }} />,
+  }))
+  const type = (raw: string) => {
+    const next = sanitizeAmountInput(raw, SHOP_DECIMALS)
+    if (Number(next) <= SHOP_MAX) setAmount(next)
+  }
+  const signIn = () => {
+    const here = new URL(window.location.href)
+    if (value > 0) here.searchParams.set('amount', String(value))
+    try { sessionStorage.setItem('meshport_return_to', `${here.pathname}${here.search}`) } catch { /* storage unavailable */ }
+    navigate('/auth')
+  }
+  const onSent = async (txHash: string) => {
+    const { recordExternalShopPayment } = await import('@/lib/merchantPay')
+    // Recorded in the background: the payer sees "Payment sent" at once.
+    void recordExternalShopPayment({ username: shop.username, chain: netId, txHash, store: shop.storeId, counter: counterId, note: note.trim() })
+      .then(ok => { if (!ok) toast("We'll confirm your payment with the shop shortly", 'info') })
+  }
+
+  return (
+    <div className="h-full flex flex-col bg-bg overflow-y-auto">
+      <div className="flex items-center justify-between px-5 pb-2" style={{ paddingTop: 'calc(var(--safe-top) + 20px)' }}>
+        <button onClick={() => navigate('/')} className="back-btn" aria-label="Back"><ArrowLeft className="w-5 h-5 text-text-primary" /></button>
+        <div className="flex items-center gap-2">
+          <img decoding="async" src="/favicon.svg" alt="MeshPort" className="w-6 h-6 rounded-lg" />
+          <span className="text-text-primary font-bold text-sm">MeshPort</span>
+        </div>
+        <span className="w-10" />
+      </div>
+      <div className="mx-auto w-full max-w-md flex flex-col gap-4 px-5 pb-8">
+        <div className="flex flex-col items-center text-center pt-2">
+          <Avatar src={shop.avatarUrl ?? undefined} name={shopTitle(shop)} size="lg" />
+          <h1 className="mt-3 text-[22px] leading-tight font-bold text-text-primary flex items-center justify-center gap-2 max-w-full">
+            <span className="truncate">{shopTitle(shop)}</span>
+            {shop.verified && <BadgeCheck className="w-6 h-6 shrink-0 text-brand-text" aria-label="Verified business" />}
+          </h1>
+          {shopSubline(shop) && (
+            <p className="mt-1 text-[13px] text-text-muted flex items-center justify-center gap-1.5 max-w-full">
+              <Store className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">{shopSubline(shop)}</span>
+            </p>
+          )}
+        </div>
+        <ShopAmount value={amount} onType={type} compact
+          approx={localRate && value > 0 ? `≈ ${formatFiat(value * localRate.rate, localRate.currency)}` : null} />
+        <input type="text" value={note} onChange={e => setNote(e.target.value)} placeholder="Add a note (optional)" maxLength={60} aria-label="Payment note"
+          className="w-full max-w-[280px] mx-auto bg-transparent text-sm ![font-size:max(var(--fs-field,0px),0.875rem)] text-center text-text-secondary placeholder:text-text-muted border-b border-border pb-1.5 outline-none focus:border-brand-text transition-colors" />
+        {(limitError || limits.min != null || limits.max != null) && (
+          <p className={`text-xs text-center ${limitError ? 'text-danger font-semibold' : 'text-text-muted'}`}>
+            {limitError ?? `Payments here: ${limits.min != null && limits.max != null ? `${money(limits.min)} – ${money(limits.max)}` : limits.min != null ? `From ${money(limits.min)}` : `Up to ${money(limits.max ?? 0)}`}`}
+          </p>
+        )}
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-semibold text-text-secondary">Pay on network</p>
+          <div style={{ position: 'relative', zIndex: netMenu ? 41 : undefined }}>
+            <button type="button" onClick={e => { e.stopPropagation(); setNetMenu(v => !v) }} aria-expanded={netMenu} aria-label={`Network: ${net.label}`}
+              className="w-full flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full active:opacity-70"
+              style={{ background: 'color-mix(in srgb, var(--brand) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 35%, transparent)' }}>
+              <img decoding="async" src={net.logo} alt="" width={22} height={22} style={{ borderRadius: '50%' }} />
+              <span className="flex-1 min-w-0 truncate text-left text-sm font-bold text-text-primary">{net.label}</span>
+              <svg className="w-2.5 h-2.5 flex-shrink-0" style={{ color: 'var(--brand-text)', transform: netMenu ? 'rotate(180deg)' : undefined, transition: 'transform 0.15s' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6" /></svg>
+            </button>
+            <AnimatePresence>
+              {netMenu && <TokenMenu ariaLabel="Choose network" maxHeight={320} selected={netId} options={netOptions} onSelect={setNetId} onClose={() => setNetMenu(false)} />}
+            </AnimatePresence>
+          </div>
+          <p className="text-[12px] leading-snug text-text-muted">
+            Send only <b className="text-text-primary">USDC on {net.label}</b> - other tokens or networks won't reach {shopTitle(shop)}.
+          </p>
+        </div>
+        <Suspense fallback={<div className="h-40" />}>
+          <WalletPayPanel key={netId} to={wallet} amount={value >= 0.01 && !limitError ? value : null} hideTyped chain={payChain} onSent={onSent} />
+        </Suspense>
+        <button type="button" onClick={signIn} className="w-full min-h-[52px] rounded-2xl bg-brand text-white font-bold text-base">Pay with MeshPort</button>
+        <p className="text-[11px] text-center text-text-muted">Secured by MeshPort · payments are confirmed on-chain</p>
+      </div>
+    </div>
+  )
+}
 
 export function ShopPayPage({ shop, initialAmount, wallet, counterId = null, link = null }: {
   shop: ShopInfo; initialAmount?: string | null
@@ -214,6 +321,8 @@ export function ShopPayPage({ shop, initialAmount, wallet, counterId = null, lin
 
   // Off to the pay screen (above) - nothing to show meanwhile.
   if (toPayScreen) return null
+  // A shop's fixed QR: one screen, no order (a payment link keeps the order flow).
+  if (!link && wallet && /^0x[0-9a-fA-F]{40}$/.test(wallet)) return <ShopWalletPay shop={shop} wallet={wallet} counterId={counterId} initialAmount={initialAmount} />
 
   return (
     // Desktop, a fixed price (no keys): the content and the Pay button sit
