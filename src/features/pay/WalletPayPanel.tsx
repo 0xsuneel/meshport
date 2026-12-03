@@ -16,6 +16,7 @@ import { MERCHANT_QR_NETWORK_NAME } from '@/lib/merchantQr'
 import { ARC_CHAIN_KEY } from '@/lib/chainExplorers'
 import { useLeaveGuard } from '@/lib/leaveGuard'
 import { sanitizeAmountInput, tokenDecimals } from '@/components/ui/AmountKeypad'
+import { MeshPortLogo } from '@/components/ui/MeshPortLogo'
 
 type Props = {
   /** Recipient wallet on Arc. */
@@ -97,15 +98,18 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
     </div>
   )
 
-  // Sent, now waiting for the receiving side to confirm it: the Arc mark
-  // pulses (and rings) until the shop's record exists, then the check.
+  // Sent, now waiting for the receiving side to confirm it: the MeshPort logo
+  // (static drawing, same 44px as the check mark below) pulses and rings until
+  // the shop's record exists, then the check.
   if (step === 'confirming') {
     return (
       <div style={{ ...box, alignItems: 'center', textAlign: 'center' }} data-leave-guard="">
-        <style>{'@keyframes mpPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.12);opacity:.75}}@keyframes mpRing{0%{transform:scale(.8);opacity:.55}100%{transform:scale(1.7);opacity:0}}'}</style>
-        <div style={{ position: 'relative', width: 64, height: 64, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <style>{'@keyframes mpPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.12);opacity:.75}}@keyframes mpRing{0%{transform:scale(.8);opacity:.55}100%{transform:scale(1.7);opacity:0}}@media (prefers-reduced-motion: reduce){.mp-wait *{animation:none!important}}'}</style>
+        <div className="mp-wait" style={{ position: 'relative', width: 64, height: 64, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <span aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: '50%', border: '2px solid var(--brand)', animation: 'mpRing 1.6s ease-out infinite' }} />
-          <img decoding="async" src="/logos/chains/arc.svg" alt="" width={44} height={44} style={{ animation: 'mpPulse 1.4s ease-in-out infinite' }} />
+          <div style={{ width: 44, height: 44, animation: 'mpPulse 1.4s ease-in-out infinite' }}>
+            <MeshPortLogo className="w-11 h-11" />
+          </div>
         </div>
         <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>Waiting for the shop to receive it…</div>
         <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>${formatAmount(value)} USDC on {chain.label}. Keep this page open.</div>
