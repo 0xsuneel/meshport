@@ -179,7 +179,7 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
     if (!conn || !payChain.usdc) { setBal(null); return }
     let live = true
     setBal('loading')
-    import('@/lib/merchantPay').then(m => m.walletBalances(conn.address, [payChain]))
+    import('@/lib/merchantPay').then(m => m.walletBalances(conn.address, [payChain], conn.wallet.provider))
       .then(r => { if (live) setBal(typeof r[payChain.id] === 'number' ? r[payChain.id] : null) })
       .catch(() => { if (live) setBal(null) })
     return () => { live = false }
