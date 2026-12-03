@@ -1029,10 +1029,10 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     <BusinessHeader desktop={isDesktop} storeName={storeName} handle={handle}
       status={headerStatus} voiceOn={voice.enabled}
       onVoice={() => setVoiceOpen(true)}
-      // Phone Home: on the teal band, the bell in place of the menu (Account is a tab).
+      // Phone Home: on the teal band, with the bell. No menu button: Account is a tab.
       {...(!isDesktop && root === 'home'
         ? { onBand: true, onBell: () => navigate('/notifications'), bellDot: unreadCount > 0 }
-        : { onMenu: open(locked ? 'profile' : 'tools') })}
+        : {})}
       // Phone Home: the address is on the sales card (with copy), not under the name.
       avatarName={storeName} avatarUrl={userAvatar ?? undefined} address={!isDesktop && root === 'home' && !locked ? undefined : walletAddress} />
     {stores.length > 1 && activeStore && (

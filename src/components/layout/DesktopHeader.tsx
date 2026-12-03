@@ -418,7 +418,7 @@ export function DesktopHeader() {
       </motion.button>
 
       <motion.button
-        onClick={() => navigate('/profile')}
+        onClick={() => navigate(businessAccount ? '/biz/account' : '/profile')}
         whileHover={{ boxShadow: 'var(--shadow-2)' }}
         whileTap={{ scale: 0.97 }}
         transition={CONTROL_MOTION}

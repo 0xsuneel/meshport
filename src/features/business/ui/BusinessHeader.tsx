@@ -1,9 +1,9 @@
 /**
  * BusinessHeader — top bar of the merchant screen.
- * Shows store name, .arc handle, verification badge, voice toggle, and menu button.
+ * Shows store name, .arc handle, verification badge, and voice toggle.
  */
 import React, { useState } from 'react'
-import { Mic, MicOff, ShieldCheck, Clock, User, ChevronDown, Menu, Bell, Copy, Check } from 'lucide-react'
+import { Mic, MicOff, ShieldCheck, Clock, ChevronDown, Bell, Copy, Check } from 'lucide-react'
 import { copyToClipboard, midShortenAddress } from '@/lib/utils'
 import { useUIStore } from '@/store'
 
@@ -15,10 +15,6 @@ export interface BusinessHeaderProps {
   status: VerificationStatus
   voiceOn: boolean
   onVoice: () => void
-  /** Replaces the person icon with a grid menu button. Preferred over onProfile. */
-  onMenu?: () => void
-  /** Backwards-compatible — ignored when onMenu is provided. */
-  onProfile?: () => void
   /** Optional — shows a chevron next to the store name for multi-store switching. */
   onSwitchStore?: () => void
   /** Active outlet, shown before the handle ("MG Road · chai.arc") */
@@ -30,7 +26,7 @@ export interface BusinessHeaderProps {
   /** Desktop: a page title like the other desktop pages (the top bar already
    *  shows the account's avatar and name). */
   desktop?: boolean
-  /** Phone Home (27 Nov): on the teal band - white text, the bell in place of the menu. */
+  /** Phone Home (27 Nov): on the teal band - white text, with the bell. */
   onBand?: boolean
   onBell?: () => void
   bellDot?: boolean
@@ -44,8 +40,6 @@ export function BusinessHeader({
   status,
   voiceOn,
   onVoice,
-  onMenu,
-  onProfile,
   onSwitchStore,
   outlet,
   avatarName,
@@ -56,7 +50,6 @@ export function BusinessHeader({
   bellDot = false,
   address,
 }: BusinessHeaderProps) {
-  const menuAction = onMenu ?? onProfile
   const initials = (avatarName ?? storeName).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'B'
 
   // Same look as Home's header: round avatar with a brand ring, name + a
@@ -81,12 +74,6 @@ export function BusinessHeader({
         className={roundBtn} style={roundStyle}>
         {voiceOn ? <Mic className="size-5 text-brand-text" /> : <MicOff className="size-5 text-text-secondary" />}
       </button>
-      {menuAction && (
-        <button type="button" aria-label={onMenu ? 'Business menu' : 'Open profile'} onClick={menuAction}
-          className={roundBtn} style={roundStyle}>
-          {onMenu ? <Menu className="size-5 text-brand-text" /> : <User className="size-5 text-brand-text" />}
-        </button>
-      )}
     </div>
   )
   if (desktop) return (
