@@ -750,12 +750,34 @@ async function retireOfferIfDepleted(offerId: string): Promise<void> {
   } catch { /* non-fatal - worst case the offer just stays listed until the next trade attempt is rejected by the remaining-capacity check */ }
 }
 
-export async function updateOfferStatus(offerId: string, status: OfferStatus): Promise<void> {
-  await fetch(`${SUPA_URL}/rest/v1/p2p_offers?id=eq.${offerId}`, {
-    method: 'PATCH',
-    headers: { ...(await authHeaders()), 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
-    body: JSON.stringify({ status, updated_at: new Date().toISOString() }),
-  })
+/**
+ * PATCHes one offer and says whether the database REALLY changed it. A request
+ * the database refuses (a trigger error, a 4xx) or one that matches no row (a
+ * row-level-security filter) used to be ignored, so a cancel that never
+ * happened showed a success check and the offer stayed in the ads.
+ */
+async function patchOffer(offerId: string, body: Record<string, unknown>): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch(`${SUPA_URL}/rest/v1/p2p_offers?id=eq.${offerId}&select=id`, {
+      method: 'PATCH',
+      headers: { ...(await authHeaders()), 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
+      body: JSON.stringify({ ...body, updated_at: new Date().toISOString() }),
+    })
+    if (!res.ok) {
+      const j = await res.json().catch(() => null)
+      return { ok: false, error: j?.message || `HTTP ${res.status}` }
+    }
+    const rows = await res.json().catch(() => null)
+    if (!Array.isArray(rows) || rows.length === 0) return { ok: false, error: 'the offer was not updated (no permission, or it no longer exists)' }
+    return { ok: true }
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? 'network error' }
+  }
+}
+
+/** Sets an offer's status; true only if the database really changed it. */
+export async function updateOfferStatus(offerId: string, status: OfferStatus): Promise<boolean> {
+  return (await patchOffer(offerId, { status })).ok
 }
 
 /**
@@ -812,14 +834,15 @@ export async function cancelOfferAndWithdrawEscrow(offer: P2POffer, opts?: { adm
       }
       // Nothing left in escrow - safe to just flip status, no contract
       // call needed (same reasoning as deleteOfferAndDisconnect).
-      await updateOfferStatus(offer.id, 'cancelled')
+      const done = await patchOffer(offer.id, { status: 'cancelled' })
+      if (!done.ok) return { success: false, message: `Could not cancel the offer: ${done.error}` }
       return { success: true, message: 'Offer cancelled by admin (no funds were held in escrow).' }
     }
     // withdrawRemaining is offer-keyed, not trade-keyed like every other
     // EscrowProvider method - called via the low-level contract module
     // directly here, same pattern depositForOffer already establishes for
     // offer-level (rather than trade-level) escrow operations.
-    const { isEscrowContractDeployed, withdrawRemainingFromEscrow, isEscrowPaused, getOfferFrozenOnChain } = await import('./p2pEscrowContract')
+    const { isEscrowContractDeployed, withdrawRemainingFromEscrow, isEscrowPaused, getOfferFrozenOnChain, probeOfferEscrowRemaining } = await import('./p2pEscrowContract')
     if (isEscrowContractDeployed()) {
       if (await isEscrowPaused().catch(() => false)) {
         return { success: false, message: 'P2P escrow is currently paused by an admin. Please try again shortly.' }
@@ -834,14 +857,19 @@ export async function cancelOfferAndWithdrawEscrow(offer: P2POffer, opts?: { adm
       if (await getOfferFrozenOnChain(offer.id, offer.walletAddress).catch(() => false)) {
         return { success: false, message: 'This offer is currently frozen by an admin (an active dispute may be in progress) - it cannot be cancelled or withdrawn until unfrozen.' }
       }
+      // Nothing left on-chain to withdraw - an earlier cancel already returned
+      // the escrow but could not save the status. Just finish marking it cancelled.
+      if ((await probeOfferEscrowRemaining(offer.id, offer.walletAddress)) === 0) {
+        const finished = await patchOffer(offer.id, { status: 'cancelled', escrow_balance: 0 })
+        return finished.ok
+          ? { success: true, message: 'Offer cancelled.' }
+          : { success: false, message: `Could not cancel the offer: ${finished.error}` }
+      }
       try {
         const signer = await p2pReadySigner()
         if (!signer) return { success: false, message: "Couldn't access your wallet on this device to withdraw escrow." }
         const txHash = await withdrawRemainingFromEscrow(signer, offer.id)
-        await fetch(`${SUPA_URL}/rest/v1/p2p_offers?id=eq.${offer.id}`, {
-          method: 'PATCH', headers: { ...(await authHeaders()), 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
-          body: JSON.stringify({ status: 'cancelled', escrow_withdraw_tx_hash: txHash, escrow_balance: 0, updated_at: new Date().toISOString() }),
-        })
+        const saved = await patchOffer(offer.id, { status: 'cancelled', escrow_withdraw_tx_hash: txHash, escrow_balance: 0 })
         // BUG FIX: previously logged `offer.escrowBalance` - the offer's
         // ORIGINAL deposit ceiling, only ever set at creation, never
         // updated per-trade (see fetchOfferConsumedAmounts/
@@ -863,13 +891,17 @@ export async function cancelOfferAndWithdrawEscrow(offer: P2POffer, opts?: { adm
           activityType: 'p2p_refund', amount: actuallyRefunded, status: 'completed',
           metadata: { offerId: offer.id, kind: opts?.adminTriggered ? 'admin_cancelled_offer' : 'offer_cancelled' },
         })
+        // The USDC really came back (the activity above is true), but if the
+        // database refused the status change the offer is still listed: say so.
+        if (!saved.ok) return { success: false, message: `Your escrowed USDC was returned to your wallet, but the offer could not be marked cancelled (${saved.error}). Tap Cancel again to finish.` }
         return { success: true, message: opts?.adminTriggered ? 'Offer cancelled by admin - escrowed USDC returned to the seller.' : 'Offer cancelled and escrowed USDC returned to your wallet.' }
       } catch (e: any) {
         return { success: false, message: e?.message ?? 'Could not withdraw escrow - please try again.' }
       }
     }
   }
-  await updateOfferStatus(offer.id, 'cancelled')
+  const cancelled = await patchOffer(offer.id, { status: 'cancelled' })
+  if (!cancelled.ok) return { success: false, message: `Could not cancel the offer: ${cancelled.error}` }
   return { success: true, message: opts?.adminTriggered ? 'Offer cancelled by admin.' : 'Offer cancelled.' }
 }
 
