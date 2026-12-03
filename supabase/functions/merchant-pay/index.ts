@@ -1326,8 +1326,8 @@ Deno.serve(async (req: Request) => {
         p_store: store, p_counter: counter, p_note: note || null,
       })
       if (error) throw error
-      if (out === 'exists' && chainId === 'Arc_Testnet' && (store || counter || note)) {
-        await db.rpc('merchant_tag_direct', { p_wallet: wallet, p_tx: tx, p_store: store, p_counter: counter, p_note: note || null })
+      if (out === 'exists' && (store || counter || note)) {
+        await db.rpc('merchant_tag_direct', { p_wallet: wallet, p_tx: tx, p_store: store, p_counter: counter, p_note: note || null, p_chain: chainId })
       }
       return jsonFor(req, { ok: true, result: out })
     } catch (e) {
