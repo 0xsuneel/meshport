@@ -12,8 +12,13 @@ const owed: Record<string, number> = { kim: 30 }
 const keys = (by: Parameters<typeof sortCustomers>[1]) => sortCustomers(list, by, k => owed[k] ?? 0).map(x => x.key)
 
 describe('sortCustomers', () => {
-  it('owes you: who owes most first, then who spent most', () => {
-    expect(keys('owed')).toEqual(['kim', 'anu', 'ravi', 'dev'])
+  it('unpaid bills: only those who owe, most first', () => {
+    expect(keys('owed')).toEqual(['kim'])
+    const more: Record<string, number> = { kim: 30, dev: 75 }
+    expect(sortCustomers(list, 'owed', k => more[k] ?? 0).map(x => x.key)).toEqual(['dev', 'kim'])
+  })
+  it('unpaid bills: empty when nobody owes', () => {
+    expect(sortCustomers(list, 'owed', () => 0)).toEqual([])
   })
   it('top spent, recent, most visits', () => {
     expect(keys('spent')).toEqual(['anu', 'ravi', 'dev', 'kim'])

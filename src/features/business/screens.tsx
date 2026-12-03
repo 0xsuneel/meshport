@@ -1129,7 +1129,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  const [sortBy, setSortBy] = useState<CustomerSort>('owed')
+  const [sortBy, setSortBy] = useState<CustomerSort>('spent')
   useEffect(() => { if (!open) { setQuery(''); setSelected(null) } }, [open])
 
   const khata = useMemo(() => khataByCustomer(orders.map(toKhataOrder)), [orders])
@@ -1163,10 +1163,12 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
         if (Date.parse(i.createdAt) < Date.parse(c.first)) c.first = i.createdAt
       }
     }
-    return sortCustomers([...m.values()], sortBy, k => khata.get(k)?.outstanding ?? 0)
-  }, [payments, refundedIds, orders, khata, sortBy])
+    return [...m.values()]
+  }, [payments, refundedIds, orders, khata])
+  // The chip filters/orders the rows only; stats and the open customer use everyone.
+  const listed = useMemo(() => sortCustomers(customers, sortBy, k => khata.get(k)?.outstanding ?? 0), [customers, khata, sortBy])
   const q = searchTerm(query)
-  const shown = q ? customers.filter(c => c.name.toLowerCase().includes(q) || (c.username ?? '').toLowerCase().includes(q) || (c.wallet ?? '').toLowerCase().includes(q)) : customers
+  const shown = q ? listed.filter(c => c.name.toLowerCase().includes(q) || (c.username ?? '').toLowerCase().includes(q) || (c.wallet ?? '').toLowerCase().includes(q)) : listed
   const current = customers.find(c => c.key === selected) ?? null
   const split = !!detailTarget
   const currentKhata = current ? khata.get(current.key) : undefined
@@ -1314,8 +1316,8 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
           )}
           {loading && customers.length === 0 ? <ListSkeleton rows={5} /> : shown.length === 0 ? (
             <div className="flex flex-col items-center text-center py-16">
-              <p className="text-sm font-medium text-text-secondary">{q ? `No ${t.customer.toLowerCase()} matches` : `No ${t.customers.toLowerCase()} yet`}</p>
-              <p className="text-xs text-text-muted mt-1">People who pay you show up here.</p>
+              <p className="text-sm font-medium text-text-secondary">{q ? `No ${t.customer.toLowerCase()} matches` : customers.length ? 'No unpaid bills' : `No ${t.customers.toLowerCase()} yet`}</p>
+              {!q && <p className="text-xs text-text-muted mt-1">{customers.length ? 'Nobody owes you right now.' : 'People who pay you show up here.'}</p>}
             </div>
           ) : (
             <div className="rounded-2xl bg-surface soft-card overflow-hidden divide-y divide-border">

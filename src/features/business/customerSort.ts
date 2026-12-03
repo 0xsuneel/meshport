@@ -1,4 +1,4 @@
-// How the business's customer list is ordered (Customers screen). Pure, tested.
+// How the business's customer list is filtered and ordered (Customers screen). Pure, tested.
 
 export type CustomerSort = 'owed' | 'spent' | 'recent' | 'visits'
 
@@ -12,7 +12,7 @@ export const CUSTOMER_SORTS: { id: CustomerSort; label: string }[] = [
 export type SortableCustomer = { key: string; total: number; last: string; visits: number }
 
 /**
- * owed   - who owes the most first, then who spent most (the old order)
+ * owed   - only those with an unpaid bill, who owes the most first
  * spent  - total paid, highest first
  * recent - last payment or bill, newest first
  * visits - number of payments, then total paid
@@ -26,7 +26,9 @@ export function sortCustomers<T extends SortableCustomer>(list: T[], by: Custome
     recent: (a, b) => t(b.last) - t(a.last),
     visits: (a, b) => b.visits - a.visits || b.total - a.total,
   }
-  return [...list].sort((a, b) => cmp[by](a, b) || a.key.localeCompare(b.key))
+  // 'owed' is a filter too; the other chips list everyone.
+  const rows = by === 'owed' ? list.filter(c => owedOf(c.key) > 0) : [...list]
+  return rows.sort((a, b) => cmp[by](a, b) || a.key.localeCompare(b.key))
 }
 
 /** Customers who paid more than once (refunded payments don't count). */
