@@ -40,9 +40,15 @@ type Props = {
   connecting?: boolean
   /** Adds Done to "Payment sent"; the page then clears it for the next payment. */
   onDone?: () => void
+  /** Who is being paid: a shop (business) or a person (personal account). Wording only. */
+  payee?: 'shop' | 'person'
+  /** The person's name, used in the wording when payee is 'person'. */
+  payeeName?: string | null
 }
 
-export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_CHAIN, onPaid, onSent, hideTyped, connected, onConnect, connecting, onDone }: Props) {
+export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_CHAIN, onPaid, onSent, hideTyped, connected, onConnect, connecting, onDone, payee = 'shop', payeeName }: Props) {
+  const person = payee === 'person'
+  const who = person ? (payeeName || 'them') : 'the shop'
   const isArc = chain.id === ARC_CHAIN_KEY
   const netName = MERCHANT_QR_NETWORK_NAME[chain.id] ?? chain.label
   const { showToastMessage } = useUIStore()
@@ -133,7 +139,7 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
             <circle cx="100" cy="100" r="22" fill="none" stroke="currentColor" strokeWidth={10} />
           </svg>
         </div>
-        <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>Waiting for the shop to receive it…</div>
+        <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>{person ? `Confirming payment to ${who}…` : 'Waiting for the shop to receive it…'}</div>
         <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>${formatAmount(shownValue)} USDC on {shownChain.label}. Keep this page open.</div>
       </div>
     )
@@ -147,7 +153,7 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
         <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>${formatAmount(shownValue)} USDC on {shownChain.label}</div>
         {unconfirmed && (
           <div style={{ fontSize: 13, color: 'var(--warning-text)' }}>
-            We&apos;re confirming it with the shop. Keep the transaction link below in case they ask for it.
+            We&apos;re confirming it with {who}. Keep the transaction link below in case they ask for it.
           </div>
         )}
         {hash && txExplorerUrl(shownChain.id, hash) && (
