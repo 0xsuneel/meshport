@@ -1033,8 +1033,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       {...(!isDesktop && root === 'home'
         ? { onBand: true, onBell: () => navigate('/notifications'), bellDot: unreadCount > 0 }
         : {})}
-      // Phone Home: the address is on the sales card (with copy), not under the name.
-      avatarName={storeName} avatarUrl={userAvatar ?? undefined} address={!isDesktop && root === 'home' && !locked ? undefined : walletAddress} />
+      // Home: the address is on the sales card (with copy), not under the name.
+      avatarName={storeName} avatarUrl={userAvatar ?? undefined} address={root === 'home' && !locked ? undefined : walletAddress} />
     {stores.length > 1 && activeStore && (
       <div className="px-5 pb-2">
         <StorePicker stores={storePickList} value={activeStore.id} onChange={pickStore} onManage={open('team')}
