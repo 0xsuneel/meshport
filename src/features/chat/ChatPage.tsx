@@ -2819,9 +2819,8 @@ export function ChatConversationPage() {
   const [chatBizCategory, setChatBizCategory] = useState<string | null>(null)
   // I'm a business (and the other side isn't): payments in read "Received on <my business>".
   const meBiz = merchant.isMerchant && !chatBizName ? (merchant.storeName || merchant.application?.businessName || user?.displayName || null) : null
-  const [chatBizOrder, setChatBizOrder] = useState<{ code: string; amount: number } | null>(null)
   useEffect(() => {
-    setChatBiz(null); setChatBizOrder(null); setChatBizName(null); setChatBizCategory(null)
+    setChatBiz(null); setChatBizName(null); setChatBizCategory(null)
     const u: string | undefined = otherUser?.username
     if (!u || otherUser?.account_type === 'personal') return
     let live = true
@@ -2834,23 +2833,24 @@ export function ChatConversationPage() {
     return () => { live = false }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   }, [otherUser?.username])
-  // Paying an order in USDC: the order rides along on-chain (Arc memo).
+  // Paying a bill or request in USDC: the order rides along on-chain (Arc memo).
+  // A business paid in its chat has no order (3 Dec): the payment is handed to
+  // the server with its transaction once sent (recordShopPayment).
   const chatOrderMemo = () => payToken !== 'USDC' ? null
     : billPay ? { code: billPay.code, label: displayOrderNumber(billPay.number) }
-    : chatBizOrder && chatBizOrder.amount === (parseFloat(payAmount) || 0) ? { code: chatBizOrder.code, label: 'Shop Payment' }
     : null
-  /** The business's order for `n` (null: pay without one - still counted
-   *  by the server; false: outside the shop's limits, the reason shown). */
-  const openChatBizOrder = async (n: number): Promise<{ code: string; label: string } | null | false> => {
-    if (!chatBiz || billPay || payToken !== 'USDC') return null
-    if (chatBizOrder && chatBizOrder.amount === n) return { code: chatBizOrder.code, label: 'Shop Payment' }
+  /** A business's chat: the shop's own amount limits apply (false: outside
+   *  them, the reason shown). No order is made. */
+  const checkChatBizLimits = async (n: number): Promise<boolean> => {
+    if (!chatBiz || billPay || payToken !== 'USDC') return true
     try {
-      const { supabase } = await import('@/lib/supabase')
-      const { data, error } = await supabase.rpc('shop_open_order', { p_username: chatBiz, p_amount: n })
-      if (error) return /smallest payment|largest payment/i.test(error.message) ? (setPayError(error.message), false) : null
-      setChatBizOrder({ code: String(data), amount: n })
-      return { code: String(data), label: 'Shop Payment' }
-    } catch { return null }
+      const { getShopLimits } = await import('@/lib/shop')
+      const { min, max } = await getShopLimits(chatBiz)
+      const usd = (v: number) => `$${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      if (min != null && n < min) { setPayError(`The smallest payment here is ${usd(min)}`); return false }
+      if (max != null && n > max) { setPayError(`The largest payment here is ${usd(max)}`); return false }
+    } catch { /* limits unreadable: pay without them, as before */ }
+    return true
   }
   // Set when the pay sheet was opened from a personal payment link card; an
   // amount in the link is fixed (the requester set it).
@@ -4028,11 +4028,12 @@ export function ChatConversationPage() {
         })
       }
 
-      // A business paid in its chat: the payment goes to its order.
-      if (!billPay && memoNow && result.txHash) {
-        const code = memoNow.code
-        import('@/lib/merchantPay').then(({ submitPayment }) => submitPayment(code, ARC_CHAIN_KEY, result.txHash, { amount: numAmount }))
-          .catch(e => console.warn('[Chat] business payment submit failed (counted by the server later):', e))
+      // A business paid in its chat: handed to the server with its transaction,
+      // so the business is told at once (its primary store; a chat has no QR).
+      if (!billPay && chatBiz && payToken === 'USDC' && result.txHash) {
+        const bizUsername = chatBiz
+        import('@/lib/merchantPay').then(({ recordShopPayment }) => recordShopPayment({ username: bizUsername, txHash: result.txHash }))
+          .catch(() => {})
       }
 
       // Save contact payment note so both sender and receiver see it in Activity
@@ -4553,8 +4554,7 @@ export function ChatConversationPage() {
     const n = parseFloat(payAmount)
     if (!n || n <= 0) { setPayError('Enter a valid amount'); return }
     if (payInsufficient) { setPayError('Insufficient balance'); return }
-    const bizMemo = await openChatBizOrder(n)
-    if (bizMemo === false) return
+    if (!(await checkChatBizLimits(n))) return
     setShowAmountPad(false)
     setPayPassEntry('')
     setPayStep('confirm')
@@ -4574,7 +4574,7 @@ export function ChatConversationPage() {
       const idemKey = chatPayIdempotencyKeyRef.current.key
       import('@/lib/arcService').then(({ preparePayment }) => preparePayment({
         token: payToken === 'EURC' || payToken === 'cirBTC' ? payToken : 'USDC',
-        from: fromAddr, to: toAddr, amount: n, idempotencyKey: idemKey, memo: bizMemo ?? chatOrderMemo(),
+        from: fromAddr, to: toAddr, amount: n, idempotencyKey: idemKey, memo: chatOrderMemo(),
       })).catch(() => {})
     }
   }

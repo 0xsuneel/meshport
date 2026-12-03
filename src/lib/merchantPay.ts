@@ -119,6 +119,31 @@ export async function submitPayment(code: string, chain: string, txHash: string,
   return last!
 }
 
+/**
+ * A payment to a business that carried no order (its Shop QR, username or
+ * address): hand the transaction over so the business is told at once, with the
+ * store and counter the QR carried (none: its primary store). Signed-in payers
+ * only; the server checks the transfer on-chain and that it came from this wallet.
+ * Retries while the transaction isn't mined yet. Never throws - if it fails the
+ * business's background recorder still counts the payment (on the primary store).
+ */
+export async function recordShopPayment(p: { username: string; txHash: string; store?: string | null; counter?: string | null; note?: string }): Promise<void> {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      const r = await call<{ pending?: boolean }>({
+        action: 'shop_pay', username: p.username, txHash: p.txHash,
+        ...(p.store ? { store: p.store } : {}), ...(p.counter ? { counter: p.counter } : {}),
+        ...(p.note ? { note: p.note } : {}),
+      })
+      if (!r.pending) return
+    } catch (e) {
+      console.warn('[merchantPay] shop payment record failed (counted by the server later):', e)
+      return
+    }
+    await new Promise(r => setTimeout(r, 3000))
+  }
+}
+
 export function paymentLink(code: string): string {
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://meshport.xyz'
   return `${origin}/paylink/r/${code}`

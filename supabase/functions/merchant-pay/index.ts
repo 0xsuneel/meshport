@@ -790,13 +790,14 @@ async function readOpenOrders(): Promise<OpenOrders> {
   // shop, not an order to match. Matching by amount against the leftover
   // orders of earlier scans is what produced "Payment needs review" for a
   // payment that needed no review. Only Charge / Bill / Request orders (the
-  // shop asked for a set amount) are matched here.
+  // shop asked for a set amount) and payment-link orders (a link's own price,
+  // title and payer details) are matched here.
   const dayAgo = Date.now() - LATE_WINDOW_MS
   const dayAgoIso = new Date(dayAgo).toISOString()
   const { data: open, error } = await db.from('merchant_payment_intents').select('*')
     .in('status', ['pending', 'partially_paid', 'expired', 'cancelled'])
     .eq('direct', false)
-    .or('via.is.null,via.neq.shop_qr')
+    .or('via.is.null,via.neq.shop_qr,link_id.not.is.null')
     .gt('created_at', new Date(Date.now() - 30 * 86400_000).toISOString())
     .or(`and(status.eq.cancelled,updated_at.gt."${dayAgoIso}"),and(status.eq.cancelled,updated_at.is.null,created_at.gt."${dayAgoIso}"),and(status.neq.cancelled,expires_at.is.null),and(status.neq.cancelled,expires_at.gt."${dayAgoIso}")`)
   if (error) throw new Error(`open orders read failed: ${error.message}`)
@@ -1270,6 +1271,56 @@ Deno.serve(async (req: Request) => {
     if (!who?.wallet || !dep || dep.merchant_wallet !== who.wallet) return jsonFor(req, { error: 'Not found' }, 404)
     await db.from('merchant_unmatched_deposits').update({ status: 'dismissed', updated_at: new Date().toISOString() }).eq('id', dep.id)
     return jsonFor(req, { ok: true })
+  }
+
+  // A signed-in MeshPort customer paid a business with no order (its Shop QR,
+  // username or address): the app hands the transaction over once it is sent.
+  // Checked on-chain - USDC to the business's wallet, sent from the caller's own
+  // wallet - and recorded at once as a direct Shop payment with the store,
+  // counter and note the QR carried, so the business is told straight away.
+  // Nothing is created before the payment and nothing expires. If the
+  // background recorder (business-direct) got there first, it only gets tagged.
+  if (action === 'shop_pay') {
+    const who = await caller(req)
+    if (!who?.wallet) return jsonFor(req, { error: 'Unauthorized' }, 401)
+    const tx = String(b.txHash ?? '').toLowerCase()
+    const username = String(b.username ?? '').trim().toLowerCase().replace(/\.arc$/, '')
+    if (!/^0x[0-9a-f]{64}$/.test(tx) || !username) return jsonFor(req, { error: 'Invalid payment' }, 400)
+    const uuidOrNull = (v: unknown) => (typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v : null)
+    const store = uuidOrNull(b.store)
+    const counter = uuidOrNull(b.counter)
+    const note = typeof b.note === 'string' ? b.note.trim().slice(0, 140) : ''
+    try {
+      const { data: owner } = await db.from('users').select('auth_uid').ilike('username', username.replace(/[\\%_]/g, c => '\\' + c)).maybeSingle()
+      const { data: app } = owner?.auth_uid
+        ? await db.from('merchant_applications').select('wallet_address').eq('auth_uid', owner.auth_uid).eq('status', 'approved')
+            .order('created_at', { ascending: false }).limit(1).maybeSingle()
+        : { data: null as any }
+      const wallet = app?.wallet_address ? String(app.wallet_address).toLowerCase() : null
+      if (!wallet) return jsonFor(req, { error: 'Not found' }, 404)
+      const chain = PAY_CHAINS.Arc_Testnet
+      const receipt = await rpc(chain.rpcs, 'eth_getTransactionReceipt', [tx]).catch(() => null)
+      if (!receipt) return jsonFor(req, { pending: true })
+      if (receipt.status !== '0x1') return jsonFor(req, { error: 'The transaction failed on-chain.' }, 409)
+      const { amount, from } = usdcToMerchant(receipt, chain.usdc, wallet, 'Arc_Testnet')
+      if (!(amount > 0) || !from) return jsonFor(req, { error: "This transaction didn't send USDC to the business." }, 409)
+      if (from !== who.wallet) return jsonFor(req, { error: "This transaction wasn't sent from your wallet." }, 409)
+      // Naming an order (Arc memo): that order takes it, not a direct payment.
+      if ((await txMemoIds(chain.rpcs, tx)).length) return jsonFor(req, { ok: true, skipped: 'order' })
+      const screen = await screenSender('Arc_Testnet', from)
+      const { data: out, error } = await db.rpc('merchant_record_direct', {
+        p_wallet: wallet, p_tx: tx, p_from: from, p_amount: amount, p_screen: screen,
+        p_store: store, p_counter: counter, p_note: note || null,
+      })
+      if (error) throw error
+      if (out === 'exists' && (store || counter || note)) {
+        await db.rpc('merchant_tag_direct', { p_wallet: wallet, p_tx: tx, p_store: store, p_counter: counter, p_note: note || null })
+      }
+      return jsonFor(req, { ok: true, result: out })
+    } catch (e) {
+      console.error('[merchant-pay/shop_pay]', e instanceof Error ? e.message : e)
+      return jsonFor(req, { error: 'Something went wrong - try again' }, 500)
+    }
   }
 
   // MeshPort scanned a wallet payment QR (address + amount, no link): the

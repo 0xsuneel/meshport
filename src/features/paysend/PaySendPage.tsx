@@ -29,8 +29,8 @@ import { formatAmount, shortenAddress, midShortenAddress, copyToClipboard, trimT
 import { sendUSDC, sendEURC, estimateTransferFee, isValidAddress, trackPendingSend } from '@/lib/arcService'
 import { classifyFailure, recordFailure, FAILURE_MESSAGES } from '@/lib/failure'
 import { arcRpcJson } from '@/lib/arc'
-import { getUserByWalletAddress, getUserByUsername, supabase, type DbUser } from '@/lib/supabase'
-import { getShopInfo, shopTitle, shopSubline, type ShopInfo } from '@/lib/shop'
+import { getUserByWalletAddress, getUserByUsername, type DbUser } from '@/lib/supabase'
+import { getShopInfo, getShopLimits, shopTitle, shopSubline, type ShopInfo } from '@/lib/shop'
 import { useSettingsStore } from '@/store/settingsStore'
 import { isCoinEnabled } from '@/lib/featureFilters'
 import { fetchRecentContacts } from '@/lib/recentContacts'
@@ -237,13 +237,14 @@ export function PaySendPage() {
   // A Shop QR payment has no order number: its memo just says "Shop Payment"
   // (the code still goes in the memo id, which the server matches on).
   // Paying a business by its username, address or Shop QR (28 Nov, like UPI
-  // apps): the normal pay flow, shown as the business. Review quietly opens a
-  // Shop QR order for the amount, so the payment carries it on-chain and the
-  // business gets it at once ("Received on <shop>", voice, its Payments).
-  const [bizOrder, setBizOrder] = useState<{ code: string; amount: number } | null>(null)
+  // apps): the normal pay flow, shown as the business. No order is made (3 Dec):
+  // the store and counter are fixed in the QR, so once the payment is sent they
+  // go to the server with its transaction (recordShopPayment) and the business
+  // gets it at once ("Received on <shop>", voice, its Payments) - nothing is
+  // created beforehand and nothing expires. Only a bill, request or an order
+  // the shop already made (merchantPayCode) rides along on-chain (Arc memo).
   const orderMemo = (t: string) => t !== 'USDC' ? null
     : merchantPayCode ? { code: merchantPayCode, label: merchantOrderKind === 'shop' ? 'Shop Payment' : displayOrderNumber(merchantOrderNumber || merchantPayCode.slice(0, 6).toUpperCase()) }
-    : bizOrder && bizOrder.amount === (parseFloat(amountRef.current) || 0) ? { code: bizOrder.code, label: 'Shop Payment' }
     : null
   // The order handed over by the shop page (in-app navigation state - a link
   // can't set it), so its kind and checks don't wait on a second fetch.
@@ -345,7 +346,7 @@ export function PaySendPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   }, [recipient?.id, recipient?.walletAddress, merchantPayCode])
   useEffect(() => {
-    setBiz(null); setBizOrder(null)
+    setBiz(null)
     const r = recipient
     if (!r || merchantPayCode) return
     let cancelled = false
@@ -365,25 +366,18 @@ export function PaySendPage() {
     return () => { cancelled = true }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   }, [recipient?.walletAddress, merchantPayCode])
-  // Review on a business: its order for this amount (the shop's own limits
-  // apply). null: pay without one (the server still counts it, a little
-  // later); false: the amount isn't allowed - stay on the amount.
+  // Review on a business: the shop's own amount limits apply (no order is made
+  // any more - see above). false: the amount isn't allowed - stay on the amount.
   const [bizOpening, setBizOpening] = useState(false)
-  const openBizOrder = async (): Promise<{ code: string; label: string } | null | false> => {
+  const openBizOrder = async (): Promise<null | false> => {
     if (!biz || merchantPayCode || token !== 'USDC' || !(numAmount > 0)) return null
-    if (bizOrder && bizOrder.amount === numAmount) return { code: bizOrder.code, label: 'Shop Payment' }
     setBizOpening(true)
     try {
-      const { data, error } = await supabase.rpc('shop_open_order', {
-        p_username: biz.username, p_amount: numAmount, p_store: merchantStoreId, p_note: note.trim() ? note.trim().slice(0, 140) : null,
-        ...(bizCounterId ? { p_counter: bizCounterId } : {}),
-      })
-      if (error) {
-        if (/smallest payment|largest payment/i.test(error.message)) { showToastMessage(error.message, 'error'); return false }
-        return null
-      }
-      setBizOrder({ code: String(data), amount: numAmount })
-      return { code: String(data), label: 'Shop Payment' }
+      const { min, max } = await getShopLimits(biz.username)
+      const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      if (min != null && numAmount < min) { showToastMessage(`The smallest payment here is ${usd(min)}`, 'error'); return false }
+      if (max != null && numAmount > max) { showToastMessage(`The largest payment here is ${usd(max)}`, 'error'); return false }
+      return null
     } catch { return null } finally { setBizOpening(false) }
   }
   const payBlockedMessage = blockedMe
@@ -1079,6 +1073,16 @@ export function PaySendPage() {
         import('@/lib/merchantPay').then(({ submitPayment }) => submitPayment(memoNow.code, ARC_CHAIN_KEY, result.txHash, { orderNumber: merchantPayCode ? merchantOrderNumber ?? undefined : undefined, amount: numAmount }))
           .catch(e => console.warn('[PaySend] merchant payment submit failed (merchant can verify by tx):', e))
       }
+      // A business paid with no order (its Shop QR, username or address): hand
+      // the transaction over with the store and counter the QR carried, so the
+      // business is told at once and the payment lands on the right store. If
+      // this never arrives, the business's background recorder counts it later
+      // on its primary store.
+      if (!memoNow && biz && !merchantPayCode && token === 'USDC' && result.txHash) {
+        import('@/lib/merchantPay').then(({ recordShopPayment }) => recordShopPayment({
+          username: biz.username, txHash: result.txHash, store: merchantStoreId, counter: bizCounterId, note: note.trim(),
+        })).catch(() => {})
+      }
 
       // Persist enough to resume this exact screen if the page gets
       // refreshed while still "confirming"/finishing up below - without
@@ -1712,8 +1716,7 @@ export function PaySendPage() {
                   <button
                     onClick={async () => {
                       if (!ready || bizOpening) return
-                      const bizMemo = await openBizOrder()
-                      if (bizMemo === false) return
+                      if (await openBizOrder() === false) return
                       // PERF FIX: start the preflight (server intent/nonce
                       // reservation + gas estimate) the instant the user taps
                       // Review, not when they tap the first PIN digit. This
@@ -1733,7 +1736,7 @@ export function PaySendPage() {
                           amount: numAmount,
                           idempotencyKey,
                           recipientUsername: recipient.isUsername ? recipient.display : undefined,
-                          memo: bizMemo ?? orderMemo(token),
+                          memo: orderMemo(token),
                         })).catch(() => {})
                       }
                       goForward('review')
