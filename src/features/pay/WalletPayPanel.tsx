@@ -16,7 +16,6 @@ import { MERCHANT_QR_NETWORK_NAME } from '@/lib/merchantQr'
 import { ARC_CHAIN_KEY } from '@/lib/chainExplorers'
 import { useLeaveGuard } from '@/lib/leaveGuard'
 import { sanitizeAmountInput, tokenDecimals } from '@/components/ui/AmountKeypad'
-import { MeshPortLogo } from '@/components/ui/MeshPortLogo'
 
 type Props = {
   /** Recipient wallet on Arc. */
@@ -33,9 +32,11 @@ type Props = {
   /** The page shows the amount field itself. */
   hideTyped?: boolean
   onSent?: (txHash: string, amount: number) => Promise<unknown> | void
+  /** The wallet the page already connected: the only one offered to pay with. */
+  connected?: BrowserWallet | null
 }
 
-export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_CHAIN, onPaid, onSent, hideTyped }: Props) {
+export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_CHAIN, onPaid, onSent, hideTyped, connected }: Props) {
   const isArc = chain.id === ARC_CHAIN_KEY
   const netName = MERCHANT_QR_NETWORK_NAME[chain.id] ?? chain.label
   const { showToastMessage } = useUIStore()
@@ -47,17 +48,22 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
   useLeaveGuard(busy, 'Payment')
   const [error, setError] = useState('')
   const [hash, setHash] = useState('')
+  // What was sent: the page may clear its amount and network once paid, so the
+  // waiting and success screens show this, not the live props.
+  const [paid, setPaid] = useState<{ value: number; chain: PayChain } | null>(null)
   // Sent, but attaching it to the order failed: the shop's watcher still matches it.
   const [unconfirmed, setUnconfirmed] = useState(false)
 
   useEffect(() => { discoverWallets(600).then(setWallets).catch(() => setWallets([])) }, [])
 
+  // The wallet the page connected, else whatever the browser offers.
+  const list = connected ? [connected] : wallets
   const value = amount ?? Number(typed)
   const valid = Number.isFinite(value) && value > 0
 
   const pay = async (w: BrowserWallet) => {
     if (!valid) { setError('Enter an amount'); return }
-    setError(''); setStep('working')
+    setError(''); setStep('working'); setPaid({ value, chain })
     try {
       // Arc: native USDC send. Other chains: USDC token transfer there.
       const h = isArc ? await payArcFromBrowserWallet(w, to, value, code ? { code, orderNumber } : undefined) : await payWithBrowserWallet(w, chain, to, value)
@@ -74,7 +80,7 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
       setStep('done')
       onPaid?.()
     } catch (e: any) {
-      setStep('idle')
+      setStep('idle'); setPaid(null)
       const msg = String(e?.message ?? e ?? '')
       setError(e?.code === 4001 || /reject|denied|cancel/i.test(msg) ? 'Payment cancelled in the wallet' : msg || 'Payment failed')
     }
@@ -98,21 +104,31 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
     </div>
   )
 
-  // Sent, now waiting for the receiving side to confirm it: the MeshPort logo
-  // (static drawing, same 44px as the check mark below) pulses and rings until
-  // the shop's record exists, then the check.
+  const shownValue = paid?.value ?? value
+  const shownChain = paid?.chain ?? chain
+
+  // Sent, now waiting for the receiving side to confirm it: the MeshPort mark
+  // (no tile, held still) sits in a 44px box like the check below, and only the
+  // ring around it pulses, until the shop's record exists, then the check.
   if (step === 'confirming') {
     return (
       <div style={{ ...box, alignItems: 'center', textAlign: 'center' }} data-leave-guard="">
-        <style>{'@keyframes mpPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.12);opacity:.75}}@keyframes mpRing{0%{transform:scale(.8);opacity:.55}100%{transform:scale(1.7);opacity:0}}@media (prefers-reduced-motion: reduce){.mp-wait *{animation:none!important}}'}</style>
-        <div className="mp-wait" style={{ position: 'relative', width: 64, height: 64, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <style>{'@keyframes mpRing{0%{transform:scale(1);opacity:.5}100%{transform:scale(1.5);opacity:0}}@media (prefers-reduced-motion: reduce){.mp-wait *{animation:none!important}}'}</style>
+        <div className="mp-wait" style={{ position: 'relative', width: 44, height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <span aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: '50%', border: '2px solid var(--brand)', animation: 'mpRing 1.6s ease-out infinite' }} />
-          <div style={{ width: 44, height: 44, animation: 'mpPulse 1.4s ease-in-out infinite' }}>
-            <MeshPortLogo className="w-11 h-11" />
-          </div>
+          <svg role="img" aria-label="MeshPort" width={34} height={34} viewBox="28 35 140 140" style={{ color: 'var(--mesh-loader)', display: 'block' }}>
+            <g stroke="currentColor" strokeWidth={10}>
+              <line x1="84" y1="84.9" x2="70.7" y2="72.3" /><line x1="116.2" y1="85.2" x2="136.4" y2="66.8" /><line x1="120.7" y1="107.5" x2="141.5" y2="115" />
+              <line x1="103.3" y1="121.7" x2="106.8" y2="144.1" /><line x1="83.8" y1="114.8" x2="65.8" y2="131.2" />
+            </g>
+            <g fill="none" stroke="currentColor" strokeWidth={10}>
+              <circle cx="62" cy="64" r="12" /><circle cx="146" cy="58" r="13" /><circle cx="150" cy="118" r="9" /><circle cx="108" cy="152" r="8" /><circle cx="54" cy="142" r="16" />
+            </g>
+            <circle cx="100" cy="100" r="22" fill="none" stroke="currentColor" strokeWidth={10} />
+          </svg>
         </div>
         <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>Waiting for the shop to receive it…</div>
-        <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>${formatAmount(value)} USDC on {chain.label}. Keep this page open.</div>
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>${formatAmount(shownValue)} USDC on {shownChain.label}. Keep this page open.</div>
       </div>
     )
   }
@@ -122,14 +138,14 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
       <div style={{ ...box, alignItems: 'center', textAlign: 'center' }}>
         <CheckCircle2 size={44} color="var(--success)" />
         <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>Payment sent</div>
-        <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>${formatAmount(value)} USDC on {chain.label}</div>
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>${formatAmount(shownValue)} USDC on {shownChain.label}</div>
         {unconfirmed && (
           <div style={{ fontSize: 13, color: 'var(--warning-text)' }}>
             We&apos;re confirming it with the shop. Keep the transaction link below in case they ask for it.
           </div>
         )}
-        {hash && txExplorerUrl(chain.id, hash) && (
-          <a href={txExplorerUrl(chain.id, hash)!} target="_blank" rel="noreferrer" style={{ fontSize: 13, color: 'var(--brand-text)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+        {hash && txExplorerUrl(shownChain.id, hash) && (
+          <a href={txExplorerUrl(shownChain.id, hash)!} target="_blank" rel="noreferrer" style={{ fontSize: 13, color: 'var(--brand-text)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
             View transaction <ExternalLink size={12} />
           </a>
         )}
@@ -165,14 +181,14 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
       {/* Until a browser wallet is found, show the wallet-app links straight
           away (not a one-line "looking…" placeholder that then grew and
           pushed the page down). */}
-      {wallets && wallets.length > 0 ? (
+      {list && list.length > 0 ? (
         <>
-          {wallets.slice(0, 3).map(w => (
+          {list.slice(0, 3).map(w => (
             <button key={w.id} onClick={() => pay(w)} disabled={step !== 'idle' || !valid}
               style={{ ...btn, opacity: step !== 'idle' || !valid ? 0.6 : 1 }}>
               {w.icon ? <img decoding="async" src={w.icon} alt="" width={20} height={20} style={{ borderRadius: 5 }} /> : <Wallet size={18} />}
               {step === 'working' ? 'Confirm in your wallet…'
-                : `Pay${valid ? ` $${formatAmount(value)}` : ''} with ${wallets.length > 1 ? w.name : 'this wallet'}`}
+                : `Pay${valid ? ` $${formatAmount(value)}` : ''} with ${connected || list.length > 1 ? w.name : 'this wallet'}`}
             </button>
           ))}
           <div style={{ fontSize: 12, color: 'var(--text-secondary)', textAlign: 'center', lineHeight: 1.45 }}>

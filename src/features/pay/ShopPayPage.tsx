@@ -6,7 +6,7 @@
 // keypad + order page: its price and payer details need an order.)
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, BadgeCheck, MapPin, Phone, Store } from 'lucide-react'
+import { ArrowLeft, BadgeCheck, LogOut, MapPin, Phone, Store, Wallet } from 'lucide-react'
 import { businessCurrency } from '@/lib/localCurrency'
 import { formatFiat } from '@/lib/currencyRegistry'
 import { supabase } from '@/lib/supabase'
@@ -20,6 +20,7 @@ import { openPayLinkOrder, type PublicPayLink } from '@/lib/businessCounters'
 import { MERCHANT_QR_CHAINS, MERCHANT_QR_EXTERNAL, merchantQrChain, type MerchantQrChain } from '@/lib/merchantQrChains'
 import { ARC_PAY_CHAIN, type PayChain } from '@/lib/merchantPayBasics'
 import { lazyRetry } from '@/lib/lazyRetry'
+import type { BrowserWallet } from '@/lib/merchantPay'
 
 const WalletPayPanel = lazyRetry(() => import('./WalletPayPanel').then(m => ({ default: m.WalletPayPanel })), 'WalletPayPanel')
 
@@ -137,6 +138,20 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
   const [amount, setAmount] = useState(initialAmount && Number(initialAmount) > 0 ? String(Number(initialAmount)) : '')
   const [note, setNote] = useState('')
   const [netId, setNetId] = useState('Arc_Testnet')
+  // The pay panel starts afresh when this changes (a chain tapped, or a new
+  // amount typed after a payment); clearing the form after a payment leaves it alone.
+  const [panelKey, setPanelKey] = useState(0)
+  const [paidDone, setPaidDone] = useState(false)
+  const toast = useUIStore(st => st.showToastMessage)
+  // The payer's own wallet: connected here (top right), so its USDC on the
+  // chosen network can be shown, and Disconnect is one tap. merchantPay (the
+  // wallet library) is loaded on demand, not with this page.
+  const [wallets, setWallets] = useState<BrowserWallet[]>([])
+  const [conn, setConn] = useState<{ wallet: BrowserWallet; address: string } | null>(null)
+  const [connecting, setConnecting] = useState(false)
+  const [pickWallet, setPickWallet] = useState(false)
+  const [bal, setBal] = useState<number | 'loading' | null>(null)
+  const [balTick, setBalTick] = useState(0)
   const [limits, setLimits] = useState<ShopLimits>({ min: null, max: null })
   const localRate = useLocalRate()
   useEffect(() => { getShopLimits(shop.username).then(setLimits).catch(() => {}) }, [shop.username])
@@ -146,10 +161,59 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
     : limits.max != null && value > limits.max ? `The largest payment here is ${money(limits.max)}` : null
   const net = merchantQrChain(netId)
   const payChain: PayChain = net.native ? ARC_PAY_CHAIN : { id: net.id, label: net.label, chainId: net.chainId, usdc: net.usdc ?? '', route: 'ub' }
+  useEffect(() => {
+    let live = true
+    import('@/lib/merchantPay').then(m => m.discoverWallets(600)).then(w => { if (live) setWallets(w) }).catch(() => {})
+    return () => { live = false }
+  }, [])
+  // A wallet that switches or removes its account while connected.
+  useEffect(() => {
+    const p = conn?.wallet.provider
+    if (!p?.on) return
+    const onAccounts = (a: string[]) => { if (!a?.[0]) { setConn(null); setBal(null) } else setConn(c => (c ? { ...c, address: a[0].toLowerCase() } : c)) }
+    p.on('accountsChanged', onAccounts)
+    return () => { try { p.removeListener?.('accountsChanged', onAccounts) } catch { /* ignore */ } }
+  }, [conn?.wallet])
+  // That wallet's USDC on the chosen network; again when the chain or account changes or after a payment.
+  useEffect(() => {
+    if (!conn || !payChain.usdc) { setBal(null); return }
+    let live = true
+    setBal('loading')
+    import('@/lib/merchantPay').then(m => m.walletBalances(conn.address, [payChain]))
+      .then(r => { if (live) setBal(typeof r[payChain.id] === 'number' ? r[payChain.id] : null) })
+      .catch(() => { if (live) setBal(null) })
+    return () => { live = false }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- payChain follows netId
+  }, [conn?.address, netId, balTick])
+  const connect = async (w: BrowserWallet) => {
+    setPickWallet(false); setConnecting(true)
+    try {
+      const { connectWallet } = await import('@/lib/merchantPay')
+      setConn({ wallet: w, address: await connectWallet(w) })
+    } catch (e: any) {
+      if (e?.code !== 4001) toast(errorText(e, 'Could not connect the wallet'), 'error')
+    } finally { setConnecting(false) }
+  }
+  const disconnect = () => {
+    const w = conn?.wallet
+    setConn(null); setBal(null)
+    // Wallets that can revoke the site's access do; the rest just forget it here.
+    try { void Promise.resolve(w?.provider?.request?.({ method: 'wallet_revokePermissions', params: [{ eth_accounts: {} }] })).catch(() => {}) } catch { /* ignore */ }
+  }
   const netChains = [MERCHANT_QR_CHAINS[0], ...MERCHANT_QR_EXTERNAL]
+  const restartPanel = () => { setPaidDone(false); setPanelKey(k => k + 1) }
   const type = (raw: string) => {
     const next = sanitizeAmountInput(raw, SHOP_DECIMALS)
-    if (Number(next) <= SHOP_MAX) setAmount(next)
+    if (Number(next) > SHOP_MAX) return
+    if (paidDone) restartPanel()
+    setAmount(next)
+  }
+  const chooseNet = (id: string) => { setNetId(id); restartPanel() }
+  // Paid: clear the amount, the note and the chosen network (back to Arc) for
+  // the next payment; the panel keeps showing what was sent until a new one starts.
+  const onPaid = () => {
+    setAmount(''); setNote(''); setNetId('Arc_Testnet'); setPaidDone(true)
+    setBalTick(t => t + 1); setTimeout(() => setBalTick(t => t + 1), 4000)
   }
   const signIn = () => {
     const here = new URL(window.location.href)
@@ -165,13 +229,42 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
 
   return (
     <div className="h-full flex flex-col bg-bg overflow-y-auto">
-      <div className="flex items-center justify-between px-5 pb-2" style={{ paddingTop: 'calc(var(--safe-top) + 20px)' }}>
-        <button onClick={() => navigate('/')} className="back-btn" aria-label="Back"><ArrowLeft className="w-5 h-5 text-text-primary" /></button>
+      <div className="flex items-center px-5 pb-2" style={{ paddingTop: 'calc(var(--safe-top) + 20px)' }}>
+        <div className="flex-1 flex justify-start">
+          <button onClick={() => navigate('/')} className="back-btn" aria-label="Back"><ArrowLeft className="w-5 h-5 text-text-primary" /></button>
+        </div>
         <div className="flex items-center gap-2">
           <img decoding="async" src="/favicon.svg" alt="MeshPort" className="w-6 h-6 rounded-lg" />
           <span className="text-text-primary font-bold text-sm">MeshPort</span>
         </div>
-        <span className="w-10" />
+        <div className="flex-1 flex justify-end relative">
+          {conn ? (
+            <div className="flex items-center gap-1 pl-3 pr-1 h-9 rounded-full bg-surface border border-border">
+              {conn.wallet.icon ? <img decoding="async" src={conn.wallet.icon} alt="" width={16} height={16} style={{ borderRadius: 4 }} /> : <Wallet className="w-4 h-4 text-brand-text" />}
+              <span className="text-xs font-semibold text-text-primary tabular-nums">{conn.address.slice(0, 6)}…{conn.address.slice(-4)}</span>
+              <button type="button" onClick={disconnect} aria-label="Disconnect wallet" title="Disconnect wallet"
+                className="w-7 h-7 flex items-center justify-center rounded-full active:opacity-60 text-text-secondary"><LogOut className="w-4 h-4" /></button>
+            </div>
+          ) : wallets.length > 0 ? (
+            <>
+              <button type="button" disabled={connecting} onClick={() => (wallets.length === 1 ? void connect(wallets[0]) : setPickWallet(v => !v))}
+                className="flex items-center gap-1.5 px-3 h-9 rounded-full bg-surface border border-border text-xs font-semibold text-text-primary active:opacity-70 disabled:opacity-60">
+                <Wallet className="w-4 h-4 text-brand-text" /> {connecting ? 'Connecting…' : 'Connect wallet'}
+              </button>
+              {pickWallet && (
+                <div role="menu" className="absolute right-0 top-11 z-40 min-w-[190px] rounded-2xl bg-surface border border-border p-1 shadow-lg">
+                  {wallets.map(w => (
+                    <button key={w.id} type="button" role="menuitem" onClick={() => void connect(w)}
+                      className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-left text-sm font-semibold text-text-primary active:opacity-70">
+                      {w.icon ? <img decoding="async" src={w.icon} alt="" width={20} height={20} style={{ borderRadius: 5 }} /> : <Wallet className="w-5 h-5" />}
+                      <span className="truncate">{w.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : <span className="w-10" />}
+        </div>
       </div>
       <div className="mx-auto w-full max-w-md flex flex-col gap-4 px-5 pb-8">
         <div className="flex flex-col items-center text-center pt-2">
@@ -197,13 +290,20 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
         )}
         <div className="flex flex-col gap-2">
           <p className="text-xs font-semibold text-text-secondary">Pay on network</p>
-          <NetworkChips chains={netChains} selected={netId} onSelect={setNetId} />
+          <NetworkChips chains={netChains} selected={netId} onSelect={chooseNet} />
           <p className="text-[12px] leading-snug text-text-muted">
             Send only <b className="text-text-primary">USDC on {net.label}</b> - other tokens or networks won't reach {shopTitle(shop)}.
           </p>
+          {conn && (
+            <p className={`text-[13px] font-semibold tabular-nums ${typeof bal === 'number' && value > bal ? 'text-danger' : 'text-text-secondary'}`} aria-live="polite">
+              {bal === 'loading' ? `Checking your USDC on ${net.label}…`
+                : bal === null ? `Your USDC balance isn't available on ${net.label}`
+                : `Your balance: ${(Math.floor(bal * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDC on ${net.label}${value > bal ? ' - not enough for this payment' : ''}`}
+            </p>
+          )}
         </div>
         <Suspense fallback={<div className="h-40" />}>
-          <WalletPayPanel key={netId} to={wallet} amount={value >= 0.01 && !limitError ? value : null} hideTyped chain={payChain} onSent={onSent} />
+          <WalletPayPanel key={panelKey} to={wallet} amount={value >= 0.01 && !limitError ? value : null} hideTyped chain={payChain} onSent={onSent} onPaid={onPaid} connected={conn?.wallet ?? null} />
         </Suspense>
         {/* MeshPort pays on Arc only: the button is left out while another network is picked. */}
         {net.native && (
