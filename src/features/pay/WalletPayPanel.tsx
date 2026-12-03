@@ -34,9 +34,13 @@ type Props = {
   onSent?: (txHash: string, amount: number) => Promise<unknown> | void
   /** The wallet the page already connected: the only one offered to pay with. */
   connected?: BrowserWallet | null
+  /** The page owns the wallet connection (it has its own Connect button): until
+   *  `connected` is set, this panel offers Connect through it instead of Pay. */
+  onConnect?: (w: BrowserWallet) => void
+  connecting?: boolean
 }
 
-export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_CHAIN, onPaid, onSent, hideTyped, connected }: Props) {
+export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_CHAIN, onPaid, onSent, hideTyped, connected, onConnect, connecting }: Props) {
   const isArc = chain.id === ARC_CHAIN_KEY
   const netName = MERCHANT_QR_NETWORK_NAME[chain.id] ?? chain.label
   const { showToastMessage } = useUIStore()
@@ -181,7 +185,20 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
       {/* Until a browser wallet is found, show the wallet-app links straight
           away (not a one-line "looking…" placeholder that then grew and
           pushed the page down). */}
-      {list && list.length > 0 ? (
+      {onConnect && !connected && list && list.length > 0 && step === 'idle' ? (
+        <>
+          {list.slice(0, 3).map(w => (
+            <button key={w.id} type="button" onClick={() => onConnect(w)} disabled={connecting}
+              style={{ ...btn, opacity: connecting ? 0.6 : 1 }}>
+              {w.icon ? <img decoding="async" src={w.icon} alt="" width={20} height={20} style={{ borderRadius: 5 }} /> : <Wallet size={18} />}
+              {connecting ? 'Connecting…' : list.length > 1 ? `Connect ${w.name}` : 'Connect wallet'}
+            </button>
+          ))}
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', textAlign: 'center', lineHeight: 1.45 }}>
+            Connect your wallet to pay. Gas is paid in {gasCoin(chain.id)}.
+          </div>
+        </>
+      ) : list && list.length > 0 ? (
         <>
           {list.slice(0, 3).map(w => (
             <button key={w.id} onClick={() => pay(w)} disabled={step !== 'idle' || !valid}

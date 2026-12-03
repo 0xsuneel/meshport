@@ -229,19 +229,18 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
 
   return (
     <div className="h-full flex flex-col bg-bg overflow-y-auto">
-      <div className="flex items-center px-5 pb-2" style={{ paddingTop: 'calc(var(--safe-top) + 20px)' }}>
-        <div className="flex-1 flex justify-start">
+      {/* Name beside Back, not centred: the wallet button is wide and ran into it. */}
+      <div className="flex items-center gap-2 px-4 pb-2" style={{ paddingTop: 'calc(var(--safe-top) + 20px)' }}>
           <button onClick={() => navigate('/')} className="back-btn" aria-label="Back"><ArrowLeft className="w-5 h-5 text-text-primary" /></button>
-        </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 shrink-0">
           <img decoding="async" src="/favicon.svg" alt="MeshPort" className="w-6 h-6 rounded-lg" />
           <span className="text-text-primary font-bold text-sm">MeshPort</span>
         </div>
-        <div className="flex-1 flex justify-end relative">
+        <div className="flex-1 min-w-0 flex justify-end relative">
           {conn ? (
             <div className="flex items-center gap-1 pl-3 pr-1 h-9 rounded-full bg-surface border border-border">
               {conn.wallet.icon ? <img decoding="async" src={conn.wallet.icon} alt="" width={16} height={16} style={{ borderRadius: 4 }} /> : <Wallet className="w-4 h-4 text-brand-text" />}
-              <span className="text-xs font-semibold text-text-primary tabular-nums">{conn.address.slice(0, 6)}…{conn.address.slice(-4)}</span>
+              <span className="text-xs font-semibold text-text-primary tabular-nums whitespace-nowrap">{conn.address.slice(0, 4)}…{conn.address.slice(-4)}</span>
               <button type="button" onClick={disconnect} aria-label="Disconnect wallet" title="Disconnect wallet"
                 className="w-7 h-7 flex items-center justify-center rounded-full active:opacity-60 text-text-secondary"><LogOut className="w-4 h-4" /></button>
             </div>
@@ -303,7 +302,7 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
           )}
         </div>
         <Suspense fallback={<div className="h-40" />}>
-          <WalletPayPanel key={panelKey} to={wallet} amount={value >= 0.01 && !limitError ? value : null} hideTyped chain={payChain} onSent={onSent} onPaid={onPaid} connected={conn?.wallet ?? null} />
+          <WalletPayPanel key={panelKey} to={wallet} amount={value >= 0.01 && !limitError ? value : null} hideTyped chain={payChain} onSent={onSent} onPaid={onPaid} connected={conn?.wallet ?? null} onConnect={w => void connect(w)} connecting={connecting} />
         </Suspense>
         {/* MeshPort pays on Arc only: the button is left out while another network is picked. */}
         {net.native && (
