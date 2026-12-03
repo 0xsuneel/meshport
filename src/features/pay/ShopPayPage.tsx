@@ -107,7 +107,6 @@ const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigi
 // The single pay screen for a shop's fixed QR (no order).
 function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopInfo; wallet: string; counterId: string | null; initialAmount?: string | null }) {
   const navigate = useNavigate()
-  const toast = useUIStore(s => s.showToastMessage)
   const [amount, setAmount] = useState(initialAmount && Number(initialAmount) > 0 ? String(Number(initialAmount)) : '')
   const [note, setNote] = useState('')
   const [netId, setNetId] = useState('Arc_Testnet')
@@ -135,11 +134,10 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
     try { sessionStorage.setItem('meshport_return_to', `${here.pathname}${here.search}`) } catch { /* storage unavailable */ }
     navigate('/auth')
   }
+  // The panel keeps its "waiting" animation until the shop's side has the payment.
   const onSent = async (txHash: string) => {
     const { recordExternalShopPayment } = await import('@/lib/merchantPay')
-    // Recorded in the background: the payer sees "Payment sent" at once.
-    void recordExternalShopPayment({ username: shop.username, chain: netId, txHash, store: shop.storeId, counter: counterId, note: note.trim() })
-      .then(ok => { if (!ok) toast("We'll confirm your payment with the shop shortly", 'info') })
+    return recordExternalShopPayment({ username: shop.username, chain: netId, txHash, store: shop.storeId, counter: counterId, note: note.trim() })
   }
 
   return (

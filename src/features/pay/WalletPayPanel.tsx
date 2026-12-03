@@ -97,6 +97,22 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
     </div>
   )
 
+  // Sent, now waiting for the receiving side to confirm it: the Arc mark
+  // pulses (and rings) until the shop's record exists, then the check.
+  if (step === 'confirming') {
+    return (
+      <div style={{ ...box, alignItems: 'center', textAlign: 'center' }} data-leave-guard="">
+        <style>{'@keyframes mpPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.12);opacity:.75}}@keyframes mpRing{0%{transform:scale(.8);opacity:.55}100%{transform:scale(1.7);opacity:0}}'}</style>
+        <div style={{ position: 'relative', width: 64, height: 64, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <span aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: '50%', border: '2px solid var(--brand)', animation: 'mpRing 1.6s ease-out infinite' }} />
+          <img decoding="async" src="/logos/chains/arc.svg" alt="" width={44} height={44} style={{ animation: 'mpPulse 1.4s ease-in-out infinite' }} />
+        </div>
+        <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>Waiting for the shop to receive it…</div>
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>${formatAmount(value)} USDC on {chain.label}. Keep this page open.</div>
+      </div>
+    )
+  }
+
   if (step === 'done') {
     return (
       <div style={{ ...box, alignItems: 'center', textAlign: 'center' }}>
@@ -152,7 +168,6 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
               style={{ ...btn, opacity: step !== 'idle' || !valid ? 0.6 : 1 }}>
               {w.icon ? <img decoding="async" src={w.icon} alt="" width={20} height={20} style={{ borderRadius: 5 }} /> : <Wallet size={18} />}
               {step === 'working' ? 'Confirm in your wallet…'
-                : step === 'confirming' ? 'Confirming payment…'
                 : `Pay${valid ? ` $${formatAmount(value)}` : ''} with ${wallets.length > 1 ? w.name : 'this wallet'}`}
             </button>
           ))}
