@@ -907,16 +907,32 @@ const READ_RPCS: Record<string, string> = {
   Unichain_Sepolia: 'https://sepolia.unichain.org',
 }
 
-/** The connected wallet's USDC on each payable chain (for "Pay with"). */
-export async function walletBalances(address: string, chains: PayChain[]): Promise<Record<string, number>> {
+/** The connected wallet's USDC on each payable chain (for "Pay with").
+ *  Each chain is read from its public RPCs in turn (a dedicated one first, then
+ *  the ones its wallet-add entry lists), as some public RPCs refuse browser
+ *  requests. If every one fails and the wallet's own chain is this one, the
+ *  wallet is asked directly (eth_call through its provider). */
+export async function walletBalances(address: string, chains: PayChain[], provider?: any): Promise<Record<string, number>> {
   const out: Record<string, number> = {}
   await Promise.all(chains.map(async c => {
+    const urls = c.id === ARC_CHAIN_KEY
+      ? [`${typeof window !== 'undefined' ? window.location.origin : ''}/api/arc-rpc`]
+      : [...new Set([READ_RPCS[c.id], ...(ADD_CHAIN[c.id]?.rpcUrls ?? [])].filter((u): u is string => !!u))]
+    for (const url of urls) {
+      try {
+        const client = createPublicClient({ transport: http(url, { timeout: 6000 }) })
+        const bal = await (client as any).readContract({ address: c.usdc as Hex, abi: erc20Abi, functionName: 'balanceOf', args: [address as Hex] }) as bigint
+        out[c.id] = Number(bal) / 1e6
+        return
+      } catch { /* try the next RPC */ }
+    }
+    if (!provider?.request) return
     try {
-      const url = c.id === ARC_CHAIN_KEY ? `${typeof window !== 'undefined' ? window.location.origin : ''}/api/arc-rpc` : (READ_RPCS[c.id] ?? ADD_CHAIN[c.id]?.rpcUrls?.[0])
-      if (!url) return
-      const client = createPublicClient({ transport: http(url, { timeout: 8000 }) })
-      const bal = await (client as any).readContract({ address: c.usdc as Hex, abi: erc20Abi, functionName: 'balanceOf', args: [address as Hex] }) as bigint
-      out[c.id] = Number(bal) / 1e6
+      const onChain: string = await provider.request({ method: 'eth_chainId' })
+      if (Number(onChain) !== c.chainId) return
+      const data = encodeFunctionData({ abi: erc20Abi, functionName: 'balanceOf', args: [address as Hex] })
+      const res: string = await provider.request({ method: 'eth_call', params: [{ to: c.usdc, data }, 'latest'] })
+      out[c.id] = Number(BigInt(res)) / 1e6
     } catch { /* unknown → not shown as payable */ }
   }))
   return out
