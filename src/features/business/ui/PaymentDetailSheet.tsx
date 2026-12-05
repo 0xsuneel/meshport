@@ -34,7 +34,11 @@ export interface PaymentDetailSheetProps {
   /** Refunded so far and what can still go back (pre-formatted) */
   refundTotals?: { refunded: string; left: string }
   /** Payment charges: the fee, any of it returned on a refund, and what the business kept. */
-  charges?: { fee: string; returned?: string; received: string }
+  charges?: { fee: string; returned?: string; received: string
+    /** The fee as a percent of the amount ("0.6"), shown beside the label. */
+    rate?: string
+    /** Refunded so far, and what the business keeps after it (only when refunded). */
+    refunded?: string; kept?: string }
   /** This customer's history with the business, for the customer card */
   customer?: { payments: number; total: string }
   /** Opens a chat with the customer (MeshPort users only) */
@@ -140,8 +144,8 @@ export function PaymentDetailSheet({
               <p className={`text-4xl font-bold tabular-nums tracking-tight mt-1 ${isRefunded ? 'text-text-muted line-through' : 'text-text-primary'}`}>{payment.amount}</p>
             </div>
             <span className={`shrink-0 text-xs font-semibold rounded-full px-3 py-1.5 ${
-              isRefunded ? 'bg-danger/10 text-danger' : toSettle ? 'bg-warning/10 text-warning' : 'bg-brand/10 text-brand-text'}`}>
-              {isRefunded ? 'Refunded' : toSettle ? 'To settle' : 'Paid'}
+              isRefunded ? 'bg-danger/10 text-danger' : payment.blocked ? 'bg-danger/10 text-danger' : toSettle || payment.partlyRefunded ? 'bg-warning/10 text-warning' : 'bg-brand/10 text-brand-text'}`}>
+              {isRefunded ? 'Refunded' : payment.blocked ? 'Blocked sender' : payment.partlyRefunded ? 'Partly refunded' : toSettle ? 'To settle' : 'Paid'}
             </span>
           </div>
 
@@ -188,9 +192,12 @@ export function PaymentDetailSheet({
           {charges && (
             <div className="rounded-2xl bg-card border border-card-border px-4 py-3 flex flex-col gap-1.5 text-[13.5px] tabular-nums">
               <div className="flex justify-between"><span className="text-text-muted">Amount</span><span className="text-text-primary">{payment.amount}</span></div>
-              <div className="flex justify-between"><span className="text-text-muted">Payment charges (0.6%)</span><span className="text-text-primary">−{charges.fee}</span></div>
+              <div className="flex justify-between"><span className="text-text-muted">Payment charges{charges.rate ? ` (${charges.rate}%)` : ''}</span><span className="text-text-primary">−{charges.fee}</span></div>
               {charges.returned && <div className="flex justify-between"><span className="text-text-muted">Charges returned on refund</span><span className="text-success-text">+{charges.returned}</span></div>}
-              <div className="flex justify-between pt-1.5 mt-0.5 border-t border-border font-semibold"><span className="text-text-primary">You received</span><span className="text-text-primary">{charges.received}</span></div>
+              {charges.refunded && <div className="flex justify-between"><span className="text-text-muted">Refunded to customer</span><span className="text-text-primary">−{charges.refunded}</span></div>}
+              <div className="flex justify-between pt-1.5 mt-0.5 border-t border-border font-semibold">
+                <span className="text-text-primary">{charges.kept ? 'You keep' : 'You received'}</span><span className="text-text-primary">{charges.kept ?? charges.received}</span>
+              </div>
             </div>
           )}
 
@@ -210,9 +217,10 @@ export function PaymentDetailSheet({
               </button>
             )}
             <Tile label="Network" value={payment.chainLabel} />
-            {store ? <Tile label="Store" value={store} /> : <Tile label="Amount" value={payment.amount} />}
-            <Tile label="Date" value={new Date(payment.time).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' })} />
-            <Tile label="Time" value={new Date(payment.time).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })} />
+            {/* The amount is already at the top (and in the charges box); date
+                and time read as one line. */}
+            {store && <Tile label="Store" value={store} />}
+            <div className="col-span-2"><Tile label="Date and time" value={new Date(payment.time).toLocaleString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })} /></div>
           </div>
 
           {/* Refunds (one or more) */}

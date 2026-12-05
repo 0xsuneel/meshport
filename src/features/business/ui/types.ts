@@ -131,8 +131,8 @@ export function groupByDay(payments: Payment[]): Array<{ day: string; total: str
     map.get(key)!.push(p)
   }
   return Array.from(map.entries()).map(([key, items]) => {
-    // Sum amounts for the day header
-    const sum = items.reduce((acc, p) => {
+    // Sum amounts for the day header (a refunded payment isn't money kept)
+    const sum = items.filter(p => p.status !== 'refunded').reduce((acc, p) => {
       const n = parseFloat(p.amount.replace(/[^0-9.]/g, ''))
       return acc + (isNaN(n) ? 0 : n)
     }, 0)

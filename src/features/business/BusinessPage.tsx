@@ -61,7 +61,6 @@ import { ToolsScreen, type ToolId } from './toolsScreen'
 import { StaffModePage } from './staffMode'
 import { ActivityScreen } from './activityScreen'
 const PaidOutView = lazy(() => import('./paidOutView'))
-import { logBusiness } from '@/lib/businessActivity'
 import { readArcBalanceOrThrow, notifyExternalBalanceChanged } from '@/blockchain/BlockchainManager'
 import { refreshBalancesAfterTx } from '@/lib/balanceRefresh'
 import { useUIStore } from '@/store'
@@ -348,7 +347,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
 
   // Payers' profile photos (MeshPort users), looked up once.
   const avatars = useUserAvatars(storeRaw.map(p => p.customerUsername))
-  // A payment on another chain is "to settle" while that chain still holds USDC.
+  // A payment on another chain is "to settle" while that chain still holds
+  // USDC and no Settle has moved it yet.
   // How a payment was collected - what the business sees instead of an
   // order number (27 Nov): Shop QR · counter, Charge · what for,
   // Bill #N (a bill is a document), or a direct transfer.
@@ -373,7 +373,9 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     id: p.id, from: !p.customerUsername && p.payerName ? p.payerName : who(p), amount: money(p.amount), chainLabel: chainLabel(p.chain), chainLogo: chainLogoSrc(p.chain),
     time: p.createdAt, wallet: p.from, late: !!p.late, blocked: !!p.screenFlag,
     status: refundedIds.has(p.id) ? 'refunded' as const
-      : p.chain !== 'Arc_Testnet' && p.status !== 'collected' && waitingOn.has(p.chain) ? 'to_settle' as const : 'received' as const,
+      // Already moved by a Settle (its receipt carries the settlement): never
+      // "to settle" again, even when newer payments wait on the same chain.
+      : p.chain !== 'Arc_Testnet' && p.status !== 'collected' && !p.settlementId && waitingOn.has(p.chain) ? 'to_settle' as const : 'received' as const,
     partlyRefunded: !refundedIds.has(p.id) && refundedOf(p.id) > 0 ? money(refundedOf(p.id)) : undefined,
     ...(p.fee && p.fee > 0 ? { charges: p.fee, chargesReturned: feeReturns.get(p.id) ?? 0 } : {}),
   })
@@ -586,22 +588,16 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     if (!retry && !settle.ready) { if (root !== 'balance') navigate('/biz/balance'); return }
     if (settle.needsPasscode) { askPin({ kind: 'settle', retry }); return }
     setProgressOpen(true)
-    logSettle(retry)
     void settle.settle(undefined, retry)
   }
-  // Activity log: what Settle is moving, by chain.
-  const logSettle = (retry?: string[], chainId?: string) => {
-    const list = chainId ? (chains ?? []).filter(c => c.id === chainId) : retry ? (chains ?? []).filter(c => retry.includes(c.id)) : settle.due
-    void logBusiness('settle_run', { target: list.map(c => chainLabel(c.id)).join(', ') || null, amount: list.reduce((t, c) => t + c.balance, 0) })
-  }
+  // The Activity log line is written by useSettlement once money has left.
   const onPin = async (code: string) => {
     if (!await settle.checkPasscode(code)) { setPinValue(''); setPinError('Incorrect passcode. Try again.'); return }
     const p = pin
     setPin(null)
     if (p?.kind === 'refund') { void runRefund(code); return }
-    if (p?.kind === 'one') { setProgressOpen(true); logSettle(undefined, p.chainId); void settle.settleOne(p.chainId, code); return }
+    if (p?.kind === 'one') { setProgressOpen(true); void settle.settleOne(p.chainId, code); return }
     setProgressOpen(true)
-    logSettle(p?.kind === 'settle' ? p.retry : undefined)
     void settle.settle(code, p?.kind === 'settle' ? p.retry : undefined)
   }
 
@@ -610,7 +606,6 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     if (settle.running) { setProgressOpen(true); return }
     if (settle.needsPasscode) { askPin({ kind: 'one', chainId }); return }
     setProgressOpen(true)
-    logSettle(undefined, chainId)
     void settle.settleOne(chainId)
   }
 
@@ -880,7 +875,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const attention = [
     ...(pending && pending.count > 0 ? [{ id: 'orders', label: `${pending.count} ${(pending.count === 1 ? terms.order : terms.orders).toLowerCase()} waiting to be paid`,
       hint: `${money(pending.due)} due · remind or check them`, tone: 'warn' as const, onClick: openOrders }] : []),
-    ...(settle.total > 0 ? [{ id: 'arriving', label: `${money(settle.total)} arriving from other networks`, hint: 'Move it to Arc to use it',
+    ...(settle.total > 0 ? [{ id: 'arriving', label: `${money(settle.total)} on other networks`, hint: 'Settle it to Arc to use it',
       onClick: () => navigate('/biz/balance') }] : []),
     ...(pendingCredit > 0 ? [{ id: 'credit', label: `${money(pendingCredit)} owed in your credit book`, hint: `${terms.customers} you billed`,
       tone: 'warn' as const, onClick: open('credit') }] : []),
@@ -940,11 +935,19 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         refunds={detailRefunds.map(r => ({ id: r.id, amount: money(r.amount), reason: r.reason, when: r.createdAt, chainLabel: chainLabel(r.chain),
           txUrl: explorerTxUrl(r.route === 'chain' ? r.chain : 'Arc_Testnet', r.txHash) ?? undefined }))}
         refundTotals={rawDetail && detailRefunds.length ? { refunded: money(refundedOf(rawDetail.id)), left: money(kept(rawDetail)) } : undefined}
-        charges={rawDetail?.fee && rawDetail.fee > 0 ? {
-          fee: smallUsd(rawDetail.fee),
-          returned: feeReturns.get(rawDetail.id) ? smallUsd(feeReturns.get(rawDetail.id)!) : undefined,
-          received: smallUsd(rawDetail.amount - rawDetail.fee + (feeReturns.get(rawDetail.id) ?? 0)),
-        } : undefined} />
+        charges={rawDetail?.fee && rawDetail.fee > 0 ? (() => {
+          const returned = feeReturns.get(rawDetail.id) ?? 0
+          const received = rawDetail.amount - rawDetail.fee + returned
+          const refunded = refundedOf(rawDetail.id)
+          return {
+            fee: smallUsd(rawDetail.fee),
+            rate: String(Math.round(rawDetail.fee / rawDetail.amount * 1000) / 10),
+            returned: returned ? smallUsd(returned) : undefined,
+            received: smallUsd(received),
+            // Refunded: the box ends with what the business keeps, not the full amount.
+            ...(refunded > 0 ? { refunded: smallUsd(refunded), kept: smallUsd(Math.max(0, received - refunded)) } : {}),
+          }
+        })() : undefined} />
   )
   // Balance: one view, or (desktop) split - other networks in the right column.
   const balanceView = (part: 'all' | 'main' | 'side') => (
@@ -955,11 +958,11 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                 value: r.usd === null ? null : money(r.usd) }))}
               chains={(settle.chains ?? []).map(c => ({ id: c.id, label: c.label, logo: c.logo, amount: c.balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
                 onMove: () => beginSettleOne(c.id), moveDisabled: settle.running || c.balance < settle.singleMin,
-                note: c.balance < settle.singleMin ? `Needs ${money(settle.singleMin)} to move` : undefined }))}
+                note: c.balance < settle.singleMin ? `Needs ${money(settle.singleMin)} to settle` : undefined }))}
               networks={(settle.allChains ?? []).map(c => ({ id: c.id, label: c.label, logo: c.logo }))}
               moveAll={{ enabled: !scanning && settle.ready && !settle.running && settle.due.length > 0, running: settle.running,
-                label: settle.running ? 'Moving…' : settle.due.length === 0 ? `Needs ${money(settle.singleMin)} on a network to move`
-                  : !settle.ready ? `Move all again in ${inWords(settle.nextAt - Date.now())}` : `Move all to Arc · ${money(settle.total)}` }}
+                label: settle.running ? 'Settling…' : settle.due.length === 0 ? `Needs ${money(settle.singleMin)} on a network to settle`
+                  : !settle.ready ? `Settle all again in ${inWords(settle.nextAt - Date.now())}` : `Settle all to Arc · ${money(settle.total)}` }}
               onMoveAll={() => beginSettle()} onRefresh={settle.rescan}
               onCashOut={open('cashout')} onPayStaff={open('payouts')} onSwap={() => navigate('/swap')} onTransfer={() => navigate('/multichain')}
               history={historyItems} onHistory={openHistory}
@@ -1021,7 +1024,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               onMove={() => beginSettle()} onMoney={() => navigate('/biz/balance')}
               onCashOut={open('cashout')} onPayStaff={open('payouts')}
               attention={[
-                ...(settle.total > 0 ? [{ id: 'arriving', label: `${money(settle.total)} arriving from other networks · Move`, tone: 'brand' as const, onClick: () => beginSettle() }] : []),
+                ...(settle.total > 0 ? [{ id: 'arriving', label: `${money(settle.total)} on other networks · Settle`, tone: 'brand' as const, onClick: () => beginSettle() }] : []),
               ]}
               recent={payments.slice(0, 5)} onSeeAll={() => navigate('/biz/payments')} onPayment={setDetail} hideRecent={isDesktop} />
   )
@@ -1213,8 +1216,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         onClose={() => { setProgressOpen(false); setHistoryId(null); setViewRecordId(null) }}
         onRetryFailed={() => { if (failedIds.length) beginSettle(failedIds); else { setViewRecordId(null); beginSettle() } }}
         onTrack={id => { const c = settle.run.find(r => r.id === id)?.claimId; if (c) { setProgressOpen(false); setHistoryAsCard(false); setHistoryId(c) } }}
-        title={historyClaim && !sheetRecord ? `Moving from ${chainLabel(historyClaim.sourceChain)}`
-          : progressRows.length === 1 && progressRows[0].stage !== 'skipped' ? `Moving from ${progressRows[0].label}` : undefined}
+        title={historyClaim && !sheetRecord ? `Settling from ${chainLabel(historyClaim.sourceChain)}`
+          : progressRows.length === 1 && progressRows[0].stage !== 'skipped' ? `Settling from ${progressRows[0].label}` : undefined}
         startedAt={sheetRecord?.createdAt ?? historyClaim?.createdAt}
         code={sheetRecord?.code}
         totals={sheetRecord ? { expected: sheetRecord.expectedTotal, arrived: sheetRecord.arrivedTotal, fees: sheetRecord.feesTotal } : undefined}
@@ -1237,8 +1240,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         walletConfirm={{ scope: pinShown?.kind === 'refund' ? refundScope(Number(refundAmount) || 0) : bridgeScope('USDC', pinShown?.kind === 'one' ? (chains ?? []).find(c => c.id === pinShown.chainId)?.balance ?? 0
           : pinShown?.kind === 'settle' && pinShown.retry ? settle.run.filter(r => pinShown.retry!.includes(r.id)).reduce((s, r) => s + r.balance, 0) : settle.total, 1) }}
         subtitle={pinShown?.kind === 'refund' ? `Send ${money(Number(refundAmount) || 0)} back to ${refundShown ? who(refundShown) : 'the customer'}`
-          : pinShown?.kind === 'one' ? `Move ${money((chains ?? []).find(c => c.id === pinShown.chainId)?.balance ?? 0)} from ${chainLabel(pinShown.chainId)} to Arc`
-          : `Move ${money(pinShown?.kind === 'settle' && pinShown.retry ? settle.run.filter(r => pinShown.retry!.includes(r.id)).reduce((s, r) => s + r.balance, 0) : settle.total)} to your Arc balance`}
+          : pinShown?.kind === 'one' ? `Settle ${money((chains ?? []).find(c => c.id === pinShown.chainId)?.balance ?? 0)} from ${chainLabel(pinShown.chainId)} to Arc`
+          : `Settle ${money(pinShown?.kind === 'settle' && pinShown.retry ? settle.run.filter(r => pinShown.retry!.includes(r.id)).reduce((s, r) => s + r.balance, 0) : settle.total)} to your Arc balance`}
         bioVerb={pinShown?.kind === 'refund' ? 'Refund' : 'Settle'}
         value={pinValue} onChange={v => { setPinValue(v); setPinError(undefined) }}
         error={pinError} onComplete={code => { void onPin(code) }} onClose={() => setPin(null)} />

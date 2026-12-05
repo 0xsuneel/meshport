@@ -5,12 +5,10 @@
 //   • Requests: every request and its live status
 // All numbers come from merchant_payment_intents / merchant_payments, which
 // only the merchant-pay Edge Function changes after verifying on-chain.
-import { getReadySigner } from '@/lib/paymentReadiness'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, Copy, Share2, MessageCircle, QrCode, Users, CheckCircle2 } from 'lucide-react'
 import { useAuthStore, useUIStore } from '@/store'
-import { useSettingsStore } from '@/store/settingsStore'
 import { formatAmount, timeAgo, copyToClipboard } from '@/lib/utils'
 import {
   listMyIntents, listMyPayments, subscribeMerchantPayments, orderPayLink, orderChainPayLink,
@@ -21,11 +19,7 @@ import {
 import { AnimatePresence } from 'framer-motion'
 import { HistoryIcon } from '@/components/ui/HistoryRow'
 import { useReturnFlash } from '@/hooks/useReturnFlash'
-import { PinSheet } from '@/components/ui/PinSheet'
-import { bridgeScope } from '@/lib/walletConfirm'
-import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { ClaimAllScreen, type ClaimAllChain } from './ClaimAllScreen'
-import { lastClaimAllAt, CLAIM_ALL_COOLDOWN_MS, CLAIM_ALL_MIN_CHAIN, type ClaimAllStep } from '@/lib/ubClaim'
+import { CLAIM_ALL_MIN_CHAIN } from '@/lib/ubClaim'
 import { merchantQrChain, MERCHANT_QR_EXTERNAL } from '@/lib/merchantQr'
 import { ChainPicker, WalletPaymentDetails, useOrderSolanaUri } from './MerchantQrPanel'
 import { SOLANA_PAY_OPTION } from '@/lib/solanaPay'
@@ -34,14 +28,12 @@ import { SkeletonRows } from '@/components/ui/Skeleton'
 import { TxDetailPage } from '@/components/ui/TxDetailPage'
 import { ScreenPush } from '@/components/ui/ScreenPush'
 import { explorerTxUrl, arcExplorerTxUrl, ARC_CHAIN_KEY } from '@/lib/chainExplorers'
-import { useLeaveGuard } from '@/lib/leaveGuard'
 import { drawMeshportQr } from '@/lib/qrLogo'
 import { QrCard } from '@/features/business/ui/QrCard'
 import { qrCardFile } from '@/lib/qrCardImage'
 import { SearchField } from '@/components/ui/SearchField'
 import { ownAccountName } from '@/lib/ownName'
 import { errorText } from '@/lib/errorText'
-import { appLocale } from '@/lib/appLocale'
 
 /** Chat text for a request / bill - the chat renders it as a live card. */
 const chatMessageFor = (i: MerchantIntent): string => chatCardMessage(i, formatAmount(i.amount))
@@ -165,7 +157,7 @@ export function customersOf(payments: MerchantPayment[]): Customer[] {
 type MoneyTab = 'requests' | 'customers' | 'chains'
 let lastMoneyTab: MoneyTab = 'chains'
 
-function MoneyHome({ loaded, intents, payments, receipts, chains, claimChains, onClaimed, onOpenRequest, onOpenCustomer, chainsBalance, fundedChainCount }: {
+function MoneyHome({ loaded, intents, payments, receipts, chains, claimChains, onOpenRequest, onOpenCustomer, chainsBalance, fundedChainCount }: {
   loaded: boolean; intents: MerchantIntent[]; payments: MerchantPayment[]; chains?: React.ReactNode
   chainsBalance?: number; fundedChainCount?: number
   receipts: ChainReceipt[]; claimChains?: ClaimChain[]; onClaimed?: () => void
@@ -238,7 +230,7 @@ function MoneyHome({ loaded, intents, payments, receipts, chains, claimChains, o
         <button onClick={() => setTab('chains')} style={{ ...card, padding: '10px 12px', textAlign: 'left', cursor: 'pointer', borderColor: 'color-mix(in srgb, var(--warning) 35%, var(--border))' }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--warning-text)' }}>${formatAmount(waitingTotal)} USDC on {fundedChainCount ? `${fundedChainCount} other chain${fundedChainCount === 1 ? '' : 's'}` : 'other chains'}</div>
           <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
-            Open Chains to move it to Arc with Claim All
+            Open Chains to move it to Arc, or settle all in Business › Balance
           </div>
         </button>
       )}
@@ -308,7 +300,7 @@ function MoneyHome({ loaded, intents, payments, receipts, chains, claimChains, o
 
       {tab === 'chains' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <ClaimAllCard chains={claimChains} onClaimed={onClaimed} />
+          <SettleLinkCard chains={claimChains} />
           <div style={{ margin: '0 -2px' }}>{chains}</div>
         </div>
       )}
@@ -316,117 +308,23 @@ function MoneyHome({ loaded, intents, payments, receipts, chains, claimChains, o
   )
 }
 
-const fmtWhen = (iso: string) => {
-  const d = new Date(iso)
-  const today = d.toDateString() === new Date().toDateString()
-  return `${today ? '' : d.toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' }) + ', '}${d.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })}`
-}
-
 /**
- * Claim All: every chain's USDC to the Arc balance in one go - the merchant
- * taps it (nothing moves by itself). Offered once every 6 hours; one chain
- * can still be claimed any time from the list below. See merchantClaimAll.
+ * Settle all lives in one place - Business › Balance - so every settle gets
+ * its record, the wait between settles and an Activity log line. This card
+ * shows what is waiting and opens it; one chain can still be moved from the
+ * list below.
  */
-function ClaimAllCard({ chains, onClaimed }: { chains?: ClaimChain[]; onClaimed?: () => void }) {
-  const walletAddress = useAuthStore(s => s.walletAddress)
-  const storedPasscode = useAuthStore(s => s.passcode)
-  const isDesktop = useMediaQuery('(min-width: 980px)')
-  const [last, setLast] = useState<number | null>(null)
-  const [now, setNow] = useState(() => Date.now())
-  const [pinOpen, setPinOpen] = useState(false)
-  const [pin, setPin] = useState('')
-  const [pinError, setPinError] = useState(false)
-  const [running, setRunning] = useState(false)
-  // Claim All is moving funds on several chains: hold Back / sidebar until it ends.
-  useLeaveGuard(running, 'Claim All')
-  const [steps, setSteps] = useState<Record<string, ClaimAllStep>>({})
-  // The chains of the current run (snapshot - the scan list refreshes under
-  // it) and whether its tracking screen is up. Retry re-runs only `retryIds`.
-  const [runChains, setRunChains] = useState<ClaimAllChain[]>([])
-  const [screenOpen, setScreenOpen] = useState(false)
-  const [retryIds, setRetryIds] = useState<string[] | null>(null)
+function SettleLinkCard({ chains }: { chains?: ClaimChain[] }) {
   const navigate = useNavigate()
-
-  useEffect(() => { if (walletAddress) lastClaimAllAt(walletAddress).then(setLast).catch(() => setLast(0)) }, [walletAddress])
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t) }, [])
-
+  const scanning = chains === undefined
   const due = (chains ?? []).filter(c => c.balance >= CLAIM_ALL_MIN_CHAIN)
   const total = due.reduce((s, c) => s + c.balance, 0)
-  // Admin → Features → Multichain "Claim All wait": off = no wait (testing);
-  // its value = hours between Claim Alls (default 6).
-  const cooldownOn = useSettingsStore(st => st.isEnabled('merchant_claim_all_cooldown', true))
-  const cooldownHours = Number(useSettingsStore(st => st.getValue('merchant_claim_all_cooldown'))) || CLAIM_ALL_COOLDOWN_MS / 3_600_000
-  const nextAt = last && cooldownOn ? last + cooldownHours * 3_600_000 : 0
-  const waitText = !cooldownOn ? 'Available any time' : `Available every ${cooldownHours} hour${cooldownHours === 1 ? '' : 's'}`
-  const ready = last !== null && now >= nextAt
-
-  // `only`: Retry - just the chains that failed in this run (any time, the
-  // Claim All wait doesn't apply); otherwise every chain that's due.
-  const run = async (passcode?: string, only?: string[]) => {
-    if (!walletAddress) return
-    const list = only ? runChains.filter(c => only.includes(c.chainId)) : due.map(c => ({ chainId: c.chainId, label: c.label, balance: c.balance }))
-    if (list.length === 0) return
-    if (only) setSteps(prev => { const next = { ...prev }; only.forEach(id => delete next[id]); return next })
-    else { setRunChains(list); setSteps({}) }
-    setRunning(true); setScreenOpen(true)
-    try {
-      const signer = await getReadySigner(passcode, { silent: true })
-      if (!signer) throw new Error('Wallet unavailable - unlock MeshPort and try again')
-      const { merchantClaimAll } = await import('@/lib/ubClaim')
-      const r = await merchantClaimAll({
-        walletAddress, signer,
-        chains: list.map(c => ({ chainId: c.chainId, balance: c.balance })),
-        onStep: s => setSteps(prev => ({ ...prev, [s.chainId]: s })),
-      })
-      if (r.cctp > 0 && !only) setLast(Date.now())
-      onClaimed?.()
-    } catch (e) {
-      const msg = errorText(e, 'Claim All failed')
-      // Chains that never started show the reason instead of "Waiting".
-      setSteps(prev => {
-        const next = { ...prev }
-        list.forEach(c => { if (!next[c.chainId] || next[c.chainId].state === 'working') next[c.chainId] = { chainId: c.chainId, state: 'error', msg } })
-        return next
-      })
-    }
-    setRunning(false)
-  }
-
-  const tap = () => {
-    if (!ready || running || due.length === 0) return
-    setRetryIds(null)
-    if (storedPasscode) { setPin(''); setPinError(false); setPinOpen(true) } else void run()
-  }
-  const retry = (ids: string[]) => {
-    if (running || ids.length === 0) return
-    setRetryIds(ids)
-    if (storedPasscode) { setScreenOpen(false); setPin(''); setPinError(false); setPinOpen(true) } else void run(undefined, ids)
-  }
-  const confirmPin = async (entered: string) => {
-    if (!storedPasscode) return
-    const { verifyPasscode } = await import('@/lib/security')
-    if (!await verifyPasscode(entered, storedPasscode)) { setPinError(true); setPin(''); return }
-    setPinOpen(false); setPin('')
-    void run(entered, retryIds ?? undefined)
-  }
-
-  const scanning = chains === undefined
-  const btnText = running ? 'Claiming…'
-    : scanning || last === null ? 'Checking chains…'
-    : !ready ? `Next Claim All ${fmtWhen(new Date(nextAt).toISOString())}`
-    : due.length === 0 ? 'Nothing to claim'
-    : `Claim All · $${formatAmount(total)} USDC`
-  const enabled = ready && !running && !scanning && due.length > 0
-
-  const pinAmount = retryIds ? runChains.filter(c => retryIds.includes(c.chainId)).reduce((t, c) => t + c.balance, 0) : total
-  const hasRun = runChains.length > 0 && Object.keys(steps).length > 0
-
   return (
     <div style={{ ...card, padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div>
-        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>Claim All</div>
+        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>Settle all</div>
         <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2, lineHeight: 1.4 }}>
-          {`Moves USDC from every chain to your Arc balance through CCTP - no gas needed, MeshPort pays it. ${waitText}; you can still claim one chain at a time below.`}
+          Moves USDC from every chain to your Arc balance - no gas needed, MeshPort pays it. Settle from Business › Balance, where each settle gets a receipt.
         </div>
       </div>
       {!scanning && due.length > 0 && (
@@ -434,39 +332,9 @@ function ClaimAllCard({ chains, onClaimed }: { chains?: ClaimChain[]; onClaimed?
           <b>${formatAmount(total)} USDC</b> on {due.map(c => c.label).join(', ')}
         </div>
       )}
-      <button onClick={tap} disabled={!enabled}
-        style={{ ...btnPrimary, width: '100%', cursor: enabled ? 'pointer' : 'default',
-          ...(enabled ? {} : { background: 'color-mix(in srgb, var(--text-primary) 10%, transparent)', color: 'var(--text-secondary)', border: '1px solid var(--border)' }) }}>
-        {btnText}
+      <button onClick={() => navigate('/biz/balance')} style={{ ...btnPrimary, width: '100%' }}>
+        {scanning ? 'Checking chains…' : due.length > 0 ? `Settle in Balance · $${formatAmount(total)}` : 'Open Business balance'}
       </button>
-      {hasRun && !screenOpen && (
-        <button onClick={() => setScreenOpen(true)}
-          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13, fontWeight: 600, color: 'var(--brand-text)', textAlign: 'left' }}>
-          {running ? 'Claiming… view progress ›' : 'View last Claim All ›'}
-        </button>
-      )}
-
-      <AnimatePresence>
-        {screenOpen && hasRun && (
-          <ClaimAllScreen key="claim-all" chains={runChains} steps={steps} running={running}
-            onClose={() => setScreenOpen(false)}
-            onRetry={retry}
-            onTrack={id => { setScreenOpen(false); navigate(`/multichain?claim=${encodeURIComponent(id)}`, { state: { tab: 'bring', trackClaimId: id } }) }}
-            onViewHub={() => { setScreenOpen(false); navigate('/multichain', { state: { tab: 'activity' } }) }} />
-        )}
-      </AnimatePresence>
-
-      {/* The app's passcode step: the bottom sheet on phones, the authorize
-          dialog on desktop. */}
-      <PinSheet walletConfirm={{ scope: bridgeScope('USDC', pinAmount, 1) }} open={pinOpen} onClose={() => setPinOpen(false)} id="claim-all-pin"
-        title={isDesktop ? (retryIds ? 'Confirm retry' : 'Confirm Claim All') : (retryIds ? 'Confirm retry' : 'Confirm claim')}
-        subtitle={isDesktop ? 'To your Arc balance' : `Confirm ${retryIds ? 'retry' : 'Claim All'} of $${formatAmount(pinAmount)} USDC`}
-        amountLabel={`$${formatAmount(pinAmount)} USDC`}
-        card={{ label: 'Claiming', name: retryIds ? 'Failed payments' : 'All payments', detail: 'To your Arc balance', amount: `$${formatAmount(pinAmount)}`, unit: 'USDC' }}
-        bioVerb="Claim"
-        error={pinError ? 'Incorrect passcode. Try again.' : undefined}
-        value={pin} onChange={v => { setPin(v); setPinError(false) }}
-        onComplete={p => { void confirmPin(p) }} />
     </div>
   )
 }

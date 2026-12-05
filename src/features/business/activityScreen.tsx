@@ -12,6 +12,8 @@ import { BusinessScreen, Skeleton, GhostBtn, TextInput } from './ui'
 import { formatDay } from './ui/types'
 import { appLocale } from '@/lib/appLocale'
 
+// Money that left the business (shown with a minus).
+const MONEY_OUT = new Set(['refund_sent', 'payout_paid', 'cashout_started'])
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 /** "Created a bill · ORD-00012", "Invited staff · ravi.arc (cashier)". */
@@ -95,7 +97,7 @@ export function ActivityScreen({ open, onBack }: { open: boolean; onBack: () => 
           <div className="flex flex-col items-center text-center py-14">
             <span className="inline-flex items-center justify-center size-12 rounded-2xl bg-surface border border-border mb-3"><History className="size-5 text-text-muted" /></span>
             <p className="text-sm font-medium text-text-secondary">{error ? 'Could not load the activity log' : day || actor ? 'Nothing here for this filter' : 'No activity yet'}</p>
-            <p className="text-xs text-text-muted mt-1 max-w-[260px]">{cap(t.orders)}, refunds, settles, payouts and staff changes - by you and your staff - show up here.</p>
+            <p className="text-xs text-text-muted mt-1 max-w-[260px]">{cap(t.orders)}, refunds, settles, cash outs, payouts and staff changes - by you and your staff - show up here.</p>
           </div>
         ) : (
           <>
@@ -109,7 +111,7 @@ export function ActivityScreen({ open, onBack }: { open: boolean; onBack: () => 
                         <span className="block text-sm text-text-primary"><b className="font-semibold">{name(r)}</b> <span className="text-text-secondary">{describe(r, t).replace(/^./, c => c.toLowerCase())}</span></span>
                         <span className="block text-xs text-text-muted mt-0.5">{new Date(r.createdAt).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })}</span>
                       </span>
-                      {r.amount != null && <span className="text-sm font-semibold tabular-nums text-text-primary shrink-0">{money(r.amount)}</span>}
+                      {r.amount != null && <span className="text-sm font-semibold tabular-nums text-text-primary shrink-0">{MONEY_OUT.has(r.action) ? '−' : ''}{money(r.amount)}</span>}
                     </div>
                   ))}
                 </div>

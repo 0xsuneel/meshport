@@ -32,7 +32,7 @@ export function AutoSettleCard({
           <Bell className="size-4.5" />
         </span>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold text-text-primary">Move reminder</p>
+          <p className="text-sm font-semibold text-text-primary">Settle reminder</p>
           <p className="text-xs text-text-muted">Get notified when funds are waiting</p>
         </div>
       </div>
@@ -91,7 +91,7 @@ export interface SettleDueSheetProps {
 export function SettleDueSheet({ open, amount, chains, onSettle, onLater }: SettleDueSheetProps) {
   return (
     <Sheet open={open} onClose={onLater}>
-      <p className="text-base font-semibold text-text-primary mb-4">Time to move your money</p>
+      <p className="text-base font-semibold text-text-primary mb-4">Time to settle your money</p>
       {/* Chain logo stack */}
       <div className="flex items-center gap-2 mb-2">
         <div className="flex -space-x-2">
@@ -107,7 +107,7 @@ export function SettleDueSheet({ open, amount, chains, onSettle, onLater }: Sett
       </div>
 
       <p className="text-4xl font-bold tabular-nums text-text-primary mb-1">{amount}</p>
-      <p className="text-sm text-text-muted mb-8">ready to move to your Arc balance</p>
+      <p className="text-sm text-text-muted mb-8">ready to settle to your Arc balance</p>
 
       <div className="flex flex-col gap-3">
         <button

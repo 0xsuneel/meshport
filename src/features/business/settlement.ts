@@ -28,6 +28,7 @@ import { chainLogoSrc } from '@/lib/chainLogos'
 import { subscribeToClaim, subscribeToWalletClaims, type Claim, type ClaimStatus } from '@/lib/claimService'
 import { lastClaimAllAt, CLAIM_ALL_COOLDOWN_MS, CLAIM_ALL_MIN_CHAIN } from '@/lib/ubClaim'
 import { useLeaveGuard } from '@/lib/leaveGuard'
+import { logBusiness } from '@/lib/businessActivity'
 import {
   startSettlement, reportLeg, watchSettlement, listSettlements, lastSettlementAt, planLegs, skipReason, skipCodeFor,
   SettlementsUnavailable, type Settlement, type SkipCode,
@@ -125,6 +126,17 @@ export async function unlockSigner(passcode?: string): Promise<WalletAccount> {
   return signer
 }
 
+/**
+ * Activity log: one "Settled to Arc" line per Settle, written only once money
+ * has left at least one network - with the networks and the amount that did
+ * (after MeshPort's fee). A Settle that failed or moved nothing writes nothing.
+ */
+function logSettled(sent: Map<string, number>) {
+  const moved = [...sent.entries()].filter(([, a]) => a > 0)
+  if (!moved.length) return
+  void logBusiness('settle_run', { target: moved.map(([id]) => chainLabel(id)).join(', '), amount: moved.reduce((t, [, a]) => t + a, 0) })
+}
+
 export function useSettlement() {
   const wallet = useAuthStore(s => s.walletAddress)
   const passcodeHash = useAuthStore(s => s.passcode)
@@ -203,11 +215,14 @@ export function useSettlement() {
         }
       }
 
+      // What actually left each network (for the Activity log, once it has).
+      const sent = new Map<string, number>()
       const r = await merchantClaimAll({
         walletAddress: wallet, signer,
         chains: chainsToMove,
         concurrency: legIds ? 4 : 1,
         onStep: st => {
+          if (st.state === 'done' && !sent.has(st.chainId)) sent.set(st.chainId, chainsToMove.find(x => x.chainId === st.chainId)?.balance ?? 0)
           // A leg that never left its network shows as skipped (below), not failed.
           if (legIds && st.state === 'error') return
           dispatch({ type: 'row', id: st.chainId, patch:
@@ -219,7 +234,7 @@ export function useSettlement() {
           const legId = legIds!.get(l.chainId)
           if (!legId) return
           if (l.kind === 'sending') return reportLeg(legId, { status: 'sending' })
-          if (l.kind === 'sent') return reportLeg(legId, { status: 'sent', burnHash: l.burnHash, claimId: l.claimId, amount: l.amount, fee: l.fee })
+          if (l.kind === 'sent') { sent.set(l.chainId, l.amount); return reportLeg(legId, { status: 'sent', burnHash: l.burnHash, claimId: l.claimId, amount: l.amount, fee: l.fee }) }
           const code: SkipCode = skipCodeFor(l.error)
           const c = rowOf(l.chainId)
           const reason = skipReason(code, c?.label ?? chainLabel(l.chainId), chainsToMove.find(x => x.chainId === l.chainId)?.balance ?? c?.balance ?? 0)
@@ -228,6 +243,7 @@ export function useSettlement() {
         } : undefined,
       })
       if (r.cctp > 0 && !only) setLastAt(Date.now())
+      logSettled(sent)
       rescan()
     } catch (e) {
       dispatch({ type: 'fail', ids: list.map(c => c.id), message: e instanceof Error ? e.message : 'Settle failed' })
@@ -268,6 +284,7 @@ export function useSettlement() {
       // The claim is the burned amount: MeshPort's fee was taken before the burn.
       const claim = await submitClaim({ walletAddress: wallet, sourceChain: c.id, amount: Math.max(0, amount - r.fee), txHash: r.txHash, meshportFee: r.fee })
       if (legId) await reportLeg(legId, { status: 'sent', burnHash: r.txHash, claimId: claim.claimId ?? undefined, amount: Math.max(0, amount - r.fee), fee: r.fee })
+      logSettled(new Map([[c.id, Math.max(0, amount - r.fee)]]))
       dispatch({ type: 'row', id: c.id, patch: claim.success
         ? { stage: 'bridging', message: undefined, claimId: claim.claimId ?? undefined }
         : { stage: 'bridging', message: 'Sent - it will show in history shortly' } })

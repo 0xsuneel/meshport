@@ -10,7 +10,7 @@ import { supabase } from './supabase'
 export type ActivityAction =
   | 'charge_created' | 'bill_created' | 'order_cancelled' | 'order_reopened' | 'order_completed' | 'refund_sent'
   | 'settle_run' | 'payout_paid' | 'staff_invited' | 'staff_removed' | 'staff_left' | 'staff_joined' | 'staff_role_changed'
-  | 'store_added' | 'store_edited' | 'store_removed' | 'limits_changed' | 'reminder_sent' | 'due_date_set'
+  | 'store_added' | 'store_edited' | 'store_removed' | 'limits_changed' | 'reminder_sent' | 'due_date_set' | 'cashout_started'
 
 export type ActivityRow = {
   id: string; actorAuthUid: string | null; actorUsername: string | null; action: string; target: string | null
@@ -38,6 +38,7 @@ export const ACTION_LABEL: Record<ActivityAction, string> = {
   limits_changed: 'Changed payment limits',
   reminder_sent: 'Sent a reminder',
   due_date_set: 'Set a due date',
+  cashout_started: 'Started a cash out',
 }
 export const actionLabel = (a: string) => (ACTION_LABEL as Record<string, string>)[a] ?? a.replace(/_/g, ' ')
 

@@ -129,7 +129,7 @@ export function BizBalanceView(p: BizBalanceViewProps) {
       </>}
       {part !== 'main' && <>
       {/* Other networks */}
-      <Section title="On other networks" hint="USDC customers paid on other networks · move it to Arc to use it"
+      <Section title="On other networks" hint="USDC customers paid on other networks · settle it to Arc to use it"
         right={
           <button type="button" aria-label="Check networks again" onClick={p.onRefresh}
             className={`size-9 shrink-0 inline-flex items-center justify-center rounded-xl text-text-muted active:bg-border/40 ${p.scanning ? 'opacity-50 pointer-events-none' : ''}`}>
@@ -171,7 +171,7 @@ export function BizBalanceView(p: BizBalanceViewProps) {
                     <button type="button" onClick={c.onMove} disabled={c.moveDisabled}
                       className="shrink-0 min-h-[34px] px-3.5 rounded-full text-[13px] font-semibold text-brand-text active:opacity-75 disabled:opacity-40"
                       style={{ background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>
-                      Move
+                      Settle
                     </button>
                   </div>
                 ))}
@@ -195,7 +195,7 @@ export function BizBalanceView(p: BizBalanceViewProps) {
             className={`${card} w-full flex items-center justify-between gap-3 px-4 py-3 text-left active:opacity-80`}>
             <span className="flex items-center gap-2 text-[13.5px] font-semibold text-text-primary">
               {p.lastRun.running && <Loader2 className="size-4 text-brand-text animate-spin" />}
-              {p.lastRun.running ? 'Moving to Arc…' : 'Last move'}
+              {p.lastRun.running ? 'Settling to Arc…' : 'Last settle'}
             </span>
             <span className="text-[13px] font-semibold text-brand-text">See progress ›</span>
           </button>
@@ -205,7 +205,7 @@ export function BizBalanceView(p: BizBalanceViewProps) {
       {p.footer && <div className="mx-5">{p.footer}</div>}
 
       {p.history && p.history.length > 0 && p.onHistory && (
-        <Section title="Past moves" hint="Money moved from other networks to Arc">
+        <Section title="Past settlements" hint="Money settled from other networks to Arc">
           <div className={`${card} px-3.5 py-3`}>
             <SettlementHistoryList items={p.history} onClick={p.onHistory} limit={5} />
           </div>

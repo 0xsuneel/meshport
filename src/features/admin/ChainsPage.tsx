@@ -141,7 +141,7 @@ const SECTIONS: Record<AccountKind, { flow: Flow; title: string; text: string }[
   business: [
     { flow: 'transfer', title: 'Transfer', text: 'Arc → other chains, for business accounts.' },
     { flow: 'bring', title: 'Bring', text: 'Other chains → Arc from the Multichain Hub, for business accounts.' },
-    { flow: 'settle', title: 'Settle', text: 'Business → Settlements and Claim All: customer payments on other chains → Arc, over CCTP.' },
+    { flow: 'settle', title: 'Settle', text: 'Business → Balance → Settle: customer payments on other chains → Arc, over CCTP.' },
   ],
 }
 

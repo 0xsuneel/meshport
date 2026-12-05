@@ -96,7 +96,7 @@ export function CategoryTogglePage({ sections }: CategoryTogglePageProps) {
                   {row.feature === 'merchant_claim_all_cooldown' && row.enabled && (
                     <div style={{ margin: '6px 4px 0', padding: '10px 12px', background: 'var(--surface)', border: '1px dashed var(--border)', borderRadius: 14 }}>
                       <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        Hours between a merchant's Claim Alls (default 6)
+                        Hours between a business's settles (default 6)
                       </label>
                       <input
                         type="number" min={1} step={1} inputMode="numeric"

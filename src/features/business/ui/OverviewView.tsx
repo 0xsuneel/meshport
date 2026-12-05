@@ -35,12 +35,33 @@ export function PayerAvatar({ payment, size }: { payment: Payment; size: number 
 
 const VIA_TINT = { shop: 'mint', charge: 'butter', bill: 'peach', request: 'sky', transfer: 'sky', link: 'sky' } as const
 
+/**
+ * What to say under the amount, most important first. On the right, under the
+ * amount, it is never cut off by a long name or description (it used to sit
+ * at the end of the second line and was lost to the truncation).
+ */
+export function paymentRowNote(p: Payment): { text: string; tone: 'danger' | 'warning' | 'muted' } | null {
+  if (p.blocked) return { text: 'Blocked sender', tone: 'danger' }
+  if (p.status === 'refunded') return { text: 'Refunded', tone: 'muted' }
+  if (p.partlyRefunded) return { text: `−${p.partlyRefunded} refunded`, tone: 'muted' }
+  if (p.status === 'to_settle') return { text: `To settle · ${p.chainLabel}`, tone: 'warning' }
+  if (p.late) return { text: 'Paid late', tone: 'warning' }
+  // Charges MeshPort kept, less any returned on a refund.
+  const kept = Math.max(0, (p.charges ?? 0) - (p.chargesReturned ?? 0))
+  if (kept > 0) return { text: `−${smallUsd(kept)} charges`, tone: 'muted' }
+  if (p.via) return { text: p.chainLabel === 'Arc' ? 'Arc' : `${p.chainLabel} → Arc`, tone: 'muted' }
+  return null
+}
+
+const NOTE_TONE = { danger: 'text-danger font-semibold', warning: 'text-warning font-semibold', muted: 'text-text-muted' } as const
+
 export function PaymentRow({ payment, onClick }: { payment: Payment; onClick: (p: Payment) => void }) {
-  const tag = payment.status === 'to_settle' ? ' · to settle' : payment.status === 'refunded' ? ' · refunded' : payment.partlyRefunded ? ` · partly refunded ${payment.partlyRefunded}` : ''
+  const note = paymentRowNote(payment)
+  const time = formatTime(payment.time)
   return (
     <button
       type="button"
-      aria-label={`Payment from ${payment.from}`}
+      aria-label={`Payment from ${payment.from}, ${payment.amount}${note ? `, ${note.text}` : ''}`}
       onClick={() => onClick(payment)}
       className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20 transition-colors"
     >
@@ -48,23 +69,22 @@ export function PaymentRow({ payment, onClick }: { payment: Payment; onClick: (p
       <PayerAvatar payment={payment} size={36} />
       <span className="flex-1 min-w-0">
         <span className="block text-sm font-medium text-text-primary truncate">{payment.from}</span>
-        {payment.via ? (
-          // How it was collected, not an order number (27 Nov): "Shop QR · Main
-          // counter", "Charge · Haircut", "Bill #124 · 3 items".
-          <span className="flex items-center gap-1.5 text-xs text-text-muted min-w-0">
-            <span className="shrink-0 text-[10.5px] font-bold px-1.5 py-px rounded-md" style={{ background: `var(--tile-${VIA_TINT[payment.via.kind]})`, color: `var(--tile-${VIA_TINT[payment.via.kind]}-ink)` }}>{payment.via.tag}</span>
-            <span className="truncate">{[payment.via.detail, formatTime(payment.time)].filter(Boolean).join(' · ')}{tag}</span>
-          </span>
-        ) : (
-          <span className="block text-xs text-text-muted truncate">
-            {payment.chainLabel}{payment.order ? ` · ${payment.order}` : ''} · {formatTime(payment.time)}{tag}
-          </span>
-        )}
+        {/* How it was collected, not an order number (27 Nov): "Shop QR · Main
+            counter", "Charge · Haircut". The description shortens; the time stays. */}
+        <span className="flex items-center gap-1.5 text-xs text-text-muted min-w-0">
+          {payment.via && (
+            <span className="shrink-0 text-[11px] font-bold px-1.5 py-px rounded-md" style={{ background: `var(--tile-${VIA_TINT[payment.via.kind]})`, color: `var(--tile-${VIA_TINT[payment.via.kind]}-ink)` }}>{payment.via.tag}</span>
+          )}
+          {(() => {
+            const detail = payment.via ? payment.via.detail : [payment.chainLabel, payment.order].filter(Boolean).join(' · ')
+            return detail ? <span className="truncate">{detail}</span> : null
+          })()}
+          <span className="shrink-0 tabular-nums">{payment.via?.detail || !payment.via ? `· ${time}` : time}</span>
+        </span>
       </span>
       <span className="shrink-0 text-right">
         <span className={`block text-sm font-semibold tabular-nums ${payment.status === 'refunded' ? 'text-text-muted line-through' : 'text-brand-text'}`}>+{payment.amount}</span>
-        {payment.charges ? <span className="block text-[11px] text-text-muted tabular-nums">−{smallUsd(payment.charges)} charges</span>
-          : payment.via && <span className="block text-[11px] text-text-muted">{payment.chainLabel === 'Arc' ? 'Arc' : `${payment.chainLabel} → Arc`}</span>}
+        {note && <span className={`block text-[11px] tabular-nums ${NOTE_TONE[note.tone]}`}>{note.text}</span>}
       </span>
     </button>
   )

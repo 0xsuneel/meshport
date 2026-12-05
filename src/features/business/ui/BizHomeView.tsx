@@ -233,7 +233,7 @@ export function BizHomeView(p: BizHomeViewProps) {
               className="w-full mt-2.5 flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-[12.5px] active:opacity-80"
               style={{ background: 'color-mix(in srgb, var(--brand) 10%, transparent)' }}>
               <span className="text-text-secondary truncate">{p.arriving ? `${p.arriving} on other networks` : 'Checking other networks…'}</span>
-              {p.arriving && <span className="shrink-0 font-semibold text-brand-text">Move ›</span>}
+              {p.arriving && <span className="shrink-0 font-semibold text-brand-text">Settle ›</span>}
             </button>
           )}
           <div className="grid grid-cols-2 gap-2 mt-3">

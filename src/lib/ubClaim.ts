@@ -838,7 +838,7 @@ export async function merchantClaimAll(p: {
   /** Networks at once (Settle all: every network in parallel, a few at a time). 1 = one after another. */
   concurrency?: number
 }): Promise<{ cctp: number; failed: string[] }> {
-  if (claimingAll) throw new Error('Claim All is already running')
+  if (claimingAll) throw new Error('A settle is already running')
   claimingAll = true
   const step = (chainId: string, state: ClaimAllStep['state'], msg: string, claimId?: string) => p.onStep?.({ chainId, state, msg, claimId })
   const leg = async (l: ClaimAllLeg) => { try { await p.onLeg?.(l) } catch { /* progress only */ } }

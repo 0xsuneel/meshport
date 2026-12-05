@@ -5,6 +5,7 @@
 // from lib/businessCashOut (P2P marketplace + escrow): the USDC is locked in
 // escrow, the buyer pays the local money, and the merchant releases only
 // after it arrives.
+import { logBusiness } from '@/lib/businessActivity'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { History, MessageCircle, ShieldCheck, ChevronRight } from 'lucide-react'
 import { useAuthStore, useUIStore, useWalletStore } from '@/store'
@@ -136,6 +137,8 @@ export function CashOutScreen({ open, onBack }: { open: boolean; onBack: () => v
         const t = await startCashOut({ buyer, userId: user.id, wallet, amountUsdc: value, account: chosenAccount })
         refreshBalancesAfterTx(wallet, { spent: value })
         setNames(m => new Map(m).set(t.buyerId, buyerName(buyer)))
+        // Activity log: who started it, how much, and to which account.
+        void logBusiness('cashout_started', { target: paymentMethodSummary(chosenAccount), amount: value, meta: { fiat: Math.round(value * buyer.offer.pricePerUsdc * 100) / 100, currency: cur } })
         setAmount(''); setPicked(undefined); setTradeId(t.id); load()
       } catch (e) { toast(errorText(e, 'Could not start the cash out'), 'error') }
       setBusy(false)

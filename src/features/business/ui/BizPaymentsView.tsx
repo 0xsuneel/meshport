@@ -46,10 +46,10 @@ function PickChip({ label, value, options, onChange }: { label: string; value: s
   const on = value !== ''
   const shown = options.find(o => o.id === value)?.label
   return (
-    <label className="relative shrink-0 inline-flex items-center gap-1 h-8 px-3 rounded-full border text-[12.5px] font-semibold whitespace-nowrap"
+    <label className="relative shrink-0 inline-flex items-center gap-1 h-9 px-3.5 rounded-full border text-[13px] font-semibold whitespace-nowrap"
       style={on ? { borderColor: 'var(--brand-text)', color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 10%, transparent)' } : { borderColor: 'var(--border)', background: 'var(--card)', color: 'var(--text-primary)' }}>
       {shown ?? label} <ChevronDown className="size-3.5" />
-      <select aria-label={label} value={value} onChange={e => onChange(e.target.value)} className="absolute inset-0 opacity-0 cursor-pointer">
+      <select aria-label={label} value={value} onChange={e => onChange(e.target.value)} className="absolute inset-x-0 -inset-y-1 opacity-0 cursor-pointer">
         {options.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
       </select>
     </label>
@@ -95,10 +95,15 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
       && (!needle || [p.from, p.wallet, p.via?.tag, p.via?.detail, p.reference, p.amount].some(x => x && String(x).toLowerCase().includes(needle))))
   }, [payments, tab, date, store, staff, via, q])
 
-  const total = shown.filter(p => p.status !== 'refunded').reduce((t, p) => t + num(p.amount), 0)
-  const refunded = shown.reduce((t, p) => t + refundedOf(p.id), 0)
+  // Received (everything that came in) − Refunded − payment charges = Net.
+  // A part refund counts once, in Refunded (Received used to leave out
+  // fully refunded payments but keep part-refunded ones whole, and Net
+  // didn't take refunds off, so it didn't match Home's total).
+  const total = shown.reduce((t, p) => t + num(p.amount), 0)
+  const refunded = Math.min(total, shown.reduce((t, p) => t + refundedOf(p.id), 0))
   // Payment charges: what MeshPort kept, less what came back on refunds.
-  const charges = shown.filter(p => p.status !== 'refunded').reduce((t, p) => t + (p.charges ?? 0) - (p.chargesReturned ?? 0), 0)
+  const charges = shown.reduce((t, p) => t + Math.max(0, (p.charges ?? 0) - (p.chargesReturned ?? 0)), 0)
+  const net = Math.max(0, total - refunded - charges)
   const groups = useMemo(() => {
     const m = new Map<string, Payment[]>()
     for (const p of shown) { const k = dayLabel(p.time); m.set(k, [...(m.get(k) ?? []), p]) }
@@ -120,13 +125,13 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
       </div>
 
       {/* Filters */}
-      <div className="flex items-center gap-2 px-4 pt-3 overflow-x-auto no-scrollbar">
+      <div className="flex items-center gap-2 px-4 pt-2 pb-1 overflow-x-auto no-scrollbar">
         <PickChip label="Date" value={date} options={DATES} onChange={v => setDate(v as DateRange)} />
         {stores.length > 0 && <PickChip label="Counter" value={store} options={[{ id: '', label: 'All counters' }, ...stores.map(s => ({ id: s, label: s }))]} onChange={setStore} />}
         {staffList.length > 0 && <PickChip label="Staff" value={staff} options={[{ id: '', label: 'Everyone' }, { id: '_owner', label: 'You' }, ...staffList.map(s => ({ id: s, label: s }))]} onChange={setStaff} />}
         {chains.length > 1 && <PickChip label="Paid via" value={via} options={[{ id: '', label: 'Any network' }, ...chains.map(c => ({ id: c, label: c }))]} onChange={setVia} />}
         <button type="button" aria-label="Search payments" onClick={() => setSearching(s => !s)}
-          className="shrink-0 size-8 inline-flex items-center justify-center rounded-full border border-border bg-card text-text-secondary">
+          className="shrink-0 size-9 inline-flex items-center justify-center rounded-full border border-border bg-card text-text-secondary">
           {searching ? <X className="size-4" /> : <Search className="size-4" />}
         </button>
       </div>
@@ -140,11 +145,11 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
       {/* Totals for what's shown */}
       <div className="mx-4 mt-3 rounded-[20px] bg-card border border-card-border px-4 py-3 grid grid-cols-3 gap-2">
         <div><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : shown.length}</p><p className="text-[11.5px] text-text-muted">Payments</p></div>
-        <div className="text-center"><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : usd(total)}</p><p className="text-[11.5px] text-text-muted">Total</p></div>
+        <div className="text-center"><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : usd(total)}</p><p className="text-[11.5px] text-text-muted">Received</p></div>
         <div className="text-right"><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : usd(refunded)}</p><p className="text-[11.5px] text-text-muted">Refunded</p></div>
-        {!loading && charges > 0 && (
+        {!loading && (charges > 0 || refunded > 0) && (
           <p className="col-span-3 pt-2 mt-1 border-t border-border text-[12.5px] text-text-muted tabular-nums">
-            Payment charges −{smallUsd(charges)} · <b className="text-text-primary">Net {usd(total - charges)}</b>
+            {charges > 0 && <>Payment charges −{smallUsd(charges)} · </>}<b className="text-text-primary">Net {usd(net)}</b>
           </p>
         )}
       </div>
