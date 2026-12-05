@@ -718,7 +718,23 @@ async function receiptOf(hash) {
   } catch { return null }
 }
 
+// One line per send (5 Dec 2026): a Pay that took 5 s had nothing in the log
+// to say whether the request reached this server late or the chain was slow.
+// received = when it arrived here; broadcast = until a node took it;
+// receipt = until the receipt was seen (or the wait ended).
 async function sendAndWait(id, params) {
+  const t0 = Date.now()
+  const timing = { broadcastMs: -1 }
+  const out = await sendAndWaitInner(id, params, timing)
+  try {
+    const hash = Array.isArray(params) && typeof params[1] === 'string' ? params[1].slice(0, 12) : '?'
+    const r = out && out.result
+    const what = out && out.error ? `rejected (${String(out.error.message).slice(0, 80)})` : r ? `${r.status}${r.broadcast ? '/' + r.broadcast : ''}` : '?'
+    console.log(`[arc-rpc] send ${hash} ${what} broadcast=${timing.broadcastMs}ms total=${Date.now() - t0}ms`)
+  } catch { /* logging only */ }
+  return out
+}
+async function sendAndWaitInner(id, params, timing = {}) {
   const [raw, hash, waitMsIn] = Array.isArray(params) ? params : []
   if (typeof raw !== 'string' || !/^0x[0-9a-fA-F]+$/.test(raw) || raw.length > 262144) {
     return { jsonrpc: '2.0', id, error: { code: -32602, message: 'Invalid signed transaction' } }
@@ -731,6 +747,7 @@ async function sendAndWait(id, params) {
   const asked = waitMsIn == null || waitMsIn === '' ? NaN : Number(waitMsIn)
   const waitMs = Math.min(Math.max(Number.isFinite(asked) ? asked : SEND_WAIT_MAX_MS, 0), SEND_WAIT_MAX_MS)
   const b = await broadcastToAll(raw)
+  timing.broadcastMs = Date.now() - started
   if (!b.accepted && !b.maybeSent && b.nonceTaken) {
     // Its nonce is used. By this very transaction (mined already, or still
     // waiting in a node): sent. By another one: NOT sent - answered as the

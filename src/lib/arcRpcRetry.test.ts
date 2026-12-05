@@ -152,13 +152,66 @@ describe('a relayed send whose answer never comes back (field 1 Nov 16:13: on ch
     expect(done).toBe(true)
   })
 
-  it('the relay answered first: the hedge stops', async () => {
+  it('the relay answered first: after the one immediate send, the hedge stops', async () => {
     vi.useFakeTimers()
     const { directSendHedge } = await import('./arc')
-    const f = vi.fn()
+    const f = vi.fn().mockResolvedValue(ok('0xabc'))
     vi.stubGlobal('fetch', f)
     void directSendHedge(RAW, 2_500, () => true)
     await vi.advanceTimersByTimeAsync(5_000)
-    expect(f).not.toHaveBeenCalled()
+    expect(f).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(f.mock.calls[0][1].body)).toMatchObject({ method: 'eth_sendRawTransaction', params: [RAW] })
+  })
+
+  // 5 Dec 2026: a Pay whose relay answer stalled went on chain only when the
+  // hedge fired (2.5 s) and settled in 5.0 s. Now it is sent there at once.
+  it('sends the signed bytes to Circle\'s Arc node at once, before the relay could answer', async () => {
+    vi.useFakeTimers()
+    const { directSendHedge } = await import('./arc')
+    const f = vi.fn().mockResolvedValue(ok('0xabc'))
+    vi.stubGlobal('fetch', f)
+    void directSendHedge(RAW, 2_000, () => false)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(f).toHaveBeenCalledTimes(1)
+    const noEarly = vi.fn().mockResolvedValue(ok('0xabc'))
+    vi.stubGlobal('fetch', noEarly)
+    void directSendHedge(RAW, 2_000, () => false, { sendNow: false })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(noEarly).not.toHaveBeenCalled()
+  })
+})
+
+describe('sendRawEverywhere (sends on the viem transport: refunds, rewards claims)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
+  const RAW = '0x02f86b'
+  const node = (answers: Record<string, any>) => vi.fn(async (url: string, init: any) => {
+    const { method } = JSON.parse(init.body)
+    const a = answers[`${String(url).includes('/api/') ? 'proxy' : 'node'}:${method}`]
+    if (a instanceof Error) throw a
+    return { ok: true, status: 200, json: async () => a ?? { jsonrpc: '2.0', id: 1, result: null } }
+  })
+
+  it('the proxy and Circle\'s node both get it; the hash comes back', async () => {
+    const { sendRawEverywhere } = await import('./arc')
+    const { keccak256 } = await import('viem')
+    const f = node({ 'proxy:eth_sendRawTransaction': { jsonrpc: '2.0', id: 1, result: keccak256(RAW) }, 'node:eth_sendRawTransaction': { jsonrpc: '2.0', id: 1, result: keccak256(RAW) } })
+    vi.stubGlobal('fetch', f)
+    expect(await sendRawEverywhere(RAW)).toBe(keccak256(RAW))
+    const sends = f.mock.calls.filter(c => JSON.parse(c[1].body).method === 'eth_sendRawTransaction')
+    expect(sends.length).toBe(2)
+  })
+
+  it('the proxy says "nonce too low" because Circle\'s node already took it: sent', async () => {
+    const { sendRawEverywhere } = await import('./arc')
+    const { keccak256 } = await import('viem')
+    vi.stubGlobal('fetch', node({ 'proxy:eth_sendRawTransaction': { jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'nonce too low' } }, 'node:eth_sendRawTransaction': { jsonrpc: '2.0', id: 1, result: keccak256(RAW) } }))
+    expect(await sendRawEverywhere(RAW)).toBe(keccak256(RAW))
+  })
+
+  it('a real rejection from every node is still an error (nothing was sent)', async () => {
+    const { sendRawEverywhere } = await import('./arc')
+    const err = { jsonrpc: '2.0', id: 1, error: { code: -32000, message: 'insufficient funds for gas' } }
+    vi.stubGlobal('fetch', node({ 'proxy:eth_sendRawTransaction': err, 'node:eth_sendRawTransaction': err }))
+    await expect(sendRawEverywhere(RAW)).rejects.toThrow(/insufficient funds/)
   })
 })

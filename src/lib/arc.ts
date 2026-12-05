@@ -48,6 +48,11 @@ function sleep(ms: number) { return new Promise(r => setTimeout(r, ms)) }
 export function arcJsonTransport(opts: { timeout?: number; retryCount?: number } = {}) {
   return custom({
     async request({ method, params }: { method: string; params?: unknown }) {
+      // A send (business refunds, rewards claims - viem wallet clients on this
+      // transport) goes to Circle's Arc node too, at once (sendRawEverywhere).
+      if (method === 'eth_sendRawTransaction' && Array.isArray(params) && typeof params[0] === 'string') {
+        return sendRawEverywhere(params[0], opts.timeout ?? 10_000)
+      }
       try {
         const json = await arcRpcJson({ jsonrpc: '2.0', id: 1, method, params: params ?? [] }, opts.timeout ?? 10_000)
         if (json?.error) throw json.error
@@ -205,6 +210,14 @@ export async function arcRpcJson(body: unknown, timeoutMs = 10000): Promise<any>
 
 /** How long a proxied read / send waits before Circle's Arc node is asked too. */
 export const HEDGE_MS = 2000
+/**
+ * How long a relayed send waits for its answer before the app stops waiting
+ * for it and follows the transaction on Circle's Arc node (which already has
+ * it - directSendHedge sends there at once). The relay answers with the
+ * receipt in 1.08 s typically, 1.53 s for the slowest tenth, 1.81 s for the
+ * slowest twentieth (30 days to 5 Dec 2026) - was 2.5 s.
+ */
+export const SEND_HEDGE_MS = 2000
 
 async function proxiedRead(body: unknown, timeoutMs: number): Promise<any> {
   try {
@@ -273,7 +286,16 @@ async function directlyMined(raw: string, timeoutMs = 4000): Promise<boolean> {
  * never reached the phone, the direct send was refused "nonce too low" (it
  * was already mined) - and the app waited out the relay's 20 s timeout.
  */
-export function directSendHedge(raw: string, afterMs: number, settled: () => boolean): Promise<true> {
+export function directSendHedge(raw: string, afterMs: number, settled: () => boolean, opts: { sendNow?: boolean } = {}): Promise<true> {
+  // Sent to Circle's Arc node at once too, not only after `afterMs` (5 Dec
+  // 2026): a Pay whose relay answer stalled (connection to this origin) went
+  // out only when the hedge fired at 2.5 s and settled in 5.0 s - 80 of 407
+  // payments in 30 days took that path (median 4.5 s, slowest tenth 8.4 s).
+  // Now the transaction is on the chain within one block either way; the
+  // relay still brings the receipt in the normal case. Identical signed
+  // bytes: the second copy is "already known", which the relay (api/arc-rpc
+  // broadcastToAll) counts as sent.
+  if (opts.sendNow !== false) void directSendRaw(raw)
   return new Promise(resolve => {
     let tries = 0
     const step = async () => {
@@ -283,6 +305,37 @@ export function directSendHedge(raw: string, afterMs: number, settled: () => boo
     }
     setTimeout(() => { void step() }, afterMs)
   })
+}
+
+const ALREADY_SENT = /already known|known transaction|already imported/i
+
+/**
+ * eth_sendRawTransaction through the proxy and, at the same moment, straight
+ * to Circle's Arc node (5 Dec 2026). Returns the hash once either has it.
+ * Before, a send on this transport went to the proxy only, with no way out
+ * when the phone's connection to it stalled (Business refunds, rewards
+ * claims). A real rejection still comes back as the node's error; a proxy
+ * "already known" / "nonce too low" for this very transaction (Circle's node
+ * took it first, or already mined it) counts as sent.
+ */
+export async function sendRawEverywhere(raw: string, timeoutMs = 10_000): Promise<Hex> {
+  const hash = keccak256(raw as Hex)
+  const early = directSendRaw(raw)
+  let proxySettled = false
+  const proxied = arcRpcJson({ jsonrpc: '2.0', id: 1, method: 'eth_sendRawTransaction', params: [raw] }, timeoutMs)
+  void proxied.then(() => { proxySettled = true }, () => { proxySettled = true })
+  const direct = directSendHedge(raw, SEND_HEDGE_MS, () => proxySettled, { sendNow: false }).then(() => 'direct' as const)
+  try {
+    const first = await Promise.race([proxied, direct])
+    if (first === 'direct') return hash
+    if (first?.error) throw first.error
+    return hash
+  } catch (e: any) {
+    if (ALREADY_SENT.test(String(e?.message ?? ''))) return hash
+    if (await early === true || await directlyMined(raw)) return hash
+    if (e instanceof Error) throw e
+    throw Object.assign(new Error(String(e?.message ?? 'Transaction rejected')), { code: e?.code, data: e?.data })
+  }
 }
 
 async function lastResortRead(body: unknown, timeoutMs: number): Promise<any | null> {

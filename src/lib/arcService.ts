@@ -6,9 +6,7 @@ import { payFeeCapWithin } from './payFee'
 import { span, reportPayment } from './perfTrace'
 import { createPublicClient, parseUnits, encodeFunctionData, parseGwei, getAddress, isAddress, keccak256 } from 'viem'
 import type { WalletAccount } from '@/wallet'
-import { arcJsonTransport, arcRpcJson, directSendHedge } from './arc'
-// A relayed send not answered by then: Circle's Arc node gets the same bytes too.
-const SEND_HEDGE_MS = 2500
+import { arcJsonTransport, arcRpcJson, directSendHedge, SEND_HEDGE_MS } from './arc'
 import { ARC, ARC_TOKENS, ARC_CHAIN_INLINE as REGISTRY_ARC_CHAIN_INLINE } from '@/blockchain/chains'
 import { isSlowNetwork } from './connectivity'
 import { ARC_MEMO_CONTRACT, memoTransferData, checkoutAddress, checkoutPayData, type OrderMemo } from './arcMemo'
@@ -490,9 +488,10 @@ async function relaySendTimed(
   // Broadcast → hash and (usually) the receipt: the relay waits for it server-side.
   const broadcast = span('pay:broadcast')
   let relayed: { hash?: string; status?: string; blockNumber?: string; broadcast?: string } | null = null
-  // The relay hasn't answered within 2.5 s: also send the same signed bytes
-  // straight to Circle's Arc node (lib/arc directSendRaw) - a stalled
-  // connection to this origin otherwise held the send for 20-40 s.
+  // The same signed bytes go straight to Circle's Arc node at once too
+  // (lib/arc directSendHedge); if the relay hasn't answered within
+  // SEND_HEDGE_MS, the receipt is read there - a stalled connection to this
+  // origin otherwise held the send for 20-40 s.
   let directlySent = false
   try {
     const relay = arcRpcJson({ jsonrpc: '2.0', id: 1, method: RELAY_METHOD, params: [raw, txHash, 8000] }, isSlowNetwork() ? 40_000 : 20_000)

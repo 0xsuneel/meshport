@@ -1,7 +1,7 @@
 // Pay/Send through the server (relaySend): signed on the phone, sent and
 // confirmed by /api/arc-rpc in one request; anything unclear falls back to
 // sending directly, and "maybe sent" is pending - never failed.
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { keccak256 } from 'viem'
 
 const SIGNED = '0x02abc0'
@@ -40,12 +40,33 @@ const send = (k: string) => sendUSDC({ signer, to: '0x22222222222222222222222222
 const throwRpc = (code: number, message: string) => { throw Object.assign({ code, message }) }
 
 describe('relaySend (send through the server)', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
   beforeEach(() => {
+    // Circle's Arc node, asked directly (lib/arc directSendHedge): offline here unless a test says otherwise.
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
     marked.length = 0; calls.length = 0
     relay = () => ({ result: { hash: HASH, status: 'success', blockNumber: '0x2a' } })
     direct = () => ({ result: HASH })
     receipt = async () => ({ status: 'success', blockNumber: 7n })
   })
+
+  // 5 Dec 2026, Pay "Settled in 5.02s": the relay's answer stalled, so the
+  // payment only reached the chain when the hedge fired at 2.5 s.
+  it('relay answer stalled: the payment is already on chain (sent to Circle\'s node at once) and settles at the hedge', async () => {
+    relay = () => new Promise(() => {}) // never answers
+    const sentAt: number[] = []
+    const t0 = Date.now()
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: any) => {
+      const { method } = JSON.parse(init.body)
+      if (method === 'eth_sendRawTransaction') sentAt.push(Date.now() - t0)
+      return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: 1, result: method === 'eth_sendRawTransaction' ? HASH : { blockNumber: '0x7', status: '0x1' } }) }
+    }))
+    const r = await send('k-stall')
+    const took = Date.now() - t0
+    expect(r).toMatchObject({ txHash: HASH, state: 'success' })
+    expect(sentAt[0]).toBeLessThan(300)  // on its way to the chain at once, not at the hedge
+    expect(took).toBeLessThan(3_000)     // was 2.5 s + the confirmation wait
+  }, 10_000)
 
   it('one request: the server sends and confirms; the hash is recorded', async () => {
     const r = await send('k1')
