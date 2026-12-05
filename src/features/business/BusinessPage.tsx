@@ -66,7 +66,7 @@ import { readArcBalanceOrThrow, notifyExternalBalanceChanged } from '@/blockchai
 import { refreshBalancesAfterTx } from '@/lib/balanceRefresh'
 import { useUIStore } from '@/store'
 import { PinSheet } from '@/components/ui/PinSheet'
-import { bridgeScope } from '@/lib/walletConfirm'
+import { bridgeScope, refundScope } from '@/lib/walletConfirm'
 import { DesktopHistoryPanel, DesktopHistoryEmpty, DesktopHistorySkeleton } from '@/components/ui/DesktopHistoryPanel'
 import { RequestMaker, ShopQrScreen, ReceiveScreen, RequestsList, CustomersScreen, ReportsScreen, ProfileScreen, ReceiptScreen, HelpScreen } from './screens'
 import {
@@ -1234,8 +1234,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         // Desktop: the refund popup (z 200) stays open under it - the passcode opened behind it.
         zIndex={isDesktop ? 210 : undefined}
         // Refund: the amount (+ Circle's fee when it goes back by CCTP); settle: the balances moved to Arc.
-        walletConfirm={{ scope: bridgeScope('USDC', pinShown?.kind === 'refund' ? Number(refundAmount) || 0
-          : pinShown?.kind === 'one' ? (chains ?? []).find(c => c.id === pinShown.chainId)?.balance ?? 0
+        walletConfirm={{ scope: pinShown?.kind === 'refund' ? refundScope(Number(refundAmount) || 0) : bridgeScope('USDC', pinShown?.kind === 'one' ? (chains ?? []).find(c => c.id === pinShown.chainId)?.balance ?? 0
           : pinShown?.kind === 'settle' && pinShown.retry ? settle.run.filter(r => pinShown.retry!.includes(r.id)).reduce((s, r) => s + r.balance, 0) : settle.total, 1) }}
         subtitle={pinShown?.kind === 'refund' ? `Send ${money(Number(refundAmount) || 0)} back to ${refundShown ? who(refundShown) : 'the customer'}`
           : pinShown?.kind === 'one' ? `Move ${money((chains ?? []).find(c => c.id === pinShown.chainId)?.balance ?? 0)} from ${chainLabel(pinShown.chainId)} to Arc`

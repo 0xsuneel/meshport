@@ -157,6 +157,20 @@ export function batchPayScope(amount: number): ConfirmScope | null {
   return spendScope([{ asset: 'USDC', amount }], [{ address: MULTICALL3, label: 'Multicall3 (batch payments)' }])
 }
 
+/** MeshPortRefunds on Arc (lib/merchantRefunds REFUNDS_CONTRACT; kept as text here so the passcode step doesn't load viem). */
+export const REFUNDS_CONTRACT_ADDRESS = '0x53e5c71290dc5147089b7b40679f3d6a164c8c2b'
+
+/**
+ * A business refund of `amount` USDC: sent with the call to MeshPortRefunds
+ * (an Arc refund), or burned through Circle's CCTP (back to the payment's
+ * chain, + Circle's fee). The bridge limit alone didn't name the refunds
+ * contract, so the wallet refused the refund as "a contract it doesn't know"
+ * and asked for the passcode a second time (Business > Payments, 3 Dec).
+ */
+export function refundScope(amount: number, fee = 1): ConfirmScope | null {
+  return spendScope([{ asset: 'USDC', amount, extra: fee }], [{ address: REFUNDS_CONTRACT_ADDRESS, label: 'MeshPort refunds' }])
+}
+
 // A Pay send's fees stay far under this (≈0.005 USDC on Arc); the wallet
 // shows it as the most the payment may spend on fees. The send keeps its fee
 // cap inside it (lib/payFee).

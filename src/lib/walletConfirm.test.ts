@@ -108,3 +108,24 @@ describe('withSolana', () => {
     expect(withSolana(null, true)?.solana).toBe(1)
   })
 })
+
+describe('business refund', () => {
+  // Business > Payments, 3 Dec: the refund's limit named only the bridge
+  // routers, so the wallet refused the call to MeshPortRefunds and asked for
+  // the passcode a second time ("a contract this wallet does not recognise").
+  it('one passcode: the wallet lets the refund call through its limit, and no more', async () => {
+    const { refundScope, REFUNDS_CONTRACT_ADDRESS } = await import('./walletConfirm')
+    const { REFUNDS_CONTRACT } = await import('./merchantRefunds')
+    expect(REFUNDS_CONTRACT_ADDRESS).toBe(REFUNDS_CONTRACT.toLowerCase())
+    const { parseScope, classify, fits } = await import('../../wallet-frame/src/policy')
+    const { encodeFunctionData, parseAbi, pad } = await import('viem')
+    const me = key.address
+    const scope = parseScope(refundScope(5))
+    const data = encodeFunctionData({ abi: parseAbi(['function refund(bytes32 paymentRef, address customer, string reason) payable']), functionName: 'refund', args: [pad('0x01', { size: 32 }), to, 'Customer request'] })
+    const refund = (usdc: bigint) => classify(me, 'sign:transaction', { transaction: { type: 'eip1559', chainId: 5042002, nonce: 0, to: REFUNDS_CONTRACT, value: usdc * 10n ** 18n, data, gas: 200_000n, maxFeePerGas: 1_000_000_000n } })
+    const five = refund(5n)
+    expect(five.ok && fits(scope, scope.limits, five)).toBeTruthy()
+    const twenty = refund(20n) // more than the refund shown
+    expect(twenty.ok && fits(scope, scope.limits, twenty)).toBeFalsy()
+  })
+})
