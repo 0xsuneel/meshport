@@ -34,6 +34,7 @@ function fakeRes() {
   res.setHeader = (k: string, v: string) => { res.headers[k] = v }
   res.status = (c: number) => { res.statusCode = c; return res }
   res.json = (b: unknown) => { res.body = b; return res }
+  res.send = (b: unknown) => { res.body = b; return res }
   return res
 }
 
@@ -106,6 +107,30 @@ describe('/api/health', () => {
     const res = fakeRes()
     await handler({ method: 'POST' } as any, res)
     expect(res.statusCode).toBe(405)
+  })
+
+  it('/status page: readable HTML, always 200, says what is down', async () => {
+    stubNetwork({ supabase: 500 })
+    const { default: handler } = await load()
+    const res = fakeRes()
+    await handler({ method: 'GET', query: { view: 'page' } } as any, res)
+    expect(res.statusCode).toBe(200)
+    expect(res.headers['Content-Type']).toMatch(/text\/html/)
+    expect(res.body).toContain('Payments may not work right now')
+    expect(res.body).toContain('Accounts and data')
+    expect(res.body).toMatch(/Down/)
+    expect(res.body).not.toContain('<script')
+    expect(res.body).not.toContain(ANON)
+  })
+
+  it('/status page escapes error text', async () => {
+    const { renderStatusPage } = await load()
+    const html = renderStatusPage({ status: 'degraded', down: [], degraded: ['circle_iris'], checkedAt: '2026-12-05T04:00:00.000Z',
+      checks: { circle_iris: { ok: false, ms: 5, error: '<img src=x onerror=alert(1)>' } } })
+    expect(html).not.toContain('<img')
+    expect(html).toContain('&lt;img')
+    expect(html).toContain('Working, with some delays')
+    expect(html).toContain('04:00:00 UTC')
   })
 
   it('redact() strips secrets', async () => {

@@ -77,9 +77,10 @@ registerRoute(new NavigationRoute(async (options) => {
   } catch { /* offline - use the installed copy */ }
   return appShell(options)
 }, {
-  // Server routes (incl. the pay links' preview pages, served by /api/og-pay)
+  // Server routes (incl. the pay links' preview pages, served by /api/og-pay,
+  // and the /status page, served by /api/health)
   // and files that aren't app pages always go to the network.
-  denylist: [/^\/api\//, /^\/pay(link)?\//, /^\/auth\/v1\//, /\/[^/?]+\.(?!html$)[a-z0-9]+$/i],
+  denylist: [/^\/api\//, /^\/status\/?$/, /^\/pay(link)?\//, /^\/auth\/v1\//, /\/[^/?]+\.(?!html$)[a-z0-9]+$/i],
 }))
 
 // Stored files (scripts, styles, icons) - after the page route, see above.
