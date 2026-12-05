@@ -42,14 +42,14 @@ export function notifyClaimArrived(amount: number, sourceChain: string, timeTake
     // gotten its own guard right.
     id:      claimId ? `claim_${claimId}` : undefined,
     type:    'payment_received',
-    // "Claimed from {chain}" - matches ActivityPage.tsx's label for the
+    // "Bring from {chain}" - matches ActivityPage.tsx's label for the
     // same claim row (deriveActivityRow / DetailSheet), not the old
     // generic "Funds Arrived!".
     // A merchant's claim moves other-chain money to Arc - same wording as the Hub.
     ...(isMerchantClaim({ createdAt: createdAt ?? new Date().toISOString(), sourceChain })
       ? { title: 'Settled to Arc',
           body:  `$${formatAmount(amount)} USDC from ${chainLabel} is in your Arc balance` }
-      : { title: `Claimed from ${chainLabel}`,
+      : { title: `Bring from ${chainLabel}`,
           body:  `${amountText} arrived on Arc from ${chainLabel}${timeStr}` }),
     isRead:  false,
     timestamp: createdAt,

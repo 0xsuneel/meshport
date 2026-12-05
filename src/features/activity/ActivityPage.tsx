@@ -115,7 +115,7 @@ function formatAmt(value: number | string, symbol?: string) {
 // Exported so other surfaces showing the same records (currently:
 // HomePage's desktop "Recent Activity" panel) can reuse the exact same
 // title/subtitle wording - including self-transfer "Self" labeling, the
-// chain-aware Claimed from/Transfer to text, and the P2P Sell Order
+// chain-aware Bring from/Transfer to text, and the P2P Sell Order
 // Cancelled rename - instead of drifting from a second, hand-copied
 // implementation. Nothing about this changes the row/table rendering
 // itself, only makes the derivation reusable.
@@ -360,7 +360,7 @@ export function deriveActivityRow(record: ActivityRecord) {
               : isReceive && isFailed && metadata.receiveKind === 'reward_claim' ? 'Reward claim'
               : isSelfTransfer && isSend    ? 'Paid to'
               : isSelfTransfer && isReceive ? 'Received from'
-              : isClaim    ? 'Claimed from'
+              : isClaim    ? 'Bring from'
               : isTransfer ? 'Transfer to'
               : isSend     ? 'Paid to'
               : isReceive  ? 'Received from'
@@ -552,7 +552,7 @@ export function ActivityRow({ record, onSelect, flash, inPanel, textScale = 1 }:
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, ...oneLine }}>
           <span style={{ fontSize: 11 * textScale, color: statusColor, fontWeight: 600, flexShrink: 0 }}>{statusLabel}</span>
           {/* BUG FIX: claim rows already show the source chain as the
-              subtitle right above ("Claimed from" / "Linea") - showing it
+              subtitle right above ("Bring from" / "Linea") - showing it
               again here duplicated the chain name on the same card, and
               the two ended up visually overlapping on narrow screens.
               Every other row type doesn't repeat itself this way (their
@@ -716,7 +716,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
               : refundDetail ? `Refund from ${refundDetail.from}`
               : isSelfTransferDetail && type === 'send'    ? 'Paid to Self'
               : isSelfTransferDetail && type === 'receive' ? 'Received from Self'
-              : isClaim    ? `Claimed from ${chainLabel(sourceChain) || 'External'}`
+              : isClaim    ? `Bring from ${chainLabel(sourceChain) || 'External'}`
               // Who it went to: "Self" for your own wallet, else their
               // username or shortened address (the chain is in the details).
               : isTransfer ? (transferToLabel ? `Transfer to ${transferToLabel}` : `Transfer to ${chainLabel(destinationChain) || 'another chain'}`)
@@ -1151,9 +1151,9 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
     const other = chainLabel(out ? destinationChain : sourceChain) || 'the other chain'
     const toName = out ? (isSelfTransferDetail ? ownAccountName() : transferCpName || shortAddr(transferCp)) : ''
     txDetail = {
-      title: out ? 'Transfer details' : biz ? 'Settlement details' : 'Bridge details', status: receiptStatus,
+      title: out ? 'Transfer details' : biz ? 'Settlement details' : 'Bring details', status: receiptStatus,
       amountLabel: out ? 'Amount sent' : biz ? 'Amount settled' : 'Amount received', amount: `${out ? '' : '+'}${amtOf(amount, tokenSymbol)}`, unit: tokenSymbol || 'USDC',
-      pill: out ? { icon: 'hub', text: 'Multichain transfer' } : biz ? { icon: 'hub', text: receiptStatus === 'success' ? 'Settled to Arc' : receiptStatus === 'failed' ? 'Settlement' : 'Settling to Arc' } : { icon: 'hub', text: 'Brought in to Arc' }, reason: reasonNote ?? undefined,
+      pill: out ? { icon: 'hub', text: 'Transfer' } : biz ? { icon: 'hub', text: receiptStatus === 'success' ? 'Settled to Arc' : receiptStatus === 'failed' ? 'Settlement' : 'Settling to Arc' } : { icon: 'hub', text: 'Bring to Arc' }, reason: reasonNote ?? undefined,
       parties: out
         ? [{ label: 'To', name: toName, handle: transferCpName || undefined, address: transferCp || undefined, chain: other }, youParty('From', 'Arc')]
         : [{ label: 'From', name: ownAccountName(), address: counterparty || undefined, chain: other }, youParty('To', 'Arc')],
@@ -1165,7 +1165,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
         ...(txHash && !isRecoveredClaim ? [{ label: `Sent on ${out ? 'Arc' : other}`, hash: txHash }] : []),
         ...(destinationTxHash ? [{ label: `Received on ${out ? other : 'Arc'}`, hash: destinationTxHash }] : []),
       ],
-      detailsTitle: out ? 'Transfer details' : biz ? 'Settlement details' : 'Bridge details',
+      detailsTitle: out ? 'Transfer details' : biz ? 'Settlement details' : 'Bring details',
       details: [statusDetail, ...moveDetails,
         ...(sourceHref && txHash ? [{ label: out ? 'Arc explorer' : 'Source explorer', value: sourceLinkLabel.replace(/ ↗$/, ''), href: sourceHref }] : []),
         ...(destinationHref && destinationTxHash ? [{ label: out ? 'Destination explorer' : 'Arc explorer', value: destinationLinkLabel.replace(/ ↗$/, ''), href: destinationHref }] : []),

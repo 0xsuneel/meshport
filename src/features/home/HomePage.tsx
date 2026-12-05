@@ -45,7 +45,7 @@ import { activitySign, type ActivityRecord } from '@/lib/ActivityService'
 import type { BalanceTrend } from '@/lib/balanceTrend'
 // Reused so the desktop "Recent Activity" panel shows the exact same
 // title wording as the Activity page itself (Paid to / Received from /
-// Claimed from / Transfer to / P2P Sell Order Cancelled, including
+// Bring from / Transfer to / P2P Sell Order Cancelled, including
 // self-transfer "Self" labeling) instead of a second, drifting copy of
 // the same logic via the older activityLabel() map.
 import { ActivityRow, DetailSheet } from '@/features/activity/ActivityPage'

@@ -15,8 +15,8 @@ can't.
 | **Pay** (and **Chat pay**) | `features/pay`, `features/paysend`, `lib/arcService` | `pay-intent`, `api/arc-rpc.js` (relay) | `transaction_intents` (feature `pay`), `transaction_attempts`, `activity` (type `send`), `messages` (type `payment_sent`) | `app_activity` |
 | **Receive** / **Request** | `features/receive` | – | `activity` (type `receive`), `transaction_notes` | `app_activity` |
 | **Swap** | `features/swap`, `lib/swapService` | `swap-intent`, `api/swap-proxy.js` | `transaction_intents` (feature `swap`), `activity` (type `swap`) | `app_activity` |
-| **Transfer** (Multichain Hub) | `features/multichain/MultichainTransferPage` | `transfer-worker`, `api/bridge-relay.ts` | `activity` (type `bridge`; Activity says "Multichain Transfer"), `move_timings` (kind `transfer`). Old, not written: `pending_bridges`, `bridge_sessions`, `multichain_transactions` | `transfers` |
-| **Bring** (Multichain Hub) | `features/multichain/MultichainClaimPage` | `claim-submit`, `claim-worker`, `claim-recovery-scan`, `cctp-recovery`, `api/bridge-relay.ts` (gasless) | `claims`, `activity` (type `claim`; Activity says "Multichain Credit"), `move_timings` (kind `bring`) | `brings` |
+| **Transfer** (Multichain Hub) | `features/multichain/MultichainTransferPage` | `transfer-worker`, `api/bridge-relay.ts` | `activity` (type `bridge`), `move_timings` (kind `transfer`). Old, not written: `pending_bridges`, `bridge_sessions`, `multichain_transactions` | `transfers` |
+| **Bring** (Multichain Hub) | `features/multichain/MultichainClaimPage` | `claim-submit`, `claim-worker`, `claim-recovery-scan`, `cctp-recovery`, `api/bridge-relay.ts` (gasless) | `claims`, `activity` (type `claim`), `move_timings` (kind `bring`) | `brings` |
 | **Unified Balance** ("UB" in code) | `lib/ub*` (ubClaim, ubChains, ubFundRecovery), Bring/Transfer "Unified Balance" route | `ub-claim-worker` | `ub_claim_intents` | `unified_balance_moves` |
 | **Multichain Hub** | `features/multichain`, route `/multichain` | `multichain-reward` | `external_balance_snapshots`, `verified_transfers` (kind `multichain`) | – |
 | **Business** ("merchant" in code) | `features/business`, `features/merchant`, `lib/merchant`, routes `/biz…` | `merchant-pay`, `merchant-refund`, `business-direct`, `deposit-scan-all` | `merchant_*`, `business_*` | below |
@@ -47,8 +47,8 @@ can't.
 | `send` | Sent |
 | `receive` | Received |
 | `swap` | Swap |
-| `bridge` | Multichain Transfer |
-| `claim` | Multichain Credit (a Bring) |
+| `bridge` | Transfer |
+| `claim` | Bring |
 | `bulk` | Bulk Payment |
 | `p2p_sell_order` / `p2p_refund` / `p2p_purchase` | P2P Sell Order Created / P2P Refund / P2P Amount Credited |
 

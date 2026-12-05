@@ -1561,13 +1561,13 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
           const whenFull = `${when.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}, ${when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
           const money = (n: number) => itemMoneyUnit(it, n)
           const detail: TxDetail = {
-            title: kind === 'refund' ? 'Refund details' : kind === 'chainPay' ? 'Payment details' : kind === 'settle' ? 'Settlement details' : out ? 'Transfer details' : 'Bridge details', status,
+            title: kind === 'refund' ? 'Refund details' : kind === 'chainPay' ? 'Payment details' : kind === 'settle' ? 'Settlement details' : out ? 'Transfer details' : 'Bring details', status,
             amountLabel: kind === 'refund' ? 'Amount refunded' : kind === 'settle' ? 'Amount settled' : out ? 'Amount sent' : 'Amount received',
             amount: `${out || status === 'failed' ? '' : '+'}${itemMoney(it, it.amount)}`, unit: sym === 'cirBTC' ? undefined : sym,
             pill: kind === 'refund' ? { icon: 'recover', text: 'Refunded to Arc' }
               : kind === 'chainPay' ? { icon: 'receive', text: it.ownReceipt ? 'Own payment' : `Received on ${chainName}` }
               : kind === 'settle' ? { icon: 'hub', text: status === 'success' ? 'Settled to Arc' : status === 'failed' ? 'Settlement' : 'Settling to Arc' }
-              : out ? { icon: 'hub', text: 'Multichain transfer' } : { icon: 'hub', text: 'Brought in to Arc' },
+              : out ? { icon: 'hub', text: 'Transfer' } : { icon: 'hub', text: 'Bring to Arc' },
             reason: it.error && status === 'failed' ? it.error : undefined,
             parties: kind === 'chainPay'
               ? [{ label: 'From', name: 'Customer', chain: chainName }, { ...you('To'), chain: chainName }]
@@ -1586,7 +1586,7 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
               ...(it.sourceTxHash && !isRecoveredClaim ? [{ label: `Sent on ${out ? 'Arc' : chainName}`, hash: it.sourceTxHash }] : []),
               ...(it.destinationTxHash ? [{ label: `Received on ${out ? chainName : 'Arc'}`, hash: it.destinationTxHash }] : []),
             ],
-            detailsTitle: kind === 'refund' ? 'Refund details' : kind === 'chainPay' ? 'Payment details' : kind === 'settle' ? 'Settlement details' : out ? 'Transfer details' : 'Bridge details',
+            detailsTitle: kind === 'refund' ? 'Refund details' : kind === 'chainPay' ? 'Payment details' : kind === 'settle' ? 'Settlement details' : out ? 'Transfer details' : 'Bring details',
             details: [
               { label: 'Status', value: chainReceiptLabel(it) ?? (status === 'success' ? 'Completed' : status === 'failed' ? 'Failed' : 'Processing'), tone: status === 'success' ? 'ok' : status === 'failed' ? 'bad' : undefined },
               ...(move ? [

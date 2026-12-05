@@ -604,7 +604,7 @@ export function SuccessReceipt({
                           <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open}
                             style={{ display: 'inline-flex', alignItems: 'center', gap: 6, margin: '4px 16px 14px', padding: 0, border: 0, background: 'none', cursor: 'pointer',
                               fontFamily: 'inherit', fontSize: 14.5, fontWeight: 700, color: 'var(--brand-text)' }}>
-                            {detailsTitle !== 'Transaction details' ? detailsTitle : page.chip === 'Swapped' ? 'Swap details' : page.chip === 'Sent' ? 'Transfer details' : page.chip === 'Arrived' ? 'Bridge details' : 'Payment details'}
+                            {detailsTitle !== 'Transaction details' ? detailsTitle : page.chip === 'Swapped' ? 'Swap details' : page.chip === 'Sent' ? 'Transfer details' : page.chip === 'Arrived' ? 'Bring details' : 'Payment details'}
                             <ChevronDown size={17} style={{ transition: 'transform .2s', transform: open ? 'rotate(180deg)' : 'none' }} />
                           </button>
                           <AnimatePresence initial={false}>

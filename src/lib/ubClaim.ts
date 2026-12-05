@@ -486,7 +486,7 @@ async function runUbClaimInner(params: {
 
     onStep('minting', 'Sending to your Arc wallet…', 80, { txHash: depositTx })
     out = await spendUnifiedToArc({ kit, adapter, walletAddr, fromChain: sdkChainId, amount, dust: before })
-    // History: "Claimed from <chain>" in Activity and the Hub (best effort -
+    // History: "Bring from <chain>" in Activity and the Hub (best effort -
     // the funds have already arrived either way).
     await recordUbClaim({ walletAddr, sdkChainId, received: out.received, claimedAmount: amount, depositTxHash: depositTx, arcTxHash: out.txHash })
   } catch (e: any) {
