@@ -118,7 +118,6 @@ export function finishWhenSettled(
   const t = timer
   const startedAt = Date.now()
   const maxWait = opts.maxWaitMs ?? 20 * 60_000
-  let iv: ReturnType<typeof setInterval> | undefined
   let busy = false
   const closed = () => end({ ok: false, error: opts.closedError }, false)
   function end(o: MoveOutcome, outcome = true) {
@@ -138,6 +137,7 @@ export function finishWhenSettled(
     } catch { /* try again next tick */ } finally { busy = false }
   }
   if (typeof window !== 'undefined') window.addEventListener('pagehide', closed)
-  iv = setInterval(() => { void tick() }, opts.everyMs ?? 2_000)
+  // Set before anything can call end(): tick() and pagehide only run later.
+  const iv = setInterval(() => { void tick() }, opts.everyMs ?? 2_000)
   void tick()
 }

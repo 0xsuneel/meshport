@@ -111,7 +111,7 @@ export function BillComposer({ open, isDesktop, header, footerNote, submitLabel 
     setRows([{ id: 1, name: '', qty: '1', price: '' }]); setEditing(1); setNote(''); setNoteOpen(false); setDisc(''); setDiscType('percent')
     setTaxOn(!!storeTax?.enabled); setTaxName(storeTax?.name || 'Tax'); setTax(storeTax?.rate ? String(storeTax.rate) : ''); setTaxIncl(!!storeTax?.inclusive); setTaxEdit(false)
     setDueId('none'); setCustomDue(''); setError(null); setBusy(false); setTyping(false); setEditSaved(false); setScanning(false)
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- a fresh bill on open (the store's tax as it is then)
+  // A fresh bill on open (the store's tax as it is then).
   }, [open, storeTax?.enabled, storeTax?.rate, storeTax?.name, storeTax?.inclusive])
   // No due date on a counter bill.
   useEffect(() => { if (!askDue) { setDueId('none'); setCustomDue('') } }, [askDue])
