@@ -25,7 +25,7 @@ import {
 
 const KINDS: { key: TxKind; label: string }[] = [
   { key: 'pay', label: 'Pay' }, { key: 'receive', label: 'Receive' }, { key: 'swap', label: 'Swap' },
-  { key: 'crosschain', label: 'Cross-chain' }, { key: 'claim', label: 'Claim' }, { key: 'bulk', label: 'Bulk' },
+  { key: 'crosschain', label: 'Transfer' }, { key: 'claim', label: 'Bring' }, { key: 'bulk', label: 'Bulk pay' },
   { key: 'p2p', label: 'P2P' }, { key: 'withdraw', label: 'Withdraw' },
 ]
 const KIND_OF_TYPE: Record<string, TxKind> = {

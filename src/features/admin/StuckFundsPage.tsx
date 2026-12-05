@@ -26,21 +26,21 @@ import {
 
 // ── Presentation helpers ─────────────────────────────────────────────────────
 const KIND_META: Record<StuckKind, { label: string; short: string; tone: string }> = {
-  claim:         { label: 'CCTP claim',     short: 'Bring · CCTP',    tone: 'var(--brand)' },
-  transfer:      { label: 'CCTP transfer',  short: 'Transfer · CCTP', tone: '#6C8CFF' },
-  ub_transfer:   { label: 'UB transfer',    short: 'Transfer · UB',   tone: 'var(--warning)' },
-  ub_claim:      { label: 'UB claim',       short: 'Bring · UB',      tone: '#B98CFF' },
-  ub_withdrawal: { label: 'UB withdrawal',  short: '7-day withdrawal', tone: 'var(--text-secondary)' },
+  claim:         { label: 'Bring (CCTP)',     short: 'Bring · CCTP',    tone: 'var(--brand)' },
+  transfer:      { label: 'Transfer (CCTP)',  short: 'Transfer · CCTP', tone: '#6C8CFF' },
+  ub_transfer:   { label: 'Transfer (Unified Balance)',    short: 'Transfer · UB',   tone: 'var(--warning)' },
+  ub_claim:      { label: 'Bring (Unified Balance)',       short: 'Bring · UB',      tone: '#B98CFF' },
+  ub_withdrawal: { label: 'Unified Balance withdrawal',  short: '7-day withdrawal', tone: 'var(--text-secondary)' },
 }
 
 type Filter = 'all' | StuckKind | 'settlement'
 const FILTERS: Array<{ key: Filter; label: string }> = [
   { key: 'all', label: 'All' },
-  { key: 'settlement', label: 'Settlements' },
-  { key: 'claim', label: 'CCTP claims' },
-  { key: 'transfer', label: 'CCTP transfers' },
-  { key: 'ub_transfer', label: 'UB transfers' },
-  { key: 'ub_claim', label: 'UB claims' },
+  { key: 'settlement', label: 'Cash outs (Settle)' },
+  { key: 'claim', label: 'Brings (CCTP)' },
+  { key: 'transfer', label: 'Transfers (CCTP)' },
+  { key: 'ub_transfer', label: 'Transfers (Unified Balance)' },
+  { key: 'ub_claim', label: 'Brings (Unified Balance)' },
   { key: 'ub_withdrawal', label: 'Withdrawals' },
 ]
 
