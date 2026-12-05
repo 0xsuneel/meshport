@@ -44,6 +44,7 @@ import { prewarmTokenRoutes, type CctpxToken, KIT_CCTPX_CHAINS, BRIDGE_TOKENS, b
 import { ARC_TOKENS } from '@/blockchain/chains'
 import { revealFlow } from '@/lib/revealFlow'
 import { startMoveTimer, type MoveTimer } from '@/lib/moveTimings'
+import { tryMoveLock, MOVE_BUSY_MESSAGE } from '@/lib/moveLock'
 import { arcKitProvider } from '@/lib/arcRelaySend'
 import { peekTokenSnapshot } from '@/lib/tokenSnapshot'
 import { refreshBalancesAfterTx } from '@/lib/balanceRefresh'
@@ -953,7 +954,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
     if (step === 'success') t.finish({ ok: true, txHash: burnTxHashRef.current || undefined })
     else if (txError) t.finish({ ok: false, error: txError, txHash: burnTxHashRef.current || undefined })
   }, [step, txError])
-  useEffect(() => () => { moveTimerRef.current?.finish({ ok: false, error: 'screen closed before the end' }) }, [])
+  useEffect(() => () => { moveTimerRef.current?.finish({ ok: false, error: 'screen closed before the end', outcome: false }) }, [])
   const [feeEstimate, setFeeEstimate] = useState<FeeEstimate>({ bridgeFee: 0, kitFee: 0, networkFee: 0, forwarderFee: 0, totalFee: 0, onTop: 0, spendOverhead: 0, receiverGets: 0, loading: false, error: '' })
   // Which (address, amount, chain, speed) combination `feeEstimate` above
   // was actually fetched for - lets canContinue tell a fresh fee apart from
@@ -1792,6 +1793,9 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
     // already shows why - this is the backstop).
     if (isConfirmingRef.current) return
     isConfirmingRef.current = true
+    // ...and one move per wallet across tabs (lib/moveLock).
+    const releaseMoveLock = await tryMoveLock(senderAddress)
+    if (!releaseMoveLock) { isConfirmingRef.current = false; setPassError(MOVE_BUSY_MESSAGE); setPassEntry(''); return }
     moveTimerRef.current = startMoveTimer('transfer', { route: isTokenRoute ? 'cctpx' : chain.ub ? 'ub' : 'cctp', chain: chain.sdk || chain.name, token: tokenSym })
     // Listeners this transfer adds to the shared kit (removed in the finally below).
     const kitListeners: Array<[string, (payload: any) => void]> = []
@@ -3304,6 +3308,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
       // failed, or unclear) - this is what actually closes the double-submit
       // window described above, rather than the early setLoading(false).
       isConfirmingRef.current = false
+      releaseMoveLock()
       clearInterval(stageWatch)
       for (const [action, handler] of kitListeners.splice(0)) { try { _sharedKit?.off(action, handler) } catch { /* already gone */ } }
     }

@@ -68,6 +68,7 @@ import { revealFlow } from '@/lib/revealFlow'
 import { refreshBalancesAfterTx } from '@/lib/balanceRefresh'
 import { claimFeeSummary, type SignedClaimFee } from '@/lib/claimFees'
 import { startMoveTimer, type MoveTimer } from '@/lib/moveTimings'
+import { tryMoveLock, MOVE_BUSY_MESSAGE } from '@/lib/moveLock'
 import { arcKitProvider } from '@/lib/arcRelaySend'
 import { ARC_NETWORK } from '@/blockchain/chains'
 import { bridgeTokenDecimals, bridgeTokenInfo, type CctpxToken } from '@/lib/tokenBridge'
@@ -560,7 +561,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [confirmPhase, step])
   // Left before it arrived (a bring finishes without this screen): save what was timed.
-  useEffect(() => () => { moveTimerRef.current?.finish({ ok: false, error: 'screen closed before arrival' }) }, [])
+  useEffect(() => () => { moveTimerRef.current?.finish({ ok: false, error: 'screen closed before arrival', outcome: false }) }, [])
   // Per chain, what each gasless bring signed: MeshPort's fee and the cap
   // on Circle's CCTP fee - see lib/claimFees for how the success screen
   // turns these into the fees actually paid.
@@ -1272,8 +1273,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
     setDirection('back'); setSelected(null)
   }
 
-  const executeClaim = useCallback(async (passcode?: string) => {
-    if (selectedTotal <= 0) return
+  const runClaim = useCallback(async (passcode?: string) => {
     setError('')
     const wallet = await getKey(passcode)
     if (!wallet) { setError('Wallet unavailable'); setStep('failed'); return }
@@ -1555,6 +1555,17 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
       setStep('failed')
     }
   }, [walletAddress, selectedTotal, chains, selected, claimAmounts, getKey, loadSdk, claimRoute, merchantMode, token, tokenAddress, coin, minClaim, minText, coinChar, fmtCoin])
+
+  // One move per wallet across tabs (lib/moveLock): held for the whole claim.
+  const executeClaim = useCallback(async (passcode?: string) => {
+    if (selectedTotal <= 0) return
+    const release = await tryMoveLock(useAuthStore.getState().walletAddress)
+    if (!release) {
+      moveTimerRef.current?.finish({ ok: false, error: 'another move from this wallet was running' })
+      setError(MOVE_BUSY_MESSAGE); setStep('failed'); return
+    }
+    try { await runClaim(passcode) } finally { release() }
+  }, [selectedTotal, runClaim])
 
   const handleClaimTap = useCallback(async () => {
     if (selectedTotal <= 0) return

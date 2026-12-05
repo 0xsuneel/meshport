@@ -19,7 +19,7 @@ export interface MoveTimer {
   /** Time `step` (ms since start) the first time it's reached. */
   mark(step: string): void
   /** Save it (once). Later calls do nothing. */
-  finish(p: { ok: boolean; error?: string; txHash?: string }): void
+  finish(p: { ok: boolean; error?: string; txHash?: string; /** true when the move itself ended (its own success or error), not the screen closing */ outcome?: boolean }): void
   readonly finished: boolean
 }
 
@@ -45,6 +45,26 @@ export function timingRow(p: {
   }
 }
 
+/**
+ * A move that ended (unfinished) long after its last step: the screen was left
+ * open - a cctpx transfer reached "approve" at 2.9 s and was saved 4.4 days
+ * later as total_ms 382,715,766 (and one at 229,691,300) when the tab finally
+ * closed. The wait is not the move's time: the total stops at the last step,
+ * the wait is kept as `left_open_ms`, and the error says so. A move that ends
+ * with a real outcome (success or an error from the move) keeps its total.
+ */
+export const LEFT_OPEN_MS = 15 * 60_000
+export function settleLeftOpen(p: { steps: Record<string, number>; totalMs: number; ok: boolean; error?: string; outcome: boolean }):
+  { steps: Record<string, number>; totalMs: number; error?: string } {
+  if (p.ok || p.outcome) return { steps: p.steps, totalMs: p.totalMs, error: p.error }
+  const last = Math.max(0, ...Object.values(p.steps))
+  const idle = p.totalMs - last
+  if (idle <= LEFT_OPEN_MS) return { steps: p.steps, totalMs: p.totalMs, error: p.error }
+  const h = idle / 3_600_000
+  const left = h >= 1 ? `${h.toFixed(1)} h` : `${Math.round(idle / 60_000)} min`
+  return { steps: { ...p.steps, left_open_ms: idle }, totalMs: last, error: `${p.error ?? 'unfinished'} (screen left open ${left} after the last step)` }
+}
+
 export function startMoveTimer(kind: MoveKind, info: { route?: string; chain?: string; token?: string } = {}): MoveTimer {
   const t0 = now()
   const steps: Record<string, number> = {}
@@ -55,10 +75,13 @@ export function startMoveTimer(kind: MoveKind, info: { route?: string; chain?: s
       if (done || step in steps) return
       steps[step] = now() - t0
     },
-    finish({ ok, error, txHash }) {
+    finish({ ok, error: rawError, txHash, outcome = true }) {
       if (done) return
       done = true
-      const totalMs = now() - t0
+      const settled = settleLeftOpen({ steps, totalMs: now() - t0, ok, error: rawError, outcome })
+      const totalMs = settled.totalMs
+      const error = settled.error
+      Object.assign(steps, settled.steps)
       void (async () => {
         try {
           const [{ useAuthStore }, { supabase }] = await Promise.all([import('@/store'), import('./supabase')])

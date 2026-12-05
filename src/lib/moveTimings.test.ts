@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { timingRow, startMoveTimer } from './moveTimings'
+import { timingRow, startMoveTimer, settleLeftOpen } from './moveTimings'
 
 describe('timingRow', () => {
   it('rounds times, lowercases the wallet and trims long errors', () => {
@@ -27,5 +27,26 @@ describe('startMoveTimer', () => {
     t.finish({ ok: false }) // no second save
     t.mark('late') // ignored after finish
     expect(t.finished).toBe(true)
+  })
+})
+
+describe('settleLeftOpen', () => {
+  it('stops the total at the last step when the screen was left open', () => {
+    // The cctpx transfer of 25 Nov: "approve" at 2.9 s, saved 4.4 days later.
+    const r = settleLeftOpen({ steps: { wallet_open: 5, passcode: 5, approve: 2904 }, totalMs: 382_715_766, ok: false, error: 'screen closed before the end', outcome: false })
+    expect(r.totalMs).toBe(2904)
+    expect(r.steps.left_open_ms).toBe(382_715_766 - 2904)
+    expect(r.error).toBe('screen closed before the end (screen left open 106.3 h after the last step)')
+  })
+  it('leaves a short close, a success and a real error as they are', () => {
+    const steps = { passcode: 400, burn: 9000 }
+    expect(settleLeftOpen({ steps, totalMs: 60_000, ok: false, error: 'x', outcome: false }).totalMs).toBe(60_000)
+    expect(settleLeftOpen({ steps, totalMs: 3_600_000, ok: true, outcome: true }).totalMs).toBe(3_600_000)
+    expect(settleLeftOpen({ steps, totalMs: 3_600_000, ok: false, error: 'Attestation timed out', outcome: true }).totalMs).toBe(3_600_000)
+  })
+  it('with no steps, counts from the start', () => {
+    const r = settleLeftOpen({ steps: {}, totalMs: 20 * 60_000, ok: false, outcome: false })
+    expect(r.totalMs).toBe(0)
+    expect(r.error).toBe('unfinished (screen left open 20 min after the last step)')
   })
 })

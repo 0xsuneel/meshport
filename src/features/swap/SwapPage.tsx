@@ -1141,7 +1141,7 @@ export function SwapPage() {
     const t = moveTimerRef.current
     const running = swapRunningRef.current
     if (!t || t.finished) return
-    if (!running) { t.finish({ ok: false, error: 'screen closed before the end' }); return }
+    if (!running) { t.finish({ ok: false, error: 'screen closed before the end', outcome: false }); return }
     running.then(
       (r: any) => t.finish(r?.txHash ? { ok: true, txHash: r.txHash } : { ok: false, error: 'screen closed; swap returned no transaction' }),
       (e: any) => t.finish({ ok: false, error: `screen closed; ${String(e?.message ?? e).slice(0, 120)}` }),
