@@ -24,11 +24,11 @@ function Ring({ value, steps, label, size = RING }: { value: number; steps: numb
   )
 }
 
-const STEP_WORD: Record<RewardOffer['kind'], string> = { pay: 'Payment', merchant: 'Shop payment', multichain: 'Multichain transfer' }
+const STEP_WORD: Record<RewardOffer['kind'], string> = { pay: 'Payment', merchant: 'Shop payment', multichain: 'Transfer' }
 const GO: Record<RewardOffer['kind'], { label: string; to: string }> = {
   pay: { label: 'Pay now', to: '/pay' },
   merchant: { label: 'Pay at a shop', to: '/scanner' },
-  multichain: { label: 'Send multichain', to: '/multichain' },
+  multichain: { label: 'Transfer now', to: '/multichain' },
 }
 
 function stateLine(o: RewardOffer): { text: string; color: string } {

@@ -46,7 +46,7 @@ const FILTERS: { id: ActivityTab; label: string }[] = [
   { id: 'send',    label: 'Sent'      },
   { id: 'receive', label: 'Received'  },
   { id: 'swap',    label: 'Swap'      },
-  { id: 'bridge',  label: 'Multichain'},
+  { id: 'bridge',  label: 'Bring & Transfer'},
   { id: 'bulk',    label: 'Bulk'      },
   { id: 'p2p',     label: 'P2P'       },
   { id: 'rewards', label: 'Rewards'   },
