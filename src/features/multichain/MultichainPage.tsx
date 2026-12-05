@@ -245,7 +245,7 @@ function hubItemTitle(item: ActivityItem, own?: string | null): string {
     const via = `Recovered via ${item.recoveredVia.toUpperCase()}`
     return item.type === 'claim' ? `${via} · ${chain}` : `Transfer to ${to} · ${via}`
   }
-  return item.type === 'claim' ? `Claim from ${chain}` : `Transfer to ${to}`
+  return item.type === 'claim' ? `Bring from ${chain}` : `Transfer to ${to}`
 }
 
 // A running move from Activity, in the shape the shared progress page follows.

@@ -1831,7 +1831,7 @@ export function PaySendPage() {
                   subtitle={payPending
                     ? <>Still confirming on Arc. Activity updates when it lands.</>
                     : <>Delivered on Arc</>}
-                  pill={payPending ? undefined : isDesktop ? `Completed in ${elapsedSeconds} Seconds` : `Settled in ${elapsedSeconds}s on Arc`}
+                  pill={payPending ? undefined : isDesktop ? `Completed in ${elapsedSeconds} seconds` : `Settled in ${elapsedSeconds}s on Arc`}
                   rows={[
                     { label: 'Amount', value: amountLabel },
                     { label: 'To', value: recipientLabel, positive: true },

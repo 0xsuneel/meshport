@@ -4495,7 +4495,7 @@ export function ChatConversationPage() {
                   style={{ flex: 1, minHeight: 0, height: 'auto', padding: 0, background: 'transparent' }}
                   title={payPending ? 'Payment Submitted' : 'Payment Sent'}
                   subtitle={payPending ? <>Still confirming on Arc. Activity updates when it lands.</> : <>Delivered in your chat</>}
-                  pill={payPending ? undefined : `Completed in ${elapsedSeconds} Seconds`}
+                  pill={payPending ? undefined : `Completed in ${elapsedSeconds} seconds`}
                   rows={[
                     { label: 'Amount', value: amountLabel },
                     { label: 'To', value: toLabel, positive: true },

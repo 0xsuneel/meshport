@@ -183,8 +183,8 @@ async function notifyUbClaimComplete(row: any): Promise<void> {
       body: JSON.stringify({
         userId: user.id,
         ...(merchant
-          ? { title: 'Moved to Arc', body: `$${amount.toFixed(2)} USDC from ${chainLabel}` }
-          : { title: 'Claim Complete', body: `$${amount.toFixed(2)} USDC arrived on Arc from ${chainLabel}` }),
+          ? { title: 'Settled to Arc', body: `$${amount.toFixed(2)} USDC from ${chainLabel} is in your Arc balance` }
+          : { title: `Bring from ${chainLabel}`, body: `$${amount.toFixed(2)} USDC arrived on Arc from ${chainLabel}` }),
         url: '/multichain',
         tag: `claim-complete-ub-${row.id}`,
       }),

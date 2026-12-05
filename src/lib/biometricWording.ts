@@ -7,9 +7,9 @@
 // 'Windows Hello' | 'Biometric'.
 
 // One verb per flow, so each says what it does: "Swap with Face ID",
-// "Transfer with fingerprint", "Claim with fingerprint"...
+// "Transfer with fingerprint", "Bring with fingerprint"...
 export type BiometricVerb =
-  | 'Unlock' | 'Pay' | 'Swap' | 'Transfer' | 'Claim' | 'Refund' | 'Settle'
+  | 'Unlock' | 'Pay' | 'Swap' | 'Transfer' | 'Bring' | 'Claim' | 'Refund' | 'Settle'
   | 'Release' | 'Post' | 'Buy' | 'Sell' | 'Save' | 'Top up' | 'Confirm'
 
 /** How the method reads inside a sentence ("with fingerprint", "with Face ID"). */

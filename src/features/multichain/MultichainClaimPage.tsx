@@ -2005,7 +2005,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
               <button onClick={() => navigate('/multichain')} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 2, color: COLORS.text, display: 'flex', alignItems: 'center' }}>
                 <ArrowLeft className="w-5 h-5"/>
               </button>
-              <span style={{ fontSize: 18, fontWeight: 700, color: COLORS.text }}>Claim Funds</span>
+              <span style={{ fontSize: 18, fontWeight: 700, color: COLORS.text }}>Bring Funds</span>
             </div>
             <button
               onClick={handleManualRefresh}
@@ -2037,7 +2037,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
                 border: `1px solid ${COLORS.border}`,
               }}
             >
-              <p style={{ fontSize: 12, color: COLORS.muted, margin: '0 0 8px', fontWeight: 600 }}>Available to Claim</p>
+              <p style={{ fontSize: 12, color: COLORS.muted, margin: '0 0 8px', fontWeight: 600 }}>Available to Bring</p>
               <p style={{ fontSize: 36, fontWeight: 700, color: claimableTotal > 0 ? COLORS.success : COLORS.text, margin: '0 0 4px', letterSpacing: '-0.5px' }}>
                 ${formatAmount(claimableTotal)}
               </p>
@@ -2130,7 +2130,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
               >
                 <div style={{ opacity: 0.5, marginBottom: 12 }}><ActionIcon name="hub" size={48} color={COLORS.muted} /></div>
                 <p style={{ fontSize: 15, color: COLORS.muted, margin: 0 }}>No funds available yet</p>
-                <p style={{ fontSize: 12, color: COLORS.muted, margin: '4px 0 0', opacity: 0.7 }}>Transfer USDC to start claiming</p>
+                <p style={{ fontSize: 12, color: COLORS.muted, margin: '4px 0 0', opacity: 0.7 }}>Send USDC to another chain to bring it here</p>
               </motion.div>
             )}
           </div>
@@ -2375,11 +2375,11 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
               dialog in the right-hand panel. */}
           <PinSheet walletConfirm={{ scope: withSolana(bridgeScope(coin as 'USDC' | 'EURC' | 'cirBTC', selectedTotal, coin === 'cirBTC' ? 0 : 1), !!selectedChain && isSolanaChain(selectedChain.chainId)) }} open={showPasscodeSheet} id="mc-pass"
             onClose={() => { setShowPasscodeSheet(false); setPassEntry(''); setPassError('') }}
-            title={desktopInput ? 'Authorize Claim' : 'Confirm claim'}
-            subtitle={desktopInput ? `From ${selectedChain ? getMeta(selectedChain.chainId).label : 'Multichain'}` : `Confirm claim of ${coinChar}${fmtCoin(selectedTotal)} ${coin}`}
+            title={desktopInput ? 'Authorize Bring' : 'Confirm bring'}
+            subtitle={desktopInput ? `From ${selectedChain ? getMeta(selectedChain.chainId).label : 'Multichain'}` : `Bring ${coinChar}${fmtCoin(selectedTotal)} ${coin}`}
             amountLabel={`${coinChar}${fmtCoin(selectedTotal)} ${coin}`} placement="panel"
-            card={{ label: 'Claiming from', name: selectedChain ? getMeta(selectedChain.chainId).label : 'Multichain', detail: 'To your Arc balance', amount: `${coinChar}${fmtCoin(selectedTotal)}`, unit: coin }}
-            bioVerb="Claim"
+            card={{ label: 'Bringing from', name: selectedChain ? getMeta(selectedChain.chainId).label : 'Multichain', detail: 'To your Arc balance', amount: `${coinChar}${fmtCoin(selectedTotal)}`, unit: coin }}
+            bioVerb="Bring"
             value={passEntry} onChange={v => { setPassEntry(v); setPassError('') }} error={passError || undefined}
             onComplete={(_, viaBiometric) => { setPaidViaBiometric(!!viaBiometric); handlePasscodeConfirm() }} />
         </motion.div>
@@ -2550,9 +2550,9 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
                   ]}
                   title="Funds Arrived"
                   subtitle={<>From {fromLabel}, now in your Arc wallet</>}
-                  pill={claimElapsedSeconds ? `Completed in ${claimElapsedSeconds} Seconds` : undefined}
+                  pill={claimElapsedSeconds ? `Completed in ${claimElapsedSeconds} seconds` : undefined}
                   rows={[
-                    { label: 'Claimed', value: fmtAmount, positive: true },
+                    { label: 'Brought', value: fmtAmount, positive: true },
                     ...(txHash ? [{ label: 'Transaction Hash', value: shortHash, onCopy: () => copyClaimHash(txHash), copied: hashCopied }] : []),
                     { label: 'Time', value: timeLabel },
                   ]}
@@ -2604,7 +2604,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
           >
             <XCircle className="w-10 h-10" style={{ color: COLORS.error }}/>
           </motion.div>
-          <p style={{ fontSize: 18, fontWeight: 700, color: COLORS.error, margin: '0 0 8px', textAlign: 'center' }}>Claim Failed</p>
+          <p style={{ fontSize: 18, fontWeight: 700, color: COLORS.error, margin: '0 0 8px', textAlign: 'center' }}>Bring Failed</p>
           {error && <p role="alert" style={{ fontSize: 13, color: COLORS.muted, margin: '0 0 28px', textAlign: 'center', maxWidth: '100%' }}>{error}</p>}
           <div style={{ display: 'flex', gap: SPACING.sm, width: '100%' }}>
             <button onClick={retryClaim} style={{ flex: 1, padding: `${SPACING.lg}px`, borderRadius: RADII.button, border: 'none', fontSize: 14, fontWeight: 600, color: '#fff', background: COLORS.primary, cursor: 'pointer' }}>

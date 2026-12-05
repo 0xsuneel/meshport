@@ -3877,7 +3877,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
                   ]}
                   title="Transfer Complete"
                   subtitle={<>Moved from Arc to {chain.name}</>}
-                  pill={`Completed in ${transferElapsedSeconds} Seconds`}
+                  pill={`Completed in ${transferElapsedSeconds} seconds`}
                   rows={[
                     { label: 'You Sent', value: fmtAmount },
                     { label: 'Recipient Received', value: `${fmtTok(successInfo?.receiverGets || 0)} ${tokenSym}`, positive: true },

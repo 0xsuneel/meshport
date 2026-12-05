@@ -420,7 +420,7 @@ async function notifyUser(kind: string, id: string): Promise<string> {
   let settlement: { id: string; code: string } | null = null
   if (kind === 'claim') {
     const { data } = await db.from('claims').select('wallet_address, source_chain, amount, settlement_id').eq('id', id).maybeSingle()
-    wallet = data?.wallet_address ?? ''; what = `your ${Number(data?.amount ?? 0).toFixed(2)} USDC claim from ${netName(data?.source_chain)}`
+    wallet = data?.wallet_address ?? ''; what = `your ${Number(data?.amount ?? 0).toFixed(2)} USDC move from ${netName(data?.source_chain)} to Arc`
     if (data?.settlement_id) {
       const { data: st } = await db.from('settlements').select('id, code').eq('id', data.settlement_id).maybeSingle()
       settlement = { id: data.settlement_id, code: st?.code ?? '' }
@@ -428,7 +428,7 @@ async function notifyUser(kind: string, id: string): Promise<string> {
     }
   } else if (kind === 'ub_claim') {
     const { data } = await db.from('ub_claim_intents').select('wallet_address, source_chain, amount').eq('id', id).maybeSingle()
-    wallet = data?.wallet_address ?? ''; what = `your ${Number(data?.amount ?? 0).toFixed(2)} USDC claim from ${String(data?.source_chain ?? '').replace(/_/g, ' ')}`
+    wallet = data?.wallet_address ?? ''; what = `your ${Number(data?.amount ?? 0).toFixed(2)} USDC move from ${String(data?.source_chain ?? '').replace(/_/g, ' ')} to Arc`
   } else {
     const { data } = await db.from('activity').select('wallet_address, amount, destination_chain, metadata').eq('id', id).maybeSingle()
     wallet = data?.wallet_address ?? ''

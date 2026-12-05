@@ -2013,7 +2013,7 @@ export function SwapPage() {
               style={isDesktop ? undefined : { height: 'auto', flex: 1 }}
               title="Swap Successful!"
               subtitle={<>{tokenIn.id} → {tokenOut.id} on Arc</>}
-              pill={`Completed in ${swapElapsedSeconds} Seconds`}
+              pill={`Completed in ${swapElapsedSeconds} seconds`}
               rows={[
                 { label: 'You Paid', value: fmtIn },
                 { label: 'You Received', value: fmtOut, positive: true },

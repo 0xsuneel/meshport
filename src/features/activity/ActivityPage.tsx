@@ -822,7 +822,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
     return () => { live = false }
   }, [cpUsername, myUsername, type, storeIdMd, shopReceipt])
   const rows = [
-    { label: 'Type',   value: (isClaim && isMerchantClaim(record as any)) ? `Settlement from ${chain || 'other chain'}` : merchantOrderDetail ? orderWord : activityOrderKind(metadata) === 'shop' && (type === 'receive' || type === 'send') ? 'Payment' : isClaim ? 'Claim to Arc' : isTransfer ? 'Transfer out' : type === 'swap' ? 'Swap' : type === 'bulk' ? bulkWord(metadata) : cashOutTitle(type, metadata) ?? type },
+    { label: 'Type',   value: (isClaim && isMerchantClaim(record as any)) ? `Settlement from ${chain || 'other chain'}` : merchantOrderDetail ? orderWord : activityOrderKind(metadata) === 'shop' && (type === 'receive' || type === 'send') ? 'Payment' : isClaim ? 'Bring to Arc' : isTransfer ? 'Transfer out' : type === 'swap' ? 'Swap' : type === 'bulk' ? bulkWord(metadata) : cashOutTitle(type, metadata) ?? type },
     { label: 'Chain',  value: chain },
     ...(merchantOrderDetail ? [{ label: 'Order ID', value: displayOrderNumber(merchantOrderDetail) }] : []),
     ...(merchantOrderDetail && type === 'send' && (metadata as any)?.merchantName ? [{ label: 'Business', value: String((metadata as any).merchantName) }] : []),
@@ -911,7 +911,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
   // no To/From row repeating the subtitle (the wallet address goes in the
   // details instead), no Status, and no Type that just restates the title.
   const nameInSubtitle = receiptSubtitle !== title || (isTransfer && !!transferToLabel)
-  const MAIN_LABELS = new Set(['Order', 'Business', 'Paid to', 'Purpose', 'Recipients', 'You claimed', 'You transferred', 'Receiver got', 'You received', 'Fees paid', 'MeshPort fee', 'Circle fee', 'Gateway fee', sourceHashLabel, ...(nameInSubtitle || isSwapType ? [] : ['From', 'To'])])
+  const MAIN_LABELS = new Set(['Order', 'Business', 'Paid to', 'Purpose', 'Recipients', 'You brought', 'You transferred', 'Receiver got', 'You received', 'Fees paid', 'MeshPort fee', 'Circle fee', 'Gateway fee', sourceHashLabel, ...(nameInSubtitle || isSwapType ? [] : ['From', 'To'])])
   const DROP_LABELS = new Set(['Amount', 'Status', 'Date', 'Time',
     ...(isSwapType || nameInSubtitle ? ['From', 'To'] : []),
     ...((isClaim && isMerchantClaim(record as any)) ? [] : ['Type'])])
