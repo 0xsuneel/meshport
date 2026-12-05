@@ -20,6 +20,8 @@
 // happened the move is finished through Recover instead - those rows show
 // "Needs recovery", not "Failed" (see needsRecovery()).
 
+import { kitErrorOf, causeMessages, isUserCancel, type KitErrorLike } from './kitError'
+
 export type FailureFeature = 'pay' | 'chat_pay' | 'bulk_pay' | 'swap' | 'transfer' | 'bring' | 'p2p' | 'rewards'
 
 export type FailureCode =
@@ -76,17 +78,23 @@ export function classifyFailure(err: unknown, opts: { reverted?: boolean } = {})
   const raw = String(e?.shortMessage ?? e?.reason ?? e?.message ?? e ?? '')
   const s = raw.toLowerCase()
 
-  if (e?.name === 'UserRejectedRequestError' || e?.code === 4001 || has(s, 'user rejected', 'user denied', 'rejected the request')) return fail('cancelled', false)
+  if (isUserCancel(err) || has(s, 'user rejected', 'user denied', 'rejected the request')) return fail('cancelled', false)
   // It may still land - never a failure (Architecture rule 5).
   // A move that may have left (a timeout after sending, "it will still
   // arrive", "check … before trying again") is never "nothing was sent":
   // a CCTPx transfer that timed out was recorded as failed + "nothing was
   // sent" although its EURC may have left Arc (25 Nov).
   if (e?.name === 'WaitForTransactionReceiptTimeoutError' || has(s, 'may still complete', 'not confirmed yet', 'timed out while waiting', 'status unclear', 'still be processing',
-    'taking longer than expected', 'will still arrive', 'arrive on its own', 'may have already', 'still confirming', 'still settling', 'already sent', 'before trying again'))
+    'taking longer than expected', 'will still arrive', 'arrive on its own', 'may have already', 'still confirming', 'still settling', 'already sent', 'before trying again', 'before retrying', 'outcome unknown'))
     return fail('uncertain', false)
+  // App Kit errors by category (only the ones that are clearly refused
+  // before anything is sent; the rest go through the checks below).
+  const kit = kitErrorOf(err)
+  const byKit = kit ? kitFailure(kit) : null
+  if (byKit) return byKit
   if (has(s, 'reverted', 'always failing transaction', 'rejected on-chain', 'execution reverted')) {
-    const why = revertReason(raw)
+    // The contract's reason is often only in a wrapped cause.
+    const why = revertReason(raw) ?? causeMessages(err).map(revertReason).find(Boolean) ?? null
     return fail('reverted', true, why ? `Rejected on-chain: ${why} - nothing was sent.` : FAILURE_MESSAGES.reverted)
   }
   if (has(s, 'insufficient funds for gas', 'gas required exceeds', 'intrinsic gas', 'for the network fee', 'not enough usdc left for gas', 'not enough gas')) return fail('insufficient_gas')
@@ -107,6 +115,27 @@ export function classifyFailure(err: unknown, opts: { reverted?: boolean } = {})
   // A message that already says nothing was sent is kept as it is.
   if (text && /nothing was (sent|moved)/i.test(text)) return fail('unknown', true, text)
   return fail('unknown', true, text ? `${text.replace(/[.\s]+$/, '')} - nothing was sent.` : FAILURE_MESSAGES.unknown)
+}
+
+/**
+ * An App Kit error's category → the reason shown. Null = let the text
+ * checks decide (RPC, NETWORK, ONCHAIN, SERVICE, UNKNOWN, and any other
+ * BALANCE code): those can happen after a transaction went out.
+ */
+function kitFailure(k: KitErrorLike): Failure | null {
+  const fail = (code: FailureCode, definite: boolean, message = FAILURE_MESSAGES[code]): Failure => ({ code, definite, message })
+  // Stopped part-way through a multi-step move: money may already have
+  // moved (e.g. burned, not yet minted). Never "nothing was sent".
+  if (k.recoverability === 'RESUMABLE') return fail('uncertain', false)
+  if (k.type === 'BALANCE' && k.code === 9001) return fail('insufficient_funds', true)
+  if (k.type === 'BALANCE' && k.code === 9002) return fail('insufficient_gas', true)
+  if (k.type === 'LIQUIDITY') return fail('service_unavailable', true, 'Not enough liquidity for this amount right now - nothing was sent. Try a smaller amount or try again later.')
+  if (k.type === 'RATE_LIMIT') return fail('service_unavailable', true, 'Too many requests right now - nothing was sent. Please try again in a minute.')
+  if (k.type === 'INPUT') {
+    const text = cleanErrorText(k.message)
+    return fail('unknown', true, text ? `${text.replace(/[.\s]+$/, '')} - nothing was sent.` : FAILURE_MESSAGES.unknown)
+  }
+  return null
 }
 
 /**

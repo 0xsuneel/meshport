@@ -1,0 +1,42 @@
+# Checks every push to main and every pull request: types (app and server),
+# unit tests, and both builds (the app and the wallet frame). Vercel still
+# deploys on its own; this only tells you when a push broke something.
+#
+# Lint isn't run yet: it has 2 old errors (prefer-const) to fix first.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install
+        run: npm ci --legacy-peer-deps
+      - name: Typecheck (app)
+        run: npm run typecheck
+      - name: Typecheck (server)
+        run: npm run typecheck:server
+      - name: Unit tests
+        run: npm test
+      - name: Build app
+        run: npm run build
+      - name: Build wallet frame
+        run: npm run build:wallet

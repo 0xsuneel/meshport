@@ -5,6 +5,7 @@
 // skipped. Never throws.
 import { supabase } from './supabase'
 import { isChunkLoadError } from './lazyRetry'
+import { isExpectedRefusal } from './kitError'
 
 type Kind = 'route' | 'uncaught' | 'rejection'
 // Real failures get their own budget. Routine timing lines ("slow: …",
@@ -81,6 +82,9 @@ function hold(row: Row): void {
 export function reportClientError(kind: Kind, error: unknown): void {
   try {
     if (isChunkLoadError(error)) return
+    // Not enough balance / liquidity, an invalid amount, or the person
+    // cancelling: an answer, not a crash. The screen already shows it.
+    if (kind !== 'route' && isExpectedRefusal(error)) return
     const e = error as { message?: string; stack?: string; status?: number; statusText?: string } | null
     const message = (e?.status ? `${e.status} ${e.statusText ?? ''} ` : '') + (e?.message ?? String(error))
     // Routine lines use the timings budget below - never a failure's.
