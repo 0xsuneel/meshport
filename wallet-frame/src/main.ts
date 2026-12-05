@@ -23,6 +23,7 @@ import {
 import * as keys from './keys'
 import { parseIntent, describeIntent, matchesIntent, type IntentView } from './intent'
 import { classify, fits, canonical, describeRequest, describeScope, parseScope, CONFIRMABLE, type Scope, type Spends } from './policy'
+import { zeroDomainDigest } from './zeroDomain'
 import { deriveChatSeed } from '@/lib/chatIdentity'
 import { chatPublicKey, wrapMessageKey, unwrapMessageKey, openV1 } from '@/lib/chatWrap'
 import { solanaPublicKey, solanaSign, solanaHexToBytes } from '@/lib/solanaKey'
@@ -526,6 +527,9 @@ const handlers: Handlers = {
     const a = addr(address)
     if (!typedData || typeof typedData !== 'object') throw new RpcError('invalid', 'Nothing to sign')
     if (!isNameRegistration(a, typedData)) requireApproval(a, 'sign:typed-data', params)
+    // A USDC whose signing domain was never set checks a different digest (zeroDomain.ts).
+    const zeroDigest = zeroDomainDigest(typedData as Record<string, unknown>)
+    if (zeroDigest) return { signature: await signer(a).sign({ hash: zeroDigest }) }
     return { signature: await signer(a).signTypedData(typedData as any) }
   },
 

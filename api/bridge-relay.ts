@@ -58,7 +58,7 @@ import { relayerAccount, relayerAddress, keyRelayerAccount, relayerMode } from '
 import { CROSS_CHAIN_FEE, ARC_OUT_FEE, usdRule, meshportFee, feeAcceptable, arcWeiToUsdcUnits } from '../src/lib/feePolicy'
 import { waitUntil } from '@vercel/functions'
 import { hedgedTransport } from './_lib/hedgedTransport'
-import { matchUsdcDomain } from './_lib/usdcDomain'
+import { matchUsdcDomain, isZeroSeparator, ZERO_DOMAIN_CHAINS } from './_lib/usdcDomain'
 import { allowEverywhere } from './_lib/sharedRateLimit'
 
 const ARC_DOMAIN = 26
@@ -166,9 +166,10 @@ const isHex = (v: unknown, bytes?: number): v is `0x${string}` =>
   typeof v === 'string' && (bytes ? new RegExp(`^0x[0-9a-fA-F]{${bytes * 2}}$`) : /^0x([0-9a-fA-F]{2})*$/).test(v)
 const isUint = (v: unknown): v is string => typeof v === 'string' && /^\d{1,30}$/.test(v)
 
-// Chains whose test USDC has no EIP-712 domain separator (Linea Sepolia): no signature verifies there.
+// Chains where no gasless signature can verify (none now: Linea Sepolia's zero
+// domain is signed for - _lib/usdcDomain ZERO_DOMAIN_CHAINS).
 // Same list as NO_SIGNING_DOMAIN in src/lib/gaslessRouters.ts.
-const NO_SIGNING_DOMAIN = new Set(['Linea_Sepolia'])
+const NO_SIGNING_DOMAIN = new Set<string>()
 function routers(): Record<string, `0x${string}`> {
   try {
     const parsed = JSON.parse(process.env.BRIDGE_ROUTERS || '{}') as Record<string, string>
@@ -1088,6 +1089,9 @@ async function quote(chainKey: string, total: bigint) {
       pub.readContract({ address: c.usdc, abi: USDC_ABI, functionName: 'DOMAIN_SEPARATOR' }).catch(() => null) as Promise<string | null>,
     ]).then(([name, version, sep]): [string, string] => {
       if (!sep) return [name, version] // no separator to check against: as before
+      // A token that checks a zero separator (Linea Sepolia): the wallet signs
+      // that digest itself; name/version only label the request.
+      if (isZeroSeparator(sep) && ZERO_DOMAIN_CHAINS.has(chainKey)) return [name, version]
       const m = matchUsdcDomain(sep, c.id, c.usdc, { name, version })
       if (!m) {
         // What the token itself says, so the cause can be read from the logs.

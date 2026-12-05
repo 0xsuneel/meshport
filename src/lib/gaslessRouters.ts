@@ -7,13 +7,13 @@
 import { EXTERNAL_CHAINS } from '@/blockchain/chains'
 
 /**
- * Chains whose test USDC cannot verify any EIP-712 signature, so no gasless route (permit /
- * receiveWithAuthorization) can work there: Linea Sepolia's USDC (0xFEce44…d9B7, Circle's
- * published address) never set a DOMAIN_SEPARATOR. Left out until Circle fixes the token -
- * the screen then says "not available" instead of dead-ending on a quote error. The server
+ * Chains where no gasless signature can verify, so no gasless route is offered (the screen
+ * says "not available"). Empty since 5 Dec 2026: Linea Sepolia's USDC (0xFEce44…d9B7) never
+ * set its DOMAIN_SEPARATOR, and it checks signatures against that zero separator - the
+ * wallet now signs exactly that for it (wallet-frame/src/zeroDomain.ts). The server
  * (api/bridge-relay.ts) keeps the same list.
  */
-export const NO_SIGNING_DOMAIN = new Set(['Linea_Sepolia'])
+export const NO_SIGNING_DOMAIN = new Set<string>()
 
 /** VITE_BRIDGE_ROUTERS as { chainId: address }, EVM chains only, unchecksummed. */
 export function routerAddressesRaw(): Record<string, string> {
