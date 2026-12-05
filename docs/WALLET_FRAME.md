@@ -132,15 +132,33 @@ A **second Vercel project** on the same repo:
 Deploy the frame **before** the app. An app build without a reachable frame
 can't open any wallet.
 
-## Known limits (Phase 1)
+## Known limits (updated 5 Dec 2026)
 
-- The passcode and a typed seed phrase / key (import) are still typed into
-  the app's UI and passed to the frame. A
-  script running in the app at that moment could capture them. Phase 3 moves
-  these inputs into frame-rendered UI.
-- A script running in the app can still *ask* the frame to sign while the
-  wallet is open (as with any hosted wallet). What it can't do is copy the key out and
-  use it later or elsewhere. Phase 3 adds per-action confirmation shown by
-  the frame.
-- The WebAuthn ceremony runs in the app (the passkey's RP ID is the app
-  domain); only the PRF output reaches the frame.
+What has moved into the frame since Phase 1:
+
+- **Confirming a payment, swap, bridge or claim.** The passcode or
+  fingerprint is entered on the frame's own page (`confirm.html`, shown in
+  the app's passcode sheet as an iframe; `lib/walletConfirm`). The app never
+  sees it. A payment is approved with its exact transaction, which the frame
+  decodes and signs once. A swap, bridge or claim gets a spend limit that the
+  frame counts every signature against for 2 minutes (`policy.ts`). Anything
+  outside that limit is refused and shown on its own (`lib/walletApproval`).
+  So a script running in the app can't make the frame move more than the
+  person approved (within a spend limit's 2 minutes, it can still use what
+  is left of that limit).
+- **Showing a recovery phrase or key** happens on `reveal.html`, inside the
+  frame's origin.
+- **Passkeys.** The WebAuthn ceremony runs on `passkey.html` in the frame
+  (the RP ID is the app's site, which the wallet subdomain may claim). Only a
+  public key or a signature leaves the frame.
+
+What is still typed in the app:
+
+- **The lock-screen passcode** (and the keypad fallback). The frame only
+  *checks* it (`passcode:check`, with its lockout); it approves no signature.
+  A script in the app could record it there, but it would still need the
+  frame's own confirmation page to move funds.
+- **An imported seed phrase or private key** (`import`) passes through the
+  app once, on its way to the frame. A script running in the app at that
+  moment could capture it. Moving this input onto a frame page is the
+  remaining step.

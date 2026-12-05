@@ -16,6 +16,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { getBase58Encoder, getBase64EncodedWireTransaction, getSignatureFromTransaction } from '@solana/kit'
 import { checkFeePayerTransaction, coSign, FeePayerError, feePayerKeys, openUsdcAccountTransaction, usdcTokenAccount } from '../server/solana/feePayer'
 import { attestedMessage, burnSignatureOf, reclaimableAccounts, reclaimTransaction } from '../server/solana/reclaim'
+import { allowEverywhere } from './_lib/sharedRateLimit'
 
 const SOLANA_RPC = 'https://api.devnet.solana.com'
 const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim()
@@ -69,6 +70,16 @@ function allowOpens(account: string, ip: string, n: number): boolean {
   const room = (k: string) => (recent.get(k) ?? []).filter(t => now - t < day).length + n <= 30
   if (!room('od:' + account) || !room('oi:' + ip)) return false
   return allow('od:' + account, 30, day, n) && allow('oi:' + ip, 30, day, n)
+}
+/** allow(), confirmed by the counter every instance shares (lib/sharedRateLimit). */
+async function allowShared(key: string, max: number, windowMs: number, n = 1): Promise<boolean> {
+  return allowEverywhere(allow(key, max, windowMs, n), 'solana:' + key, max, Math.round(windowMs / 1000), n)
+}
+/** allowOpens(), confirmed by the shared counter for both the account and the IP. */
+async function allowOpensShared(account: string, ip: string, n: number): Promise<boolean> {
+  if (!allowOpens(account, ip, n)) return false
+  return (await allowEverywhere(true, 'solana:od:' + account, 30, 86_400, n))
+      && (await allowEverywhere(true, 'solana:oi:' + ip, 30, 86_400, n))
 }
 const clientIp = (req: VercelRequest) => String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown'
 
@@ -176,7 +187,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const who = await caller(req)
   if (!who) return send(401, { error: 'Sign in to MeshPort first' })
   const acct = who.account
-  if (!allow('ip:' + clientIp(req), 30, 60_000) || !allow('m:' + acct, 10, 60_000) || !allow('h:' + acct, 100, 3_600_000)) {
+  if (!(await allowShared('ip:' + clientIp(req), 30, 60_000)) || !(await allowShared('m:' + acct, 10, 60_000)) || !(await allowShared('h:' + acct, 100, 3_600_000))) {
     return send(429, { error: 'Too many Solana transactions - try again shortly' })
   }
 
@@ -187,7 +198,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try { ok = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(body.openAccount) && getBase58Encoder().encode(body.openAccount).length === 32 } catch { /* not base58 */ }
     if (!ok) return send(400, { error: 'Not a valid Solana address' })
     // Opening an account costs MeshPort its rent (~0.002 SOL): 30 a day per account and per IP.
-    if (!allowOpens(acct, clientIp(req), 1)) {
+    if (!(await allowOpensShared(acct, clientIp(req), 1))) {
       return send(429, { error: 'Too many new Solana accounts today - try again tomorrow' })
     }
     try {
@@ -223,7 +234,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // A Bring pays MeshPort's fee into that account: it must exist first (once).
     if (checked.burnUnits > 0n) await ensureFeeAccount()
     // Accounts opened inside the transaction cost MeshPort rent too: same daily cap.
-    if (checked.accountsOpened > 0 && !allowOpens(acct, clientIp(req), checked.accountsOpened)) {
+    if (checked.accountsOpened > 0 && !(await allowOpensShared(acct, clientIp(req), checked.accountsOpened))) {
       return send(429, { error: 'Too many new Solana accounts today - try again tomorrow' })
     }
     const signed = await coSign(checked, keys)
