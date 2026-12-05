@@ -15,7 +15,7 @@ export async function findSubmittedAttempts(
 ): Promise<ConfirmableAttempt[]> {
   const { data, error } = await supabase
     .from('transaction_attempts')
-    .select('id, intent_id, chain_id, wallet_address, nonce, tx_hash, transaction_intents!inner(feature, token_address, recipient_address, metadata)')
+    .select('id, intent_id, chain_id, wallet_address, nonce, tx_hash, created_at, transaction_intents!inner(feature, token_address, recipient_address, metadata)')
     .eq('chain_id', chainId)
     .in('status', ['SUBMITTED', 'CONFIRMING'])
     .eq('transaction_intents.feature', 'pay')
@@ -44,6 +44,7 @@ export async function findSubmittedAttempts(
       walletAddress: r.wallet_address as string,
       nonce: Number(r.nonce),
       txHash: r.tx_hash as string,
+      createdAt: r.created_at as string,
       expectedTo,
     })
   }
@@ -59,6 +60,13 @@ export function makeLiveTransactionVerifier(rpcs: string[]): TransactionVerifier
     async getReceipt(_chainId, txHash) {
       const result = await rpcCallRace(rpcs, 'eth_getTransactionReceipt', [txHash])
       return (result ?? null) as RawTxReceipt | null
+    },
+    async getConfirmedNonce(_chainId, walletAddress) {
+      try {
+        const result = await rpcCallRace(rpcs, 'eth_getTransactionCount', [walletAddress, 'latest'])
+        const n = Number(BigInt(result))
+        return Number.isFinite(n) ? n : null
+      } catch { return null }
     },
   }
 }
@@ -88,6 +96,15 @@ export function makeLiveConfirmationUpdateRepository(supabase: SupabaseClient): 
         .eq('id', attemptId)
         .in('status', ['SUBMITTED', 'CONFIRMING'])
       if (error) console.error('[pay-confirmation] clearForRecovery failed:', error.message)
+    },
+    async markDropped(attemptId) {
+      // The nonce stays: it was really used on-chain, by another transaction.
+      const { error } = await supabase
+        .from('transaction_attempts')
+        .update({ status: 'DROPPED', failure_code: 'NONCE_USED_ELSEWHERE' })
+        .eq('id', attemptId)
+        .in('status', ['SUBMITTED', 'CONFIRMING'])
+      if (error) console.error('[pay-confirmation] markDropped failed:', error.message)
     },
     async transitionIntent(intentId, to) {
       const { error } = await supabase

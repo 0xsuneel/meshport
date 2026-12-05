@@ -2,9 +2,10 @@
 
 > **Historical note (Nov 2026):** this document was written when MeshPort still had Google/email sign-in with server-held keys (the `wallet-key` function). That function and those sign-in methods are retired; every wallet is now self-custodial (see [SELF_CUSTODY.md](SELF_CUSTODY.md)). References to `wallet-key`, social accounts and passkey/Recovery QR below describe the old design.
 
-Status: Phase 2 — **the shared state machine module only**. Nothing in Pay, Receive, Swap,
-Multichain Transfer/Claim, BulkPay, ChatPay, or P2P calls this yet. The indexer, `wallet-key`,
-and `swap-proxy` are untouched. See §9 for exactly what is (and isn't) wired up.
+Status (Dec 2026): **live for Pay, ChatPay, Swap and BulkPay.** Every one of those payments
+gets a `transaction_intents` row and `transaction_attempts` rows, and the blockchain indexer moves
+them through the states below. Multichain Bring/Transfer, Unified Balance and P2P keep their own
+status tables (see §9). The "Phase 2" sections below are the original design notes.
 
 Code: `server/transactionStateMachine/` (`types.ts`, `transitions.ts`, `apply.ts`, `index.ts`).
 
@@ -233,28 +234,39 @@ Full reasoning is in the header comment of `apply.ts`; summary:
 
 ---
 
-## 9. What's actually wired up in Phase 2 (and what isn't)
+## 9. What's wired up (updated Dec 2026)
 
-**Is:**
-- `server/transactionStateMachine/{types,transitions,apply,index}.ts` — the module itself.
-- Two migrations refining the Phase 1 schema per the requested clarifications:
-  `20260823070000_phase2_token_identity_and_notification_key.sql`.
+The original Phase 2 note here said nothing used this yet. That is no longer true.
 
-**Is not:**
-- No feature (Pay, Receive, Swap, Multichain Transfer/Claim, BulkPay, ChatPay, P2P) calls
-  `transitionIntent`/`transitionAttempt`/`transitionLedgerEvent` yet.
-- The indexer, `wallet-key`, `swap-proxy`, and `claim-worker` are untouched.
-- Nothing creates `transaction_intents`/`transaction_attempts`/`ledger_events` rows yet — the
-  state machine has valid transitions to apply *to* rows, but nothing in this phase inserts the
-  first row of any of them. That's Phase 6+ (Pay) and onward, one feature at a time.
+**On the state machine** (intent + attempt rows, confirmed by the indexer):
 
-**A follow-up that was open in Phase 2 and is now resolved:** see
-`docs/TRANSACTION_SERVICE_BOUNDARY.md` for the architecture decision record on where this module
-lives, who may import it, and how `api/` and `supabase/functions/` are each expected to consume
-it. As part of that decision, this module was physically moved from `src/lib/transactionStateMachine/`
-(Vite/browser-bundled) to `server/transactionStateMachine/` (outside the Vite build root and the
-`@` alias entirely) — no logic changed, only location, plus a dedicated `server/tsconfig.json`
-and a `npm run typecheck:server` script mirroring the existing `api/tsconfig.json` pattern.
+| Feature | Creates the rows | Moves them on |
+|---|---|---|
+| Pay (and ChatPay, which pays through it) | `pay-intent` | `blockchain-indexer` modes `pay-confirm`, `pay-nonce-recovery`, `pay-reconcile` |
+| Swap | `swap-intent` | `swap-confirm`, `swap-nonce-recovery`, `swap-broadcast-recovery`, `swap-reconcile` |
+| BulkPay | `bulkpay-intent` | `bulkpay-confirm`, `bulkpay-nonce-recovery`, `bulkpay-reconcile` |
+| All three | | `attempt-reaper` (attempts never sent → DROPPED, intent FAILED) |
+
+The transition rules are enforced in each worker with guarded updates
+(`UPDATE … WHERE status IN (…)`), mirroring `server/transactionStateMachine/transitions.ts`.
+The edge functions can't import that Node module directly (Deno), so the rules are copied, not
+shared. Keep the two in step when a transition changes.
+
+A submitted Pay or BulkPay attempt whose transaction is still not on-chain 30 minutes later,
+while the wallet has already mined a later nonce, can never be mined: the confirm sweep marks it
+DROPPED (`failure_code = NONCE_USED_ELSEWHERE`) and fails its intent
+(`isNonceSpentElsewhere` in `payConfirmation.ts` / `bulkpayConfirmation.ts`). Before Dec 2026
+such attempts stayed SUBMITTED forever. Swap is not covered: its stored nonce is informational.
+
+**Not on it** (their own status tracking, by design for now):
+- Multichain Bring/Transfer: `claims` table, `claim-worker`, `cctp-recovery`.
+- Unified Balance: `ub_claim_intents`, `ub-claim-worker`.
+- P2P: its trade table and its own database guards.
+- Receive: incoming money, recorded by the indexer and `chain-transfer-webhook`; there is no
+  lifecycle to drive.
+
+The architecture decision on where the module lives and who may import it is in
+`docs/TRANSACTION_SERVICE_BOUNDARY.md`.
 
 ---
 

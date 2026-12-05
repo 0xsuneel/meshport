@@ -209,3 +209,27 @@ Deno.test('one attempt failing does not stop the rest of the batch', async () =>
   assertEquals(results.find(r => r.attemptId === 'a')?.outcome, 'missing')
   assertEquals(results.find(r => r.attemptId === 'b')?.outcome, 'confirmed')
 })
+
+// ── A missing transaction whose nonce the wallet already spent: dropped ────
+Deno.test('11. missing + old + nonce already mined by another tx -> dropped, intent FAILED', async () => {
+  const { repo, intentTransitions } = makeUpdateRepo()
+  const dropped: string[] = []
+  repo.markDropped = (id) => { dropped.push(id); return Promise.resolve() }
+  const verifier: TransactionVerifier = { ...makeVerifier(null, null), getConfirmedNonce: () => Promise.resolve(50) }
+  const old = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString()
+  const results = await sweepSubmittedAttempts([attempt({ createdAt: old })], verifier, repo)
+  assertEquals(results[0].outcome, 'dropped')
+  assertEquals(dropped, ['attempt-1'])
+  assertEquals(intentTransitions, [{ intentId: 'intent-1', to: 'FAILED' }])
+})
+
+Deno.test('12. missing + recent -> still missing, nothing written', async () => {
+  const { repo, intentTransitions } = makeUpdateRepo()
+  const dropped: string[] = []
+  repo.markDropped = (id) => { dropped.push(id); return Promise.resolve() }
+  const verifier: TransactionVerifier = { ...makeVerifier(null, null), getConfirmedNonce: () => Promise.resolve(50) }
+  const results = await sweepSubmittedAttempts([attempt({ createdAt: new Date().toISOString() })], verifier, repo)
+  assertEquals(results[0].outcome, 'missing')
+  assertEquals(dropped, [])
+  assertEquals(intentTransitions, [])
+})

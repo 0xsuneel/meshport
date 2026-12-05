@@ -28,7 +28,7 @@ export async function findSubmittedAttempts(
 ): Promise<ConfirmableAttempt[]> {
   const { data, error } = await supabase
     .from('transaction_attempts')
-    .select('id, intent_id, chain_id, wallet_address, nonce, tx_hash, transaction_intents!inner(feature)')
+    .select('id, intent_id, chain_id, wallet_address, nonce, tx_hash, created_at, transaction_intents!inner(feature)')
     .eq('chain_id', chainId)
     .in('status', ['SUBMITTED', 'CONFIRMING'])
     .eq('transaction_intents.feature', 'bulkpay')
@@ -59,6 +59,13 @@ export function makeLiveTransactionVerifier(rpcs: string[]): TransactionVerifier
     async getReceipt(_chainId, txHash) {
       const result = await rpcCallRace(rpcs, 'eth_getTransactionReceipt', [txHash])
       return (result ?? null) as RawTxReceipt | null
+    },
+    async getConfirmedNonce(_chainId, walletAddress) {
+      try {
+        const result = await rpcCallRace(rpcs, 'eth_getTransactionCount', [walletAddress, 'latest'])
+        const n = Number(BigInt(result))
+        return Number.isFinite(n) ? n : null
+      } catch { return null }
     },
   }
 }
@@ -98,6 +105,15 @@ export function makeLiveConfirmationUpdateRepository(supabase: SupabaseClient): 
         .eq('id', attemptId)
         .in('status', ['SUBMITTED', 'CONFIRMING'])
       if (error) console.error('[bulkpay-confirmation] clearForRecovery failed:', error.message)
+    },
+    async markDropped(attemptId) {
+      // The nonce stays: it was really used on-chain, by another transaction.
+      const { error } = await supabase
+        .from('transaction_attempts')
+        .update({ status: 'DROPPED', failure_code: 'NONCE_USED_ELSEWHERE' })
+        .eq('id', attemptId)
+        .in('status', ['SUBMITTED', 'CONFIRMING'])
+      if (error) console.error('[bulkpay-confirmation] markDropped failed:', error.message)
     },
     async transitionIntent(intentId, to) {
       // completed_at set for BOTH terminal outcomes -- it represents "this

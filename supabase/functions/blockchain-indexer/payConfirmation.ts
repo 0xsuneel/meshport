@@ -22,6 +22,8 @@ export interface ConfirmableAttempt {
   walletAddress: string
   nonce: number
   txHash: string
+  /** When the attempt was created; needed before a missing transaction can be called dropped. */
+  createdAt?: string
   expectedTo: string
 }
 
@@ -40,6 +42,8 @@ export interface RawTxReceipt {
 export interface TransactionVerifier {
   getTransaction(chainId: string, txHash: string): Promise<RawTransaction | null>
   getReceipt(chainId: string, txHash: string): Promise<RawTxReceipt | null>
+  /** The wallet's mined transaction count (eth_getTransactionCount 'latest'), or null if unknown. */
+  getConfirmedNonce?(chainId: string, walletAddress: string): Promise<number | null>
 }
 
 export type ConfirmationOutcome =
@@ -88,12 +92,40 @@ export interface ConfirmationUpdateRepository {
   markConfirmed(attemptId: string, blockNumber: number): Promise<void>
   markReverted(attemptId: string): Promise<void>
   clearForRecovery(attemptId: string): Promise<void>
+  /** SUBMITTED/CONFIRMING -> DROPPED: this transaction can never be mined. */
+  markDropped?(attemptId: string): Promise<void>
   transitionIntent(intentId: string, to: 'CONFIRMED' | 'FAILED'): Promise<void>
+}
+
+/**
+ * A transaction that still isn't visible this long after its attempt was
+ * created, while the wallet has already mined a later nonce, can never be
+ * mined: its nonce is spent. Before this, such an attempt stayed SUBMITTED
+ * forever (28 Oct 2026: four Pay intents whose nonces were used by the
+ * wallet's later transactions).
+ */
+export const DROP_AFTER_MS = 30 * 60 * 1000
+
+/** True if `attempt` (outcome 'missing') is provably dead: old enough, and its nonce already mined by another transaction. */
+export async function isNonceSpentElsewhere(
+  verifier: TransactionVerifier,
+  attempt: ConfirmableAttempt,
+  now: number = Date.now(),
+): Promise<boolean> {
+  if (!verifier.getConfirmedNonce || !attempt.createdAt) return false
+  const created = Date.parse(attempt.createdAt)
+  if (!Number.isFinite(created) || now - created < DROP_AFTER_MS) return false
+  const mined = await verifier.getConfirmedNonce(attempt.chainId, attempt.walletAddress)
+  if (mined == null || !(mined > attempt.nonce)) return false
+  // Ask once more: a node that was behind on the first read may have it now.
+  if (await verifier.getTransaction(attempt.chainId, attempt.txHash)) return false
+  if (await verifier.getReceipt(attempt.chainId, attempt.txHash)) return false
+  return true
 }
 
 export interface ConfirmationResult {
   attemptId: string
-  outcome: ConfirmationOutcome['outcome']
+  outcome: ConfirmationOutcome['outcome'] | 'dropped'
 }
 
 export async function sweepSubmittedAttempts(
@@ -113,6 +145,11 @@ export async function sweepSubmittedAttempts(
         await updateRepo.transitionIntent(attempt.intentId, 'FAILED')
       } else if (outcome.outcome === 'mismatch') {
         await updateRepo.clearForRecovery(attempt.id)
+      } else if (outcome.outcome === 'missing' && updateRepo.markDropped && await isNonceSpentElsewhere(verifier, attempt)) {
+        await updateRepo.markDropped(attempt.id)
+        await updateRepo.transitionIntent(attempt.intentId, 'FAILED')
+        results.push({ attemptId: attempt.id, outcome: 'dropped' })
+        continue
       }
       results.push({ attemptId: attempt.id, outcome: outcome.outcome })
     } catch (e) {
