@@ -167,6 +167,28 @@ async function walletSignIn(signer: import('@/wallet').WalletAccount): Promise<s
     return signErr ? null : signed?.session?.user?.id ?? null
   } catch { return null }
 }
+/**
+ * Proof for a new account (supabase/functions/prove-wallet): the wallet
+ * signs a message naming this session, and the server records that this
+ * session holds the wallet. The database only lets a session create an
+ * account for a wallet it proved within the last hour, so nobody can
+ * register someone else's wallet first. Returns an error message, or null.
+ */
+export async function proveWalletOwnership(signer: import('@/wallet').WalletAccount): Promise<string | null> {
+  try {
+    await ensureAnonSession()
+    const sessionId = (await supabase.auth.getSession()).data.session?.user?.id
+    if (!sessionId) return 'Not signed in - check your connection and try again'
+    const message = `MeshPort sign-in\nNew account: ${signer.address}\nSession: ${sessionId}\nTime: ${new Date().toISOString()}`
+    const signature = await signer.signMessage({ message })
+    const { data, error } = await supabase.functions.invoke('prove-wallet', { body: { message, signature } })
+    if (error || !data?.ok) return 'Could not confirm this wallet - try again'
+    return null
+  } catch {
+    return 'Could not confirm this wallet - try again'
+  }
+}
+
 export function syncAuthUidToProfile(userId: string, signer?: import('@/wallet').WalletAccount | null, force = false): Promise<boolean> {
   if (!userId || !signer) return Promise.resolve(false)
   if (force) _linkedKey = null

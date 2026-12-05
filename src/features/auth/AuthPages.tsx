@@ -18,7 +18,7 @@ import { validateMnemonic } from '@/lib/arc'
 import { createWallet, importWallet, walletStatus, setWalletPasscode, lockWallet, WalletFrameError, type WalletAccount } from '@/wallet'
 import { WalletSecretFrame, phraseFrameHeight } from '@/components/wallet/WalletSecretFrame'
 import {
-  supabase, upsertUserProfile,
+  supabase, upsertUserProfile, proveWalletOwnership,
   isUsernameTakenDb, getUserByWalletAddress, ensureAnonSession, lookupAccountByWallet,
 } from '@/lib/supabase'
 import { markWalletBackedUp, markBackupChecked } from '@/lib/security'
@@ -744,6 +744,7 @@ export function ClaimUsernamePage() {
   const setUser = useAuthStore(s => s.setUser)
   const user = useAuthStore(s => s.user)
   const walletAddress = useAuthStore(s => s.walletAddress)
+  const signer = useAuthStore(s => s.signer)
   const username = useAuthStore(s => s.username)
   const { showToastMessage } = useUIStore()
   const [handle, setHandle] = useState('')
@@ -846,9 +847,17 @@ export function ClaimUsernamePage() {
     const taken = await isUsernameTakenDb(handle)
     if (taken) { setStatus('taken'); setStatusMsg(handle + '.arc was just taken'); setLoading(false); return }
 
-    // ALL user types save to Supabase users table.
-    // Wallet-only users get a stable UUID derived from their wallet address.
-    // The users_insert RLS policy is set to "with check (true)" so no auth session needed.
+    // The database only lets this session create an account for a wallet it
+    // proved it holds (prove-wallet, 5 Dec 2026): the wallet signs a short
+    // message naming this session - no key or passcode leaves the wallet.
+    if (!signer || signer.address.toLowerCase() !== walletAddress.toLowerCase()) {
+      showToastMessage('Unlock your wallet and try again', 'error'); setLoading(false); return
+    }
+    const proofErr = await proveWalletOwnership(signer)
+    if (proofErr) { showToastMessage(proofErr, 'error'); setLoading(false); return }
+
+    // Wallet-only users get a stable UUID derived from their wallet address
+    // (the users_insert rule checks it: public.wallet_user_id).
     const stableId = user?.id && !user.id.startsWith('usr_')
       ? user.id
       : await deriveWalletUserId(walletAddress)
