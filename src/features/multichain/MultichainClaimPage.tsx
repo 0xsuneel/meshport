@@ -67,7 +67,7 @@ import { RPC_BY_CHAIN_NAME as BASE_RPC_BY_CHAIN_NAME } from '@/lib/chainRpcs'
 import { revealFlow } from '@/lib/revealFlow'
 import { refreshBalancesAfterTx } from '@/lib/balanceRefresh'
 import { claimFeeSummary, type SignedClaimFee } from '@/lib/claimFees'
-import { startMoveTimer, type MoveTimer } from '@/lib/moveTimings'
+import { finishWhenSettled, startMoveTimer, type MoveTimer } from '@/lib/moveTimings'
 import { tryMoveLock, MOVE_BUSY_MESSAGE } from '@/lib/moveLock'
 import { arcKitProvider } from '@/lib/arcRelaySend'
 import { ARC_NETWORK } from '@/blockchain/chains'
@@ -421,8 +421,23 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
   // on the amount form (like Transfer) - no "opening…" spinner, no slide-in.
   // The balance scan still runs, quietly, in the background.
   const prefilledFromHub = !trackClaimIdFromHub && !!initialChain && (initialBalance ?? 0) > 0
-  const [step,           setStep]          = useState<Step>(() => trackClaimIdFromHub ? 'confirm' : prefilledFromHub ? 'select' : 'loading')
-  const [confirmPhase,   setConfirmPhase]  = useState<ConfirmPhase>(() => trackClaimIdFromHub ? 'tracking' : 'processing')
+  const [step,           setStepState]          = useState<Step>(() => trackClaimIdFromHub ? 'confirm' : prefilledFromHub ? 'select' : 'loading')
+  // step, confirmPhase, error, chainProgress and claimRecords are also kept in
+  // refs, updated by their setters: the move keeps going after the screen
+  // closes, and finishWhenSettled reads how it ended from these.
+  const stepRef = useRef<Step>(step)
+  const setStep = useCallback((v: React.SetStateAction<Step>) => {
+    const next = typeof v === 'function' ? (v as (p: Step) => Step)(stepRef.current) : v
+    stepRef.current = next
+    setStepState(next)
+  }, [])
+  const [confirmPhase,   setConfirmPhaseState]  = useState<ConfirmPhase>(() => trackClaimIdFromHub ? 'tracking' : 'processing')
+  const confirmPhaseRef = useRef<ConfirmPhase>(confirmPhase)
+  const setConfirmPhase = useCallback((v: React.SetStateAction<ConfirmPhase>) => {
+    const next = typeof v === 'function' ? (v as (p: ConfirmPhase) => ConfirmPhase)(confirmPhaseRef.current) : v
+    confirmPhaseRef.current = next
+    setConfirmPhaseState(next)
+  }, [])
   // The live view that was up before 'done' (processing/submitted or
   // tracking) - kept on screen underneath the success flash so the screen is
   // never blank while the flash's circle grows.
@@ -468,7 +483,14 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
   // Server-owned claim rows created for this session, keyed by source chain.
   // These are the single source of truth once populated - the worker keeps
   // advancing them via Supabase regardless of what this page/tab does.
-  const [claimRecords,   setClaimRecords]  = useState<Array<{ chainId: string; claimId: string; initialClaim?: ServerClaim | null }>>([])
+  const [claimRecords,   setClaimRecordsState]  = useState<Array<{ chainId: string; claimId: string; initialClaim?: ServerClaim | null }>>([])
+  type ClaimRecordList = Array<{ chainId: string; claimId: string; initialClaim?: ServerClaim | null }>
+  const claimRecordsRef = useRef<ClaimRecordList>([])
+  const setClaimRecords = useCallback((v: React.SetStateAction<ClaimRecordList>) => {
+    const next = typeof v === 'function' ? (v as (p: ClaimRecordList) => ClaimRecordList)(claimRecordsRef.current) : v
+    claimRecordsRef.current = next
+    setClaimRecordsState(next)
+  }, [])
   const [claimsByStatus, setClaimsByStatus] = useState<Record<string, ServerClaim>>({})
   // Chains claimed via Unified Balance this session. UB claims have no
   // `claims` row, so Track Progress follows their live chainProgress instead.
@@ -538,9 +560,21 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
   }>({ loading: false, error: '', totalFee: 0, receiverGets: 0, forKey: '', networkFee: 0, bridgeFee: 0 })
   const [passEntry,      setPassEntry]     = useState('')
   const [passError,      setPassError]     = useState('')
-  const [error,          setError]         = useState('')
+  const [error,          setErrorState]         = useState('')
+  const errorRef = useRef<string>('')
+  const setError = useCallback((v: React.SetStateAction<string>) => {
+    const next = typeof v === 'function' ? (v as (p: string) => string)(errorRef.current) : v
+    errorRef.current = next
+    setErrorState(next)
+  }, [])
   const [,               setTxRecords]     = useState<ActivityRecord[]>([])
-  const [chainProgress,  setChainProgress] = useState<ChainProgress[]>([])
+  const [chainProgress,  setChainProgressState] = useState<ChainProgress[]>([])
+  const chainProgressRef = useRef<ChainProgress[]>([])
+  const setChainProgress = useCallback((v: React.SetStateAction<ChainProgress[]>) => {
+    const next = typeof v === 'function' ? (v as (p: ChainProgress[]) => ChainProgress[])(chainProgressRef.current) : v
+    chainProgressRef.current = next
+    setChainProgressState(next)
+  }, [])
   // Step timings for this bring (lib/moveTimings → Supabase move_timings):
   // passcode, wallet open, then each stage as it's reached.
   const moveTimerRef = useRef<MoveTimer | null>(null)
@@ -561,7 +595,27 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [confirmPhase, step])
   // Left before it arrived (a bring finishes without this screen): save what was timed.
-  useEffect(() => () => { moveTimerRef.current?.finish({ ok: false, error: 'screen closed before arrival', outcome: false }) }, [])
+  // Closed before arrival: the Bring carries on (this device's send, then
+  // Circle / MeshPort's server delivers it), so save how it really ends.
+  useEffect(() => () => {
+    finishWhenSettled(moveTimerRef.current, async () => {
+      const txHash = chainProgressRef.current[0]?.txHash
+      if (confirmPhaseRef.current === 'done') return { ok: true, txHash, mark: 'arrived' }
+      if (stepRef.current === 'failed') return { ok: false, error: `screen closed; ${errorRef.current || chainProgressRef.current[0]?.msg || 'failed'}`, txHash }
+      // Handed to the server (CCTP claims): its record says when it lands.
+      const ids = claimRecordsRef.current.map(r => r.claimId)
+      if (ids.length) {
+        const claims = await Promise.all(ids.map(id => getClaim(id).catch(() => null)))
+        if (claims.some(c => c?.status === 'failed')) return { ok: false, error: `screen closed; ${claims.find(c => c?.status === 'failed')?.error ?? 'Claim failed'}`, txHash }
+        if (claims.every(c => c?.status === 'completed')) return { ok: true, txHash, mark: 'arrived' }
+        return null
+      }
+      // Stopped before anything was sent.
+      if (!claimRunningRef.current && confirmPhaseRef.current === 'processing') return { ok: false, error: 'screen closed before arrival', closed: true }
+      return null
+    }, { closedError: 'screen closed before arrival', everyMs: 3_000 })
+  }, [])
+  const claimRunningRef = useRef(false)
   // Per chain, what each gasless bring signed: MeshPort's fee and the cap
   // on Circle's CCTP fee - see lib/claimFees for how the success screen
   // turns these into the fees actually paid.
@@ -1564,7 +1618,8 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
       moveTimerRef.current?.finish({ ok: false, error: 'another move from this wallet was running' })
       setError(MOVE_BUSY_MESSAGE); setStep('failed'); return
     }
-    try { await runClaim(passcode) } finally { release() }
+    claimRunningRef.current = true
+    try { await runClaim(passcode) } finally { release(); claimRunningRef.current = false }
   }, [selectedTotal, runClaim])
 
   const handleClaimTap = useCallback(async () => {

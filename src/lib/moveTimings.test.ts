@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { timingRow, startMoveTimer, settleLeftOpen } from './moveTimings'
+import { describe, it, expect, vi } from 'vitest'
+import { timingRow, startMoveTimer, settleLeftOpen, finishWhenSettled } from './moveTimings'
 
 describe('timingRow', () => {
   it('rounds times, lowercases the wallet and trims long errors', () => {
@@ -48,5 +48,39 @@ describe('settleLeftOpen', () => {
     const r = settleLeftOpen({ steps: {}, totalMs: 20 * 60_000, ok: false, outcome: false })
     expect(r.totalMs).toBe(0)
     expect(r.error).toBe('unfinished (screen left open 20 min after the last step)')
+  })
+})
+
+describe('finishWhenSettled', () => {
+  const fakeTimer = () => {
+    const calls: any[] = []; const marks: string[] = []
+    let done = false
+    return { calls, marks, t: { get finished() { return done }, mark: (s: string) => { marks.push(s) }, finish: (p: any) => { if (!done) { done = true; calls.push(p) } } } }
+  }
+  it('saves the move\'s real outcome once it is known', async () => {
+    vi.useFakeTimers()
+    const f = fakeTimer()
+    let outcome: any = null
+    finishWhenSettled(f.t, () => outcome, { closedError: 'screen closed', everyMs: 1000 })
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(f.calls).toHaveLength(0)
+    outcome = { ok: true, txHash: '0xh', mark: 'arrived' }
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(f.calls).toEqual([{ ok: true, error: undefined, txHash: '0xh', outcome: true }])
+    expect(f.marks).toEqual(['arrived'])
+    vi.useRealTimers()
+  })
+  it('falls back to "screen closed" when the wait runs out', async () => {
+    vi.useFakeTimers()
+    const f = fakeTimer()
+    finishWhenSettled(f.t, () => null, { closedError: 'screen closed', everyMs: 1000, maxWaitMs: 5000 })
+    await vi.advanceTimersByTimeAsync(7000)
+    expect(f.calls).toEqual([{ ok: false, error: 'screen closed', txHash: undefined, outcome: false }])
+    vi.useRealTimers()
+  })
+  it('does nothing for a finished timer', () => {
+    const f = fakeTimer(); f.t.finish({ ok: true })
+    finishWhenSettled(f.t, () => ({ ok: false }), { closedError: 'x' })
+    expect(f.calls).toHaveLength(1)
   })
 })

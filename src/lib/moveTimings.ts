@@ -96,3 +96,48 @@ export function startMoveTimer(kind: MoveKind, info: { route?: string; chain?: s
     },
   }
 }
+
+/** `closed`: the move had already stopped without an outcome - saved as a closed screen. */
+export type MoveOutcome = { ok: boolean; error?: string; txHash?: string; mark?: string; closed?: boolean }
+
+/**
+ * The screen closed while its move was still running (5 Dec 2026): a Transfer
+ * keeps going after the screen goes, and a Bring is finished by Circle /
+ * MeshPort's server. Saving "screen closed" at once counted moves that went
+ * through as failures. Instead, `check` is asked every `everyMs` for the
+ * move's real outcome (null: not yet), up to `maxWaitMs`. If the app itself
+ * goes away first (the tab closes) or the wait runs out, `closedError` is
+ * saved as before - as a closed screen, not a move failure.
+ */
+export function finishWhenSettled(
+  timer: MoveTimer | null | undefined,
+  check: () => MoveOutcome | null | Promise<MoveOutcome | null>,
+  opts: { closedError: string; maxWaitMs?: number; everyMs?: number },
+): void {
+  if (!timer || timer.finished) return
+  const t = timer
+  const startedAt = Date.now()
+  const maxWait = opts.maxWaitMs ?? 20 * 60_000
+  let iv: ReturnType<typeof setInterval> | undefined
+  let busy = false
+  const closed = () => end({ ok: false, error: opts.closedError }, false)
+  function end(o: MoveOutcome, outcome = true) {
+    if (iv) clearInterval(iv)
+    if (typeof window !== 'undefined') window.removeEventListener('pagehide', closed)
+    if (t.finished) return
+    if (o.mark) t.mark(o.mark)
+    t.finish({ ok: o.ok, error: o.error, txHash: o.txHash, outcome })
+  }
+  const tick = async () => {
+    if (busy || t.finished) return
+    if (Date.now() - startedAt > maxWait) { closed(); return }
+    busy = true
+    try {
+      const o = await check()
+      if (o) end(o, !o.closed)
+    } catch { /* try again next tick */ } finally { busy = false }
+  }
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', closed)
+  iv = setInterval(() => { void tick() }, opts.everyMs ?? 2_000)
+  void tick()
+}

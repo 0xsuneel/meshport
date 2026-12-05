@@ -43,7 +43,7 @@ import { TokenMenu } from '@/components/ui/TokenMenu'
 import { prewarmTokenRoutes, type CctpxToken, KIT_CCTPX_CHAINS, BRIDGE_TOKENS, bridgeTokenDecimals, bridgeTokenInfo, useTokenRouteChains, type BridgeToken } from '@/lib/tokenBridge'
 import { ARC_TOKENS } from '@/blockchain/chains'
 import { revealFlow } from '@/lib/revealFlow'
-import { startMoveTimer, type MoveTimer } from '@/lib/moveTimings'
+import { startMoveTimer, finishWhenSettled, type MoveTimer } from '@/lib/moveTimings'
 import { tryMoveLock, MOVE_BUSY_MESSAGE } from '@/lib/moveLock'
 import { arcKitProvider } from '@/lib/arcRelaySend'
 import { peekTokenSnapshot } from '@/lib/tokenSnapshot'
@@ -580,7 +580,15 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
   const mySolanaAddress = useSolanaWallet().address
   const { showToastMessage } = useUIStore()
 
-  const [step, setStep] = useState<MCStep>('form')
+  const [step, setStepState] = useState<MCStep>('form')
+  // The step, also readable after the screen closes (the move keeps running;
+  // finishWhenSettled reads its outcome from here).
+  const stepRef = useRef<MCStep>('form')
+  const setStep = useCallback((v: React.SetStateAction<MCStep>) => {
+    const next = typeof v === 'function' ? v(stepRef.current) : v
+    stepRef.current = next
+    setStepState(next)
+  }, [])
 
   // ─── Resume an in-flight transfer after a refresh ───────────────────────
   // The burn is irreversible the moment it confirms (funds have already
@@ -622,8 +630,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
   useEffect(() => () => onFocusChange?.('none'), [])
   // Embedded in the Hub: the device/browser back button steps back inside
   // the form (confirm → review → form) instead of leaving the Hub.
-  const stepRef = useRef(step)
-  stepRef.current = step
+  stepRef.current = step // (declared with setStep above)
   const inBackableStep = embedded && (step === 'review' || step === 'confirm')
   // Set when the cleanup below steps history back itself, so the form-sheet
   // back handler further down doesn't mistake that for a back press.
@@ -917,7 +924,9 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
   // right after passcode verification, long before deposit()/spend() run.
   const isConfirmingRef = useRef(false)
   const [, setTxHash] = useState('')
-  const [txError, setTxError] = useState('')
+  const [txError, setTxErrorState] = useState('')
+  const txErrorRef = useRef('')
+  const setTxError = useCallback((v: string) => { txErrorRef.current = v; setTxErrorState(v) }, [])
   // The raw error behind a plain-language txError (shown under "Technical details").
   const [txErrorDetail, setTxErrorDetail] = useState('')
   // True once initiateUBRecovery has successfully started the 7-day
@@ -954,7 +963,15 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
     if (step === 'success') t.finish({ ok: true, txHash: burnTxHashRef.current || undefined })
     else if (txError) t.finish({ ok: false, error: txError, txHash: burnTxHashRef.current || undefined })
   }, [step, txError])
-  useEffect(() => () => { moveTimerRef.current?.finish({ ok: false, error: 'screen closed before the end', outcome: false }) }, [])
+  // Closed mid-transfer: the transfer carries on, so save how it really ends.
+  useEffect(() => () => {
+    finishWhenSettled(moveTimerRef.current, () => {
+      if (stepRef.current === 'success') return { ok: true, txHash: burnTxHashRef.current || undefined }
+      if (txErrorRef.current) return { ok: false, error: `screen closed; ${txErrorRef.current}`, txHash: burnTxHashRef.current || undefined }
+      if (!isConfirmingRef.current) return { ok: false, error: 'screen closed before the end', closed: true }
+      return null
+    }, { closedError: 'screen closed before the end' })
+  }, [])
   const [feeEstimate, setFeeEstimate] = useState<FeeEstimate>({ bridgeFee: 0, kitFee: 0, networkFee: 0, forwarderFee: 0, totalFee: 0, onTop: 0, spendOverhead: 0, receiverGets: 0, loading: false, error: '' })
   // Which (address, amount, chain, speed) combination `feeEstimate` above
   // was actually fetched for - lets canContinue tell a fresh fee apart from
