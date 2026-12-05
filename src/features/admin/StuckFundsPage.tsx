@@ -36,7 +36,7 @@ const KIND_META: Record<StuckKind, { label: string; short: string; tone: string 
 type Filter = 'all' | StuckKind | 'settlement'
 const FILTERS: Array<{ key: Filter; label: string }> = [
   { key: 'all', label: 'All' },
-  { key: 'settlement', label: 'Cash outs (Settle)' },
+  { key: 'settlement', label: 'Settlements' },
   { key: 'claim', label: 'Brings (CCTP)' },
   { key: 'transfer', label: 'Transfers (CCTP)' },
   { key: 'ub_transfer', label: 'Transfers (Unified Balance)' },

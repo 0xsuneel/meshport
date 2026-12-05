@@ -25,8 +25,8 @@ can't.
 | Business › **Payments** | `features/business` | `merchant-pay`, `deposit-scan-all` | `merchant_payments`, `merchant_unmatched_deposits` | `business_payments` |
 | Business › **Refund** | `features/business` (`refundScope`) | `merchant-refund` | `merchant_refunds`, `merchant_fee_returns` | `business_refunds` |
 | Business › payments on other chains | `features/business` | `deposit-scan-all`, `ub-claim-worker` | `merchant_chain_receipts` | `business_chain_payments` |
-| Business › **Cash out / Settle** | `features/business` | `claim-worker` | `settlements`, `settlement_legs` | – |
-| Business › **Auto cash out** | Business settings | `ub-claim-worker` | `merchant_auto_convert`, `ub_claim_intents.auto_convert` | `unified_balance_moves` |
+| Business › **Settle** (Settlements; not Cash out, which is to the bank) | `features/business` | `claim-worker` | `settlements`, `settlement_legs` | – |
+| Business › **Auto-settle** | Business settings | `ub-claim-worker` | `merchant_auto_convert`, `ub_claim_intents.auto_convert` | `unified_balance_moves` |
 | Business › **Staff / Attendance / Salary** | `features/business` | – | `business_staff`, `business_staff_days`, `business_attendance`, `business_salary_payments` | – |
 | Business › **Stores / Counters / Items / Customers** | `features/business` | – | `business_stores`, `business_counters`, `business_items`, `business_ledger_customers`, `business_ledger_entries` | – |
 | **Bulk pay** / Business › **Pay staff** | `features/bulkpayout`, `lib/batchPay` | `bulkpay-intent`, `blockchain-indexer` (bulkpay confirmation) | `bulk_payments`, `business_payouts`, `transaction_intents` (feature `bulkpay`), `activity` (type `bulk`) | `bulk_pay` |
