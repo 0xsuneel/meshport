@@ -8,7 +8,7 @@ import { recordSalaryPayment } from '@/lib/staffPay'
 import { logBusiness } from '@/lib/businessActivity'
 import { listStaff, type StaffMember } from '@/lib/businessTeam'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Trash2, Users, CalendarClock, Check, AlertCircle, Loader2, ShieldCheck } from 'lucide-react'
+import { Trash2, Users, CalendarClock, Check, ChevronRight, AlertCircle, Loader2, ShieldCheck } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
@@ -58,6 +58,8 @@ function daysToDue(p: BusinessPayout): number | null {
   if (!p.nextDue || p.repeat === 'none') return null
   return Math.round((new Date(p.nextDue + 'T00:00:00').getTime() - new Date(today() + 'T00:00:00').getTime()) / 86400_000)
 }
+/** Paid, and set to happen once: history, not a pay group. */
+export const isPaidOnce = (p: Pick<BusinessPayout, 'repeat' | 'lastPaidAt'>) => p.repeat === 'none' && !!p.lastPaidAt
 function dueChip(p: BusinessPayout): { text: string; tone: 'warn' | 'ok' | 'mute' } {
   const days = daysToDue(p)
   if (days === null) return p.lastPaidAt ? { text: `Paid ${new Date(p.lastPaidAt).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })}`, tone: 'ok' } : { text: 'Not paid yet', tone: 'mute' }
@@ -146,7 +148,10 @@ export function PayoutsScreen({ open, onBack }: { open: boolean; onBack: () => v
   // Next group to pay: overdue or due within a week, soonest first.
   const due = (list ?? []).map(p => ({ p, d: daysToDue(p) })).filter(x => x.d !== null && x.d <= 7).sort((a, b) => a.d! - b.d!)
   const next = due[0]?.p
-  const recent = (list ?? []).filter(p => p.lastPaidAt).sort((a, b) => b.lastPaidAt!.localeCompare(a.lastPaidAt!)).slice(0, 3)
+  // A one-time payment already paid isn't a group to pay again: it moves to
+  // Recently paid (tap it to pay the same again or delete it).
+  const groups = (list ?? []).filter(p => !isPaidOnce(p))
+  const recent = (list ?? []).filter(p => p.lastPaidAt).sort((a, b) => b.lastPaidAt!.localeCompare(a.lastPaidAt!)).slice(0, 5)
 
   const lastRun = useRef(run)
   if (run) lastRun.current = run
@@ -161,7 +166,7 @@ export function PayoutsScreen({ open, onBack }: { open: boolean; onBack: () => v
     <>
     <ScreenLevel.Provider value={{ level, covered: covered || !!run || !!draft }}>
     <BusinessScreen open={open} title="Pay staff" onBack={onBack}
-      action={list?.length ? <button type="button" onClick={() => openDraft(emptyDraft())} className="min-h-[36px] px-2 text-[13px] font-semibold text-brand-text">+ New</button> : undefined}
+      action={list?.length ? <button type="button" onClick={() => openDraft(emptyDraft())} className="min-h-[44px] px-2 text-[13px] font-semibold text-brand-text">+ New</button> : undefined}
       footer={<GhostBtn onClick={() => openDraft(emptyDraft(true))}>Pay someone once</GhostBtn>}>
       <div className="flex flex-col gap-4 px-5 pt-5 pb-6">
         <SalariesCard open={open && !run} staff={staff} onPay={startSalaryRun} />
@@ -186,17 +191,17 @@ export function PayoutsScreen({ open, onBack }: { open: boolean; onBack: () => v
                 <p className="text-[11px] uppercase tracking-wider opacity-80">{daysToDue(next)! < 0 ? 'Overdue' : daysToDue(next) === 0 ? 'Due today' : 'Due this week'}</p>
                 <div className="flex items-end justify-between gap-3">
                   <p className="text-[28px] font-bold tabular-nums leading-tight">{money(due.reduce((s, x) => s + payoutTotal(x.p), 0))}</p>
-                  <button type="button" onClick={() => startRun(next)} className="shrink-0 min-h-[34px] px-3.5 rounded-full bg-white/15 text-[13px] font-semibold active:bg-white/25">Pay now</button>
+                  <button type="button" onClick={() => startRun(next)} className="shrink-0 min-h-[44px] px-4 rounded-full bg-white/15 text-[13px] font-semibold active:bg-white/25">Pay now</button>
                 </div>
                 <p className="text-xs opacity-85 truncate">
                   {next.name} · {people(next.recipients.length)} · {dayLabel(next.nextDue!)}{due.length > 1 ? ` · +${due.length - 1} more` : ''}
                 </p>
               </div>
             )}
-            <div>
+            {groups.length > 0 && <div>
               <p className="text-xs font-semibold text-text-secondary mb-2">Pay groups</p>
               <div className="rounded-2xl bg-card soft-card divide-y divide-border">
-                {list.map(p => {
+                {groups.map(p => {
                   const chip = dueChip(p)
                   return (
                     <div key={p.id} className="flex items-center gap-3 px-3.5 py-3">
@@ -212,24 +217,26 @@ export function PayoutsScreen({ open, onBack }: { open: boolean; onBack: () => v
                         <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${CHIP[chip.tone]}`}>{chip.text}</span>
                       </div>
                       <button type="button" onClick={() => startRun(p)}
-                        className="shrink-0 min-h-[34px] px-3.5 rounded-xl bg-brand text-white text-[12px] font-semibold active:opacity-90">Pay</button>
+                        className="shrink-0 min-h-[44px] px-4 rounded-xl bg-brand text-white text-[13px] font-semibold active:opacity-90">Pay</button>
                     </div>
                   )
                 })}
               </div>
-            </div>
+            </div>}
             {recent.length > 0 && (
               <div>
                 <p className="text-xs font-semibold text-text-secondary mb-2">Recently paid</p>
                 <div className="rounded-2xl bg-card border border-card-border divide-y divide-border">
                   {recent.map(p => (
-                    <div key={p.id} className="flex items-center gap-3 px-3.5 py-3">
+                    <button key={p.id} type="button" onClick={() => openDraft(draftOf(p))} className="w-full flex items-center gap-3 px-3.5 py-3 min-h-[56px] text-left active:bg-border/20">
                       <span className="size-5 rounded-full bg-success text-white inline-flex items-center justify-center shrink-0"><Check className="size-3" strokeWidth={3.5} /></span>
                       <span className="flex-1 min-w-0">
                         <span className="block text-[13px] font-semibold text-text-primary truncate">{p.name}</span>
-                        <span className="block text-xs text-text-muted">Paid {dayLabel(p.lastPaidAt!)} · see Activity for details</span>
+                        <span className="block text-xs text-text-muted truncate">Paid {dayLabel(p.lastPaidAt!)} · {people(p.recipients.length)}</span>
                       </span>
-                    </div>
+                      <span className="shrink-0 text-[13px] font-semibold tabular-nums text-text-primary">{short(payoutTotal(p))}</span>
+                      <ChevronRight className="size-4 text-text-muted shrink-0" />
+                    </button>
                   ))}
                 </div>
               </div>
@@ -555,7 +562,7 @@ function DraftScreen({ open, draft, setDraft, onDone, onDelete }: {
 
   return (
     <>
-    <BusinessScreen open={open} title={draft.id ? 'Edit pay group' : draft.repeat === 'none' && !draft.id ? 'Pay once' : 'New pay group'} onBack={() => onDone(null, false)} step="draft"
+    <BusinessScreen open={open} title={draft.id ? (draft.repeat === 'none' ? 'One-time payment' : 'Edit pay group') : draft.repeat === 'none' ? 'Pay once' : 'New pay group'} onBack={() => onDone(null, false)} step="draft"
       footer={<div className="flex gap-2">
         <div className="flex-1"><GhostBtn disabled={busy || !canSave} onClick={() => save(false)}>Save</GhostBtn></div>
         <div className="flex-1"><PrimaryBtn disabled={busy || !canSave} onClick={() => save(true)}>{busy ? 'Saving…' : total > 0 ? `Pay ${short(total)}` : 'Pay now'}</PrimaryBtn></div>

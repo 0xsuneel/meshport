@@ -320,7 +320,7 @@ export function BillComposer({ open, isDesktop, header, footerNote, submitLabel 
           <div className="flex p-0.5 rounded-xl" role="radiogroup" aria-label="Discount type" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
             {(['percent', 'amount'] as const).map(t => (
               <button key={t} type="button" role="radio" aria-checked={discType === t} onClick={() => { setDiscType(t); setError(null) }}
-                className="w-10 h-8 rounded-[10px] text-[13px] font-bold"
+                className="mp-hit-y w-10 h-8 rounded-[10px] text-[13px] font-bold"
                 style={{ background: discType === t ? 'var(--brand)' : 'transparent', color: discType === t ? '#fff' : 'var(--text-muted)' }}>
                 {t === 'percent' ? '%' : '$'}
               </button>
@@ -340,7 +340,7 @@ export function BillComposer({ open, isDesktop, header, footerNote, submitLabel 
               </p>
               <p className="text-[12px] text-text-muted">{taxOn && num(tax) > 0 ? (taxIncl ? 'Already in the prices' : 'Added on top of prices') : 'No tax on this bill'}</p>
             </div>
-            <button type="button" onClick={() => setTaxEdit(e => !e)} aria-label="Change tax" className="size-8 inline-flex items-center justify-center rounded-lg" style={{ color: 'var(--brand-text)' }}>
+            <button type="button" onClick={() => setTaxEdit(e => !e)} aria-label="Change tax" className="mp-hit size-8 inline-flex items-center justify-center rounded-lg" style={{ color: 'var(--brand-text)' }}>
               <Pencil size={15} />
             </button>
             <button type="button" role="switch" aria-checked={taxOn} aria-label="Tax on this bill"
@@ -354,7 +354,7 @@ export function BillComposer({ open, isDesktop, header, footerNote, submitLabel 
               <div className="flex flex-wrap gap-1.5">
                 {TAX_NAMES.map(n => (
                   <button key={n} type="button" onClick={() => { setTaxName(n); setTaxOn(true) }}
-                    className="h-8 px-3 rounded-full text-[13px] font-semibold"
+                    className="mp-hit-y h-8 px-3 rounded-full text-[13px] font-semibold"
                     style={{ border: '1px solid var(--border)', background: taxName === n ? 'var(--brand)' : 'var(--card)', color: taxName === n ? '#fff' : 'var(--text-secondary)' }}>{n}</button>
                 ))}
                 <input value={TAX_NAMES.includes(taxName as typeof TAX_NAMES[number]) ? '' : taxName === 'Tax' ? '' : taxName}
@@ -367,7 +367,7 @@ export function BillComposer({ open, isDesktop, header, footerNote, submitLabel 
                   className="w-24 px-3 text-right tabular-nums font-semibold focus:border-[var(--brand-text)]" style={field} />
                 <span className="text-[14px] text-text-muted">%</span>
                 <button type="button" onClick={() => setTaxIncl(v => !v)} role="switch" aria-checked={taxIncl}
-                  className="ml-auto h-8 px-3 rounded-full text-[12.5px] font-semibold"
+                  className="mp-hit-y ml-auto h-8 px-3 rounded-full text-[12.5px] font-semibold"
                   style={{ border: '1px solid var(--border)', background: taxIncl ? 'var(--brand)' : 'var(--card)', color: taxIncl ? '#fff' : 'var(--text-secondary)' }}>
                   Prices include tax
                 </button>

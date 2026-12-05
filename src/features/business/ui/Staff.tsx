@@ -116,7 +116,7 @@ export function StaffView({ staff, onInvite, onEdit, onRemove }: StaffViewProps)
                     type="button"
                     aria-label={`Edit ${member.name}`}
                     onClick={() => onEdit(member.id)}
-                    className="size-9 rounded-xl text-text-muted hover:text-text-secondary hover:bg-border/30 flex items-center justify-center transition"
+                    className="mp-hit-y size-9 rounded-xl text-text-muted hover:text-text-secondary hover:bg-border/30 flex items-center justify-center transition"
                   >
                     <Pencil className="size-4" />
                   </button>
@@ -124,7 +124,7 @@ export function StaffView({ staff, onInvite, onEdit, onRemove }: StaffViewProps)
                     type="button"
                     aria-label={`Remove ${member.name}`}
                     onClick={() => onRemove(member.id)}
-                    className="size-9 rounded-xl text-text-muted hover:text-danger hover:bg-danger/10 flex items-center justify-center transition"
+                    className="mp-hit-y size-9 rounded-xl text-text-muted hover:text-danger hover:bg-danger/10 flex items-center justify-center transition"
                   >
                     <Trash2 className="size-4" />
                   </button>
@@ -205,7 +205,7 @@ export function StaffForm({
               type="button"
               onClick={() => onRole(r)}
               className={[
-                'flex-1 h-9 rounded-xl text-sm font-medium capitalize transition',
+                'mp-hit-y flex-1 h-9 rounded-xl text-sm font-medium capitalize transition',
                 role === r ? 'bg-brand text-white' : 'text-text-secondary hover:text-text-primary',
               ].join(' ')}
             >
@@ -295,7 +295,7 @@ export function StaffBanner({ ownerStore, role, invited, onOpen }: StaffBannerPr
       <button
         type="button"
         onClick={onOpen}
-        className="shrink-0 h-9 px-4 rounded-xl bg-brand text-white text-sm font-semibold flex items-center gap-1.5 hover:opacity-90 transition-opacity"
+        className="mp-hit-y shrink-0 h-9 px-4 rounded-xl bg-brand text-white text-sm font-semibold flex items-center gap-1.5 hover:opacity-90 transition-opacity"
       >
         {invited ? 'Accept' : <>Open<ExternalLink className="size-3.5" /></>}
       </button>
@@ -323,7 +323,7 @@ export function StaffModeHeader({ store, role, onExit, onBand }: StaffModeHeader
         <p className="text-xs" style={{ color: 'var(--home-band-sub)' }}>{legend.label} mode</p>
       </div>
       <button type="button" onClick={onExit}
-        className="shrink-0 h-9 px-4 rounded-full text-white text-sm font-semibold active:opacity-80" style={{ background: 'var(--home-pill)' }}>
+        className="mp-hit-y shrink-0 h-9 px-4 rounded-full text-white text-sm font-semibold active:opacity-80" style={{ background: 'var(--home-pill)' }}>
         Exit
       </button>
     </header>
@@ -340,7 +340,7 @@ export function StaffModeHeader({ store, role, onExit, onBand }: StaffModeHeader
       <button
         type="button"
         onClick={onExit}
-        className="shrink-0 h-9 px-4 rounded-xl border border-border text-text-secondary text-sm font-medium hover:bg-border/30 transition-colors"
+        className="mp-hit-y shrink-0 h-9 px-4 rounded-xl border border-border text-text-secondary text-sm font-medium hover:bg-border/30 transition-colors"
       >
         Exit
       </button>

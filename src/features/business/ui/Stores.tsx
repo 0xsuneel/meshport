@@ -179,7 +179,7 @@ export function StoresView({ stores, onAdd, onEdit, onQr, onSetPrimary, addLocke
                   type="button"
                   aria-label={`Make ${store.name} the main store`}
                   onClick={() => onSetPrimary(store.id)}
-                  className="h-9 rounded-xl border border-border text-text-secondary text-sm font-medium flex items-center justify-center gap-2 hover:bg-border/30 transition-colors"
+                  className="mp-hit-y h-9 rounded-xl border border-border text-text-secondary text-sm font-medium flex items-center justify-center gap-2 hover:bg-border/30 transition-colors"
                 >
                   <Star className="size-4" />
                   Make main
@@ -263,7 +263,7 @@ function BillSettings({ tax, onTax, footer, onFooter }: NonNullable<StoreFormPro
             <div className="flex flex-wrap gap-1.5">
               {BILL_TAX_NAMES.map(n => (
                 <button key={n} type="button" onClick={() => onTax({ ...tax, name: n })}
-                  className="h-8 px-3 rounded-full text-[13px] font-semibold border"
+                  className="mp-hit-y h-8 px-3 rounded-full text-[13px] font-semibold border"
                   style={{ borderColor: 'var(--border)', background: tax.name === n ? 'var(--brand)' : 'var(--bg)', color: tax.name === n ? '#fff' : 'var(--text-secondary)' }}>{n}</button>
               ))}
               <input value={custom && tax.name !== 'Tax' ? tax.name : ''} onChange={e => onTax({ ...tax, name: e.target.value.slice(0, 20) || 'Tax' })}
@@ -318,7 +318,7 @@ export function StoreForm({
             onChange={e => { const f = e.target.files?.[0]; if (f) onLogo(f); e.target.value = '' }} />
           <div className="flex flex-col gap-1 shrink-0">
             <button type="button" onClick={() => pick.current?.click()} disabled={logoBusy}
-              className="min-h-[36px] px-3 rounded-full border border-border text-[13px] font-semibold text-text-primary disabled:opacity-50">
+              className="mp-hit-y min-h-[36px] px-3 rounded-full border border-border text-[13px] font-semibold text-text-primary disabled:opacity-50">
               {logoBusy ? <Loader2 className="size-4 animate-spin" /> : logoUrl ? 'Change' : 'Add'}
             </button>
             {logoUrl && onRemoveLogo && (

@@ -195,7 +195,9 @@ export function StaffToday({ owner, counterName }: { owner: string; counterName:
 
   const today = info?.today ?? ''
   const row = days.find(d => d.day === today)
-  const open = shifts?.find(s => !s.checkOut) ?? null
+  // A shift left open from an earlier day isn't "in since…": the next
+  // Check in / Check out closes it at its shift's end (server).
+  const open = shifts?.find(s => !s.checkOut && info && todayIn(info.tz, new Date(s.checkIn)) === today) ?? null
   const workedToday = (shifts ?? []).filter(s => info && todayIn(info.tz, new Date(s.checkIn)) === today).reduce((t, s) => t + shiftMinutes(s), 0)
   const run = async (what: () => Promise<unknown>, ok: string, bad: string) => {
     setBusy(true)
@@ -355,7 +357,7 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
   const tz = info?.tz ?? 'UTC'
   const nameOf = (uid: string) => `${active.find(s => s.authUid === uid)?.username ?? 'staff'}.arc`
   const dayOf = (uid: string, day: string) => (days ?? []).find(d => d.staffUid === uid && d.day === day)
-  const worked = (uid: string, day: string) => shifts.filter(s => s.staffUid === uid && todayIn(tz, new Date(s.checkIn)) === day).reduce((t, s) => t + shiftMinutes(s), 0)
+  const worked = (uid: string, day: string) => shifts.filter(s => s.staffUid === uid && todayIn(tz, new Date(s.checkIn)) === day).reduce((t, s) => t + (s.checkOut || day === today ? shiftMinutes(s) : 0), 0)
   // Times in the business's own time zone ("9:02 AM").
   const clock = (iso: string) => { try { return new Date(iso).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', timeZone: tz }) } catch { return new Date(iso).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' }) } }
   const counterOf = (uid: string) => counters.find(c => c.staffUids.includes(uid))?.name ?? null
@@ -433,7 +435,7 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
           <p className="text-[13px] font-semibold text-text-secondary px-0.5 mt-1">Today{info ? ` · ${shortDay(today)}` : ''}</p>
           <div className={`${card} overflow-hidden divide-y divide-border`}>
             {active.map(s => {
-              const uid = s.authUid!, st = todayStatus(uid), w = worked(uid, today), openShift = shifts.find(x => x.staffUid === uid && !x.checkOut)
+              const uid = s.authUid!, st = todayStatus(uid), w = worked(uid, today), openShift = shifts.find(x => x.staffUid === uid && !x.checkOut && todayIn(tz, new Date(x.checkIn)) === today)
               return (
                 <button key={s.id} type="button" onClick={() => setOne(uid)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20">
                   <span className="flex-1 min-w-0"><span className="block text-[14.5px] font-semibold truncate">{s.username}.arc</span>
@@ -504,16 +506,16 @@ function CheckTimes({ shifts, dayOf, today, clock, counterName }: { shifts: Shif
     <div className="rounded-[20px] bg-card border border-card-border overflow-hidden divide-y divide-border">
       {list.length === 0 ? <p className="px-4 py-3.5 text-[13px] text-text-muted">No check-ins yet. They show here when this person marks present and checks out.</p>
         : shown.map(([d, ss]) => {
-          const total = ss.reduce((t, s) => t + shiftMinutes(s), 0)
+          const total = ss.reduce((t, s) => t + (s.checkOut || d === today ? shiftMinutes(s) : 0), 0)
           return (
             <div key={d} className="px-4 py-3">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-[14px] font-semibold text-text-primary">{d === today ? 'Today' : shortDay(d)}</span>
-                <span className="text-[12.5px] font-semibold tabular-nums text-text-secondary">{ss.some(s => !s.checkOut) ? 'Working now' : hmText(total)}</span>
+                <span className="text-[12.5px] font-semibold tabular-nums text-text-secondary">{d === today && ss.some(s => !s.checkOut) ? 'Working now' : hmText(total)}</span>
               </div>
               {[...ss].reverse().map(s => (
                 <p key={s.id} className="text-[12.5px] text-text-muted tabular-nums mt-0.5">
-                  In {clock(s.checkIn)} · {s.checkOut ? `Out ${clock(s.checkOut)} · ${hmText(shiftMinutes(s))}` : 'not checked out yet'}{s.counterId && counterName(s.counterId) ? ` · ${counterName(s.counterId)}` : ''}
+                  In {clock(s.checkIn)} · {s.autoClosed ? `No check-out · counted as ${hmText(shiftMinutes(s))}` : s.checkOut ? `Out ${clock(s.checkOut)} · ${hmText(shiftMinutes(s))}` : d === today ? 'not checked out yet' : 'no check-out'}{s.counterId && counterName(s.counterId) ? ` · ${counterName(s.counterId)}` : ''}
                 </p>
               ))}
             </div>

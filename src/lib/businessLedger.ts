@@ -71,13 +71,14 @@ const E2E_LEDGER = {
 }
 
 // ── Staff attendance ────────────────────────────────────────────────────────
-export type Shift = { id: string; staffUid: string; counterId: string | null; checkIn: string; checkOut: string | null }
+/** autoClosed: left open past its day, so closed at the shift's end (no overtime). */
+export type Shift = { id: string; staffUid: string; counterId: string | null; checkIn: string; checkOut: string | null; autoClosed?: boolean }
 
 export async function listAttendance(days = 7): Promise<Shift[]> {
   const since = new Date(Date.now() - days * 86_400_000).toISOString()
   const { data, error } = await supabase.from('business_attendance').select('*').gte('check_in', since).order('check_in', { ascending: false }).limit(1000)
   fail(error)
-  return (data ?? []).map((r: any) => ({ id: r.id, staffUid: r.staff_auth_uid, counterId: r.counter_id ?? null, checkIn: r.check_in, checkOut: r.check_out ?? null }))
+  return (data ?? []).map((r: any) => ({ id: r.id, staffUid: r.staff_auth_uid, counterId: r.counter_id ?? null, checkIn: r.check_in, checkOut: r.check_out ?? null, autoClosed: !!r.auto_closed }))
 }
 
 /** Checks in (location once, when the phone allows it - never required). */
