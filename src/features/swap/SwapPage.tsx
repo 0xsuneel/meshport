@@ -433,6 +433,12 @@ function SwapChecklist({ step, error, txHash, progress }: { step: string; error:
 }
 
 // ── Main SwapPage ─────────────────────────────────────────────────────────────
+/** Price impact shown as a warning from 2% (the arc-neobank sample's idea, MeshPort's threshold). */
+const HIGH_IMPACT_BPS = 200
+function formatImpact(bps: number): string {
+  return bps < 1 ? 'under 0.01%' : `${(bps / 100).toFixed(2)}%`
+}
+
 export function SwapPage() {
   const isDesktop = useMediaQuery('(min-width: 980px)')
   // Short phones (SE, small Androids with browser bars): the main button
@@ -464,6 +470,28 @@ export function SwapPage() {
   const amountBoxRef = useRef<HTMLDivElement>(null)
   const keypadLift = useKeypadLift(showAmountPad, amountBoxRef, !isDesktop)
   const [estimate,     setEstimate]     = useState<Estimate|null>(null)
+  // Price impact of the shown quote, in basis points (lib/swapService
+  // estimatePriceImpactBps): null until known, or when it can't be worked out.
+  const [impactBps, setImpactBps] = useState<number | null>(null)
+  useEffect(() => {
+    setImpactBps(null)
+    const out = estimate?.estimatedOutput?.amount
+    if (!out || !(parseFloat(amountIn) > 0)) return
+    let cancelled = false
+    void (async () => {
+      const live = useAuthStore.getState()
+      const signer = live.signer ?? (live.walletAddress ? quoteAccount(live.walletAddress) : null)
+      if (!signer) return
+      const { estimatePriceImpactBps } = await import('@/lib/swapService')
+      const bps = await estimatePriceImpactBps({
+        signer, tokenIn: tokenIn.id, tokenOut: tokenOut.id,
+        amountIn: parseFloat(amountIn).toFixed(6), amountOut: out, slippageBps: slippage,
+      })
+      if (!cancelled) setImpactBps(bps)
+    })()
+    return () => { cancelled = true }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed for each new quote only
+  }, [estimate])
   // True only while a debounced live quote (fetched as the person types the
   // amount, before they've tapped Swap) is in flight. Kept separate from
   // step === 'estimating' since that's reserved for the explicit "just
@@ -832,13 +860,15 @@ export function SwapPage() {
         amountIn: amountInStr, slippageBps: slippage,
       }))
     }
-    return withTimeout(executeSwapLocal({
+    const running = withTimeout(executeSwapLocal({
       signer: activeSigner, walletAddress: walletAddress ?? '',
       tokenIn: tokenInId, tokenOut: tokenOutId, amountIn: amountInStr, slippageBps: slippage,
       attemptId: extraParams?.attemptId, intentId: extraParams?.intentId,
       minAmountOut: extraParams?.minAmountOut,
       onProgress: extraParams?.onProgress,
     }))
+    swapRunningRef.current = running
+    return running
   }, [tokenIn, tokenOut, amountIn, slippage, walletAddress])
 
   // ── Live quote - fetches once the amount keypad closes ─────────────────
@@ -1102,7 +1132,21 @@ export function SwapPage() {
     else if (step === 'failed') t.finish({ ok: false, error: rawSwapError.current ? `${error} | ${rawSwapError.current}` : error })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step])
-  useEffect(() => () => { moveTimerRef.current?.finish({ ok: false, error: 'screen closed before the end' }) }, [])
+  // The swap's own outcome, even if the screen closes first (5 Dec 2026): the
+  // swap keeps running after the screen goes, so its timing row waits for it
+  // instead of reading "screen closed before the end" - which counted swaps
+  // that went through as failures.
+  const swapRunningRef = useRef<Promise<any> | null>(null)
+  useEffect(() => () => {
+    const t = moveTimerRef.current
+    const running = swapRunningRef.current
+    if (!t || t.finished) return
+    if (!running) { t.finish({ ok: false, error: 'screen closed before the end' }); return }
+    running.then(
+      (r: any) => t.finish(r?.txHash ? { ok: true, txHash: r.txHash } : { ok: false, error: 'screen closed; swap returned no transaction' }),
+      (e: any) => t.finish({ ok: false, error: `screen closed; ${String(e?.message ?? e).slice(0, 120)}` }),
+    )
+  }, [])
 
   const executeSwap = useCallback(async () => {
     swapStartRef.current = Date.now()
@@ -1416,6 +1460,7 @@ export function SwapPage() {
     // sheet.
     setPassEntry(''); setPassError(''); setShowPasscodeSheet(false)
     moveTimerRef.current = timer
+    swapRunningRef.current = null
     await executeSwap()
     } finally {
       confirmLockRef.current = false
@@ -1766,6 +1811,12 @@ export function SwapPage() {
             )}
           </div>
         )}
+        {/* A large swap that moves the price: said before Review, not only on it. */}
+        {isActive && estimate && !quoteLoading && impactBps != null && impactBps >= HIGH_IMPACT_BPS && (
+          <p className="text-[13px]" style={{ padding: '0 6px', marginTop: 4, color: 'var(--warning-text)' }}>
+            Price impact {formatImpact(impactBps)}: this amount gets a worse rate than a small swap. A smaller amount may get a better one.
+          </p>
+        )}
 
         {/* Error */}
         {/* (The failed screen shows the reason itself.) */}
@@ -1864,6 +1915,7 @@ export function SwapPage() {
                 <div className="rounded-2xl" style={{ position: 'relative', marginTop: 20, padding: '4px 16px', background: 'var(--surface)', border: '1px solid var(--border)' }}>
                   {[
                     ['Rate', `1 ${tokenIn.id} = ${estimate ? trimTrailingZeros((parseFloat(estimate.estimatedOutput.amount)/parseFloat(amountIn)).toFixed(tokenOut.id === 'cirBTC' ? 8 : 4)) : '-'} ${tokenOut.id}`],
+                    ...(impactBps != null ? [['Price impact', formatImpact(impactBps)]] : []),
                     ['Swap fee', swapFeeText],
                     ['Network fee', networkFeeText],
                     ['Network', 'Arc'],
@@ -1871,7 +1923,7 @@ export function SwapPage() {
                   ].map(([l, v], i, rows) => (
                     <div key={l} className="flex justify-between items-center" style={{ padding: '12px 0', borderBottom: i < rows.length - 1 ? '1px solid var(--border)' : 'none' }}>
                       <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>{l}</span>
-                      <span className="text-sm font-semibold text-text-primary">{v}</span>
+                      <span className="text-sm font-semibold" style={{ color: l === 'Price impact' && (impactBps ?? 0) >= HIGH_IMPACT_BPS ? 'var(--warning-text)' : 'var(--text-primary)' }}>{v}</span>
                     </div>
                   ))}
                 </div>

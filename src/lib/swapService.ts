@@ -218,6 +218,10 @@ function buildArcForwardProvider(JsonRpcProvider: any, Transaction: any, run?: S
       // A send goes out the way Pay's does (lib/arcRelaySend): one request,
       // the server broadcasts to every node and waits for the receipt.
       if (!isBatch && payload?.method === 'eth_sendRawTransaction') {
+        // Timing record: signed and handed to the server now. With 'svc-swap'
+        // before it and 'swap-sent' after, it splits a swap's slow middle into
+        // the SDK's own preparation and the broadcast + receipt (5 Dec 2026).
+        _onSwapProgress?.({ kind: 'stage', name: 'relay' })
         const relayed = await relayRawSend(payload)
         if (relayed) {
           reportSwapProgress([payload], [relayed], Transaction)
@@ -456,6 +460,63 @@ export async function swapCustomFee(tokenIn: string, tokenOut: string, amountIn:
   const dec = TOKEN_DECIMALS[tokenOut]
   if (!(outUsd > 0) || dec == null) return { percentageBps: SWAP_FEE.bps, recipientAddress }
   return { amount: String(Math.floor(SWAP_FEE.capUsd / outUsd * 10 ** dec)), recipientAddress }
+}
+
+// ── Price impact (5 Dec 2026) ───────────────────────────────────────────────
+// What the arc-neobank sample shows and MeshPort didn't: how much worse this
+// amount's rate is than a small swap of the same pair. App Kit gives no price
+// impact, so a ~$1 swap is quoted alongside and the two rates compared. Both
+// quotes carry MeshPort's fee - a percentage, so it cancels out (above its
+// cap it's a smaller share, which only makes the impact read lower).
+
+/** Impact in basis points, from this quote and a small reference quote. 0 when
+ *  this rate is as good or better; null when either quote is unusable. Pure. */
+export function priceImpactBps(amountIn: number, amountOut: number, refIn: number, refOut: number): number | null {
+  if (!(amountIn > 0) || !(amountOut > 0) || !(refIn > 0) || !(refOut > 0)) return null
+  const rate = amountOut / amountIn
+  const refRate = refOut / refIn
+  if (rate >= refRate) return 0
+  return Math.round(((refRate - rate) / refRate) * 10_000)
+}
+
+/** The ~$1 reference amount of tokenIn, as a decimal string, or null (unknown price). Pure. */
+export function referenceAmountIn(tokenIn: string, usdPrice: number): string | null {
+  const dec = TOKEN_DECIMALS[tokenIn]
+  if (dec == null || !(usdPrice > 0)) return null
+  const amt = Math.round((1 / usdPrice) * 10 ** dec) / 10 ** dec
+  return amt > 0 ? amt.toFixed(dec).replace(/\.?0+$/, '') : null
+}
+
+// A pair's reference rate barely moves within a minute - one quote serves every keystroke.
+const REF_RATE_TTL_MS = 60_000
+const refRates = new Map<string, { at: number; refIn: number; refOut: number }>()
+
+/**
+ * Price impact for a quote already shown (amountIn -> amountOut). Null when it
+ * can't be worked out (price unknown, the small quote failed); 0 for a swap
+ * too small to move the price. Never throws - it is extra information only.
+ */
+export async function estimatePriceImpactBps(params: {
+  signer: WalletAccount; tokenIn: string; tokenOut: string; amountIn: string; amountOut: string; slippageBps: number
+}): Promise<number | null> {
+  try {
+    const amountIn = Number(params.amountIn), amountOut = Number(params.amountOut)
+    const ref = referenceAmountIn(params.tokenIn, await tokenUsd(params.tokenIn))
+    if (!ref) return null
+    if (amountIn <= Number(ref) * 2) return 0
+    const key = `${params.tokenIn}>${params.tokenOut}`
+    let hit = refRates.get(key)
+    if (!hit || Date.now() - hit.at > REF_RATE_TTL_MS) {
+      const est = await estimateSwapLocal({ signer: params.signer, tokenIn: params.tokenIn, tokenOut: params.tokenOut, amountIn: ref, slippageBps: params.slippageBps })
+      const refOut = Number(est?.estimatedOutput?.amount)
+      if (!(refOut > 0)) return null
+      hit = { at: Date.now(), refIn: Number(ref), refOut }
+      refRates.set(key, hit)
+    }
+    return priceImpactBps(amountIn, amountOut, hit.refIn, hit.refOut)
+  } catch {
+    return null
+  }
 }
 
 export async function estimateSwapLocal(params: {
