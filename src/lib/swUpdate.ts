@@ -14,6 +14,7 @@
 // taps "Update ready", never over the app being used.
 
 import { meshLoaderSvgMarkup } from '@/components/ui/MeshLoader'
+import { BACKGROUND_LOCK_MS } from './autoLock'
 
 const GUARD_KEY = 'mp_sw_update_at'
 const TARGET_KEY = 'mp_sw_update_to' // the version an update reload was meant to land on
@@ -281,13 +282,17 @@ function showReadyPill(): void {
 
 /**
  * A new version is switched to in the background once the app has been away
- * this long - about a minute after it's found, like Android's in-app updates
- * (a flexible update that finished downloading while the app is in the
- * background is installed then). Coming back after more than 5 minutes locks
- * the app anyway (lib/autoLock), so the wallet opens once, on the new
- * version, after the unlock.
+ * this long: the same 5 minutes after which coming back locks the app anyway
+ * (lib/autoLock), so the wallet opens once, on the new version, after the
+ * unlock.
+ *
+ * It used to be 1 minute (5 Dec 2026). Switching reloads the page, and a
+ * reload closes the open wallet: someone back after 1-5 minutes, mid-task,
+ * found the app restarting and the wallet opening again ("Opening your
+ * wallet..." at the next payment). Waiting until the app would lock anyway
+ * means the reload never costs an extra wallet open.
  */
-export const QUIET_SWITCH_AFTER_HIDDEN_MS = 60_000
+export const QUIET_SWITCH_AFTER_HIDDEN_MS = BACKGROUND_LOCK_MS
 
 /**
  * When a found new version is applied. Never while the app is being used:

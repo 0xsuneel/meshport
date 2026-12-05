@@ -16,6 +16,7 @@ import '@fontsource-variable/geist'
 import { CONFIRM_CHANNEL, parseOrigins, type ConfirmBiometric, type ConfirmSummary } from '@/wallet/protocol'
 import type { IntentView } from './intent'
 import { splitAmount, compare, agrees } from './confirmMatch'
+import { BLIP_MS } from './visibleGate'
 
 const PARENTS = parseOrigins(import.meta.env.VITE_WALLET_PARENT_ORIGINS as string | undefined
   ?? (import.meta.env.DEV ? 'http://localhost:5173,http://127.0.0.1:5173' : ''))

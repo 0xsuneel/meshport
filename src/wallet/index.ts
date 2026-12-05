@@ -38,8 +38,13 @@ export async function importWallet(kind: 'import-seed' | 'import-privkey', secre
  * the passcode for create / import wallets. null when it stays locked.
  */
 export async function unlockWallet(address: string, passcode?: string): Promise<WalletAccount | null> {
-  const { unlocked } = await callWallet('unlock', { address, passcode })
-  return unlocked ? walletAccount(address) : null
+  return (await openWallet(address, passcode)).account
+}
+
+/** unlockWallet, plus why it didn't open (when the frame says; older frames don't). */
+export async function openWallet(address: string, passcode?: string): Promise<{ account: WalletAccount | null; reason?: string }> {
+  const { unlocked, reason } = await callWallet('unlock', { address, passcode })
+  return unlocked ? { account: walletAccount(address) } : { account: null, reason }
 }
 
 /**

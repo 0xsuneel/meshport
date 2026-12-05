@@ -31,6 +31,7 @@ let frame: (a: string, p?: string) => Promise<unknown> = slowFrame
 const unlockWallet = vi.fn((a: string, p?: string) => frame(a, p))
 vi.mock('@/wallet', () => ({
   unlockWallet: (a: string, p?: string) => unlockWallet(a, p),
+  openWallet: async (a: string, p?: string) => ({ account: await unlockWallet(a, p) }),
   migrateLegacyKey: async () => null,
   WalletFrameError: FrameError,
 }))

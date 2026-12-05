@@ -97,12 +97,20 @@ export async function restorePrivateKey(rawPasscode?: string, opts?: { silent?: 
     noteRestoring(true)
     let outcome: Outcome = { ok: false, error: 'failed' }
     const openStarted = performance.now()
+    // Startup marks: when the first open began and the first one that worked
+    // ended - the gap between the frame loading and the wallet signing.
+    void import('./perfTrace').then(m => m.markStartup('openStart', openStarted)).catch(() => {})
     try {
       outcome = await attemptRestore(generation, rawPasscode)
     } finally {
       noteRestoring(false, outcome.ok === false ? outcome.error : null)
+      if (outcome.ok) { const at = performance.now(); void import('./perfTrace').then(m => m.markStartup('openDone', at)).catch(() => {}) }
       // wallet_events: how long opening the wallet took, and why it didn't.
-      const failed = outcome.ok === false ? outcome.error ?? 'failed' : undefined
+      // An open that only needs the passcode isn't a fault: it says so, with
+      // the frame's reason (5 Dec 2026 - these all read "failed" before).
+      const failed = outcome.ok === false
+        ? outcome.error ?? `needs passcode${outcome.needs ? `: ${outcome.needs}` : ''}`
+        : undefined
       void import('./walletEvents').then(m => m.logWalletEvent({
         event: 'open', ok: !failed, ms: performance.now() - openStarted, error: failed ?? undefined,
         detail: rawPasscode ? 'with passcode' : opts?.silent ? 'silent' : 'no passcode',
@@ -159,10 +167,11 @@ export function getPendingRawPasscode(): string | null { return pendingRawPassco
 export function clearRawPasscode(): void { pendingRawPasscode = null }
 
 
-/** ok, or why not: null = it needs the passcode / an unlock (not an error). */
-type Outcome = { ok: true } | { ok: false; error: string | null }
+/** ok, or why not: null = it needs the passcode / an unlock (not an error);
+ *  `needs` then says why the frame couldn't open it on its own. */
+type Outcome = { ok: true } | { ok: false; error: string | null; needs?: string }
 const OK: Outcome = { ok: true }
-const fail = (error: string | null): Outcome => ({ ok: false, error })
+const fail = (error: string | null, needs?: string): Outcome => ({ ok: false, error, needs })
 
 /**
  * Put the opened wallet in the store - only if it still belongs to the
@@ -192,9 +201,11 @@ async function attemptRestore(generation: number, rawPasscode?: string): Promise
   // A frame that timed out or didn't load (weak connection, a slow phone)
   // gets two more tries (1 s, 3 s) - it used to leave the wallet closed until
   // the person did something. A real answer ("locked") isn't retried.
+  let needs: string | undefined
   for (let attempt = 0; ; attempt++) {
     try {
-      const open = await wallet.unlockWallet(walletAddress)
+      const { account: open, reason } = await wallet.openWallet(walletAddress)
+      needs = reason
       if (open) {
         if (!commit(generation, walletAddress, open, walletSource || undefined)) return fail('account changed')
         // Finish moving an old app-side passcode copy once a passcode is known.
@@ -233,7 +244,7 @@ async function attemptRestore(generation: number, rawPasscode?: string): Promise
   }
 
   // No passcode given: it simply needs one (the lock screen / payment asks) - not an error.
-  if (!passcodes.length) return fail(null)
+  if (!passcodes.length) return fail(null, needs)
   console.warn('[Restore] No recovery path available - walletSource:', walletSource, '- user needs to re-enter their recovery phrase or private key.')
   return fail(passcodes.length ? 'passcode did not open the wallet' : 'no copy of the wallet on this device')
 }

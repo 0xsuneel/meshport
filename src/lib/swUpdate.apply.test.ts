@@ -14,9 +14,11 @@ describe('when a new version is applied - never while the app is being used', ()
   it('lock screen with a passcode being typed: never under their fingers', () => {
     expect(decideApply({ ...base, onLock: true, lockTouched: true })).toBe('pill')
   })
-  it('in the background about a minute on a resting screen: quietly', () => {
-    expect(QUIET_SWITCH_AFTER_HIDDEN_MS).toBe(60_000)
-    expect(decideApply({ ...base, visible: false, hiddenForMs: 60_000 })).toBe('quiet')
+  it('in the background as long as the auto-lock (5 min) on a resting screen: quietly', () => {
+    expect(QUIET_SWITCH_AFTER_HIDDEN_MS).toBe(5 * 60_000)
+    expect(decideApply({ ...base, visible: false, hiddenForMs: 5 * 60_000 })).toBe('quiet')
+    // A reload closes the open wallet: never while it would still be open on return.
+    expect(decideApply({ ...base, visible: false, hiddenForMs: 60_000 })).toBe('wait')
     expect(decideApply({ ...base, visible: false, hiddenForMs: 30_000 })).toBe('wait')
   })
   it('in the background on a screen where money can be moving: wait', () => {

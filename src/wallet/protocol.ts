@@ -55,7 +55,8 @@ export interface WalletRpc {
   /** One-time move of a key the app held before the frame existed. */
   adopt: [{ address: string; privateKey: string; mnemonic?: string; kind: WalletKind; passcode?: string }, { address: Hex }]
   /** Open the key: session copy → device copy → passcode (when given). */
-  unlock: [{ address: string; passcode?: string }, { unlocked: boolean; lockedForMs: number }]
+  /** `reason` (frames from 5 Dec 2026): why it didn't open - see wallet-frame vault.unlockWithReason. */
+  unlock: [{ address: string; passcode?: string }, { unlocked: boolean; lockedForMs: number; reason?: 'no-session-copy' | 'session-copy-unreadable' | 'no-passcode-copy' }]
   /** Re-encrypt this device's copy under a new passcode (key must be open). */
   'set-passcode': [{ address: string; passcode: string; oldPasscode?: string }, { ok: true }]
   /**

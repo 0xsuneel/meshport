@@ -438,8 +438,8 @@ const handlers: Handlers = {
 
   async unlock({ address, passcode }) {
     const a = addr(address)
-    const unlocked = await vault.unlock(a, typeof passcode === 'string' && passcode ? passcode : undefined)
-    return { unlocked, lockedForMs: (await vault.status(a)).lockedForMs }
+    const { unlocked, reason } = await vault.unlockWithReason(a, typeof passcode === 'string' && passcode ? passcode : undefined)
+    return { unlocked, lockedForMs: (await vault.status(a)).lockedForMs, ...(reason ? { reason } : {}) }
   },
 
   async 'set-passcode'({ address, passcode, oldPasscode }) {

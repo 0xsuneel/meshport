@@ -243,10 +243,27 @@ export async function checkPasscode(address: string, passcode: string): Promise<
  * Returns false when nothing here opens it without more input.
  */
 export async function unlock(address: string, passcode?: string): Promise<boolean> {
+  return (await unlockWithReason(address, passcode)).unlocked
+}
+
+/**
+ * Why a wallet didn't open, for the app's wallet_events (5 Dec 2026): a
+ * prompt-less open that "failed" was usually just a wallet that needs its
+ * passcode, which looked the same as a real fault.
+ *   no-session-copy        nothing kept for this tab (new tab / app restart):
+ *                          the passcode is needed - expected
+ *   session-copy-unreadable a copy is there but the device seal didn't open
+ *                          it (or it is another wallet's) - a fault
+ *   no-passcode-copy       a passcode was given but this device has no
+ *                          passcode copy of the wallet
+ */
+export type UnlockMiss = 'no-session-copy' | 'session-copy-unreadable' | 'no-passcode-copy'
+export async function unlockWithReason(address: string, passcode?: string): Promise<{ unlocked: boolean; reason?: UnlockMiss }> {
   const a = norm(address)
-  if (open.has(a)) return true
+  if (open.has(a)) return { unlocked: true }
   const since = epoch
   const session = get(ss(), SESSION + a)
+  let reason: UnlockMiss = 'no-session-copy'
   if (session) {
     const k = await openFromDevice(session)
     if (k && norm(addressOf(k)) === a) {
@@ -257,14 +274,15 @@ export async function unlock(address: string, passcode?: string): Promise<boolea
         const phrase = await openFromDevice(sp)
         if (phrase && since === epoch) openPhrase.set(a, phrase)
       }
-      return true
+      return { unlocked: true }
     }
+    reason = 'session-copy-unreadable'
   }
-  if (!passcode) return false
-  if (!get(ls(), PASSCODE + a)) return false
+  if (!passcode) return { unlocked: false, reason }
+  if (!get(ls(), PASSCODE + a)) return { unlocked: false, reason: 'no-passcode-copy' }
   await checkPasscode(address, passcode)
   if (since !== epoch) throw new VaultError('locked', 'Wallet was locked')
-  return open.has(a)
+  return { unlocked: open.has(a) }
 }
 
 export async function setPasscode(address: string, passcode: string, oldPasscode?: string): Promise<void> {

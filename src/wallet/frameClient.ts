@@ -107,6 +107,10 @@ function replaceFrame(reason: string): void {
   frame?.remove(); frame = null; frameLoadedAt = null
   frameReloads++
   void import('@/lib/perfTrace').then(m => m.noteStartupDetail('frameReloads', `${frameReloads}:${reason}`, true)).catch(() => {})
+  // Also as its own wallet_events row (5 Dec 2026): a replaced frame starts
+  // with no open keys, which is what the later "reopened after locked" rows
+  // recover from - this says why it was replaced.
+  void import('@/lib/walletEvents').then(m => m.logWalletEvent({ kind: 'frame', event: 'frame', ok: true, detail: `replaced: ${reason} (#${frameReloads})` })).catch(() => {})
 }
 
 function post<M extends WalletMethod>(method: M, params: WalletParams<M>, timeoutMs: number): Promise<WalletResult<M>> {
@@ -192,7 +196,7 @@ export async function callWallet<M extends WalletMethod>(method: M, params: Wall
   } catch (e) {
     const address = (params as { address?: unknown } | undefined)?.address
     if (e instanceof WalletFrameError && e.code === 'locked' && !NO_REOPEN.has(method) && typeof address === 'string' && await reopenFromSession(address)) {
-      void import('@/lib/walletEvents').then(m => m.logWalletEvent({ kind: 'frame', event: 'frame', ok: true, detail: `reopened after locked: ${method}` })).catch(() => {})
+      void import('@/lib/walletEvents').then(m => m.logWalletEvent({ kind: 'frame', event: 'frame', ok: true, detail: `reopened after locked: ${method}${frameReloads ? ` (frame replaced ${frameReloads}x)` : ''}` })).catch(() => {})
       return await post(method, params, timeoutMs)
     }
     // A quick request that never came back: if the frame doesn't answer a
