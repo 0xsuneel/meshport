@@ -658,7 +658,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
       if (!poppedByBack && window.location.pathname === '/multichain') { skipSheetPop.current = true; window.history.back() }
     }
    
-  }, [inBackableStep])
+  }, [inBackableStep, setStep])
   // Hub on a phone: processing and its result open as a full page that
   // slides in from the right over Review - the app's page push (timing,
   // curve and edge shadow), on the browser's own animation engine like
@@ -858,7 +858,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
   // hides it again - the fees shown must always match what's in the fields.
   useEffect(() => {
     setStep(prev => (prev === 'review' ? 'form' : prev))
-  }, [address, amount, selectedChain])
+  }, [address, amount, selectedChain, setStep])
   // Transfers start on Arc, and Arc finalizes in under a second (deterministic
   // finality - docs.arc.io/arc/concepts/deterministic-finality): Circle signs a
   // Standard transfer out of Arc as soon as the block is made, so Fast buys no

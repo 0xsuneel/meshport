@@ -47,7 +47,7 @@ import { makeLiveSwapReconcileRepository, makeLiveSwapReceiptFetcher } from './s
 import { sweepUnresolvedSwapAttemptsForBroadcastRecovery } from './swapBroadcastRecovery.ts'
 import { findUnresolvedSwapAttemptsForBroadcastRecovery, makeLiveBroadcastRecoveryCandidateFinder, makeLiveBroadcastVerifier, makeLiveBroadcastRecoveryUpdateRepository } from './swapBroadcastRecoveryLive.ts'
 import { sweepStaleCreatedAttempts } from './attemptReaper.ts'
-import { findStaleCreatedAttempts, makeLiveAttemptReaperUpdateRepository } from './attemptReaperLive.ts'
+import { findStaleCreatedAttempts, makeLiveAttemptReaperUpdateRepository, cancelAbandonedIntents } from './attemptReaperLive.ts'
 import { sweepUnlinkedActivityRows } from './activityLedgerLink.ts'
 import { findUnlinkedSwapActivityRows, makeLiveCanonicalLedgerEventLookup, makeLiveActivityLinkUpdateRepository } from './activityLedgerLinkLive.ts'
 import { sweepDepositCandidateChainEvents } from './depositActivityConsumer.ts'
@@ -341,7 +341,8 @@ Deno.serve(async (req: Request) => {
     const stale = await findStaleCreatedAttempts(supabase, boundHours)
     const updateRepo = makeLiveAttemptReaperUpdateRepository(supabase)
     const results = await sweepStaleCreatedAttempts(stale, updateRepo)
-    return json({ ok: true, mode, boundHours, processed: results.length, results })
+    const cancelledIntents = await cancelAbandonedIntents(supabase, boundHours)
+    return json({ ok: true, mode, boundHours, processed: results.length, results, cancelledIntents })
   }
 
   // -- activity-ledger-link: backfills Activity.ledger_event_id -----------

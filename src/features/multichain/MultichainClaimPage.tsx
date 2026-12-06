@@ -976,7 +976,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
         }
       }
     }
-  }, [claimsByStatus, claimRecords, walletAddress, setBalance, mintedOnArc])
+  }, [claimsByStatus, claimRecords, walletAddress, setBalance, mintedOnArc, setChainProgress, setConfirmPhase, setError, setStep])
 
   // NOTE: a client-side balance-delta poller previously lived here
   // (checked getUSDCBalance() against a startBalance snapshot, same
@@ -1183,7 +1183,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
       )
     }
     if (!quiet) setStep('select')
-  }, [getKey, trackClaimIdFromHub, settingsMap, settingsLoaded, accountKind, canOf, token, tokenAddress, initialChain])
+  }, [getKey, trackClaimIdFromHub, settingsMap, settingsLoaded, accountKind, canOf, token, tokenAddress, initialChain, setError, setStep])
 
   const handleManualRefresh = useCallback(() => {
     if (Date.now() < refreshCooldownUntil) return
@@ -1608,7 +1608,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
       setChainProgress(prev => prev.map(p => p.stage !== 'done' ? { ...p, stage: 'error', msg: 'Failed', pct: 0 } : p))
       setStep('failed')
     }
-  }, [walletAddress, selectedTotal, chains, selected, claimAmounts, getKey, loadSdk, claimRoute, merchantMode, token, tokenAddress, coin, minClaim, minText, coinChar, fmtCoin])
+  }, [walletAddress, chains, selected, claimAmounts, getKey, loadSdk, claimRoute, merchantMode, token, tokenAddress, coin, minClaim, minText, coinChar, fmtCoin, setChainProgress, setClaimRecords, setConfirmPhase, setError, setStep])
 
   // One move per wallet across tabs (lib/moveLock): held for the whole claim.
   const executeClaim = useCallback(async (passcode?: string) => {
@@ -1620,7 +1620,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
     }
     claimRunningRef.current = true
     try { await runClaim(passcode) } finally { release(); claimRunningRef.current = false }
-  }, [selectedTotal, runClaim])
+  }, [selectedTotal, runClaim, setError, setStep])
 
   const handleClaimTap = useCallback(async () => {
     if (selectedTotal <= 0) return
@@ -1634,7 +1634,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
     setConfirmPhase('processing')
     setStep('confirm')
     await executeClaim()
-  }, [selectedTotal, storedPasscode, executeClaim, token, claimRoute, selected, coin])
+  }, [selectedTotal, storedPasscode, executeClaim, token, claimRoute, selected, coin, setConfirmPhase, setStep])
 
   const handlePasscodeConfirm = useCallback(async () => {
     if (passEntry.length < 6) { setPassError('Enter your 6-digit passcode'); return }
@@ -1661,7 +1661,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
     // BUG FIX comment) - never used for the speculative restore above (that
     // one is already in flight/done via the shared single-flight guard).
     await executeClaim(enteredPasscode)
-  }, [passEntry, storedPasscode, executeClaim, token, claimRoute, selected, coin])
+  }, [passEntry, storedPasscode, executeClaim, token, claimRoute, selected, coin, setConfirmPhase, setStep])
 
   const selectedChain = chains.find(c => c.chainId === selected)
 

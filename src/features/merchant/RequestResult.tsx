@@ -9,7 +9,7 @@ import { BillDocument } from './BillDocument'
 import { useBillDetails } from './useBillDetails'
 import { useUIStore } from '@/store'
 import { drawMeshportQr } from '@/lib/qrLogo'
-import { paymentLink, watchPayment, displayOrderNumber, billLines, type BillDetails, type InvoiceItem, type MerchantIntent, type PaymentView } from '@/lib/merchantPay'
+import { paymentLink, watchPayment, billLines, type BillDetails, type InvoiceItem, type MerchantIntent, type PaymentView } from '@/lib/merchantPay'
 import { dueText } from '@/lib/businessBills'
 import { shareChannels } from '@/lib/shareLinks'
 import { SheetPerson } from '@/components/ui/ActionSheet'
@@ -183,7 +183,6 @@ export function RequestResult({ intent, view, isDesktop, name, username, avatar,
     || (!!intent.expiresAt && !intent.dueDate && Date.parse(intent.expiresAt) < Date.now()))
   const qr = useQr(ended ? null : link)
   const bill = intent.kind === 'invoice'
-  const num = intent.orderNumber ? displayOrderNumber(intent.orderNumber) : ''
   // Named by what it is, never the Order ID (28 Nov) - that's in the details.
   const charge = !bill && intent.personal === false
   const orderName = bill ? 'Bill' : charge ? (intent.note ? `Charge · ${intent.note}` : 'Charge') : 'Payment Request'

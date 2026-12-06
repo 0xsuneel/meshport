@@ -982,7 +982,6 @@ export function ReceiptScreen({ open, onBack, storeName, handle, payment, refund
   const printer = usePrint()
   const { application, shopContact } = useMerchant()
   const { share } = useShare()
-  const terms = useBizTerms()
   if (!payment) return <BusinessScreen open={false} title="Receipt" onBack={onBack}>{null}</BusinessScreen>
   const from = payment.customerUsername ? `${payment.customerUsername}.arc` : `${payment.from.slice(0, 6)}…${payment.from.slice(-4)}`
   // What it paid: "Bill", "Payment Request", a Shop QR payment.

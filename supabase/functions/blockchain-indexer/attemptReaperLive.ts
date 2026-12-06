@@ -22,7 +22,7 @@ export async function findStaleCreatedAttempts(
     .eq('status', 'CREATED')
     .is('tx_hash', null)
     .in('transaction_intents.feature', [...REAPED_FEATURES])
-    .eq('transaction_intents.status', 'SUBMITTED')
+    .in('transaction_intents.status', ['SUBMITTED', 'AUTHORIZING'])
     .lt('created_at', cutoff)
     .limit(100)
   if (error) {
@@ -45,7 +45,7 @@ export async function findStaleCreatedAttempts(
 export function makeLiveAttemptReaperUpdateRepository(supabase: SupabaseClient): AttemptReaperUpdateRepository {
   return {
     async dropAttemptAndFailIntent(attemptId, intentId) {
-      const { error: attemptErr, count } = await supabase
+      const { data: dropped, error: attemptErr } = await supabase
         .from('transaction_attempts')
         // Never sent (tx_hash null): free its nonce too, like pay-intent's
         // reclaim does - a closed row that kept it left a gap every later
@@ -54,7 +54,7 @@ export function makeLiveAttemptReaperUpdateRepository(supabase: SupabaseClient):
         .eq('id', attemptId)
         .eq('status', 'CREATED')
         .is('tx_hash', null)
-        .select('id', { count: 'exact', head: true })
+        .select('id')
       if (attemptErr) {
         console.error('[attempt-reaper] dropAttemptAndFailIntent (attempt) failed:', attemptErr.message)
         return
@@ -64,13 +64,47 @@ export function makeLiveAttemptReaperUpdateRepository(supabase: SupabaseClient):
       // (a real recovery landing, or a concurrent reaper run) -- correctly
       // leave the intent alone in that case rather than failing an intent
       // whose attempt just legitimately succeeded.
-      if (count === 0) return
+      if (!dropped?.length) return
       const { error: intentErr } = await supabase
         .from('transaction_intents')
         .update({ status: 'FAILED', completed_at: new Date().toISOString() })
         .eq('id', intentId)
-        .eq('status', 'SUBMITTED')
+        // AUTHORIZING too: its background move to SUBMITTED can fail.
+        .in('status', ['SUBMITTED', 'AUTHORIZING'])
       if (intentErr) console.error('[attempt-reaper] dropAttemptAndFailIntent (intent) failed:', intentErr.message)
     },
   }
+}
+
+/**
+ * Intents left at AUTHORIZING with no attempt at all: the payment screen
+ * was abandoned before anything was signed or sent (26 Nov 2026: one sat
+ * open for over a week). AUTHORIZING -> CANCELLED is a valid transition
+ * (server/transactionStateMachine/transitions.ts). Guarded on status and
+ * on there still being no attempt, so a late attempt wins.
+ */
+export async function cancelAbandonedIntents(supabase: SupabaseClient, boundHours: number): Promise<string[]> {
+  const cutoff = computeStaleCutoffIso(boundHours)
+  const { data, error } = await supabase
+    .from('transaction_intents')
+    .select('id, transaction_attempts(id)')
+    .eq('status', 'AUTHORIZING')
+    .in('feature', [...REAPED_FEATURES])
+    .lt('created_at', cutoff)
+    .limit(100)
+  if (error) { console.error('[attempt-reaper] cancelAbandonedIntents query failed:', error.message); return [] }
+  const cancelled: string[] = []
+  for (const r of (data ?? []) as Array<{ id: string; transaction_attempts: unknown[] | null }>) {
+    if ((r.transaction_attempts ?? []).length > 0) continue
+    const { count } = await supabase.from('transaction_attempts').select('id', { count: 'exact', head: true }).eq('intent_id', r.id)
+    if ((count ?? 1) > 0) continue
+    const { data: upd, error: uErr } = await supabase
+      .from('transaction_intents')
+      .update({ status: 'CANCELLED', completed_at: new Date().toISOString(), failure_code: 'ABANDONED_BEFORE_SEND' })
+      .eq('id', r.id).eq('status', 'AUTHORIZING')
+      .select('id')
+    if (uErr) { console.error('[attempt-reaper] cancel', r.id, 'failed:', uErr.message); continue }
+    if (upd?.length) cancelled.push(r.id)
+  }
+  return cancelled
 }
