@@ -2,8 +2,7 @@
 //
 // Merchant voice alerts: the phone plays the MeshPort chime, then says
 // "Received, twenty four dollars and fifty cents, on Mesport." for every
-// merchant payment, like a shop soundbox. Also in Hindi, Spanish, French and
-// Portuguese (voiceLangs.ts, 6 Dec 2026). Settings are per device.
+// merchant payment, like a shop soundbox. English only. Settings are per device.
 //
 // The voice is our own recording (public/voice/emma2/, Kokoro v1.0 voice
 // bf_emma, Apache 2.0 - scripts/gen_voice_clips.py): each alert joins a few
@@ -25,8 +24,6 @@
 
 import { useSyncExternalStore } from 'react'
 import { playSuccessChime } from './feedback'
-import { LANG_DIRS, VOICE_LANGS, clipTable, phrasesForLang, spokenLineLang, spokenTextLang, type VoiceLang } from './voiceLangs'
-export { VOICE_LANGS, type VoiceLang } from './voiceLangs'
 
 type Settings = {
   enabled: boolean
@@ -34,12 +31,10 @@ type Settings = {
   vibrate: boolean
   /** Payments below this only chime (0: every payment is said). */
   minAmount: number
-  /** The language payments are said in (6 Dec): English, Hindi, Spanish, French, Portuguese. */
-  lang: VoiceLang
 }
 // (The big "Payment received" card is always shown - no setting.)
 const KEY = 'meshport_voice_alerts'
-const DEFAULTS: Settings = { enabled: true, vibrate: true, minAmount: 0, lang: 'en' }
+const DEFAULTS: Settings = { enabled: true, vibrate: true, minAmount: 0 }
 /** The choices offered for "Only say payments above". */
 export const MIN_AMOUNTS = [0, 1, 5, 10] as const
 
@@ -51,7 +46,6 @@ function read(): Settings {
       enabled: bool(s.enabled, DEFAULTS.enabled),
       vibrate: bool(s.vibrate, DEFAULTS.vibrate),
       minAmount: typeof s.minAmount === 'number' && s.minAmount >= 0 ? s.minAmount : DEFAULTS.minAmount,
-      lang: VOICE_LANGS.some(l => l.id === s.lang) ? s.lang : DEFAULTS.lang,
     }
   } catch { return DEFAULTS }
 }
@@ -64,9 +58,7 @@ export function isSpoken(amount: number): boolean {
 }
 
 export function setVoiceAlerts(patch: Partial<Settings>) {
-  const langChanged = patch.lang !== undefined && patch.lang !== settings.lang
   settings = { ...settings, ...patch }
-  if (langChanged) void prefetchVoicePack()
   try { localStorage.setItem(KEY, JSON.stringify(settings)) } catch { /* storage unavailable */ }
   listeners.forEach(l => l())
 }
@@ -81,11 +73,6 @@ export const voiceSupported = () => typeof window !== 'undefined' && 'speechSynt
 // A new folder for each new recording: the service worker keeps clips by URL,
 // so reusing the old names would keep playing the old voice.
 const VOICE_DIR = '/voice/emma2/'
-/** The current language's clip folder, and its clips. */
-const voiceDir = () => settings.lang === 'en' ? VOICE_DIR : LANG_DIRS[settings.lang]
-const packClips = (): readonly string[] => settings.lang === 'en' ? VOICE_CLIPS : Object.keys(clipTable(settings.lang))
-/** The clips for an amount in the chosen language. */
-const phrasesNow = (amount: number) => settings.lang === 'en' ? phrasesFor(amount) : phrasesForLang(settings.lang, amount)
 
 /**
  * The recorded phrases that say an amount, in order, or null when the clips
@@ -135,19 +122,18 @@ let packRun: Promise<void> | null = null
  */
 export function prefetchVoicePack(): Promise<void> {
   if (typeof window === 'undefined' || typeof fetch !== 'function') return Promise.resolve()
-  const dir = voiceDir()
-  try { if (localStorage.getItem(PACK_KEY) === dir) return Promise.resolve() } catch { /* storage unavailable */ }
+  try { if (localStorage.getItem(PACK_KEY) === VOICE_DIR) return Promise.resolve() } catch { /* storage unavailable */ }
   if ((navigator as unknown as { connection?: { saveData?: boolean } }).connection?.saveData) return Promise.resolve()
   if (packRun) return packRun
   packRun = (async () => {
-    const todo = [...packClips()]
+    const todo = [...VOICE_CLIPS]
     let failed = 0
     await Promise.all(Array.from({ length: 4 }, async () => {
       for (let name = todo.shift(); name; name = todo.shift()) {
-        try { const r = await fetch(`${dir}${name}.mp3`); if (!r.ok) failed++; else await r.arrayBuffer() } catch { failed++ }
+        try { const r = await fetch(`${VOICE_DIR}${name}.mp3`); if (!r.ok) failed++; else await r.arrayBuffer() } catch { failed++ }
       }
     }))
-    if (!failed) { try { localStorage.setItem(PACK_KEY, dir) } catch { /* storage unavailable */ } }
+    if (!failed) { try { localStorage.setItem(PACK_KEY, VOICE_DIR) } catch { /* storage unavailable */ } }
   })().finally(() => { packRun = null })
   return packRun
 }
@@ -179,7 +165,6 @@ function clipWords(name: string): string {
  * Built from the same clip list, so it is exactly what plays.
  */
 export function spokenLine(amount: number): string {
-  if (settings.lang !== 'en') return spokenLineLang(settings.lang, amount)
   const names = phrasesFor(amount)
   if (!names) {
     const amt = amount.toFixed(2).replace(/\.00$/, '')
@@ -190,7 +175,6 @@ export function spokenLine(amount: number): string {
 
 /** What the device's own speech says when the clips can't play. */
 export function spokenText(amount: number) {
-  if (settings.lang !== 'en') return spokenTextLang(settings.lang, amount)
   const amt = amount.toFixed(2).replace(/\.00$/, '')
   return `Received ${amt} ${amt === '1' ? 'dollar' : 'dollars'} on Mesport`
 }
@@ -255,15 +239,14 @@ const clips = new Map<string, Promise<AudioBuffer | null>>()
 function clip(name: string): Promise<AudioBuffer | null> {
   const ctx = audioContext()
   if (!ctx) return Promise.resolve(null)
-  const url = `${voiceDir()}${name}.mp3`
-  let p = clips.get(url)
+  let p = clips.get(name)
   if (!p) {
-    p = fetch(url)
+    p = fetch(`${VOICE_DIR}${name}.mp3`)
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer() })
       // Callback form: older Safari has no promise-returning decodeAudioData.
       .then(b => new Promise<AudioBuffer>((res, rej) => ctx.decodeAudioData(b, res, rej)))
-      .catch(() => { clips.delete(url); return null })
-    clips.set(url, p)
+      .catch(() => { clips.delete(name); return null })
+    clips.set(name, p)
   }
   return p
 }
@@ -328,16 +311,11 @@ if (voiceSupported()) {
   loadVoices()
   try { window.speechSynthesis.addEventListener('voiceschanged', loadVoices) } catch { /* old Safari */ }
 }
-/** A voice for the chosen language: its usual region first (British English like ours), else any of that language. */
-function deviceVoice(bcp47: string): SpeechSynthesisVoice | null {
+/** A British English voice like ours, else any English one. */
+function englishVoice(): SpeechSynthesisVoice | null {
   if (!voices.length) loadVoices()
   const norm = (v: SpeechSynthesisVoice) => v.lang.toLowerCase().replace('_', '-')
-  const want = bcp47.toLowerCase(), base = want.split('-')[0]
-  return voices.find(v => norm(v) === want) ?? voices.find(v => norm(v).split('-')[0] === base) ?? null
-}
-/** Whether this phone has its own voice for a language (for the settings hint). */
-export function hasDeviceVoice(lang: VoiceLang): boolean {
-  return !!deviceVoice(VOICE_LANGS.find(l => l.id === lang)?.bcp47 ?? 'en-GB')
+  return voices.find(v => norm(v) === 'en-gb') ?? voices.find(v => norm(v).startsWith('en')) ?? null
 }
 
 // Utterances are kept until they finish: Chrome can garbage-collect a
@@ -347,10 +325,9 @@ const speaking = new Set<SpeechSynthesisUtterance>()
 /** Resolves when the utterance has finished (or failed; at most ~10 s): true if it was spoken. */
 function say(text: string): Promise<boolean> {
   const s = window.speechSynthesis
-  const bcp = VOICE_LANGS.find(l => l.id === settings.lang)?.bcp47 ?? 'en-GB'
-  const voice = deviceVoice(bcp)
+  const voice = englishVoice()
   const u = new SpeechSynthesisUtterance(text)
-  u.lang = voice?.lang ?? bcp
+  u.lang = voice?.lang ?? 'en-GB'
   if (voice) u.voice = voice
   u.rate = 1
   u.volume = 1
@@ -393,7 +370,7 @@ export function speakPayment(amount: number, opts: { test?: boolean; onOutcome?:
     queue = chimed.catch(() => {})
     return chimed.then(() => untilAudioTime(queueEnd), () => {})
   }
-  const names = phrasesNow(amount)
+  const names = phrasesFor(amount)
   // One alert is scheduled at a time, so two payments together never overlap.
   // `queue` moves on once this one is scheduled; `done` once it has played.
   let done: Promise<void> = Promise.resolve()

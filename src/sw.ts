@@ -123,15 +123,14 @@ registerRoute(({ url }) => url.origin === 'https://fonts.gstatic.com',
     ],
   }))
 
-// Voice-alert phrases (public/voice/, one folder per language - room for two
-// packs): fetched the first time an amount needs
+// Voice-alert phrases (public/voice/): fetched the first time an amount needs
 // them, then played from the device so the next alert starts at once.
 registerRoute(({ url }) => url.origin === self.location.origin && url.pathname.startsWith('/voice/'),
   new CacheFirst({
     cacheName: 'mp-voice',
     plugins: [
       new CacheableResponsePlugin({ statuses: [200] }),
-      new ExpirationPlugin({ maxEntries: 1200, maxAgeSeconds: 365 * 24 * 3600, purgeOnQuotaError: true }),
+      new ExpirationPlugin({ maxEntries: 600, maxAgeSeconds: 365 * 24 * 3600, purgeOnQuotaError: true }),
     ],
   }))
 

@@ -28,10 +28,6 @@ export interface VoiceSheetProps {
   onMinAmount: (n: number) => void
   onTest: () => void
   onClose: () => void
-  /** The language payments are said in (6 Dec); without it, the voice row just reads English. */
-  lang?: string
-  langs?: readonly { id: string; label: string; native: string }[]
-  onLang?: (id: string) => void
 }
 
 export function AlertSwitch({ on, label, onClick, disabled }: { on: boolean; label: string; onClick: () => void; disabled?: boolean }) {
@@ -57,7 +53,7 @@ export function AlertRow({ title, sub, children, dim }: { title: string; sub: st
 
 export function VoiceSheet({
   open, enabled, vibrate, minAmount, minChoices, testLine, today,
-  onToggle, onVibrate, onMinAmount, onTest, onClose, lang, langs, onLang,
+  onToggle, onVibrate, onMinAmount, onTest, onClose,
 }: VoiceSheetProps) {
   return (
     <Sheet open={open} onClose={onClose}>
@@ -82,20 +78,7 @@ export function VoiceSheet({
               <span className="block text-[13px] text-text-muted mt-0.5 text-pretty">&ldquo;{testLine}&rdquo;</span>
             </span>
           </button>
-          {langs && onLang ? (
-            <div className={`px-4 py-3.5 ${enabled ? '' : 'opacity-40 pointer-events-none'}`}>
-              <p className="text-[15px] font-semibold text-text-primary">Language</p>
-              <p className="text-[13px] text-text-muted mt-0.5">The words are downloaded once (about 5 MB), then work offline</p>
-              <div className="mt-2.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Alert language">
-                {langs.map(l => (
-                  <button key={l.id} type="button" role="radio" aria-checked={lang === l.id} onClick={() => onLang(l.id)} lang={l.id}
-                    className={`rounded-xl px-3.5 py-2 text-[13px] font-semibold transition ${lang === l.id ? 'bg-brand text-white' : 'bg-border/40 text-text-secondary'}`}>
-                    {l.native}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : <AlertRow title="Voice" sub="English · Emma" dim={!enabled}><span /></AlertRow>}
+          <AlertRow title="Voice" sub="English · Emma" dim={!enabled}><span /></AlertRow>
           <div className={`px-4 py-3.5 ${enabled ? '' : 'opacity-40 pointer-events-none'}`}>
             <p className="text-[15px] font-semibold text-text-primary">Only say payments above</p>
             <p className="text-[13px] text-text-muted mt-0.5">Smaller ones just chime</p>
@@ -115,9 +98,6 @@ export function VoiceSheet({
 
         <p className="text-[12.5px] text-text-muted leading-relaxed px-2 mt-3">
           Alerts speak while MeshPort is open. With the app closed you get a notification, and the payment is said as soon as you open MeshPort again.
-        </p>
-        <p className="text-[12.5px] text-text-muted leading-relaxed px-2 mt-2">
-          <b className="font-semibold text-text-secondary">Can't hear it?</b> Turn up the phone's media volume (the one for videos and music) - alerts play at that volume, not the ringer's.
         </p>
 
         {today && (

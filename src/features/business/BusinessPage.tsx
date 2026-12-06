@@ -47,7 +47,7 @@ import { AttendanceScreen } from './staffPayUi'
 import { listLedger, listAttendance, type LedgerCustomer, type LedgerEntry, type Shift } from '@/lib/businessLedger'
 import { getShopLimits } from '@/lib/shop'
 import { StorePicker } from '@/features/merchant/StorePicker'
-import { useVoiceAlerts, setVoiceAlerts, speakPayment, spokenLine, MIN_AMOUNTS, VOICE_LANGS, type VoiceLang } from '@/lib/voiceAlerts'
+import { useVoiceAlerts, setVoiceAlerts, speakPayment, spokenLine, MIN_AMOUNTS } from '@/lib/voiceAlerts'
 import { useSettlement, useSettlementHistory, useSettlementRecords, chainLabel, claimStage, unlockSigner } from './settlement'
 import { watchSettlement, type Settlement } from '@/lib/settlements'
 import { recoverSettlementLeg } from '@/lib/settlementRecovery'
@@ -1312,8 +1312,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         onToggle={() => setVoiceAlerts({ enabled: !voice.enabled })}
         onVibrate={() => setVoiceAlerts({ vibrate: !voice.vibrate })}
         onMinAmount={n => setVoiceAlerts({ minAmount: n })}
-        onTest={() => speakPayment(24.5, { test: true })} onClose={() => setVoiceOpen(false)}
-        lang={voice.lang} langs={VOICE_LANGS} onLang={id => setVoiceAlerts({ lang: id as VoiceLang })} />
+        onTest={() => speakPayment(24.5, { test: true })} onClose={() => setVoiceOpen(false)} />
 
       {level('tools', (
         <ToolsScreen open={stack.includes('tools')} onBack={back} title={rootScreen === 'tools' ? 'Account' : 'Business tools'}
@@ -1376,7 +1375,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
             ] },
             { title: 'Settings', rows: [
               { id: 'profile', label: 'Business profile', hint: `${headerStatus === 'verified' ? 'Verified' : 'Complete your application'} · name, logo, limits` },
-              { id: 'voice', label: 'Payment alerts', hint: voice.enabled ? `Voice on · ${VOICE_LANGS.find(l => l.id === voice.lang)?.label ?? 'English'}${voice.minAmount ? ` · above $${voice.minAmount}` : ''}` : 'Voice off' },
+              { id: 'voice', label: 'Payment alerts', hint: voice.enabled ? `Voice on${voice.minAmount ? ` · above $${voice.minAmount}` : ''}` : 'Voice off' },
               { id: 'help', label: 'Help & disputes', hint: 'Customer says they paid' },
             ] },
           ]} />
@@ -1458,7 +1457,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
           }}
           groups={[
             { title: 'Payment notifications', rows: [
-              { id: 'voice', label: 'Payment alerts', hint: voice.enabled ? `Voice on · ${VOICE_LANGS.find(l => l.id === voice.lang)?.label ?? 'English'}${voice.minAmount ? ` · above $${voice.minAmount}` : ''}` : 'Voice off' },
+              { id: 'voice', label: 'Payment alerts', hint: voice.enabled ? `Voice on${voice.minAmount ? ` · above $${voice.minAmount}` : ''}` : 'Voice off' },
               { id: 'summaries', label: 'Summaries & cash-out day', hint: alerts ? alertsSummary(alerts) : 'Daily, weekly and monthly sales, a cash-out reminder' },
             ] },
             { title: 'Security', rows: [
