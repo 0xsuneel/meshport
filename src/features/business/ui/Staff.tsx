@@ -11,7 +11,27 @@ import {
 } from 'lucide-react'
 import { useAuthStore } from '@/store'
 import { useUserSearch } from '@/hooks/useUserSearch'
-import { pickerProblem } from '@/lib/userSearch'
+import { isFullUsername, pickerProblem } from '@/lib/userSearch'
+import { searchPeopleDb, type DbUser } from '@/lib/supabase'
+import { Avatar } from '@/components/ui/Avatar'
+import { countryFlag } from '@/lib/country'
+
+/** Part of a name (2+ letters): matching people to pick from (6 Dec 2026). */
+function usePeopleMatches(query: string, on: boolean): { people: DbUser[]; looking: boolean } {
+  const [people, setPeople] = React.useState<DbUser[]>([])
+  const [looking, setLooking] = React.useState(false)
+  React.useEffect(() => {
+    const t = query.trim()
+    if (!on || !t || isFullUsername(t) || t.replace(/^@/, '').length < 2) { setPeople([]); setLooking(false); return }
+    setLooking(true)
+    let live = true
+    const h = setTimeout(() => {
+      searchPeopleDb(t).then(r => { if (live) setPeople(r.slice(0, 6)) }).catch(() => { if (live) setPeople([]) }).finally(() => { if (live) setLooking(false) })
+    }, 250)
+    return () => { live = false; clearTimeout(h) }
+  }, [query, on])
+  return { people, looking }
+}
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -179,7 +199,11 @@ export function StaffForm({
   const me = useAuthStore(s => s.user?.username ?? '')
   const { results, searching } = useUserSearch(checkUser ? username : '', NO_PEOPLE, true)
   const self = !!me && username.trim().toLowerCase().replace(/\.arc$/, '') === me.toLowerCase().replace(/\.arc$/, '')
-  const problem = checkUser ? pickerProblem(username, { searching, found: self ? 0 : results.length, self }) : null
+  const { people, looking } = usePeopleMatches(username, checkUser)
+  const partial = checkUser && !isFullUsername(username.trim()) && username.trim().replace(/^@/, '').length >= 2
+  const problem = !checkUser ? null
+    : partial ? (looking || people.length ? null : { text: `No one called "${username.trim()}" - try their full username.arc`, tone: 'muted' as const })
+    : pickerProblem(username, { searching, found: self ? 0 : results.length, self })
   return (
     <div className="flex flex-col gap-4">
       <label className="flex flex-col gap-1.5">
@@ -188,12 +212,27 @@ export function StaffForm({
           type="text"
           value={username}
           onChange={e => onUsername(e.target.value)}
-          placeholder="ravi.arc"
+          placeholder="Name or ravi.arc"
           autoCapitalize="none"
           className="h-12 px-4 rounded-2xl bg-card border border-border text-text-primary text-sm ![font-size:max(var(--fs-field,0px),0.875rem)] focus:outline-none focus:ring-2 focus:ring-brand/40"
         />
         {problem && <span className={`text-[12px] px-0.5 ${problem.tone === 'danger' ? 'text-danger font-semibold' : 'text-text-muted'}`} role={problem.tone === 'danger' ? 'alert' : undefined}>{problem.text}</span>}
       </label>
+      {partial && people.length > 0 && (
+        <div className="-mt-2 rounded-2xl bg-card border border-card-border divide-y divide-border">
+          {people.map(u => (
+            <button key={u.id} type="button" onClick={() => onUsername(`${u.username}.arc`)}
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 text-left active:bg-border/30">
+              <Avatar name={u.display_name || u.username} src={u.avatar_url ?? undefined} size="sm" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-[14px] font-semibold text-text-primary truncate">{u.display_name || u.username}</span>
+                <span className="block text-xs text-text-muted truncate">{u.username}.arc{u.public_country ? ` · ${countryFlag(u.public_country)}` : ''}{u.bio ? ` · ${u.bio}` : ''}</span>
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-brand/10 text-brand-text text-xs font-semibold">Pick</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Role segmented */}
       <div className="flex flex-col gap-1.5">

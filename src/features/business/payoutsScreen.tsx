@@ -20,7 +20,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { useLeaveGuard, useDraftGuard } from '@/lib/leaveGuard'
 import { useMerchant } from '@/lib/merchant'
 import { isValidAddress } from '@/lib/arcService'
-import { searchUsersDb, type DbUser } from '@/lib/supabase'
+import { searchPeopleDb, searchUsersDb, type DbUser } from '@/lib/supabase'
 import { isFullUsername, pickerProblem } from '@/lib/userSearch'
 import { shortenAddress, copyToClipboard } from '@/lib/utils'
 import { getResumableOperation, clearResumableOperation } from '@/lib/resumableOperation'
@@ -39,6 +39,7 @@ import { usePasscodeGate } from './passcodeGate'
 import { batchPayScope } from '@/lib/walletConfirm'
 import { unlockSigner } from './settlement'
 import { SearchField } from '@/components/ui/SearchField'
+import { countryFlag } from '@/lib/country'
 import { errorText } from '@/lib/errorText'
 import { appLocale } from '@/lib/appLocale'
 
@@ -525,10 +526,15 @@ function DraftScreen({ open, draft, setDraft, onDone, onDelete }: {
 
   useEffect(() => {
     const t = q.trim()
-    // Only a full username.arc is looked up - never part of a name.
-    if (!t || isValidAddress(t) || !isFullUsername(t)) { setFound([]); setSearching(false); return }
+    // A full username.arc is looked up exactly; part of a name (2+ letters)
+    // lists matching people (6 Dec 2026) - each row shows the photo and
+    // username, and nobody is added until it's tapped.
+    const partial = !isFullUsername(t) && t.replace(/^@/, '').length >= 2
+    if (!t || isValidAddress(t) || (!isFullUsername(t) && !partial)) { setFound([]); setSearching(false); return }
     setSearching(true)
-    const h = setTimeout(() => { searchUsersDb(t, me).then(setFound).catch(() => setFound([])).finally(() => setSearching(false)) }, 250)
+    const h = setTimeout(() => {
+      (partial ? searchPeopleDb(t) : searchUsersDb(t, me)).then(setFound).catch(() => setFound([])).finally(() => setSearching(false))
+    }, 250)
     return () => clearTimeout(h)
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   }, [q])
@@ -558,7 +564,7 @@ function DraftScreen({ open, draft, setDraft, onDone, onDelete }: {
   }
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
-  const results = useMemo(() => found.filter(u => !has(u.username)).slice(0, 5), [found, draft.rows])
+  const results = useMemo(() => found.filter(u => !has(u.username)).slice(0, 8), [found, draft.rows])
 
   return (
     <>
@@ -575,10 +581,10 @@ function DraftScreen({ open, draft, setDraft, onDone, onDelete }: {
             <TextInput type="date" value={draft.nextDue} min={today()} onChange={e => setDraft({ ...draft, nextDue: e.target.value })} />
           </Field>
         )}
-        <Field label="Add a person" hint="Full username.arc or wallet address">
+        <Field label="Add a person" hint="Name, username.arc or wallet address">
           <div className="flex flex-col gap-2">
             <div className="flex">
-              <SearchField wrap value={q} onChange={setQ} ariaLabel="Search people" placeholder={['Search username.arc or wallet address', 'Search people']} />
+              <SearchField wrap value={q} onChange={setQ} ariaLabel="Search people" placeholder={['Search name, username.arc or wallet', 'Search people']} />
             </div>
             {(results.length > 0 || typedAddress || searching) && (
               <div className="rounded-2xl bg-card border border-card-border divide-y divide-border">
@@ -587,7 +593,7 @@ function DraftScreen({ open, draft, setDraft, onDone, onDelete }: {
                   <button key={u.id} type="button" onClick={() => add({ to: u.username, name: u.display_name || u.username, avatar: u.avatar_url, amount: '', label: '' })}
                     className="w-full flex items-center gap-3 px-3.5 py-2.5 text-left active:bg-border/30">
                     <Avatar name={u.display_name || u.username} src={u.avatar_url ?? undefined} size="sm" />
-                    <span className="flex-1 min-w-0"><span className="block text-[14px] font-semibold text-text-primary truncate">{u.display_name || u.username}</span><span className="block text-xs text-text-muted truncate">{u.username}.arc</span></span>
+                    <span className="flex-1 min-w-0"><span className="block text-[14px] font-semibold text-text-primary truncate">{u.display_name || u.username}</span><span className="block text-xs text-text-muted truncate">{u.username}.arc{u.public_country ? ` · ${countryFlag(u.public_country)}` : ''}{u.bio ? ` · ${u.bio}` : ''}</span></span>
                     <span className="px-2.5 py-1 rounded-full bg-brand/10 text-brand-text text-xs font-semibold">Add</span>
                   </button>
                 ))}
@@ -602,7 +608,10 @@ function DraftScreen({ open, draft, setDraft, onDone, onDelete }: {
               </div>
             )}
             {(() => {
-              const problem = typedAddress || found.length ? null : pickerProblem(q, { searching, found: 0, self: false, allowAddress: true })
+              const partial = !isFullUsername(q.trim()) && !/^0x/i.test(q.trim()) && q.trim().replace(/^@/, '').length >= 2
+              const problem = typedAddress || found.length ? null
+                : partial ? (searching ? null : { text: `No one called "${q.trim()}" - try their full username.arc`, tone: 'muted' as const })
+                : pickerProblem(q, { searching, found: 0, self: false, allowAddress: true })
               return problem && <p className={`text-[12px] px-0.5 ${problem.tone === 'danger' ? 'text-danger font-semibold' : 'text-text-muted'}`} role={problem.tone === 'danger' ? 'alert' : undefined}>{problem.text}</p>
             })()}
           </div>

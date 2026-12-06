@@ -6,7 +6,7 @@
  * shown. Bills keep their number: a bill is a document.
  */
 import { smallUsd } from '@/lib/merchantPay'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Search, X, ChevronDown, Download, CreditCard, ClipboardList } from 'lucide-react'
 import type { Payment, PaymentViaKind } from './types'
 import { PaymentRow } from './OverviewView'
@@ -19,11 +19,18 @@ const TABS: { id: Tab; label: string }[] = [
 ]
 const tabOf = (k: PaymentViaKind | undefined): Tab | null => k === 'shop' ? 'shop' : k === 'charge' ? 'charge' : k === 'bill' ? 'bill' : k === 'link' ? 'link' : null
 
-type DateRange = 'today' | 'yesterday' | 'week' | 'month' | 'all'
+export type DateRange = 'today' | 'yesterday' | 'week' | 'month' | 'all'
 const DATES: { id: DateRange; label: string }[] = [
   { id: 'today', label: 'Today' }, { id: 'yesterday', label: 'Yesterday' }, { id: 'week', label: 'Last 7 days' },
   { id: 'month', label: 'Last 30 days' }, { id: 'all', label: 'All time' },
 ]
+/** ?date=… on /biz/payments → the date chip's first pick. Payments opens on
+ *  All time (6 Dec 2026) - newest first by day, like a wallet's history - so
+ *  a quiet day never looks like missing money; Home's tiles ask for a day. */
+export function paymentsDateParam(v: string | null | undefined): DateRange {
+  return DATES.some(d => d.id === v) ? v as DateRange : 'all'
+}
+const PAGE = 60
 const startOfDay = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime() }
 function inRange(iso: string, r: DateRange): boolean {
   if (r === 'all') return true
@@ -72,7 +79,7 @@ export interface BizPaymentsViewProps {
   header?: ReactNode
 }
 
-export function BizPaymentsView({ loading, payments, onPayment, refundedOf, openOrders, onDownload, initialDate = 'today', initialStore = '', header }: BizPaymentsViewProps) {
+export function BizPaymentsView({ loading, payments, onPayment, refundedOf, openOrders, onDownload, initialDate = 'all', initialStore = '', header }: BizPaymentsViewProps) {
   const [tab, setTab] = useState<Tab>('all')
   const [date, setDate] = useState<DateRange>(initialStore ? 'all' : initialDate)
   const [store, setStore] = useState(initialStore)
@@ -80,6 +87,9 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
   const [via, setVia] = useState('')
   const [q, setQ] = useState('')
   const [searching, setSearching] = useState(false)
+  // A long history shows 60 at a time ("Show more" under the list).
+  const [limit, setLimit] = useState(PAGE)
+  useEffect(() => { setLimit(PAGE) }, [tab, date, store, staff, via, q])
 
   const stores = useMemo(() => [...new Set(payments.map(p => p.store).filter(Boolean) as string[])], [payments])
   const staffList = useMemo(() => [...new Set(payments.map(p => p.staff).filter(Boolean) as string[])], [payments])
@@ -104,11 +114,13 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
   // Payment charges: what MeshPort kept, less what came back on refunds.
   const charges = shown.reduce((t, p) => t + Math.max(0, (p.charges ?? 0) - (p.chargesReturned ?? 0)), 0)
   const net = Math.max(0, total - refunded - charges)
+  const filtered = tab !== 'all' || date !== 'all' || !!store || !!staff || !!via || !!q.trim()
+  const clearFilters = () => { setTab('all'); setDate('all'); setStore(''); setStaff(''); setVia(''); setQ(''); setSearching(false) }
   const groups = useMemo(() => {
     const m = new Map<string, Payment[]>()
-    for (const p of shown) { const k = dayLabel(p.time); m.set(k, [...(m.get(k) ?? []), p]) }
+    for (const p of shown.slice(0, limit)) { const k = dayLabel(p.time); m.set(k, [...(m.get(k) ?? []), p]) }
     return [...m.entries()]
-  }, [shown])
+  }, [shown, limit])
 
   return (
     <div className="flex flex-col pb-6">
@@ -171,8 +183,16 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
       ) : shown.length === 0 ? (
         <div className="flex flex-col items-center text-center px-8 py-12">
           <span className="inline-flex items-center justify-center size-11 rounded-2xl bg-surface border border-border mb-3"><CreditCard className="size-5 text-text-muted" /></span>
-          <p className="text-sm font-medium text-text-secondary">No payments here</p>
-          <p className="text-xs text-text-muted mt-1">{date === 'all' ? 'Payments you take show up here' : 'Try another date or filter'}</p>
+          <p className="text-sm font-medium text-text-secondary">
+            {payments.length === 0 ? 'No payments yet' : date === 'today' && !q.trim() ? 'No payments today' : date === 'yesterday' && !q.trim() ? 'No payments yesterday' : q.trim() ? `Nothing matches "${q.trim()}"` : 'No payments here'}
+          </p>
+          <p className="text-xs text-text-muted mt-1">{payments.length === 0 ? 'Payments you take show up here' : 'Older payments are still here'}</p>
+          {payments.length > 0 && filtered && (
+            <button type="button" onClick={clearFilters}
+              className="mt-4 h-10 px-4 rounded-full text-[13.5px] font-semibold text-white bg-brand active:opacity-90">
+              Show all {payments.length} payment{payments.length === 1 ? '' : 's'}
+            </button>
+          )}
         </div>
       ) : groups.map(([day, list]) => (
         <div key={day} className="mt-3">
@@ -182,6 +202,12 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
           </div>
         </div>
       ))}
+      {!loading && shown.length > limit && (
+        <button type="button" onClick={() => setLimit(l => l + PAGE)}
+          className="mx-auto mt-4 h-10 px-5 rounded-full border border-border bg-card text-[13.5px] font-semibold text-brand-text">
+          Show more · {shown.length - limit} older
+        </button>
+      )}
     </div>
   )
 }

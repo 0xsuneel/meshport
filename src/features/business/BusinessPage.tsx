@@ -71,7 +71,7 @@ import { bridgeScope, refundScope } from '@/lib/walletConfirm'
 import { DesktopHistoryPanel, DesktopHistoryEmpty, DesktopHistorySkeleton } from '@/components/ui/DesktopHistoryPanel'
 import { RequestMaker, ShopQrScreen, ReceiveScreen, RequestsList, CustomersScreen, ReportsScreen, ProfileScreen, ReceiptScreen, HelpScreen } from './screens'
 import {
-  BusinessHeader, SetupBanner, BizHomeView, BizBalanceView, BizPaymentsView, SummarySheet, LockedHubView, PaymentsView, PaymentDetailSheet, PaymentRow,
+  BusinessHeader, SetupBanner, BizHomeView, BizBalanceView, BizPaymentsView, paymentsDateParam, SummarySheet, LockedHubView, PaymentsView, PaymentDetailSheet, PaymentRow,
   SettlementsView, SettleProgressSheet, VoiceSheet, RefundSheet, TrendChip,
   DateRangeSheet, PeriodSheet, ArcBalanceCard, AutoSettleCard, SettleDueSheet, ScreenLevel, PushLayer, useHubShift,
   type BusinessTab, type Payment, type VerificationStatus, type SettleProgressRow,
@@ -1080,7 +1080,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                 <SalesTrendCard range={trendRange} onRange={setTrendRange} bars={bars} total={money(bars.reduce((t, b) => t + b.value, 0))}
                   peak={trendPeak(trendRange, bars)} money={money} />
                 <DesktopTiles tiles={[
-                  { label: 'Payments', value: String(today.count), onClick: () => navigate('/biz/payments') },
+                  { label: 'Payments', value: String(today.count), onClick: () => navigate(`/biz/payments?date=${period.id === 'custom' ? 'all' : period.id}`) },
                   { label: terms.customers, value: String(today.customers), onClick: () => navigate('/biz/customers') },
                   { label: 'Owed to you', value: money(pendingCredit), tone: pendingCredit > 0 ? 'warn' : undefined, onClick: open('credit') },
                 ]} />
@@ -1143,7 +1143,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                   storeName={storeName} storeNameOf={i => stores.find(st => st.id === (i.storeId ?? mainStoreId))?.name ?? null} paymentsOf={i => paymentsByIntent.get(i.id) ?? []} refundedOf={p => refundedOf(p.id)} onRefund={refundFromOrder} />}
                 {tab === 'payments' && payView === 'payments' && (subRoot
                   ? <BizPaymentsView loading={!loaded} payments={payList} onPayment={setDetail} refundedOf={refundedOf} initialStore={query.get('counter') ?? ''}
-                      initialDate={query.get('refund') === '1' ? 'week' : period.id === 'yesterday' ? 'yesterday' : period.id === 'week' ? 'week' : period.id === 'month' ? 'month' : 'today'}
+                      initialDate={query.get('refund') === '1' ? 'week' : paymentsDateParam(query.get('date'))}
                       openOrders={pending ? { count: pending.count, onOpen: () => setPayView('requests') } : undefined} onDownload={open('reports')}
                       header={query.get('refund') === '1' ? (
                         <div className="mx-5 mt-2 mb-1 flex items-center gap-3 rounded-2xl border border-card-border bg-surface px-4 py-3">

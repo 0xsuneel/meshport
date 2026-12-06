@@ -1205,7 +1205,12 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
     </span>
   )
   const sub = (c: Customer) => `${c.username ? '' : c.bridge ? 'Through a bridge · ' : 'Not on MeshPort · '}${c.payments.length} payment${c.payments.length === 1 ? '' : 's'}${c.refunded ? ` · ${c.refunded} refunded` : ''}`
-  const stat = (label: string, value: string, tone = 'text-text-primary') => (
+  const stat = (label: string, value: string, tone = 'text-text-primary', onClick?: () => void) => onClick ? (
+    <button type="button" onClick={onClick} className="rounded-2xl bg-surface soft-card px-4 py-3 min-w-0 text-left active:scale-[0.98] transition-transform">
+      <p className="text-xs text-text-muted truncate">{label} ›</p>
+      <p className={`text-lg font-bold tabular-nums truncate ${tone}`}>{value}</p>
+    </button>
+  ) : (
     <div className="rounded-2xl bg-surface soft-card px-4 py-3 min-w-0">
       <p className="text-xs text-text-muted truncate">{label}</p>
       <p className={`text-lg font-bold tabular-nums truncate ${tone}`}>{value}</p>
@@ -1298,7 +1303,8 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
             <div className="grid grid-cols-3 gap-2">
               {stat(`Paid · ${customers.length}`, money(customers.reduce((s, c) => s + c.total, 0)))}
               {stat('Repeat', `${repeatCount(customers)} of ${customers.length}`)}
-              {stat('Unpaid bills', money(outstanding), outstanding > 0 ? 'text-warning' : 'text-text-primary')}
+              {/* Tap: who owes you, most first (the Unpaid bills chip). */}
+              {stat('Unpaid bills', money(outstanding), outstanding > 0 ? 'text-warning' : 'text-text-primary', outstanding > 0 ? () => { setQuery(''); setSortBy('owed') } : undefined)}
             </div>
           )}
           {customers.length > 1 && (
@@ -1317,6 +1323,12 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
             <div className="flex flex-col items-center text-center py-16">
               <p className="text-sm font-medium text-text-secondary">{q ? `No ${t.customer.toLowerCase()} matches` : customers.length ? 'No unpaid bills' : `No ${t.customers.toLowerCase()} yet`}</p>
               {!q && <p className="text-xs text-text-muted mt-1">{customers.length ? 'Nobody owes you right now.' : 'People who pay you show up here.'}</p>}
+              {customers.length > 0 && (q || sortBy === 'owed') && (
+                <button type="button" onClick={() => { setQuery(''); setSortBy('spent') }}
+                  className="mt-4 h-10 px-4 rounded-full text-[13.5px] font-semibold text-white bg-brand active:opacity-90">
+                  Show all {customers.length} {(customers.length === 1 ? t.customer : t.customers).toLowerCase()}
+                </button>
+              )}
             </div>
           ) : (
             <div className="rounded-2xl bg-surface soft-card overflow-hidden divide-y divide-border">
