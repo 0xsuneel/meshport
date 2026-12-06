@@ -17,6 +17,7 @@ import {
   chunkRange,
   safeAdvance,
   partitionByDepth,
+  skipAheadCursor,
 } from './cursorMath.ts'
 
 function assertEquals(actual: unknown, expected: unknown, msg?: string): void {
@@ -87,4 +88,14 @@ Deno.test('partitionByDepth: splits blocks at the confirmation-depth frontier', 
   const result = partitionByDepth([90, 95, 99, 100, 101], 100, 5) // frontier = 95
   assertEquals(result.confirmed, [90, 95])
   assertEquals(result.pending, [99, 100, 101])
+})
+
+Deno.test('skipAheadCursor: no limit set -> never skips', () => {
+  assertEquals(skipAheadCursor(100, 1_000_000, undefined, 3000), null)
+})
+Deno.test('skipAheadCursor: lag within limit -> no skip', () => {
+  assertEquals(skipAheadCursor(950_000, 1_000_000, 50_000, 3000), null)
+})
+Deno.test('skipAheadCursor: lag past limit -> one pass behind head', () => {
+  assertEquals(skipAheadCursor(70_729_376, 71_484_072, 50_000, 3000), 71_481_072)
 })

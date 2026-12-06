@@ -10,7 +10,7 @@ import {
   getCursor, setCursor,
   insertEvents, markEventsConfirmed, markEventsReorged,
 } from './cursors.ts'
-import { computeScanWindow, detectReorg, reorgRollbackBlock, partitionByDepth, safeFrontier } from './cursorMath.ts'
+import { computeScanWindow, skipAheadCursor, detectReorg, reorgRollbackBlock, partitionByDepth, safeFrontier } from './cursorMath.ts'
 import { getHead, scanRange } from './scanner.ts'
 import type { CursorStore } from './cursorCache.ts'
 
@@ -197,6 +197,18 @@ export async function indexChain(
         // no reason.
         console.warn(`[blockchain-indexer] reorg check inconclusive for ${chain.id}:`, e instanceof Error ? e.message : e)
       }
+    }
+
+    // -- 2b. Too far behind to catch up --------------------------------------
+    const skipTo = skipAheadCursor(cursor.last_indexed_block, head, chain.maxLagBlocks, chain.maxBlocksPerPass)
+    if (skipTo !== null) {
+      console.warn(`[blockchain-indexer] ${chain.id} ${head - cursor.last_indexed_block} blocks behind (limit ${chain.maxLagBlocks}) - skipping ${cursor.last_indexed_block + 1}..${skipTo}`)
+      await store.set(chain.id, {
+        last_indexed_block: skipTo, last_indexed_hash: null, latest_observed_block: head, sync_state: 'idle',
+      }, 'force')
+      report.action = 'skipped_ahead'
+      report.window = `${cursor.last_indexed_block + 1}..${skipTo}`
+      return report
     }
 
     // -- 3. Scan window -----------------------------------------------------

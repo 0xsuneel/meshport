@@ -38,6 +38,12 @@ export interface IndexedChain {
   confirmationDepth: number
   /** Max blocks one pass may scan, so a stale cursor cannot run unboundedly. */
   maxBlocksPerPass: number
+  /**
+   * If set, a cursor more than this many blocks behind the head jumps ahead
+   * (see skipAheadCursor): for chains whose RPCs drop old history, where
+   * catching up is impossible and the indexer would retry one range forever.
+   */
+  maxLagBlocks?: number
   /** eth_getLogs range cap for this endpoint family. */
   logChunkSize: number
   /** Off = cursor is tracked but no scanning happens. */
@@ -148,10 +154,17 @@ export const INDEXED_CHAINS: IndexedChain[] = [
   },
   {
     id: 'hyperevm-testnet', name: 'HyperEVM Testnet',
-    // Chainlink endpoint tried first - rpc.hyperliquid-testnet.xyz showed two
-    // separate failure modes (TLS mismatch, then connection reset) in production.
-    rpcs: ['https://rpcs.chain.link/hyperevm/testnet', 'https://rpc.hyperliquid-testnet.xyz/evm'],
-    confirmationDepth: 5, maxBlocksPerPass: 3000, logChunkSize: 1000,
+    // Raced in parallel. Dec 2026: Chainlink's endpoint answers "block not
+    // found" for ranges a few days old and the official one rate-limits, so
+    // the indexer sat on one range for over a day, ~750k blocks behind.
+    // dRPC (keyed) is added first; public dRPC (100-block ranges) and
+    // thirdweb (rate-limited) can't serve 1000-block log chunks, so they're
+    // not listed. maxLagBlocks stops a stale cursor retrying forever.
+    rpcs: [
+      ...(DRPC_KEY ? [`https://lb.drpc.live/hyperliquid-testnet/${DRPC_KEY}`] : []),
+      'https://rpc.hyperliquid-testnet.xyz/evm', 'https://rpcs.chain.link/hyperevm/testnet',
+    ],
+    confirmationDepth: 5, maxBlocksPerPass: 3000, logChunkSize: 1000, maxLagBlocks: 50_000,
     enabled: true, nativeAsset: null, nativeTransferLogContract: null,
     tokens: [{ symbol: 'USDC', contract: '0x2B3370eE501B4a559b57D449569354196457D8Ab', decimals: 6 }],
   },

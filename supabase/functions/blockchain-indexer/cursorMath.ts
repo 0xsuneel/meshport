@@ -54,6 +54,24 @@ export function computeScanWindow(
 }
 
 /**
+ * Where to restart when a cursor has fallen so far behind that the chain's
+ * RPCs no longer serve its history (HyperEVM's free endpoints keep only a
+ * few days). Returns null when the lag is within `maxLagBlocks`, or no limit
+ * is set. Otherwise the new cursor sits one pass behind the head, so the
+ * next pass scans fresh blocks. The skipped range is the caller's to log.
+ */
+export function skipAheadCursor(
+  lastIndexedBlock: number,
+  head: number,
+  maxLagBlocks: number | undefined,
+  maxBlocksPerPass: number,
+): number | null {
+  if (!maxLagBlocks || maxLagBlocks <= 0) return null
+  if (head - lastIndexedBlock <= maxLagBlocks) return null
+  return Math.max(lastIndexedBlock, head - Math.max(0, maxBlocksPerPass))
+}
+
+/**
  * Whether a reorg has occurred, given the last block we indexed and the hash
  * we recorded for it.
  *
