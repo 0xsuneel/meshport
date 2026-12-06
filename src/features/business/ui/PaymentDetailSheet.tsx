@@ -6,7 +6,7 @@ import { useLatched } from '@/hooks/useLatched'
 import React from 'react'
 import { ExternalLink, ArrowDownToLine, RotateCcw, FileText, MessageCircle, Copy, ShieldAlert } from 'lucide-react'
 import type { Payment } from './types'
-import { formatTime } from './types'
+import { formatWhen } from './types'
 import { Sheet } from './primitives'
 import { appLocale } from '@/lib/appLocale'
 
@@ -140,7 +140,7 @@ export function PaymentDetailSheet({
           {/* Amount + status */}
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[13px] text-text-muted">{[payment.order, formatTime(payment.time)].filter(Boolean).join(' · ')}</p>
+              <p className="text-[13px] text-text-muted">{[payment.order, formatWhen(payment.time)].filter(Boolean).join(' · ')}</p>
               <p className={`text-4xl font-bold tabular-nums tracking-tight mt-1 ${isRefunded ? 'text-text-muted line-through' : 'text-text-primary'}`}>{payment.amount}</p>
             </div>
             <span className={`shrink-0 text-xs font-semibold rounded-full px-3 py-1.5 ${

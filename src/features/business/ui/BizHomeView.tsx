@@ -286,7 +286,7 @@ export function BizHomeView(p: BizHomeViewProps) {
               <p className="text-xs text-text-muted mt-1">{p.emptyHint ?? 'Show your QR to take your first payment'}</p>
             </div>
           ) : (
-            <div className="divide-y divide-border">{p.recent.slice(0, 5).map(r => <PaymentRow key={r.id} payment={r} onClick={p.onPayment} />)}</div>
+            <div className="divide-y divide-border">{p.recent.slice(0, 5).map(r => <PaymentRow key={r.id} payment={r} onClick={p.onPayment} withDay />)}</div>
           )}
         </div>
       </div>}

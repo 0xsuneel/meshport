@@ -138,14 +138,15 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
 
       {/* Filters */}
       <div className="flex items-center gap-2 px-4 pt-2 pb-1 overflow-x-auto no-scrollbar">
-        <PickChip label="Date" value={date} options={DATES} onChange={v => setDate(v as DateRange)} />
-        {stores.length > 0 && <PickChip label="Counter" value={store} options={[{ id: '', label: 'All counters' }, ...stores.map(s => ({ id: s, label: s }))]} onChange={setStore} />}
-        {staffList.length > 0 && <PickChip label="Staff" value={staff} options={[{ id: '', label: 'Everyone' }, { id: '_owner', label: 'You' }, ...staffList.map(s => ({ id: s, label: s }))]} onChange={setStaff} />}
-        {chains.length > 1 && <PickChip label="Paid via" value={via} options={[{ id: '', label: 'Any network' }, ...chains.map(c => ({ id: c, label: c }))]} onChange={setVia} />}
+        {/* Search first: at the end of a long chip row it scrolled off screen. */}
         <button type="button" aria-label="Search payments" onClick={() => setSearching(s => !s)}
           className="shrink-0 size-9 inline-flex items-center justify-center rounded-full border border-border bg-card text-text-secondary">
           {searching ? <X className="size-4" /> : <Search className="size-4" />}
         </button>
+        <PickChip label="Date" value={date} options={DATES} onChange={v => setDate(v as DateRange)} />
+        {stores.length > 0 && <PickChip label="Counter" value={store} options={[{ id: '', label: 'All counters' }, ...stores.map(s => ({ id: s, label: s }))]} onChange={setStore} />}
+        {staffList.length > 0 && <PickChip label="Staff" value={staff} options={[{ id: '', label: 'Everyone' }, { id: '_owner', label: 'You' }, ...staffList.map(s => ({ id: s, label: s }))]} onChange={setStaff} />}
+        {chains.length > 1 && <PickChip label="Paid via" value={via} options={[{ id: '', label: 'Any network' }, ...chains.map(c => ({ id: c, label: c }))]} onChange={setVia} />}
       </div>
       {searching && (
         <div className="px-4 pt-2">

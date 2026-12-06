@@ -111,7 +111,21 @@ export const springs: Record<'snappy' | 'gentle' | 'sheet', Transition> = {
 
 export function formatTime(iso: string): string {
   const d = new Date(iso)
-  return d.toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })
+}
+
+/** "2:05 PM" today, "Yesterday 2:05 PM", "3 Dec, 2:05 PM" (older), with
+ *  the year once it isn't this year - a lone time on an old payment read
+ *  as if it came in today (6 Dec 2026). */
+export function formatWhen(iso: string, now = new Date()): string {
+  const d = new Date(iso)
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const time = formatTime(iso)
+  const diff = Math.round((day(now) - day(d)) / 86_400_000)
+  if (diff === 0) return time
+  if (diff === 1) return `Yesterday ${time}`
+  const date = d.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) })
+  return `${date}, ${time}`
 }
 
 export function formatDay(iso: string): string {

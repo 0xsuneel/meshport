@@ -9,7 +9,7 @@ import { ChevronDown, CreditCard } from 'lucide-react'
 import { ActionIcon } from '@/components/ui/ActionIcon'
 import { motion } from 'framer-motion'
 import type { Payment, ReactNode } from './types'
-import { formatTime } from './types'
+import { formatTime, formatWhen } from './types'
 import { Skeleton, ChainLogo } from './primitives'
 
 // ─── Local helpers ────────────────────────────────────────────────────────────
@@ -55,9 +55,11 @@ export function paymentRowNote(p: Payment): { text: string; tone: 'danger' | 'wa
 
 const NOTE_TONE = { danger: 'text-danger font-semibold', warning: 'text-warning font-semibold', muted: 'text-text-muted' } as const
 
-export function PaymentRow({ payment, onClick }: { payment: Payment; onClick: (p: Payment) => void }) {
+export function PaymentRow({ payment, onClick, withDay = false }: { payment: Payment; onClick: (p: Payment) => void
+  /** Lists not grouped by day (Home's latest): "Yesterday 2:05 PM", not a bare time. */
+  withDay?: boolean }) {
   const note = paymentRowNote(payment)
-  const time = formatTime(payment.time)
+  const time = withDay ? formatWhen(payment.time) : formatTime(payment.time)
   return (
     <button
       type="button"

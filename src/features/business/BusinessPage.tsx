@@ -1292,7 +1292,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
           ) : undefined}
           groups={rootScreen === 'tools' ? [
             { title: 'My business', rows: [
-              { id: 'profile', label: 'Business details', hint: `${headerStatus === 'verified' ? 'Verified' : 'Complete your application'} · display name, category, logo, tax ID` },
+              { id: 'profile', label: 'Business details', hint: `${headerStatus === 'verified' ? 'Verified' : 'Complete your application'} · name, logo, tax ID` },
               { id: 'team', label: `${terms.stores} & staff`, hint: stores.length ? `${stores.length} ${stores.length === 1 ? 'store' : 'stores'} · staff and attendance` : 'Add outlets, invite cashiers' },
               { id: 'counters', label: 'Counters & QR', hint: counters.length ? `${counters.length} counter${counters.length === 1 ? '' : 's'} · check a QR` : 'A QR for each till · check a QR' },
               { id: 'links', label: 'Payment links', hint: payLinks.length ? `${payLinks.filter(l => l.active).length} active` : 'Sell a product or a fixed price by link' },
@@ -1302,11 +1302,11 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               { id: 'limits', label: 'Limits & charges', hint: 'What MeshPort charges · payment limits' },
             ] },
             { title: 'Money', rows: [
-              { id: 'cashout', label: 'Cash out', hint: 'To your bank, in your currency · payout methods' },
+              { id: 'cashout', label: 'Cash out', hint: 'To your bank, in your currency' },
               { id: 'payouts', label: 'Pay staff & suppliers', hint: 'Everyone in one payment' },
             ] },
             { title: 'My app', rows: [
-              { id: 'appsettings', label: 'App settings', hint: 'Payment alerts, security, appearance, log out' },
+              { id: 'appsettings', label: 'App settings', hint: 'Alerts, security, country, log out' },
               { id: 'help', label: 'Help & disputes', hint: 'Customer says they paid' },
             ] },
           ] : [
@@ -1318,10 +1318,10 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
             ] },
             { title: 'Money', rows: [
               { id: 'payouts', label: 'Pay staff', hint: 'Salary and suppliers · everyone in one payment' },
-              { id: 'cashout', label: 'Cash out', hint: 'Dollars to your bank or payout account, in your currency' },
+              { id: 'cashout', label: 'Cash out', hint: 'To your bank, in your currency' },
             ] },
             { title: 'Settings', rows: [
-              { id: 'profile', label: 'Business profile', hint: `${headerStatus === 'verified' ? 'Verified' : 'Complete your application'} · name, logo, payment limits` },
+              { id: 'profile', label: 'Business profile', hint: `${headerStatus === 'verified' ? 'Verified' : 'Complete your application'} · name, logo, limits` },
               { id: 'voice', label: 'Payment alerts', hint: voice.enabled ? `Voice on${voice.minAmount ? ` · above $${voice.minAmount}` : ''}` : 'Voice off' },
               { id: 'help', label: 'Help & disputes', hint: 'Customer says they paid' },
             ] },

@@ -568,7 +568,15 @@ export function RequestsList({ active, storeId, mainStoreId = null, storeName = 
           <div className="flex flex-col items-center text-center py-16">
             <span className="inline-flex items-center justify-center size-12 rounded-2xl bg-surface border border-border mb-3"><Clock className="size-5 text-text-muted" /></span>
             <p className="text-sm font-medium text-text-secondary">{q ? `No ${orders} match your search` : EMPTY(orders)[filter]}</p>
-            {!q && <p className="text-xs text-text-muted mt-1">Requests and bills you create in Collect payment show up here.</p>}
+            {!q && <p className="text-xs text-text-muted mt-1">{counts.all > 0
+              ? (filter === 'open' ? 'Nobody owes you right now.' : `Your other ${orders} are under the other filters.`)
+              : 'Requests and bills you create in Collect payment show up here.'}</p>}
+            {(q || filter !== 'all') && counts.all > 0 && (
+              <button type="button" onClick={() => { setQuery(''); setFilter('all') }}
+                className="mt-4 h-10 px-4 rounded-full text-[13.5px] font-semibold text-white bg-brand active:opacity-90">
+                Show all {counts.all} {orders}
+              </button>
+            )}
           </div>
         ) : (
           <div className="flex flex-col gap-2">
