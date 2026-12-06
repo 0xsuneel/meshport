@@ -429,7 +429,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     const at = lastCashOutAt(cashOuts)
     const r = receivedSince(raw, at, kept)
     const day = at ? new Date(at).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' }) : null
-    return { label: day ? `Received since your last cash out (${day})` : 'Received so far - not cashed out yet',
+    return { label: day ? `Since last cash out · ${day}` : 'Received so far · no cash out yet',
       amount: money(r.total), hint: `${r.count} payment${r.count === 1 ? '' : 's'}${at ? '' : ' in total'}` }
   }, [cashOuts, loaded, raw, kept])
   const balanceNotice = useStaleBalanceLabel(walletAddress)

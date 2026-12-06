@@ -99,16 +99,12 @@ export function BizBalanceView(p: BizBalanceViewProps) {
             </div>
           </div>
           {p.sinceCashOut && (
-            <div className="flex items-center gap-3 mt-3 pt-3 border-t border-border">
-              <div className="flex-1 min-w-0">
-                <p className="text-[11.5px] text-text-muted truncate">{p.sinceCashOut.label}</p>
+            <div className="flex items-end justify-between gap-3 mt-3 pt-3 border-t border-border">
+              <div className="min-w-0">
                 <p className="text-[15px] font-bold tabular-nums text-text-primary">{p.sinceCashOut.amount}</p>
-                <p className="text-[11px] text-text-muted truncate">{p.sinceCashOut.hint}</p>
+                <p className="text-[11px] text-text-muted">{p.sinceCashOut.label}</p>
               </div>
-              <button type="button" onClick={p.onCashOut}
-                className="shrink-0 h-9 px-3.5 rounded-full bg-brand text-white text-[13px] font-semibold flex items-center gap-1.5 active:opacity-85">
-                <Banknote className="size-4" />Cash out now
-              </button>
+              <p className="shrink-0 text-[11px] text-text-muted">{p.sinceCashOut.hint}</p>
             </div>
           )}
         </div>

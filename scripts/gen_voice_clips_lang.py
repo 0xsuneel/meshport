@@ -18,6 +18,7 @@ VOICE = {"hi": ("hi", 34), "es": ("es", 28), "fr": ("fr-fr", 30), "pt": ("pt-br"
 OVERRIDE = {"pt": {"e": "/i", "recebido": "/hesebˈidu"}}
 BRAND = {"hi": "मेसपोर्ट", "es": "mesport", "fr": "messporte", "pt": "/mˈɛspɔɾt"}  # "/…": phonemes as they are
 ESPEAK, SID = VOICE[LANG]
+SID = int(os.environ.get("SID", SID))  # try another Kokoro voice
 SPEED = float(os.environ.get("SPEED", "1.0"))  # a clip that comes out unclear can be re-made a little slower
 os.makedirs(OUT, exist_ok=True)
 clips = json.load(open(TEXTS, encoding="utf-8"))
