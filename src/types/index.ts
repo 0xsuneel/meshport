@@ -6,7 +6,8 @@ export interface User {
   email: string
   avatar: string | null
   walletAddress: string
-  country: string
+  /** Where the person lives (ISO 3166-1 alpha-2) - lib/country; null until chosen. */
+  country: string | null
   createdAt: string
 }
 

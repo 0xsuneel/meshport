@@ -161,7 +161,7 @@ function HowItWorksMenu({ rect, onClose }: { rect: DOMRect; onClose: () => void 
           {' '}From {MIN_CLAIM_POINTS} pts per claim, up to today's limit (shown on the convert page).
         </div>
         <div style={{ margin: '0 4px 4px', padding: '10px 12px', borderRadius: 18, background: 'color-mix(in srgb, #2775CA 10%, transparent)', fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-          <b style={{ color: 'var(--text-primary)' }}>Scratch cards:</b> up to 10 a day. Each card is one reward - points, real USDC on payments of $1 or more, or sometimes better luck next time. The bigger the payment, the bigger the prize: up to 50 points or $0.50 from $100, up to $1 from $200. Claim the USDC to your wallet anytime.
+          <b style={{ color: 'var(--text-primary)' }}>Scratch cards:</b> up to 10 a day. Each card is one reward - points, USDC on payments of $1 or more, or sometimes better luck next time. The bigger the payment, the bigger the prize: up to 50 points or $0.50 from $100, up to $1 from $200. Claim the USDC to your wallet anytime.
         </div>
       </TokenMenu>
     </div>,

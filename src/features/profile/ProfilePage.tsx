@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { openCountryPicker } from '@/components/CountryPrompt'
+import { countryName, savedCountry } from '@/lib/country'
 import { useNavigate } from 'react-router-dom'
 import {
   ArrowLeft, ChevronRight, Shield, Upload, Key,
-  User, HelpCircle, Info, FileText, LogOut, BookOpen, Copy, Check, Share2, Palette, Sun, Moon, Store, X,
+  User, HelpCircle, Info, FileText, LogOut, BookOpen, Copy, Check, Share2, Palette, Sun, Moon, Store, X, Globe2,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useAuthStore, useUIStore } from '@/store'
@@ -157,6 +159,7 @@ export function ProfilePage() {
     <Section title="Wallet">
       <MenuItem icon={<Shield className="w-5 h-5" />} label="Security" color="bg-brand/20 text-brand-text" onClick={() => navigate('/security')} />
       <MenuItem icon={<Palette className="w-5 h-5" />} label="Appearance" color="bg-brand/20 text-brand-text" onClick={() => navigate('/appearance')} />
+      <CountryMenuItem />
       {/* Business verification - and personal accounts can apply to become a business. */}
       {merchant.loaded && (
         <MenuItem icon={<Store className="w-5 h-5" />}
@@ -324,6 +327,17 @@ function XLogo({ className }: { className?: string }) {
       <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
     </svg>
   )
+}
+
+// Profile → Country: where the person lives (lib/country), changed in the picker.
+function CountryMenuItem() {
+  const [code, setCode] = useState(() => savedCountry())
+  useEffect(() => {
+    const on = () => setCode(savedCountry())
+    window.addEventListener('mp:country-changed', on)
+    return () => window.removeEventListener('mp:country-changed', on)
+  }, [])
+  return <MenuItem icon={<Globe2 className="w-5 h-5" />} label={code ? `Country · ${countryName(code)}` : 'Country'} color="bg-brand/20 text-brand-text" onClick={openCountryPicker} />
 }
 
 function MenuItem({ icon, label, color, onClick }: { icon: React.ReactNode; label: string; color: string; onClick: () => void }) {

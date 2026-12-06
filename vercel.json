@@ -21,6 +21,10 @@
   },
   "rewrites": [
     {
+      "source": "/api/geo",
+      "destination": "/api/profile?view=geo"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },

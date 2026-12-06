@@ -62,7 +62,7 @@ function makeUser(id: string, email: string, extra?: Partial<User>): User {
     displayName: email.split('@')[0],
     avatar: null,
     walletAddress: '',
-    country: 'IN',
+    country: null,
     createdAt: new Date().toISOString(),
     ...extra,
   }

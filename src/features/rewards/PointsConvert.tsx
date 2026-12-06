@@ -123,7 +123,7 @@ export function PointsConvertPage({
           <div style={{ position: 'relative', textAlign: 'center', padding: '20px 16px 22px' }}>
             <span aria-hidden style={{ position: 'absolute', left: '17%', top: 6, color: '#E3B341', fontSize: 22 }}>✦</span>
             <span aria-hidden style={{ position: 'absolute', right: '15%', top: 34, color: '#E3B341', fontSize: 20 }}>✦</span>
-            <h2 style={{ fontSize: 27, fontWeight: 800, letterSpacing: '-.4px', lineHeight: 1.22, color: 'var(--text-primary)' }}>{U ? <>Scratch cards win<br />you real USDC</> : <>Every payment<br />earns you points</>}</h2>
+            <h2 style={{ fontSize: 27, fontWeight: 800, letterSpacing: '-.4px', lineHeight: 1.22, color: 'var(--text-primary)' }}>{U ? <>Scratch cards win<br />you USDC</> : <>Every payment<br />earns you points</>}</h2>
           </div>
 
           {/* Balance + slide to convert */}
@@ -133,7 +133,7 @@ export function PointsConvertPage({
               {U ? <UsdcCoin /> : <Coin />}
               <span style={{ fontSize: 52, fontWeight: 900, letterSpacing: '-1.5px', fontVariantNumeric: 'tabular-nums', color: 'var(--text-primary)' }}>{loading ? '–' : U ? `$${(usdcMicro! / 1e6).toFixed(2)}` : totalPoints.toLocaleString()}</span>
             </div>
-            <div style={{ fontSize: 17, fontWeight: 800, color: accent, marginTop: 8 }}>{U ? 'Real USDC, ready for your main balance' : `Are worth ${usd(totalPoints)} real USDC`}</div>
+            <div style={{ fontSize: 17, fontWeight: 800, color: accent, marginTop: 8 }}>{U ? 'USDC, ready for your main balance' : `Are worth ${usd(totalPoints)} USDC`}</div>
             <div style={{ marginTop: 22 }}>
               {toFirst > 0 ? (
                 <div style={{ position: 'relative', height: 64, borderRadius: 999, overflow: 'hidden', background: 'color-mix(in srgb, var(--text-primary) 6%, transparent)' }}>
@@ -175,7 +175,7 @@ export function PointsConvertPage({
               <b style={{ fontSize: 24, fontWeight: 800, color: accent }}>{U ? 'USDC to your wallet' : 'Points to USDC'}</b>
               <span aria-hidden style={{ width: 60, height: 1, background: `linear-gradient(270deg, transparent, ${accent})` }} />
             </div>
-            <div style={{ fontSize: 14.5, color: 'var(--text-secondary)', marginTop: 6 }}>Real USDC on Arc, straight to your MeshPort wallet</div>
+            <div style={{ fontSize: 14.5, color: 'var(--text-secondary)', marginTop: 6 }}>USDC on Arc Testnet, straight to your MeshPort wallet</div>
           </div>
           <div ref={info} style={{ margin: '0 16px', background: 'var(--surface)', border: '1px solid var(--soft-edge)', boxShadow: 'var(--soft-card)', borderRadius: 24, padding: '6px 16px' }}>
             {(U ? [

@@ -135,7 +135,7 @@ export function ActiveOffers({ margin, refreshKey }: { margin: number; refreshKe
                   <span style={{ fontSize: 14, color: 'var(--text-primary)', fontWeight: 600 }}>
                     {open.prize.type === 'flat'
                       ? `${prizeLabel(open.prize)} - a scratch card with ${open.prize.usdcCents ? `$${(open.prize.usdcCents / 100).toFixed(2)} USDC` : `${open.prize.points} points`} inside`
-                      : `${prizeLabel(open.prize)} - a scratch card with real USDC`}
+                      : `${prizeLabel(open.prize)} - a scratch card with USDC`}
                   </span>
                 </div>
               </div>

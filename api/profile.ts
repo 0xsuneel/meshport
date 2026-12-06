@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { verifyMessage } from 'viem'
+import { handleGeo } from './_lib/geo'
 
 /**
  * MERGED FUNCTIONS (to stay under Vercel's 12-function limit):
@@ -238,6 +239,8 @@ async function handleUpdateProfile(req: VercelRequest, res: VercelResponse) {
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Content-Type', 'application/json')
 
+  // /api/geo (vercel.json rewrite): the request's country - see _lib/geo.ts.
+  if (req.query.view === 'geo') return handleGeo(req, res)
   if (req.method === 'GET')  return handleGetProfile(req, res)
   if (req.method === 'POST') return handleUpdateProfile(req, res)
 

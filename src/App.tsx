@@ -91,6 +91,7 @@ import { useSettingsStore } from './store/settingsStore'
 import { FeatureGate } from './components/admin/FeatureGate'
 import { RequireUnlockedAccount as Unlocked } from './components/LockedFeature'
 import { WalletApprovalPrompt } from './components/WalletApprovalPrompt'
+import { CountryPrompt } from './components/CountryPrompt'
 
 function LegacyMultichainRedirect({ tab }: { tab: 'transfer' | 'bring' }) {
   const location = useLocation()
@@ -920,6 +921,8 @@ export default function App() {
         <ArcSlowBanner />
         {/* Passcode for an action the wallet frame refused without one (lib/walletApproval) */}
         <WalletApprovalPrompt />
+        {/* "Where do you live?" once, and Profile → Country (lib/country) */}
+        <CountryPrompt />
       </Suspense>
     </QueryClientProvider>
   )

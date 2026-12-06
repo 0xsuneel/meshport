@@ -205,7 +205,7 @@ export function ScratchRewards({ isDesktop, totalPoints, onPointsWon, onClaimUsd
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 800, color: 'var(--brand-text)' }}>
           <i style={{ width: 18, height: 18, borderRadius: 6, background: 'var(--brand)', display: 'grid', placeItems: 'center', color: '#fff', fontStyle: 'normal', fontSize: 11 }}>✦</i> Scratch &amp; win
         </div>
-        <h2 style={{ fontSize: 21, fontWeight: 800, letterSpacing: '-0.4px', lineHeight: 1.18, marginTop: 8, maxWidth: 200, color: 'var(--text-primary)' }}>Pay with MeshPort &amp; win real USDC</h2>
+        <h2 style={{ fontSize: 21, fontWeight: 800, letterSpacing: '-0.4px', lineHeight: 1.18, marginTop: 8, maxWidth: 200, color: 'var(--text-primary)' }}>Pay with MeshPort &amp; win USDC</h2>
         <button type="button" onClick={() => navigate('/pay')} className="mp-press"
           style={{ position: 'absolute', left: 16, bottom: 16, display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--brand)', color: '#fff', fontSize: 13.5, fontWeight: 800, padding: '9px 16px', borderRadius: 999, border: 'none', cursor: 'pointer' }}>
           Pay now →
@@ -215,7 +215,7 @@ export function ScratchRewards({ isDesktop, totalPoints, onPointsWon, onClaimUsd
           <Coin size={92} left={40} top={20} font={38} />
           <Coin gold size={44} left={104} top={2} font={18} />
         </div>
-        <span style={{ position: 'absolute', right: 14, bottom: 16, background: '#fff', color: USDC_BLUE, fontSize: 11.5, fontWeight: 800, padding: '6px 10px', borderRadius: 999, boxShadow: '0 4px 10px rgba(0,0,0,.08)' }}>Real USDC rewards</span>
+        <span style={{ position: 'absolute', right: 14, bottom: 16, background: '#fff', color: USDC_BLUE, fontSize: 11.5, fontWeight: 800, padding: '6px 10px', borderRadius: 999, boxShadow: '0 4px 10px rgba(0,0,0,.08)' }}>Testnet USDC rewards</span>
       </div>
 
       {/* Balances */}
@@ -285,7 +285,7 @@ export function ScratchRewards({ isDesktop, totalPoints, onPointsWon, onClaimUsd
           </span>
           <div style={{ flex: 1, minWidth: 0, color: 'rgba(255,255,255,.8)', fontSize: 13.5, lineHeight: 1.35 }}>
             <b style={{ display: 'block', color: '#fff', fontSize: 14.5 }}>Win scratch cards</b>
-            Every payment wins one - points or real USDC
+            Every payment wins one - points or USDC
           </div>
           <button type="button" onClick={() => navigate('/pay')} className="mp-press"
             style={{ flex: 'none', background: '#fff', color: 'var(--brand)', fontWeight: 800, fontSize: 13, padding: '8px 14px', borderRadius: 999, border: 'none', cursor: 'pointer' }}>Pay now</button>
