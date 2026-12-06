@@ -8,7 +8,12 @@ const clean = (u: string) => u.trim().replace(/^@/, '').replace(/\.arc$/i, '').t
 export type ShopLocation = { lat: number; lng: number; approx: boolean }
 export type OfferKind = 'offer' | 'notice' | 'wish'
 export type ShopOfferPublic = { id: string; kind: OfferKind; text: string; endsAt: string | null }
-export type ShopExtras = { rating: { avg: number; count: number }; offers: ShopOfferPublic[]; location: ShopLocation | null; address: string | null }
+/** One outlet (store) of the business, as its own location setting allows (7 Dec). */
+export type ShopOutlet = { id: string; name: string | null; main: boolean; address: string | null; location: ShopLocation | null }
+export type ShopExtras = { rating: { avg: number; count: number }; offers: ShopOfferPublic[]; location: ShopLocation | null; address: string | null; outlets: ShopOutlet[] }
+
+const locOf = (l: any): ShopLocation | null =>
+  l && Number.isFinite(Number(l.lat)) && Number.isFinite(Number(l.lng)) ? { lat: Number(l.lat), lng: Number(l.lng), approx: !!l.approx } : null
 
 const extrasCache = new Map<string, { at: number; v: ShopExtras | null }>()
 
@@ -23,8 +28,11 @@ export async function getShopExtras(username: string, store?: string | null): Pr
   const v: ShopExtras | null = r ? {
     rating: { avg: Number(r.rating?.avg) || 0, count: Number(r.rating?.count) || 0 },
     offers: Array.isArray(r.offers) ? r.offers.map((o: any) => ({ id: o.id, kind: o.kind, text: o.text, endsAt: o.endsAt ?? null })) : [],
-    location: r.location && Number.isFinite(Number(r.location.lat)) ? { lat: Number(r.location.lat), lng: Number(r.location.lng), approx: !!r.location.approx } : null,
+    location: locOf(r.location),
     address: r.address ?? null,
+    outlets: Array.isArray(r.outlets) ? r.outlets.filter((o: any) => o?.id).map((o: any) => ({
+      id: String(o.id), name: o.name ?? null, main: !!o.main, address: o.address ?? null, location: locOf(o.location),
+    })) : [],
   } : null
   extrasCache.set(key, { at: Date.now(), v })
   return v
@@ -148,6 +156,21 @@ export function directionsUrl(loc: { lat: number; lng: number }, label?: string)
   const ios = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent)
   return ios ? `https://maps.apple.com/?daddr=${loc.lat},${loc.lng}${label ? `&q=${encodeURIComponent(label)}` : ''}`
     : `https://www.google.com/maps/dir/?api=1&destination=${loc.lat},${loc.lng}`
+}
+
+/** Straight-line metres between two points. */
+export function metersBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const R = 6_371_000, rad = Math.PI / 180
+  const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)))
+}
+
+/** Outlets with their distance from `me` (when known), nearest first; ones without a location keep their order, last. */
+export function outletsByDistance(list: ShopOutlet[], me: { lat: number; lng: number } | null): (ShopOutlet & { meters: number | null })[] {
+  const withM = list.map((o, i) => ({ ...o, meters: me && o.location ? metersBetween(me, o.location) : null, i }))
+  if (me) withM.sort((a, b) => (a.meters ?? Infinity) - (b.meters ?? Infinity) || a.i - b.i)
+  return withM.map(({ i: _i, ...o }) => o)
 }
 
 /** "350 m" / "1.2 km". */

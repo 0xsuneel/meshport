@@ -15,7 +15,7 @@ import {
 const ICONS: Record<string, React.ElementType> = { AirVent, Apple, BedDouble, Beef, Bike, Bone, BookOpen, Boxes, Briefcase, Bug, Building2, Bus, Calculator, Camera, Candy, Car, CarTaxiFront, ChefHat, Church, CircleDot, Clapperboard, Code, Coffee, Cog, Cpu, CreditCard, Croissant, CupSoda, Download, Droplets, Dumbbell, Eye, Factory, FerrisWheel, Flower2, Footprints, Gamepad2, Gem, Gift, Glasses, GraduationCap, Hammer, HandHeart, HeartHandshake, HeartPulse, Hexagon, Home, Hotel, IceCream, KeyRound, Landmark, Languages, Laptop, Leaf, Map, Megaphone, Mic, Microscope, Monitor, MonitorSmartphone, Music, Package, Paintbrush, Palette, ParkingCircle, PawPrint, PenTool, Pencil, Pill, Pizza, Plane, Plug, Printer, Repeat, Ruler, Sailboat, Scale, School, Scissors, Ship, Shirt, ShoppingBag, ShoppingCart, Shovel, Smartphone, Smile, Sofa, Soup, Sparkle, Sparkles, SprayCan, Stethoscope, Store, Tag, Tent, Ticket, ToyBrick, Tractor, Truck, Users, Users2, UtensilsCrossed, WashingMachine, Wheat, Wrench, Zap }
 
 /** A category's or kind's icon in its tinted square - like the Account rows. */
-function Tile({ icon, tint, size = 36 }: { icon?: string; tint: MainCategory['tint']; size?: number }) {
+export function Tile({ icon, tint, size = 36 }: { icon?: string; tint: MainCategory['tint']; size?: number }) {
   const C = (icon && ICONS[icon]) || Store
   return (
     <span className="inline-flex items-center justify-center shrink-0" style={{ width: size, height: size, borderRadius: size >= 44 ? 14 : 11, background: `var(--tile-${tint})`, color: `var(--tile-${tint}-ink)` }}>

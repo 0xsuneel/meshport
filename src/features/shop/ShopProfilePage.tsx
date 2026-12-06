@@ -1,13 +1,14 @@
 /**
  * ShopProfilePage - /shop/<username> (6 Dec 2026): a business's public page.
- * Rating and reviews, offers & notices, where it is (map, Directions), and Pay.
+ * Rating and reviews, offers & notices, where it is (map, Directions), all
+ * its outlets (7 Dec: nearest first once the customer shares where they are), and Pay.
  * Anyone with the link can see it; customers who paid can rate it.
  */
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, BadgeCheck, Copy, MapPin, Navigation, Phone, Star, Store, MessageSquareReply } from 'lucide-react'
+import { ArrowLeft, BadgeCheck, ChevronRight, Copy, LocateFixed, Loader2, MapPin, Navigation, Phone, Star, Store, MessageSquareReply } from 'lucide-react'
 import { getShopInfo, shopSubline, shopTitle, type ShopInfo } from '@/lib/shop'
-import { getShopExtras, listShopReviews, getMyShopReview, directionsUrl, starsBreakdown, type ShopExtras, type ShopReview, type MyReview } from '@/lib/shopExtras'
+import { getShopExtras, listShopReviews, getMyShopReview, directionsUrl, starsBreakdown, distanceText, outletsByDistance, type ShopExtras, type ShopOutlet, type ShopReview, type MyReview } from '@/lib/shopExtras'
 import { Avatar } from '@/components/ui/Avatar'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useAuthStore, useUIStore } from '@/store'
@@ -128,6 +129,11 @@ export default function ShopProfilePage() {
           </section>
         )}
 
+        {x && x.outlets.length > 1 && (
+          <OutletsList outlets={x.outlets} current={store ?? x.outlets.find(o => o.main)?.id ?? null} shopName={name}
+            onPick={id => { navigate(`/shop/${encodeURIComponent(clean)}?store=${encodeURIComponent(id)}`, { replace: true }); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
+        )}
+
         {shop?.contact && (
           <div className={`${card} p-4 flex items-center gap-2.5`}>
             <Phone className="size-4.5 text-text-muted shrink-0" /><p className="text-[14px] text-text-primary break-all">{shop.contact}</p>
@@ -209,5 +215,87 @@ export default function ShopProfilePage() {
           }} />
       )}
     </div>
+  )
+}
+
+/** Every outlet of the business: tap one to see its own page (map, offers, Pay); Directions straight from the row. */
+function OutletsList({ outlets, current, shopName, onPick }: {
+  outlets: ShopOutlet[]; current: string | null; shopName: string; onPick: (id: string) => void
+}) {
+  const [me, setMe] = useState<{ lat: number; lng: number } | null>(null)
+  const [locating, setLocating] = useState(false)
+  const [all, setAll] = useState(false)
+  const toast = useUIStore(s => s.showToastMessage)
+  const locate = (quiet = false) => {
+    if (!navigator.geolocation) { if (!quiet) toast('Your browser cannot share location', 'error'); return }
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      p => { setMe({ lat: p.coords.latitude, lng: p.coords.longitude }); setLocating(false) },
+      () => { setLocating(false); if (!quiet) toast('Could not get your location - allow it in the browser to see the nearest outlet', 'error') },
+      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 })
+  }
+  // Already allowed before: show distances without asking again.
+  useEffect(() => {
+    navigator.permissions?.query({ name: 'geolocation' as PermissionName }).then(r => { if (r.state === 'granted') locate(true) }).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once
+  }, [])
+  const label = (o: ShopOutlet, i: number) => o.name ?? (o.main ? shopName || 'Main shop' : `Outlet ${i + 1}`)
+  const named = useMemo(() => outlets.map((o, i) => ({ ...o, label: label(o, i) })), [outlets, shopName]) // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = outletsByDistance(named, me) as (ShopOutlet & { label: string; meters: number | null })[]
+  const shown = all ? rows : rows.slice(0, 5)
+  const anyLoc = outlets.some(o => o.location)
+
+  return (
+    <section aria-label="All outlets" className="rounded-[20px] bg-surface soft-card overflow-hidden">
+      <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
+        <div className="min-w-0">
+          <p className="text-[16px] font-semibold text-text-primary">All outlets <span className="font-normal text-text-muted">· {outlets.length}</span></p>
+          {me && anyLoc && <p className="text-[12px] text-text-muted">Nearest to you first</p>}
+        </div>
+        {anyLoc && !me && (
+          <button type="button" onClick={() => locate()} disabled={locating}
+            className="shrink-0 min-h-[36px] px-3 rounded-full border border-border text-[12.5px] font-semibold text-text-primary inline-flex items-center gap-1.5 disabled:opacity-60">
+            {locating ? <Loader2 className="size-3.5 animate-spin" /> : <LocateFixed className="size-3.5" />} Near me
+          </button>
+        )}
+      </div>
+      <ul className="divide-y divide-border">
+        {shown.map(o => {
+          const here = o.id === current
+          const where = o.address ?? (o.location ? (o.location.approx ? 'Area only on the map' : 'On the map') : 'Location not shared')
+          return (
+            <li key={o.id} className={`flex items-center gap-2 pl-4 pr-2 ${here ? 'bg-brand/5' : ''}`}>
+              <button type="button" onClick={() => !here && onPick(o.id)} aria-current={here ? 'page' : undefined}
+                className="flex-1 min-w-0 flex items-center gap-3 py-3 text-left active:opacity-70">
+                <span className={`size-9 shrink-0 rounded-full flex items-center justify-center ${here ? 'bg-brand text-white' : 'bg-border/40 text-text-secondary'}`}>
+                  <Store className="size-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate text-[14.5px] font-semibold text-text-primary">{o.label}</span>
+                    {here && <span className="shrink-0 text-[10.5px] font-semibold px-1.5 py-0.5 rounded-md bg-brand/15 text-brand-text">Viewing</span>}
+                  </span>
+                  <span className="block truncate text-[12.5px] text-text-muted">
+                    {o.meters != null && <span className="font-semibold text-text-secondary">{o.location?.approx ? '~' : ''}{distanceText(o.meters)} · </span>}{o.main ? 'Main shop · ' : ''}{where}
+                  </span>
+                </span>
+                {!here && <ChevronRight className="size-4 shrink-0 text-text-muted" />}
+              </button>
+              {o.location && (
+                <a href={directionsUrl(o.location, o.label)} target="_blank" rel="noreferrer" aria-label={`Directions to ${o.label}`}
+                  className="size-10 shrink-0 rounded-full flex items-center justify-center text-brand-text active:bg-border/40">
+                  <Navigation className="size-4.5" />
+                </a>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {rows.length > 5 && (
+        <button type="button" onClick={() => setAll(v => !v)} className="w-full min-h-[44px] border-t border-border text-[13px] font-semibold text-brand-text">
+          {all ? 'Show fewer' : `Show all ${rows.length} outlets`}
+        </button>
+      )}
+    </section>
   )
 }
