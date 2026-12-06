@@ -1,5 +1,6 @@
 // Business → Credit book, Check a QR and Limits & charges (Attendance: staffPayUi.tsx)
 // (28 Nov).
+import { SearchField } from '@/components/ui/SearchField'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, Trash2, MessageCircle, Link2, ScanLine, ShieldCheck, ShieldAlert, ImagePlus, BookOpen } from 'lucide-react'
 import jsQR from 'jsqr'
@@ -45,6 +46,12 @@ export function CreditBookScreen({ open, onBack, customers, entries, storeName, 
   const bal = (id: string) => ledgerBalance(entries, id)
   const rows = useMemo(() => [...customers].map(c => ({ c, b: bal(c.id), last: entries.find(e => e.customerId === c.id)?.createdAt ?? c.createdAt }))
     .sort((a, b) => Math.abs(b.b) - Math.abs(a.b)), [customers, entries]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Search (a long book): name or phone, any part.
+  const [find, setFind] = useState('')
+  const found = useMemo(() => {
+    const q = find.trim().toLowerCase()
+    return q ? rows.filter(r => r.c.name.toLowerCase().includes(q) || (r.c.contact ?? '').toLowerCase().includes(q) || (r.c.username ?? '').toLowerCase().includes(q)) : rows
+  }, [rows, find])
   const toGet = rows.reduce((t, r) => t + Math.max(0, r.b), 0)
   const advances = rows.reduce((t, r) => t + Math.max(0, -r.b), 0)
   const one = view.k === 'one' || view.k === 'entry' ? customers.find(c => c.id === view.id) ?? null : null
@@ -106,9 +113,13 @@ export function CreditBookScreen({ open, onBack, customers, entries, storeName, 
             </div>
           ) : (
             <>
-              <p className="text-[13px] font-semibold text-text-secondary px-0.5">{rows.length} customer{rows.length === 1 ? '' : 's'}</p>
-              <div className={`${card} overflow-hidden divide-y divide-border`}>
-                {rows.map(({ c, b, last }, i) => (
+              {rows.length > 5 && (
+                <SearchField value={find} onChange={setFind} ariaLabel="Search the credit book" placeholder={['Search name or phone', 'Search']} />
+              )}
+              <p className="text-[13px] font-semibold text-text-secondary px-0.5">{found.length === rows.length ? `${rows.length} customer${rows.length === 1 ? '' : 's'}` : `${found.length} of ${rows.length}`}</p>
+              {found.length === 0 && <p className="text-[13px] text-text-muted px-0.5">No one called "{find.trim()}" - <button type="button" className="font-semibold text-brand-text" onClick={() => setFind('')}>show everyone</button></p>}
+              <div className={`${card} overflow-hidden divide-y divide-border`} hidden={found.length === 0}>
+                {found.map(({ c, b, last }, i) => (
                   <button key={c.id} type="button" onClick={() => setView({ k: 'one', id: c.id })} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20">
                     <span className="size-10 rounded-full inline-flex items-center justify-center font-extrabold shrink-0" style={{ background: `var(--tile-${TINTS[i % 4]})`, color: `var(--tile-${TINTS[i % 4]}-ink)` }}>{(c.name.trim()[0] || '?').toUpperCase()}</span>
                     <span className="flex-1 min-w-0"><span className="block text-[14.5px] font-semibold text-text-primary truncate">{c.name}</span>

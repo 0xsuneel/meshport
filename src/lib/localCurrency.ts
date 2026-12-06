@@ -36,11 +36,15 @@ export function currencyForLocale(locale: string | undefined | null): string {
   return (r && REGION_CURRENCY[r]) || 'USD'
 }
 
-/** This business's local currency: its own choice, else the phone's region. */
+/** This business's local currency: its own choice, else the country it
+ *  chose (Profile / App settings → Country), else the phone's region. */
 export function businessCurrency(): string {
   try {
     const saved = localStorage.getItem(KEY)
     if (saved && /^[A-Z]{3}$/.test(saved)) return saved
+    // lib/country keeps the chosen country here (read directly: no import of the database client).
+    const country = localStorage.getItem('mp:country')
+    if (country && REGION_CURRENCY[country]) return REGION_CURRENCY[country]
   } catch { /* storage unavailable */ }
   return currencyForLocale(typeof navigator !== 'undefined' ? (navigator.languages?.[0] || navigator.language) : null)
 }

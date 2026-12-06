@@ -207,7 +207,7 @@ export function StaffForm({
   return (
     <div className="flex flex-col gap-4">
       <label className="flex flex-col gap-1.5">
-        <span className="text-xs text-text-muted font-medium">Arc username</span>
+        <span className="text-xs text-text-muted font-medium">Name or username</span>
         <input
           type="text"
           value={username}

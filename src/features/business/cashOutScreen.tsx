@@ -120,7 +120,12 @@ export function CashOutScreen({ open, onBack }: { open: boolean; onBack: () => v
   const maxOut = buyers?.length ? Math.floor(Math.min(arc, Math.max(...buyers.map(buyerMax))) * 100) / 100 : balanceCents
   const setAmt = (v: string) => setAmount(sanitizeAmountInput(v, 2).slice(0, 10))
   // Always selectable: picking one searches for buyers; too much is said below.
-  const quick = [100, 500, 1000].map(n => ({ label: short(n), onClick: () => setAmt(String(n)) }))
+  // Quick amounts the balance covers (6 Dec 2026: $100/$500/$1,000 showed on a
+  // $0 balance); a small balance gets a quarter, a half and three quarters.
+  const quick = (balanceCents >= 100
+    ? [100, 500, 1000].filter(n => n <= balanceCents)
+    : balanceCents >= 1 ? [...new Set([0.25, 0.5, 0.75].map(f => Math.floor(balanceCents * f)))].filter(n => n > 0) : [])
+    .map(n => ({ label: short(n), onClick: () => setAmt(String(n)) }))
   // Phone: the amount is entered on the app's AmountKeypad sheet.
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const [padOpen, setPadOpen] = useState(false)
