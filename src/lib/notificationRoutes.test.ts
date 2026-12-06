@@ -15,6 +15,8 @@ describe('where a business notification opens', () => {
     expect(urlFor(n('business_daily_summary'))).toBe('/business?tab=payments')
     expect(urlFor(n('business_weekly_summary'))).toBe('/business?tab=payments')
     expect(urlFor(n('business_cashout_due'))).toBe('/business?screen=cashout')
+    expect(urlFor(n('business_monthly_summary'))).toBe('/business?screen=reports')
+    expect(urlFor(n('business_review_new'))).toBe('/business?screen=reviews')
     expect(urlFor(n('store_name_approved'))).toBe('/business')
     expect(urlFor(n('store_logo_rejected'))).toBe('/business')
     expect(urlFor(n('merchant_revoked'))).toBe('/merchant')

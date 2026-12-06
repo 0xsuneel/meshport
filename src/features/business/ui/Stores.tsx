@@ -3,6 +3,7 @@
  * StoresView — list of stores with Add / Edit / QR actions.
  * StoreForm — create/edit form for a store.
  */
+import { StoreLocationField } from './StoreLocation'
 import { categoryPath } from '@/lib/businessCategories'
 import { CategoryPicker } from '@/features/merchant/CategoryPicker'
 import { ActionSheet } from '@/components/ui/ActionSheet'
@@ -226,6 +227,8 @@ export interface StoreFormProps {
   onSave: () => void
   onDelete?: () => void
   onCancel: () => void
+  /** The shop's pin on the map and who sees it (6 Dec). */
+  location?: { value: import('./StoreLocation').StoreLocationValue; onChange: (v: import('./StoreLocation').StoreLocationValue) => void }
   /** Bills from this store: tax set once (name, rate, prices include it) and a footer note. */
   bills?: {
     tax: { enabled: boolean; name: string; rate: number; inclusive: boolean }
@@ -299,7 +302,7 @@ function BillSettings({ tax, onTax, footer, onFooter }: NonNullable<StoreFormPro
 
 export function StoreForm({
   name, onName, type, onType, address, onAddress, taxId, onTaxId,
-  logoUrl, onLogo, onRemoveLogo, logoBusy, busy, onSave, onDelete, onCancel, bills,
+  logoUrl, onLogo, onRemoveLogo, logoBusy, busy, onSave, onDelete, onCancel, bills, location,
 }: StoreFormProps) {
   const pick = React.useRef<HTMLInputElement>(null)
   const [picking, setPicking] = React.useState(false)
@@ -364,6 +367,8 @@ export function StoreForm({
           className="h-12 px-4 rounded-2xl bg-card border border-border text-text-primary text-sm ![font-size:max(var(--fs-field,0px),0.875rem)] focus:outline-none focus:ring-2 focus:ring-brand/40"
         />
       </label>
+
+      {location && <StoreLocationField value={location.value} onChange={location.onChange} />}
 
       <label className="flex flex-col gap-1.5">
         <span className="text-xs text-text-muted font-medium">Tax / registration no. <span className="normal-case font-normal opacity-60">(optional)</span></span>

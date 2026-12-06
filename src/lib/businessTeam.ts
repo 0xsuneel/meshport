@@ -18,7 +18,9 @@ export type Store = { id: string; name: string; publicName: string | null; nameI
   /** The owner's logo for this store, what customers see (after review), and whether a new one is waiting. */
   logoUrl: string | null; publicLogoUrl: string | null; logoInReview: boolean; type: string | null; address: string | null; taxId: string | null; isDefault: boolean; createdAt: string
   /** Bills from this store: tax (name, rate, prices include it) and a footer note. */
-  tax: StoreTax; billFooter: string | null }
+  tax: StoreTax; billFooter: string | null
+  /** The shop's pin (6 Dec) and what customers see of it. */
+  lat: number | null; lng: number | null; locationVisibility: 'exact' | 'area' | 'hidden' }
 export type StoreTax = { enabled: boolean; name: string; rate: number; inclusive: boolean }
 export type StaffRole = 'cashier' | 'manager'
 /** 'requested': they scanned the join QR and wait for the owner (6 Dec). */
@@ -34,7 +36,8 @@ export type Membership = { id: string; ownerAuthUid: string; ownerName: string; 
 
 const mapStore = (r: any): Store => ({ id: r.id, name: r.name, publicName: r.public_name ?? null, nameInReview: !!r.name_review_since, logoUrl: r.logo_url ?? null, publicLogoUrl: r.public_logo_url ?? null, logoInReview: !!r.logo_review_since, type: r.type ?? null, address: r.address ?? null, taxId: r.tax_id ?? null, isDefault: !!r.is_default, createdAt: r.created_at,
   tax: { enabled: !!r.tax_enabled && Number(r.tax_rate) > 0, name: r.tax_name || 'Tax', rate: Number(r.tax_rate) || 0, inclusive: !!r.tax_inclusive },
-  billFooter: r.bill_footer ?? null })
+  billFooter: r.bill_footer ?? null,
+  lat: r.lat ?? null, lng: r.lng ?? null, locationVisibility: r.location_visibility === 'area' || r.location_visibility === 'hidden' ? r.location_visibility : 'exact' })
 const fail = (e: { message: string } | null) => { if (e) throw new Error(e.message.replace(/^.*?ERROR:\s*/, '')) }
 
 async function myUid(): Promise<string | null> {

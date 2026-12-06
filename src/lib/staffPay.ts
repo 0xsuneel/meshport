@@ -41,6 +41,8 @@ export interface StaffDay {
   otNote: string | null
   /** They left early and asked for a half day. */
   askedHalf: boolean
+  /** How far from the shop's pin they marked present (6 Dec); null: no pin or no location. */
+  inDistanceM?: number | null
 }
 
 export interface SalaryPayment {
@@ -249,6 +251,7 @@ export function mapPay(r: any): StaffPay {
 const mapDay = (r: any): StaffDay => ({
   staffUid: r.staff_auth_uid, day: r.day, status: r.status, markedBy: r.marked_by, markedAt: r.marked_at,
   otAskedMinutes: Number(r.ot_asked_minutes) || 0, otMinutes: Number(r.ot_minutes) || 0, otStatus: r.ot_status, otNote: r.ot_note ?? null, askedHalf: r.asked_half === true,
+  inDistanceM: r.in_distance_m == null ? null : Number(r.in_distance_m),
 })
 const mapSalary = (r: any): SalaryPayment => ({
   id: r.id, staffUid: r.staff_auth_uid, kind: r.kind, from: r.period_from ?? null, to: r.period_to ?? null, amount: Number(r.amount),

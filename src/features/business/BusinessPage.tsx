@@ -9,6 +9,7 @@
 //                claims, MeshPort pays the gas), live progress and history
 //
 // The UI kit in ./ui was designed with Arc Studio.
+import { ReviewsScreen, OffersScreen } from './shopScreens'
 import { useUserAvatars } from '@/lib/userAvatars'
 import { useLatched } from '@/hooks/useLatched'
 import { DesktopTwoColumn } from '@/components/layout/DesktopTwoColumn'
@@ -83,9 +84,9 @@ import { errorText } from '@/lib/errorText'
 import { markBalanceRead, useStaleBalanceLabel } from '@/lib/balanceFreshness'
 import { appLocale } from '@/lib/appLocale'
 
-type ScreenId = 'qr' | 'receive' | 'customers' | 'reports' | 'profile' | 'receipt' | 'help' | 'cashout' | 'team' | 'payouts' | 'tools' | 'activity' | 'counters' | 'links' | 'credit' | 'checkqr' | 'attendance' | 'limits' | 'appsettings'
+type ScreenId = 'reviews' | 'offers' | 'qr' | 'receive' | 'customers' | 'reports' | 'profile' | 'receipt' | 'help' | 'cashout' | 'team' | 'payouts' | 'tools' | 'activity' | 'counters' | 'links' | 'credit' | 'checkqr' | 'attendance' | 'limits' | 'appsettings'
 /** Screens a link (?screen=) can open - all but a payment's receipt. */
-const LINKABLE: ScreenId[] = ['qr', 'receive', 'customers', 'reports', 'profile', 'help', 'cashout', 'team', 'payouts', 'tools', 'activity', 'counters', 'links', 'credit', 'checkqr', 'attendance', 'limits', 'appsettings']
+const LINKABLE: ScreenId[] = ['reviews', 'offers', 'qr', 'receive', 'customers', 'reports', 'profile', 'help', 'cashout', 'team', 'payouts', 'tools', 'activity', 'counters', 'links', 'credit', 'checkqr', 'attendance', 'limits', 'appsettings']
 const linkedScreenOf = (q: URLSearchParams): ScreenId | null => {
   const v = q.get('screen') as ScreenId | null
   return v && LINKABLE.includes(v) ? v : null
@@ -1344,6 +1345,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               { id: 'team', label: `${terms.stores} & staff`, hint: stores.length ? `${stores.length} ${stores.length === 1 ? 'store' : 'stores'} · staff and attendance` : 'Add outlets, invite cashiers' },
               { id: 'counters', label: 'Counters & QR', hint: counters.length ? `${counters.length} counter${counters.length === 1 ? '' : 's'} · check a QR` : 'A QR for each till · check a QR' },
               { id: 'links', label: 'Payment links', hint: payLinks.length ? `${payLinks.filter(l => l.active).length} active` : 'Sell a product or a fixed price by link' },
+              { id: 'reviews', label: 'Reviews', hint: 'What customers say · reply to them' },
+              { id: 'offers', label: 'Offers & notices', hint: 'On your shop page and pay screen' },
               { id: 'credit', label: 'Credit book', hint: 'Who owes you · reminders and pay links' },
               { id: 'reports', label: 'Reports', hint: 'Sales and statement · CSV and PDF' },
               { id: 'activity', label: 'Activity log', hint: 'Who billed, refunded, settled' },
@@ -1361,6 +1364,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
             { title: 'Business', rows: [
               { id: 'team', label: `${terms.stores} & staff`, hint: stores.length ? `${stores.length} store${stores.length === 1 ? '' : 's'} · cashiers and managers` : 'Add outlets, invite cashiers' },
               { id: 'customers', label: terms.customers, hint: pendingCredit > 0 ? `${money(pendingCredit)} outstanding · history and reminders` : 'Everyone who paid, with their history' },
+              { id: 'reviews', label: 'Reviews', hint: 'What customers say · reply to them' },
+              { id: 'offers', label: 'Offers & notices', hint: 'On your shop page and pay screen' },
               { id: 'reports', label: 'Reports', hint: 'Insights and statement · CSV and PDF' },
               { id: 'activity', label: 'Activity log', hint: `Who billed, refunded, settled · you and staff` },
             ] },
@@ -1419,6 +1424,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
           emptyDetail={<SidePlaceholder icon={<Users className="size-6 text-brand-text" />} title={`Pick a ${terms.customer.toLowerCase()}`}
             hint="Their payments, what they owe and reminders open here." />} />
       ))}
+      {level('reviews', <ReviewsScreen open={stack.includes('reviews')} onBack={back} handle={handle} />)}
+      {level('offers', <OffersScreen open={stack.includes('offers')} onBack={back} stores={stores.map(x => ({ id: x.id, name: x.name }))} />)}
       {level('reports', (
         <ReportsScreen open={stack.includes('reports')} onBack={back} loading={!loaded}
           insights={{ payments: netOf(storeRaw), waiting: money(settle.total), period, scope: stores.length > 1 ? activeStore?.name : null, compare: storeCompare }}

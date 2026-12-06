@@ -1,4 +1,5 @@
 import { ScratchGift } from '@/components/rewards/ScratchGift'
+import { ShopStrip, RateAfterPay } from '@/features/shop/shopBits'
 import { useUserAvatars } from '@/lib/userAvatars'
 import { usernameOf } from '@/components/ui/PhotoFill'
 import { backLayerPop } from '@/lib/backLayers'
@@ -1571,6 +1572,7 @@ export function PaySendPage() {
                       {shopLine
                         ? <p className="text-[12px] mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>{shopLine}</p>
                         : <p className="text-[12px] font-mono mt-0.5 truncate text-link">{recipient.display}</p>}
+                      {biz && <ShopStrip username={biz.username} storeId={biz.storeId} align="start" className="mt-1.5" />}
                       {recipient.enteredViaAddress && (
                         <p className="text-[11px] font-mono mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>{midShortenAddress(recipient.walletAddress)}</p>
                       )}
@@ -1819,6 +1821,7 @@ export function PaySendPage() {
                         handle: shopLine ?? recipient.display, amount: `${tokenSymbolChar(token)}${formatAmount(numAmount, tokenDisplayDecimals(token))}`, copy: { value: recipient.display, what: 'Username' } }
                     : { name: midShortenAddress(recipient.walletAddress), initial: recipient.walletAddress.slice(2, 4).toUpperCase(),
                         amount: `${tokenSymbolChar(token)}${formatAmount(numAmount, tokenDisplayDecimals(token))}`, handle: 'Wallet address', copy: { value: recipient.walletAddress, what: 'Address' } },
+                  ...(biz && !payPending ? { sections: <RateAfterPay username={biz.username} shopName={shopTitle(biz)} /> } : {}),
                   rows: [
                     { label: 'From', value: senderLabel },
                     { label: 'Network', value: 'Arc Testnet' },

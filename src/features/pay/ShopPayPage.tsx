@@ -20,6 +20,7 @@ import { openPayLinkOrder, type PublicPayLink } from '@/lib/businessCounters'
 import { MERCHANT_QR_CHAINS, MERCHANT_QR_EXTERNAL, merchantQrChain, type MerchantQrChain } from '@/lib/merchantQrChains'
 import { ARC_PAY_CHAIN, type PayChain } from '@/lib/merchantPayBasics'
 import { lazyRetry } from '@/lib/lazyRetry'
+import { ShopStrip } from '@/features/shop/shopBits'
 import type { BrowserWallet } from '@/lib/merchantPay'
 
 const WalletPayPanel = lazyRetry(() => import('./WalletPayPanel').then(m => ({ default: m.WalletPayPanel })), 'WalletPayPanel')
@@ -279,6 +280,7 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
               <Store className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">{shopSubline(shop)}</span>
             </p>
           )}
+          <ShopStrip username={shop.username} storeId={shop.storeId} className="mt-2" />
         </div>
         {/* Tapping the amount after paying clears "Payment sent" too. */}
         <ShopAmount value={amount} onType={type} onTap={() => { if (paidDone) restartPanel() }} compact
@@ -470,6 +472,7 @@ export function ShopPayPage({ shop, initialAmount, wallet, counterId = null, lin
               <Store className="w-3.5 h-3.5 shrink-0" /> <span className="truncate">{shopSubline(shop)}</span>
             </p>
           )}
+          {!tiny && !link && <ShopStrip username={shop.username} storeId={shop.storeId} className={short ? 'mt-1' : 'mt-2'} />}
           {shop.contact && !short && (
             <p className="mt-0.5 text-[12px] text-text-muted flex items-center justify-center gap-1 max-w-full">
               <Phone className="w-3 h-3 shrink-0" /> <span className="truncate">{shop.contact}</span>

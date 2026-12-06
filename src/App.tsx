@@ -42,6 +42,7 @@ const MultichainPage        = lazyRetry(() => import('./features/multichain/Mult
 const MultichainRecoveryPage = lazyRetry(() => import('./features/multichain/MultichainRecoveryPage').then(m => ({ default: m.MultichainRecoveryPage })), 'MultichainRecoveryPage')
 const ReceivePage           = lazyRetry(() => import('./features/receive/ReceivePage').then(m => ({ default: m.ReceivePage })), 'ReceivePage')
 const MyRequestsPage        = lazyRetry(() => import('./features/receive/MyRequestsPage').then(m => ({ default: m.MyRequestsPage })), 'MyRequestsPage')
+const ShopProfilePage       = lazyRetry(() => import('./features/shop/ShopProfilePage'), 'ShopProfilePage')
 const StaffJoinPage         = lazyRetry(() => import('./features/business/staffJoin').then(m => ({ default: m.StaffJoinPage })), 'StaffJoinPage')
 const ScannerPage           = lazyRetry(() => import('./features/scanner/ScannerPage').then(m => ({ default: m.ScannerPage })), 'ScannerPage')
 const ChatPrivacyPage       = lazyRetry(() => import('./features/chat/ChatPrivacyPage').then(m => ({ default: m.ChatPrivacyPage })), 'ChatPrivacyPage')
@@ -198,7 +199,7 @@ import { LoadingDots } from './components/ui/LoadingDots'
 // a download, then the next). Start both now, alongside the app's own startup.
 try {
   const p = window.location.pathname
-  if (localStorage.getItem('meshport-auth-v4') && !p.startsWith('/paylink') && !p.startsWith('/l/') && !p.startsWith(ADMIN_PATH)) {
+  if (localStorage.getItem('meshport-auth-v4') && !p.startsWith('/paylink') && !p.startsWith('/shop/') && !p.startsWith('/l/') && !p.startsWith(ADMIN_PATH)) {
     import('./features/auth/PasscodeSetup').catch(() => {})
     import('./features/home/HomePage').catch(() => {})
   }
@@ -451,6 +452,8 @@ const router = createBrowserRouter([
   // Merchant payment request (QR / link) - public, no sign-in needed.
   { path: '/paylink/r/:code', element: <AuthShell><UnlockFirst><Unlocked title="Pay"><MerchantPayPage /></Unlocked></UnlockFirst></AuthShell> },
   { path: '/paylink/:username', element: <AuthShell><UnlockFirst><Unlocked title="Pay"><PayPage /></Unlocked></UnlockFirst></AuthShell> },
+  // A business's public page (6 Dec): rating, reviews, offers, map, Pay.
+  { path: '/shop/:username', element: <AuthShell><UnlockFirst><Unlocked title="Shop"><ShopProfilePage /></Unlocked></UnlockFirst></AuthShell> },
   // A business's payment link (28 Nov): /l/<shop>/<link>.
   { path: '/l/:username/:slug', element: <AuthShell><UnlockFirst><Unlocked title="Pay"><PayLinkRoute /></Unlocked></UnlockFirst></AuthShell> },
   // Old public link paths → /paylink/… (see RenamedPathRedirect).

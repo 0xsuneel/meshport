@@ -34,6 +34,8 @@ export function urlFor(n: Pick<AppNotification, 'id' | 'tradeId' | 'type'> & { b
   if (type === 'reward_earned') return '/rewards'
   if (type === 'business_daily_summary' || type === 'business_weekly_summary') return '/business?tab=payments'
   if (type === 'business_cashout_due') return '/business?screen=cashout'
+  if (type === 'business_monthly_summary') return '/business?screen=reports'
+  if (type === 'business_review_new') return '/business?screen=reviews'
   if (type.startsWith('merchant_') || type.startsWith('business_') || type.startsWith('store_name_') || type.startsWith('store_logo_')) return '/business'
   return '/notifications'
 }

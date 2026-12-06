@@ -1,5 +1,7 @@
 // Business → Stores & outlets, Staff & roles.
 // Visuals from the Arc Studio kit in ./ui; data from lib/businessTeam.
+import { saveStoreLocation } from '@/lib/shopExtras'
+import type { StoreLocationValue } from './ui/StoreLocation'
 import { PayFields, payDraftOf, payFromDraft, payProblem, type PayDraft } from './staffPayUi'
 import { saveStaffPay } from '@/lib/staffPay'
 import { useEffect, useMemo, useState } from 'react'
@@ -21,6 +23,8 @@ const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigi
 // ── Stores & outlets ─────────────────────────────────────────────────────
 
 
+const NO_LOC: StoreLocationValue = { pin: null, visibility: 'exact' }
+const locOf = (s: Store) => { const loc: StoreLocationValue = { pin: s.lat != null && s.lng != null ? { lat: s.lat, lng: s.lng } : null, visibility: s.locationVisibility }; return { loc, locBefore: JSON.stringify(loc) } }
 type Editing = { title: string; back: () => void } | null
 
 function StoresBody({ open, onEditing, onChanged, onQr, paymentsByStore, addLockedNote }: {
@@ -32,7 +36,7 @@ function StoresBody({ open, onEditing, onChanged, onQr, paymentsByStore, addLock
   // A new store starts with the category the business applied with.
   const defaultType = toCategory(useMerchant().application?.businessType)
   const [stores, setStores] = useState<Store[] | null>(null)
-  const [edit, setEdit] = useState<{ id?: string; name: string; type: string; address: string; taxId: string; logoUrl?: string | null; tax: StoreTax; billFooter: string } | null>(null)
+  const [edit, setEdit] = useState<{ id?: string; name: string; type: string; address: string; taxId: string; logoUrl?: string | null; tax: StoreTax; billFooter: string; loc?: StoreLocationValue; locBefore?: string } | null>(null)
   const [logoBusy, setLogoBusy] = useState(false)
   const pickLogo = async (file: File) => {
     if (!edit) return
@@ -55,6 +59,7 @@ function StoresBody({ open, onEditing, onChanged, onQr, paymentsByStore, addLock
     setBusy(true)
     try {
       const saved = await saveStore({ ...edit, isDefault: !edit.id && !(stores ?? []).length ? true : undefined })
+      if (edit.loc && JSON.stringify(edit.loc) !== edit.locBefore) await saveStoreLocation(saved.id, edit.loc.pin, edit.loc.visibility)
       // A new store name is checked before customers see it (like the business name).
       if (saved.nameInReview || saved.logoInReview) toast(`Saved - customers see the new ${saved.nameInReview && saved.logoInReview ? 'name and logo' : saved.nameInReview ? 'store name' : 'logo'} once MeshPort approves it`, 'info')
       changeEdit(null); await load()
@@ -76,6 +81,7 @@ function StoresBody({ open, onEditing, onChanged, onQr, paymentsByStore, addLock
             address={edit.address} onAddress={v => setEdit({ ...edit, address: v })} taxId={edit.taxId} onTaxId={v => setEdit({ ...edit, taxId: v })}
             logoUrl={edit.logoUrl ?? null} onLogo={pickLogo} onRemoveLogo={() => setEdit({ ...edit, logoUrl: null })} logoBusy={logoBusy}
             busy={busy || logoBusy} onSave={save}
+            location={{ value: edit.loc ?? NO_LOC, onChange: v => setEdit({ ...edit, loc: v }) }}
             bills={{ tax: edit.tax, onTax: t => setEdit({ ...edit, tax: t }), footer: edit.billFooter, onFooter: v => setEdit({ ...edit, billFooter: v }) }}
             onDelete={edit.id ? remove : undefined} onCancel={() => changeEdit(null)} />
         ) : stores === null ? <Skeleton className="h-40 w-full" /> : (
@@ -85,7 +91,7 @@ function StoresBody({ open, onEditing, onChanged, onQr, paymentsByStore, addLock
               payments: p ? `${money(p.total)} · ${p.count} payment${p.count === 1 ? '' : 's'}` : 'No payments yet' }
           })}
             onAdd={() => changeEdit({ name: '', type: defaultType, address: '', taxId: '', tax: NO_TAX, billFooter: '' })}
-            onEdit={id => { const s = stores.find(x => x.id === id); if (s) changeEdit({ id, name: s.name, type: toCategory(s.type ?? defaultType), address: s.address ?? '', taxId: s.taxId ?? '', logoUrl: s.logoUrl, tax: s.tax.rate ? s.tax : { ...NO_TAX, ...s.tax, name: s.tax.name === 'Tax' ? 'VAT' : s.tax.name }, billFooter: s.billFooter ?? '' }) }}
+            onEdit={id => { const s = stores.find(x => x.id === id); if (s) changeEdit({ id, name: s.name, type: toCategory(s.type ?? defaultType), address: s.address ?? '', taxId: s.taxId ?? '', logoUrl: s.logoUrl, tax: s.tax.rate ? s.tax : { ...NO_TAX, ...s.tax, name: s.tax.name === 'Tax' ? 'VAT' : s.tax.name }, billFooter: s.billFooter ?? '', ...locOf(s) }) }}
             onSetPrimary={async id => { try { await setDefaultStore(id); await load(); toast('Main store updated', 'success') } catch (e) { toast(errorText(e, 'Could not update'), 'error') } }}
             onQr={onQr} addLockedNote={addLockedNote} />
         )}

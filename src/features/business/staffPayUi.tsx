@@ -8,6 +8,8 @@
 //
 // Days are the business's days (its time zone); salaries come from
 // lib/staffPay (calcSalary).
+import { MapPinOff } from 'lucide-react'
+import { distanceText, NOT_AT_SHOP_M } from '@/lib/shopExtras'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Clock, Check, X, ChevronRight, Wallet, CalendarDays, Timer } from 'lucide-react'
 import { useUIStore } from '@/store'
@@ -29,6 +31,9 @@ import { usePasscodeGate } from './passcodeGate'
 import { normalizeDecimalInput } from '@/lib/decimalInput'
 import { appLocale } from '@/lib/appLocale'
 import { useAuthStore } from '@/store'
+
+/** "Not at shop · 1.2 km away" when they checked in far from the pin. */
+const farText = (m: number | null | undefined) => m != null && m > NOT_AT_SHOP_M ? `Not at shop · ${distanceText(m)} away` : null
 
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const card = 'rounded-[20px] bg-card border border-card-border'
@@ -407,7 +412,8 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
                 return (
                   <div key={k} className="px-4 py-3 flex flex-col gap-2">
                     <div className="flex items-center gap-2"><span className="flex-1 min-w-0"><span className="block text-[14.5px] font-semibold truncate">{nameOf(d.staffUid)}</span>
-                      <span className="block text-[12px] text-text-muted truncate">{[d.day === today ? 'Today' : shortDay(d.day), d.status === 'waiting' && `marked ${new Date(d.markedAt).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', timeZone: tz })}`, w > 0 && `worked ${hmText(w)}`, d.askedHalf && 'asked for a half day'].filter(Boolean).join(' · ')}</span></span>
+                      <span className="block text-[12px] text-text-muted truncate">{[d.day === today ? 'Today' : shortDay(d.day), d.status === 'waiting' && `marked ${new Date(d.markedAt).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', timeZone: tz })}`, w > 0 && `worked ${hmText(w)}`, d.askedHalf && 'asked for a half day'].filter(Boolean).join(' · ')}</span>
+                      {farText(d.inDistanceM) && <span className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-semibold text-warning"><MapPinOff className="size-3.5" />{farText(d.inDistanceM)}</span>}</span>
                       {d.status === 'waiting' ? <StatusChip s="waiting" /> : <StatusChip s={d.status} />}</div>
                     {d.status === 'waiting' && (
                       <div className="flex flex-wrap gap-2">
@@ -515,7 +521,7 @@ function CheckTimes({ shifts, dayOf, today, clock, counterName }: { shifts: Shif
               </div>
               {[...ss].reverse().map(s => (
                 <p key={s.id} className="text-[12.5px] text-text-muted tabular-nums mt-0.5">
-                  In {clock(s.checkIn)} · {s.autoClosed ? `No check-out · counted as ${hmText(shiftMinutes(s))}` : s.checkOut ? `Out ${clock(s.checkOut)} · ${hmText(shiftMinutes(s))}` : d === today ? 'not checked out yet' : 'no check-out'}{s.counterId && counterName(s.counterId) ? ` · ${counterName(s.counterId)}` : ''}
+                  In {clock(s.checkIn)} · {s.autoClosed ? `No check-out · counted as ${hmText(shiftMinutes(s))}` : s.checkOut ? `Out ${clock(s.checkOut)} · ${hmText(shiftMinutes(s))}` : d === today ? 'not checked out yet' : 'no check-out'}{s.counterId && counterName(s.counterId) ? ` · ${counterName(s.counterId)}` : ''}{farText(s.inDistanceM) ? <span className="font-semibold text-warning"> · {farText(s.inDistanceM)}</span> : null}
                 </p>
               ))}
             </div>
