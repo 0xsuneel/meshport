@@ -38,6 +38,8 @@ export interface BizBalanceViewProps {
   history?: SettlementHistoryItem[]
   onHistory?: (id: string) => void
   lastRun?: { running: boolean; onOpen: () => void }
+  /** Received since the last cash out (6 Dec): label, amount, and the button. */
+  sinceCashOut?: { label: string; amount: string; hint: string } | null
   /** Move reminder card, under the networks. */
   footer?: ReactNode
   /** Desktop: 'main' is the total and Arc tokens, 'side' the other networks,
@@ -96,6 +98,19 @@ export function BizBalanceView(p: BizBalanceViewProps) {
               <p className="text-[11px] text-text-muted">{p.scanning ? 'Checking other networks…' : 'On other networks'}</p>
             </div>
           </div>
+          {p.sinceCashOut && (
+            <div className="flex items-center gap-3 mt-3 pt-3 border-t border-border">
+              <div className="flex-1 min-w-0">
+                <p className="text-[11.5px] text-text-muted truncate">{p.sinceCashOut.label}</p>
+                <p className="text-[15px] font-bold tabular-nums text-text-primary">{p.sinceCashOut.amount}</p>
+                <p className="text-[11px] text-text-muted truncate">{p.sinceCashOut.hint}</p>
+              </div>
+              <button type="button" onClick={p.onCashOut}
+                className="shrink-0 h-9 px-3.5 rounded-full bg-brand text-white text-[13px] font-semibold flex items-center gap-1.5 active:opacity-85">
+                <Banknote className="size-4" />Cash out now
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

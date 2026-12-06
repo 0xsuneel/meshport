@@ -31,6 +31,8 @@ import { Avatar } from '@/components/ui/Avatar'
 import { ActionSheet } from '@/components/ui/ActionSheet'
 import type { PaymentVia } from './ui/types'
 import { getBusinessAlerts, saveBusinessAlerts, alertsSummary, hourLabel, WEEKDAYS, DEFAULT_ALERTS, type BusinessAlerts } from '@/lib/businessAlerts'
+import { lastCashOutAt, receivedSince, type CashOutLike } from './sinceCashOut'
+import { listCashOuts } from '@/lib/businessCashOut'
 import { useAuthStore, useWalletStore, useNotificationStore, useChatUnreadStore } from '@/store'
 import { useMerchant, useBusinessTab } from '@/lib/merchant'
 import { explorerTxUrl } from '@/lib/chainExplorers'
@@ -399,6 +401,23 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     netOf(storeRaw.filter(p => inPrevious(p.createdAt, period))).reduce((s, p) => s + p.amount, 0)), [today.total, storeRaw, period, netOf])
   const arcBalance = useWalletStore(s => s.balance)
   const arcAssets = useArcAssets(walletAddress, root === 'balance')
+  // Received since the last finished cash out (Balance tab, 6 Dec).
+  const userId = useAuthStore(s => s.user?.id ?? null)
+  const [cashOuts, setCashOuts] = useState<CashOutLike[] | null>(null)
+  useEffect(() => {
+    if (root !== 'balance' || !userId) return
+    let live = true
+    listCashOuts(userId).then(t => { if (live) setCashOuts(t) }).catch(() => { if (live) setCashOuts([]) })
+    return () => { live = false }
+  }, [root, userId])
+  const sinceCashOut = useMemo(() => {
+    if (!cashOuts || !loaded) return null
+    const at = lastCashOutAt(cashOuts)
+    const r = receivedSince(raw, at, kept)
+    const day = at ? new Date(at).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' }) : null
+    return { label: day ? `Received since your last cash out (${day})` : 'Received so far - not cashed out yet',
+      amount: money(r.total), hint: `${r.count} payment${r.count === 1 ? '' : 's'}${at ? '' : ' in total'}` }
+  }, [cashOuts, loaded, raw, kept])
   const balanceNotice = useStaleBalanceLabel(walletAddress)
   // The Arc balance is read here too (on open, when the app is back in front,
   // after a settle arrives, a refund, or leaving Cash out / Payouts) - not only
@@ -960,7 +979,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   )
   // Balance: one view, or (desktop) split - other networks in the right column.
   const balanceView = (part: 'all' | 'main' | 'side') => (
-    <BizBalanceView part={part} notice={balanceNotice}
+    <BizBalanceView part={part} notice={balanceNotice} sinceCashOut={sinceCashOut}
               total={money(arcAssets.total + settle.total)} ready={money(arcAssets.total)} arriving={money(settle.total)} scanning={scanning}
               tokens={arcAssets.rows.map(r => ({ symbol: r.symbol, name: r.name, icon: r.icon,
                 amount: `${r.symbol === 'cirBTC' ? trimZeros(r.amount.toFixed(r.amount && r.amount < 0.0001 ? 8 : 6)) : r.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${r.symbol}`,
