@@ -381,6 +381,11 @@ export function RewardsPage() {
   const dailyRemaining = Math.max(0, dailyLimit - dailyClaimedPoints)
   const maxClaimable = Math.min(totalPoints, dailyRemaining, dailyLimit)
   const canOpenClaim = !!userId && !!walletAddress && maxClaimable >= MIN_CLAIM_POINTS && !loading && fresh
+  // The tile's Claim badge shows from the numbers on screen (cached ones
+  // included), so it doesn't pop in once this visit's read lands (6 Dec
+  // 2026: it flickered on every open). The sheet it opens still waits for
+  // fresh numbers before a claim can start (canOpenClaim).
+  const showClaimBadge = !!userId && !!walletAddress && maxClaimable >= MIN_CLAIM_POINTS && !loading
   const typedPoints = parseInt(claimInput || '0', 10) || 0
   const claimOk = typedPoints >= MIN_CLAIM_POINTS && typedPoints <= maxClaimable
 
@@ -622,7 +627,7 @@ export function RewardsPage() {
 
   const scratch = (
     <ScratchRewards isDesktop={isDesktop} totalPoints={totalPoints} claiming={claiming} refreshKey={scratchRefresh}
-      onPointsWon={() => { void load() }} onClaimUsdc={claimUsdc} onClaimPoints={canOpenClaim ? () => setShowConvert(true) : undefined} onOpenPoints={() => setShowConvert(true)}
+      onPointsWon={() => { void load() }} onClaimUsdc={claimUsdc} onClaimPoints={showClaimBadge ? () => setShowConvert(true) : undefined} onOpenPoints={() => setShowConvert(true)}
       onOpenUsdc={() => setShowUsdc(true)} onUsdc={setUsdcMicro} onUsdcLifetime={setUsdcLifetime} lifetimePoints={lifetimePoints} />
   )
 

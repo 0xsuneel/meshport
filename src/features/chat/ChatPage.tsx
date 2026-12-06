@@ -74,7 +74,7 @@ import { ChatBillSheet } from '@/features/merchant/InvoiceComposer'
 import { ChatRequestSheet } from './ChatRequestSheet'
 import { MerchantPaymentCard, prefetchPaymentView } from '@/features/merchant/MerchantPaymentCard'
 import { ChatPendingOrders, prefetchPendingOrders } from '@/features/merchant/ChatPendingOrders'
-import { fetchMerchantFlags } from '@/lib/merchantPay'
+import { cachedMerchantFlags, fetchMerchantFlags } from '@/lib/merchantPay'
 import { PayLinkCard } from './PayLinkCard'
 import { CHAT_CARD_W, cardInnerWidth } from './chatCard'
 import { parsePersonalPayLink, PAY_LINK_EVENT, type PersonalPayLink } from '@/lib/payLinks'
@@ -911,9 +911,12 @@ export function ChatListPage({ newChat = false }: { newChat?: boolean } = {}) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   }, [user?.id, conversations])
 
-  // "Merchant" tag on chats with approved merchant accounts.
-  const [merchantIds, setMerchantIds] = useState<Set<string>>(() => new Set())
+  // "Business" tag on chats with approved business (merchant) accounts. Starts
+  // from the answers already known so it doesn't pop in after the list draws.
   const convOtherIds = conversations.map(c => c.other_user?.id).filter(Boolean).join(',')
+  const [merchantIds, setMerchantIds] = useState<Set<string>>(() => cachedMerchantFlags(convOtherIds.split(',')))
+  const [flagsFor, setFlagsFor] = useState(convOtherIds)
+  if (flagsFor !== convOtherIds) { setFlagsFor(convOtherIds); setMerchantIds(cachedMerchantFlags(convOtherIds.split(','))) }
   useEffect(() => {
     if (!convOtherIds) return
     let cancelled = false
@@ -1390,7 +1393,7 @@ export function ChatListPage({ newChat = false }: { newChat?: boolean } = {}) {
                       {!isSelfChat && conv.other_user?.id && merchantIds.has(conv.other_user.id) && (
                         <span className="flex-shrink-0 text-[11px] font-bold uppercase tracking-wide px-1.5 py-[1px] rounded-md"
                           style={{ color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 14%, transparent)' }}>
-                          Merchant
+                          Business
                         </span>
                       )}
                     </div>

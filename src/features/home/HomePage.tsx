@@ -1885,6 +1885,17 @@ function MultichainHubCard({
 // The 7-day change arrives after the balance (it waits for Activity), so the
 // first time it shows this session it fades in rather than pops; never again
 // on a refresh or a return to Home.
+const TREND_KEY = 'mp:homeTrend:'
+function readSavedTrend(addr: string | null | undefined): BalanceTrend | null {
+  if (!addr) return null
+  try {
+    const t = JSON.parse(localStorage.getItem(TREND_KEY + addr.toLowerCase()) || 'null')
+    return t && Array.isArray(t.values) && Array.isArray(t.labels) && typeof t.change === 'number' ? t : null
+  } catch { return null }
+}
+function saveTrend(addr: string, t: BalanceTrend): void {
+  try { localStorage.setItem(TREND_KEY + addr.toLowerCase(), JSON.stringify({ values: t.values, labels: t.labels, change: t.change })) } catch { /* private mode */ }
+}
 let barsShown = false
 function useFirstShowFade(): string | undefined {
   const [fade] = useState(() => !barsShown)
@@ -3764,11 +3775,17 @@ export function HomePage() {
   // each asset's own amounts from Activity (a swap moves value between
   // assets), valued at today's prices (lib/portfolio.ts). Nothing is drawn
   // until the Activity has loaded (no flat-then-jump).
-  const mobileBalanceTrend = useMemo(
+  const liveBalanceTrend = useMemo(
     () => (isDesktop || !homeActivityLoaded ? null
       : portfolioTrend(homeRecentActivity, { USDC: balance, EURC: eurcBalance, cirBTC: cirBtcBalance }, { EURC: eurcPrice, cirBTC: btcPrice })),
     [isDesktop, homeActivityLoaded, homeRecentActivity, balance, eurcBalance, cirBtcBalance, eurcPrice, btcPrice],
   )
+  // Until this visit's Activity is in, show the last 7-day change this device
+  // worked out for this wallet - the pill used to blink from a loading bar to
+  // the figure on every return to Home (6 Dec 2026).
+  const savedBalanceTrend = useMemo(() => readSavedTrend(walletAddress), [walletAddress])
+  useEffect(() => { if (liveBalanceTrend && walletAddress) saveTrend(walletAddress, liveBalanceTrend) }, [liveBalanceTrend, walletAddress])
+  const mobileBalanceTrend = liveBalanceTrend ?? (isDesktop ? null : savedBalanceTrend)
 
   const todayChange = useMemo(() => {
     const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0)

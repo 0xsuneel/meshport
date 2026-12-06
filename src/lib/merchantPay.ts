@@ -632,9 +632,24 @@ export async function listChatPendingOrders(otherUserId: string): Promise<ChatPe
   }))
 }
 
-// Which users are business accounts (chat list "Merchant" tag). Cached for
-// the session; a user's merchant status rarely changes.
+// Which users are business accounts (chat list "Business" tag). Checked once
+// a session; the last answers are also kept on the device so the tag is there
+// on the first frame of the chat list instead of popping in a moment later
+// (6 Dec 2026: it flickered on every open).
+const MERCHANT_FLAGS_KEY = 'mp:merchantFlags'
 const merchantFlagCache = new Map<string, boolean>()
+let storedMerchantFlags: Record<string, boolean> | null = null
+function storedFlags(): Record<string, boolean> {
+  if (!storedMerchantFlags) {
+    try { storedMerchantFlags = JSON.parse(localStorage.getItem(MERCHANT_FLAGS_KEY) || '{}') || {} } catch { storedMerchantFlags = {} }
+  }
+  return storedMerchantFlags!
+}
+/** What is known now, without a network call: this session's answers, else the last ones saved. */
+export function cachedMerchantFlags(userIds: string[]): Set<string> {
+  const stored = storedFlags()
+  return new Set(userIds.filter(id => id && (merchantFlagCache.get(id) ?? stored[id] === true)))
+}
 export async function fetchMerchantFlags(userIds: string[]): Promise<Set<string>> {
   const ids = [...new Set(userIds.filter(Boolean))]
   const missing = ids.filter(id => !merchantFlagCache.has(id))
@@ -642,10 +657,12 @@ export async function fetchMerchantFlags(userIds: string[]): Promise<Set<string>
     const { data, error } = await supabase.rpc('merchant_user_flags', { p_user_ids: missing })
     if (!error) {
       const yes = new Set((data ?? []).map((r: any) => String(r.user_id)))
-      for (const id of missing) merchantFlagCache.set(id, yes.has(id))
+      const stored = storedFlags()
+      for (const id of missing) { merchantFlagCache.set(id, yes.has(id)); stored[id] = yes.has(id) }
+      try { localStorage.setItem(MERCHANT_FLAGS_KEY, JSON.stringify(stored)) } catch { /* private mode: this session only */ }
     }
   }
-  return new Set(ids.filter(id => merchantFlagCache.get(id)))
+  return new Set(ids.filter(id => merchantFlagCache.get(id) ?? storedFlags()[id] === true))
 }
 
 /** Live updates for this merchant's requests and payments. */
