@@ -15,6 +15,7 @@
 // nothing here moves funds out.
 import { ApplyFlow } from '@/features/merchant/ApplyFlow'
 import { searchTerm } from '@/lib/searchTerm'
+import { allTimeStats } from './allTime'
 import { customerInsights, usualVisitText } from './customerInsights'
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -706,6 +707,7 @@ function InsightsBody({ payments, waiting, period, scope, compare }: {
           { label: t.customers, value: String(data.buyers), hint: period.label.toLowerCase() },
         ]} />
         <HourChart title="Sales by hour" sub={period.label} bars={data.hours} peak={data.peak} />
+        <AllTimeCard payments={payments} scope={scope} />
         <RankList title={`Top ${t.customers.toLowerCase()}`} empty={`No ${t.customers.toLowerCase()} in this period`} rows={data.customers} />
         <RankList title="By chain" empty="No payments in this period" rows={data.chains} />
         {compare && compare.length > 1 && (
@@ -715,6 +717,35 @@ function InsightsBody({ payments, waiting, period, scope, compare }: {
           }))} />
         )}
       </div>
+  )
+}
+
+/** Reports → All time: since the first payment (net of refunds). */
+function AllTimeCard({ payments, scope }: { payments: MerchantPayment[]; scope?: string | null }) {
+  const t = useBizTerms()
+  const a = useMemo(() => allTimeStats(payments, appLocale()), [payments])
+  if (!a.count) return null
+  const cell = (label: string, value: string, sub?: string) => (
+    <div className="min-w-0 rounded-xl bg-card px-3 py-2.5">
+      <p className="text-[11.5px] font-semibold text-text-muted">{label}</p>
+      <p className="text-[15px] font-bold text-text-primary tabular-nums truncate">{value}</p>
+      {sub && <p className="text-[11.5px] text-text-muted truncate">{sub}</p>}
+    </div>
+  )
+  return (
+    <section aria-label="All time" className="rounded-[20px] bg-surface soft-card p-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-[15px] font-semibold text-text-primary">All time{scope ? ` · ${scope}` : ''}</p>
+        {a.since && <p className="text-[12px] text-text-muted shrink-0">Since {a.since.toLocaleDateString(appLocale(), { month: 'short', year: 'numeric' })}</p>}
+      </div>
+      <p className="mt-1 text-[26px] font-bold text-text-primary tabular-nums">{money(a.total)}</p>
+      <p className="text-[12.5px] text-text-muted">{a.count} payment{a.count === 1 ? '' : 's'} · {a.customers} {a.customers === 1 ? t.customer.toLowerCase() : t.customers.toLowerCase()}</p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {a.bestMonth && cell('Best month', money(a.bestMonth.total), a.bestMonth.label)}
+        {a.bestDay && cell('Best day', money(a.bestDay.total), a.bestDay.label)}
+      </div>
+      {payments.length >= 500 && <p className="mt-2 text-[11.5px] text-text-muted">From your latest {payments.length} payments - download the statement for everything.</p>}
+    </section>
   )
 }
 

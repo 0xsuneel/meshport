@@ -1,6 +1,6 @@
 /**
  * SummarySheet — Account → Summaries & cash-out day: the daily sales summary
- * (and the hour it comes), the weekly one (Mondays), and a cash-out day
+ * (and the hour it comes), the weekly one (Mondays), the monthly one (the 1st), and a cash-out day
  * reminder that opens Cash out. Sent by MeshPort's server, in the
  * business's time zone, so they arrive with the app closed.
  */
@@ -8,7 +8,7 @@ import { X } from 'lucide-react'
 import { Sheet } from './primitives'
 import { AlertSwitch, AlertRow } from './VoiceSheet'
 
-export interface SummarySheetValue { daily: boolean; hour: number; weekly: boolean; cashoutDay: number | null; cashoutHour: number }
+export interface SummarySheetValue { daily: boolean; hour: number; weekly: boolean; monthly: boolean; cashoutDay: number | null; cashoutHour: number }
 
 export interface SummarySheetProps {
   open: boolean
@@ -59,11 +59,14 @@ export function SummarySheet({ open, value: v, timeZone, saving, hourLabel, week
             <AlertRow title="Daily summary" sub={`Today's sales and payments, at ${hourLabel(v.hour)}`}>
               <AlertSwitch on={v.daily} label="Daily summary" onClick={() => set({ daily: !v.daily })} />
             </AlertRow>
-            <Chips label="Daily summary time" value={v.hour} disabled={!v.daily && !v.weekly}
+            <Chips label="Daily summary time" value={v.hour} disabled={!v.daily && !v.weekly && !v.monthly}
               options={SUMMARY_HOURS.map(h => ({ id: h, label: hourLabel(h) }))} onPick={h => set({ hour: h })} />
           </div>
           <AlertRow title="Weekly summary" sub={`Every Monday at ${hourLabel(v.hour)} - last week, and how it compares`}>
             <AlertSwitch on={v.weekly} label="Weekly summary" onClick={() => set({ weekly: !v.weekly })} />
+          </AlertRow>
+          <AlertRow title="Monthly summary" sub={`On the 1st at ${hourLabel(v.hour)} - last month's total, and how it compares`}>
+            <AlertSwitch on={v.monthly} label="Monthly summary" onClick={() => set({ monthly: !v.monthly })} />
           </AlertRow>
         </div>
 

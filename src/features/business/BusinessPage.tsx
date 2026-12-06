@@ -30,7 +30,7 @@ import { QrCode, BadgeDollarSign, ReceiptText, Link2, Store as StoreIcon, Users,
 import { Avatar } from '@/components/ui/Avatar'
 import { ActionSheet } from '@/components/ui/ActionSheet'
 import type { PaymentVia } from './ui/types'
-import { getBusinessAlerts, saveBusinessAlerts, alertsSummary, hourLabel, WEEKDAYS, DEFAULT_ALERTS, type BusinessAlerts } from '@/lib/businessAlerts'
+import { getBusinessAlerts, saveBusinessAlerts, saveDailyGoal, alertsSummary, hourLabel, WEEKDAYS, DEFAULT_ALERTS, type BusinessAlerts } from '@/lib/businessAlerts'
 import { lastCashOutAt, receivedSince, type CashOutLike } from './sinceCashOut'
 import { listCashOuts } from '@/lib/businessCashOut'
 import { useAuthStore, useWalletStore, useNotificationStore, useChatUnreadStore } from '@/store'
@@ -77,6 +77,7 @@ import {
   SettlementsView, SettleProgressSheet, VoiceSheet, RefundSheet, TrendChip,
   DateRangeSheet, PeriodSheet, ArcBalanceCard, AutoSettleCard, SettleDueSheet, ScreenLevel, PushLayer, useHubShift,
   type BusinessTab, type Payment, type VerificationStatus, type SettleProgressRow,
+  GoalSheet, goalSuggestions,
 } from './ui'
 import { errorText } from '@/lib/errorText'
 import { markBalanceRead, useStaleBalanceLabel } from '@/lib/balanceFreshness'
@@ -399,6 +400,18 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   }, [periodRaw, netOf, feeReturns])
   const trend = useMemo(() => periodTrend(today.total,
     netOf(storeRaw.filter(p => inPrevious(p.createdAt, period))).reduce((s, p) => s + p.amount, 0)), [today.total, storeRaw, period, netOf])
+  // Average day over the last 4 weeks (days with sales), for goal suggestions.
+  const [goalOpen, setGoalOpen] = useState(false)
+  const avgDay = useMemo(() => {
+    if (!goalOpen) return 0
+    const from = Date.now() - 28 * 86_400_000
+    const days = new Map<string, number>()
+    for (const p of netOf(storeRaw)) {
+      const t = Date.parse(p.createdAt); if (t < from) continue
+      const k = new Date(t).toDateString(); days.set(k, (days.get(k) ?? 0) + p.amount)
+    }
+    return days.size ? [...days.values()].reduce((a, b) => a + b, 0) / days.size : 0
+  }, [goalOpen, storeRaw, netOf])
   const arcBalance = useWalletStore(s => s.balance)
   const arcAssets = useArcAssets(walletAddress, root === 'balance')
   // Received since the last finished cash out (Balance tab, 6 Dec).
@@ -475,12 +488,21 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const [alerts, setAlerts] = useState<BusinessAlerts | null>(null)
   const [alertsOpen, setAlertsOpen] = useState(false)
   const [alertsSaving, setAlertsSaving] = useState(false)
-  useEffect(() => { if (root === 'account' && isMerchant) getBusinessAlerts().then(setAlerts).catch(() => {}) }, [root, isMerchant])
-  const changeAlerts = (v: Omit<BusinessAlerts, 'timeZone'>) => {
+  useEffect(() => { if ((root === 'account' || root === 'home') && isMerchant && !alerts) getBusinessAlerts().then(setAlerts).catch(() => {}) }, [root, isMerchant, alerts])
+  // Daily sales goal (6 Dec): Home shows today against it.
+  const [goalSaving, setGoalSaving] = useState(false)
+  const saveGoal = (g: number | null) => {
+    setGoalSaving(true)
+    saveDailyGoal(g)
+      .then(() => { setAlerts(a => ({ ...(a ?? DEFAULT_ALERTS), dailyGoal: g })); setGoalOpen(false); toast(g ? 'Goal saved' : 'Goal removed', 'success') })
+      .catch(e => toast(errorText(e, 'Could not save'), 'error'))
+      .finally(() => setGoalSaving(false))
+  }
+  const changeAlerts = (v: Partial<Omit<BusinessAlerts, 'timeZone'>>) => {
     const before = alerts
     const next = { ...(alerts ?? DEFAULT_ALERTS), ...v }
     setAlerts(next); setAlertsSaving(true)
-    saveBusinessAlerts(next)
+    saveBusinessAlerts(next, before)
       .catch(e => { setAlerts(before); toast(errorText(e, 'Could not save'), 'error') })
       .finally(() => setAlertsSaving(false))
   }
@@ -1018,6 +1040,11 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               // card, then titled groups of four with View all.
               periodTabs={(['today', 'yesterday', 'week'] as const).map(id => ({ id, label: id === 'today' ? 'Today' : id === 'yesterday' ? 'Yesterday' : '7 days',
                 on: period.id === id, onPick: () => choosePeriod({ id, from: '', to: '' }) }))}
+              goal={!alerts || period.id !== 'today' ? null : alerts.dailyGoal ? (() => {
+                const g = alerts.dailyGoal, pct = today.total / g * 100
+                return { pct, reached: today.total >= g, onClick: () => setGoalOpen(true),
+                  text: today.total >= g ? `Goal reached 🎉 · ${money(today.total)} of ${money(g)}` : `${money(today.total)} of ${money(g)} goal · ${Math.floor(pct)}%` }
+              })() : { set: () => setGoalOpen(true) }}
               address={walletAddress}
               third={{ value: stores.length > 1 ? money(today.onArc) : money(arcBalance), label: 'Ready to cash out', onClick: () => navigate('/biz/balance') }}
               sections={[
@@ -1274,6 +1301,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         value={pinValue} onChange={v => { setPinValue(v); setPinError(undefined) }}
         error={pinError} onComplete={code => { void onPin(code) }} onClose={() => setPin(null)} />
 
+      <GoalSheet open={goalOpen} goal={alerts?.dailyGoal ?? null} saving={goalSaving} onSave={saveGoal} onClose={() => setGoalOpen(false)}
+        suggestions={goalOpen ? goalSuggestions(avgDay) : []} />
       <SummarySheet open={alertsOpen} onClose={() => setAlertsOpen(false)} value={alerts ?? DEFAULT_ALERTS}
         timeZone={(alerts ?? DEFAULT_ALERTS).timeZone} saving={alertsSaving} hourLabel={hourLabel} weekdays={WEEKDAYS}
         onChange={changeAlerts} />
@@ -1422,7 +1451,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
           groups={[
             { title: 'Payment notifications', rows: [
               { id: 'voice', label: 'Payment alerts', hint: voice.enabled ? `Voice on${voice.minAmount ? ` · above $${voice.minAmount}` : ''}` : 'Voice off' },
-              { id: 'summaries', label: 'Summaries & cash-out day', hint: alerts ? alertsSummary(alerts) : 'Daily and weekly sales, a cash-out reminder' },
+              { id: 'summaries', label: 'Summaries & cash-out day', hint: alerts ? alertsSummary(alerts) : 'Daily, weekly and monthly sales, a cash-out reminder' },
             ] },
             { title: 'Security', rows: [
               { id: 'security', label: 'App lock & passcode', hint: 'Passcode, fingerprint or face' },
