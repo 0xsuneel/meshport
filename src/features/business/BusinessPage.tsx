@@ -14,6 +14,8 @@ import { useLatched } from '@/hooks/useLatched'
 import { DesktopTwoColumn } from '@/components/layout/DesktopTwoColumn'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { countryFlag, countryName, savedCountry } from '@/lib/country'
+import { openCountryPicker } from '@/components/CountryPrompt'
 import { SalesTrendCard, DesktopTiles, PaymentMixCard, NeedsAttentionCard, SidePlaceholder, trendBars, trendPeak, paymentMix, type TrendRange } from './ui/BizDesktopPanels'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { DESKTOP_QUERY } from '@/lib/motion'
@@ -429,6 +431,13 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const [payChoice, setPayChoice] = useState(false)
   // App settings → Log out (confirmed first).
   const [logoutAsk, setLogoutAsk] = useState(false)
+  // App settings → Country (where the business is; it orders cash-out's payment methods).
+  const [myCountry, setMyCountry] = useState(() => savedCountry())
+  useEffect(() => {
+    const on = () => setMyCountry(savedCountry())
+    window.addEventListener('mp:country-changed', on)
+    return () => window.removeEventListener('mp:country-changed', on)
+  }, [])
   const logout = useAuthStore(s => s.logout)
   // ?pay=<tx hash> (the payment card's "View payment"): open that payment
   // once the list has it, then drop the parameter. Matched by transaction -
@@ -1386,6 +1395,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
             if (id === 'summaries') { setAlertsOpen(true); if (!alerts) getBusinessAlerts().then(setAlerts).catch(() => {}); return }
             if (id === 'language') { toast('MeshPort is in English for now - more languages are coming', 'info'); return }
             if (id === 'logout') { setLogoutAsk(true); return }
+            if (id === 'country') { openCountryPicker(); return }
             const link: Partial<Record<ToolId, string>> = { security: '/security', appearance: '/appearance', backup: '/backup', legal: '/terms-privacy', about: '/about' }
             const to = link[id]
             if (to) navigate(to)
@@ -1401,6 +1411,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
             ] },
             { title: 'App', rows: [
               { id: 'appearance', label: 'Appearance', hint: 'Light or dark' },
+              { id: 'country', label: 'Country', hint: myCountry ? `${countryFlag(myCountry)} ${countryName(myCountry)} · sets payment methods` : 'Choose where you are' },
               { id: 'language', label: 'Language', hint: 'English' },
               { id: 'legal', label: 'Legal & privacy', hint: 'Terms and privacy policy' },
               { id: 'about', label: 'About MeshPort', hint: '' },

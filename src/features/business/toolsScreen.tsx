@@ -10,12 +10,12 @@ export type ToolId = 'team' | 'customers' | 'reports' | 'activity' | 'payouts' |
   // Account tab (27 Nov): links out of Business - pay, swap, cross-chain, the app's settings.
   | 'pay' | 'swap' | 'multichain' | 'settings' | 'summaries' | 'counters' | 'links' | 'credit' | 'attendance' | 'checkqr' | 'limits'
   // App settings (28 Nov).
-  | 'appsettings' | 'security' | 'appearance' | 'backup' | 'language' | 'legal' | 'about' | 'logout'
+  | 'appsettings' | 'security' | 'appearance' | 'backup' | 'language' | 'legal' | 'about' | 'logout' | 'country'
 
 const ICONS: Record<ToolId, React.ElementType> = {
   team: Store, customers: UserRound, reports: BarChart2, activity: History, payouts: Send, cashout: Banknote, profile: ShieldCheck, voice: Mic, help: HelpCircle,
   pay: SendHorizontal, swap: ArrowLeftRight, multichain: Globe, settings: Settings, summaries: CalendarClock, counters: QrCode, links: Link2, credit: BookOpen, attendance: Clock, checkqr: ScanLine, limits: Gauge,
-  appsettings: Settings, security: Lock, appearance: Palette, backup: KeyRound, language: Languages, legal: FileText, about: Info, logout: LogOut,
+  appsettings: Settings, security: Lock, appearance: Palette, backup: KeyRound, language: Languages, legal: FileText, about: Info, logout: LogOut, country: Globe,
 }
 
 export type ToolRow = { id: ToolId; label: string; hint: string }
