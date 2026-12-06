@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { staffJoinCodeIn } from '@/lib/businessTeam'
 import { getShopInfo, shopTitle } from '@/lib/shop'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {Zap, Camera, CheckCircle, AlertCircle, Loader2, Image as ImageIcon, Flashlight, X, ArrowLeft} from 'lucide-react'
@@ -242,6 +243,10 @@ export function ScannerPage({ embedded }: { embedded?: EmbeddedScan } = {}) {
 
     try {
       let value = raw.trim()
+
+      // A business's staff join QR (…/staff/join/<code>): ask to join its staff.
+      const joinCode = staffJoinCodeIn(value)
+      if (joinCode) { setResolving(false); stopCamera(); navigate(`/staff/join/${joinCode}`); return }
 
       // MeshPort payment request / order QR (…/paylink/r/<code>?order=ORD-…, or older …/pay/r/…):
       // open the order - amount and order number are fixed for the payer.

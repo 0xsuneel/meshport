@@ -7,7 +7,7 @@
 import { UserPhoto } from '@/components/ui/PhotoFill'
 import React from 'react'
 import {
-  UserPlus, Pencil, Trash2, Loader2, ShieldCheck, UserCheck, ExternalLink,
+  UserPlus, Pencil, Trash2, Loader2, ShieldCheck, UserCheck, ExternalLink, QrCode,
 } from 'lucide-react'
 import { useAuthStore } from '@/store'
 import { useUserSearch } from '@/hooks/useUserSearch'
@@ -36,7 +36,7 @@ function usePeopleMatches(query: string, on: boolean): { people: DbUser[]; looki
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export type StaffRole   = 'cashier' | 'manager'
-export type StaffStatus = 'invited' | 'active'
+export type StaffStatus = 'invited' | 'active' | 'requested'
 
 export interface StaffMember {
   id: string
@@ -52,7 +52,7 @@ const ROLE_LEGEND: Record<StaffRole, { label: string; perms: string[]; color: st
   cashier: {
     label: 'Cashier',
     color: 'bg-brand/10 text-brand-text',
-    perms: ['Show QR', 'Request', "Today's payments"],
+    perms: ['Show QR', 'Request', 'Payments (today, or as you set)'],
   },
   manager: {
     label: 'Manager',
@@ -68,9 +68,41 @@ export interface StaffViewProps {
   onInvite: () => void
   onEdit: (id: string) => void
   onRemove: (id: string) => void
+  /** Join by QR (6 Dec): show the code; approve or turn down who asked. */
+  onJoinQr?: () => void
+  onApprove?: (id: string) => Promise<void>
+  onDecline?: (id: string) => Promise<void>
 }
 
-export function StaffView({ staff, onInvite, onEdit, onRemove }: StaffViewProps) {
+/** Someone who scanned the join QR: Approve or No. */
+export function JoinRequestRow({ name, role, store, onApprove, onDecline }: { name: string; role: StaffRole; store?: string; onApprove: () => Promise<void>; onDecline: () => Promise<void> }) {
+  const [busy, setBusy] = React.useState<null | 'yes' | 'no'>(null)
+  const run = async (which: 'yes' | 'no', f: () => Promise<void>) => { setBusy(which); try { await f() } finally { setBusy(null) } }
+  return (
+    <div className="bg-card border border-card-border rounded-2xl px-4 py-3.5 flex items-center gap-3">
+      <span className="relative overflow-hidden size-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 bg-brand/10 text-brand-text">
+        {name[0].toUpperCase()}
+        <UserPhoto name={name} />
+      </span>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-semibold text-text-primary truncate">{name}</p>
+        <p className="text-[12px] text-text-muted leading-snug">Wants to join as {ROLE_LEGEND[role].label.toLowerCase()}{store ? ` · ${store}` : ''}</p>
+      </div>
+      <button type="button" disabled={!!busy} onClick={() => run('no', onDecline)} aria-label={`Turn down ${name}`}
+        className="mp-hit-y shrink-0 h-9 px-3 rounded-full text-[13px] font-semibold text-text-secondary active:bg-border/30 disabled:opacity-50">
+        {busy === 'no' ? <Loader2 className="size-4 animate-spin" /> : 'No'}
+      </button>
+      <button type="button" disabled={!!busy} onClick={() => run('yes', onApprove)}
+        className="mp-hit-y shrink-0 h-9 px-4 rounded-full bg-brand text-white text-[13px] font-semibold flex items-center gap-1.5 disabled:opacity-60">
+        {busy === 'yes' && <Loader2 className="size-3.5 animate-spin" />}Approve
+      </button>
+    </div>
+  )
+}
+
+export function StaffView({ staff, onInvite, onEdit, onRemove, onJoinQr, onApprove, onDecline }: StaffViewProps) {
+  const requests = staff.filter(m => m.status === 'requested')
+  const team = staff.filter(m => m.status !== 'requested')
   return (
     <div className="flex flex-col gap-5 px-5 py-4">
       {/* Role legend */}
@@ -93,8 +125,15 @@ export function StaffView({ staff, onInvite, onEdit, onRemove }: StaffViewProps)
         </p>
       </div>
 
+      {requests.length > 0 && onApprove && onDecline && (
+        <div className="flex flex-col gap-2">
+          <p className="text-xs text-text-muted font-medium">Waiting for you to approve</p>
+          {requests.map(m => <JoinRequestRow key={m.id} name={m.name} role={m.role} store={m.store} onApprove={() => onApprove(m.id)} onDecline={() => onDecline(m.id)} />)}
+        </div>
+      )}
+
       {/* Staff list */}
-      {staff.length === 0 ? (
+      {team.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-10 text-center">
           <UserCheck className="size-9 text-text-muted" />
           <p className="text-text-secondary font-medium">No staff yet</p>
@@ -102,7 +141,7 @@ export function StaffView({ staff, onInvite, onEdit, onRemove }: StaffViewProps)
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          {staff.map(member => {
+          {team.map(member => {
             const legend = ROLE_LEGEND[member.role]
             return (
               <div
@@ -163,6 +202,13 @@ export function StaffView({ staff, onInvite, onEdit, onRemove }: StaffViewProps)
         <UserPlus className="size-4.5" />
         Invite staff
       </button>
+      {onJoinQr && (
+        <button type="button" onClick={onJoinQr}
+          className="-mt-2 w-full h-12 rounded-2xl border border-border bg-card text-text-primary text-sm font-semibold flex items-center justify-center gap-2 active:bg-border/20">
+          <QrCode className="size-4.5" />
+          Join by QR
+        </button>
+      )}
     </div>
   )
 }

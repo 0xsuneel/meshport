@@ -42,6 +42,7 @@ const MultichainPage        = lazyRetry(() => import('./features/multichain/Mult
 const MultichainRecoveryPage = lazyRetry(() => import('./features/multichain/MultichainRecoveryPage').then(m => ({ default: m.MultichainRecoveryPage })), 'MultichainRecoveryPage')
 const ReceivePage           = lazyRetry(() => import('./features/receive/ReceivePage').then(m => ({ default: m.ReceivePage })), 'ReceivePage')
 const MyRequestsPage        = lazyRetry(() => import('./features/receive/MyRequestsPage').then(m => ({ default: m.MyRequestsPage })), 'MyRequestsPage')
+const StaffJoinPage         = lazyRetry(() => import('./features/business/staffJoin').then(m => ({ default: m.StaffJoinPage })), 'StaffJoinPage')
 const ScannerPage           = lazyRetry(() => import('./features/scanner/ScannerPage').then(m => ({ default: m.ScannerPage })), 'ScannerPage')
 const ChatPrivacyPage       = lazyRetry(() => import('./features/chat/ChatPrivacyPage').then(m => ({ default: m.ChatPrivacyPage })), 'ChatPrivacyPage')
 const ChatListPage          = lazyRetry(() => import('./features/chat/ChatPage').then(m => ({ default: m.ChatListPage })), 'ChatListPage')
@@ -549,6 +550,7 @@ const router = createBrowserRouter([
       { path: 'receive/requests',           element: <Unlocked title="Requests"><FeatureGate feature="receive_enabled"><MyRequestsPage /></FeatureGate></Unlocked> },
       { path: 'rewards',                    element: <Unlocked title="Rewards"><PersonalOnly><FeatureGate feature="rewards_enabled"><RewardsPage /></FeatureGate></PersonalOnly></Unlocked> },
       { path: 'business',                   element: <BusinessLink /> },
+      { path: 'staff/join/:code',           element: <Unlocked title="Join staff"><StaffJoinPage /></Unlocked> },
       { path: 'biz/payments',               element: <BusinessOnly><BusinessPage key="payments" root="payments" /></BusinessOnly> },
       { path: 'go/:what',                   element: <GoShortcut /> },
       { path: 'biz/balance',                element: <BusinessOnly><BusinessPage key="balance" root="balance" /></BusinessOnly> },

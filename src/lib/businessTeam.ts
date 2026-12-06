@@ -21,10 +21,16 @@ export type Store = { id: string; name: string; publicName: string | null; nameI
   tax: StoreTax; billFooter: string | null }
 export type StoreTax = { enabled: boolean; name: string; rate: number; inclusive: boolean }
 export type StaffRole = 'cashier' | 'manager'
-export type StaffMember = { id: string; username: string; role: StaffRole; status: 'invited' | 'active'; storeId: string | null; createdAt: string; authUid?: string | null; paymentAlerts?: boolean
+/** 'requested': they scanned the join QR and wait for the owner (6 Dec). */
+export type StaffStatus = 'invited' | 'active' | 'requested'
+/** How far back a staff member sees payments: 1 today, 7 / 30 days, 0 all time (null: cashier today, manager all). */
+export type SeeDays = 0 | 1 | 7 | 30
+export const seeDaysOf = (role: StaffRole, d: SeeDays | null | undefined): SeeDays => d ?? (role === 'manager' ? 0 : 1)
+export type StaffMember = { id: string; username: string; role: StaffRole; status: StaffStatus; storeId: string | null; createdAt: string; authUid?: string | null; paymentAlerts?: boolean
+  seeDays?: SeeDays | null
   /** Their pay (29 Nov): monthly / weekly / daily, offs, shift, overtime. */
   pay?: StaffPay }
-export type Membership = { id: string; ownerAuthUid: string; ownerName: string; ownerUsername: string; role: StaffRole; status: 'invited' | 'active'; storeId: string | null; storeName: string | null; storePublicName: string | null }
+export type Membership = { id: string; ownerAuthUid: string; ownerName: string; ownerUsername: string; role: StaffRole; status: StaffStatus; storeId: string | null; storeName: string | null; storePublicName: string | null }
 
 const mapStore = (r: any): Store => ({ id: r.id, name: r.name, publicName: r.public_name ?? null, nameInReview: !!r.name_review_since, logoUrl: r.logo_url ?? null, publicLogoUrl: r.public_logo_url ?? null, logoInReview: !!r.logo_review_since, type: r.type ?? null, address: r.address ?? null, taxId: r.tax_id ?? null, isDefault: !!r.is_default, createdAt: r.created_at,
   tax: { enabled: !!r.tax_enabled && Number(r.tax_rate) > 0, name: r.tax_name || 'Tax', rate: Number(r.tax_rate) || 0, inclusive: !!r.tax_inclusive },
@@ -95,7 +101,7 @@ export async function listStaff(): Promise<StaffMember[]> {
   if (!uid) return []
   const { data, error } = await supabase.from('business_staff').select('*').eq('owner_auth_uid', uid).order('created_at')
   fail(error)
-  return (data ?? []).map((r: any) => ({ id: r.id, username: r.staff_username, role: r.role, status: r.status, storeId: r.store_id ?? null, createdAt: r.created_at, authUid: r.staff_auth_uid ?? null, paymentAlerts: !!r.payment_alerts, pay: mapPay(r) }))
+  return (data ?? []).map((r: any) => ({ id: r.id, username: r.staff_username, role: r.role, status: r.status, storeId: r.store_id ?? null, createdAt: r.created_at, authUid: r.staff_auth_uid ?? null, paymentAlerts: !!r.payment_alerts, seeDays: r.see_days ?? null, pay: mapPay(r) }))
 }
 
 export async function inviteStaff(username: string, role: StaffRole, storeId: string | null): Promise<void> {
@@ -103,8 +109,35 @@ export async function inviteStaff(username: string, role: StaffRole, storeId: st
   fail(error)
 }
 
-export async function updateStaff(id: string, role: StaffRole, storeId: string | null): Promise<void> {
-  const { error } = await supabase.from('business_staff').update({ role, store_id: storeId }).eq('id', id)
+export async function updateStaff(id: string, role: StaffRole, storeId: string | null, seeDays?: SeeDays | null): Promise<void> {
+  const { error } = await supabase.from('business_staff').update({ role, store_id: storeId, ...(seeDays !== undefined ? { see_days: seeDays } : {}) }).eq('id', id)
+  fail(error)
+}
+
+/** A join QR's code (valid 10 minutes; a new one replaces the old). */
+export async function staffJoinCode(role: StaffRole, storeId: string | null): Promise<{ code: string; expiresAt: string }> {
+  const { data, error } = await supabase.rpc('business_staff_join_code', { p_role: role, p_store: storeId })
+  fail(error)
+  return data as { code: string; expiresAt: string }
+}
+
+/** The link inside the join QR. */
+export const staffJoinUrl = (origin: string, code: string) => `${origin}/staff/join/${code}`
+/** The code in a scanned join link, or null. */
+export function staffJoinCodeIn(text: string): string | null {
+  return /\/staff\/join\/([a-f0-9]{12})(?:[/?#]|$)/i.exec(text.trim())?.[1]?.toLowerCase() ?? null
+}
+
+/** Staff side: ask to join the business behind a join code. */
+export async function requestToJoin(code: string): Promise<{ shop: string; role: StaffRole }> {
+  const { data, error } = await supabase.rpc('business_staff_request_join', { p_code: code })
+  fail(error)
+  return data as { shop: string; role: StaffRole }
+}
+
+/** Owner: let someone who asked to join in. Saying no is removeStaff. */
+export async function approveStaff(id: string): Promise<void> {
+  const { error } = await supabase.rpc('business_staff_approve', { p_id: id })
   fail(error)
 }
 
@@ -123,6 +156,12 @@ export async function myMemberships(): Promise<Membership[]> {
 
 export async function acceptInvite(id: string): Promise<void> {
   const { error } = await supabase.rpc('business_staff_accept', { p_id: id })
+  fail(error)
+}
+
+/** Take back a join request (before the owner approves it). */
+export async function cancelJoinRequest(id: string): Promise<void> {
+  const { error } = await supabase.from('business_staff').delete().eq('id', id).eq('status', 'requested')
   fail(error)
 }
 

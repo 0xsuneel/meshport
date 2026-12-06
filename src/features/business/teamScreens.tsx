@@ -4,7 +4,8 @@ import { PayFields, payDraftOf, payFromDraft, payProblem, type PayDraft } from '
 import { saveStaffPay } from '@/lib/staffPay'
 import { useEffect, useMemo, useState } from 'react'
 import { useUIStore } from '@/store'
-import { listStores, saveStore, uploadStoreLogo, deleteStore, setDefaultStore, listStaff, inviteStaff, updateStaff, removeStaff, type Store, type StaffMember, type StaffRole, type StoreTax } from '@/lib/businessTeam'
+import { listStores, saveStore, uploadStoreLogo, deleteStore, setDefaultStore, listStaff, inviteStaff, updateStaff, removeStaff, approveStaff, seeDaysOf, type Store, type StaffMember, type StaffRole, type StoreTax, type SeeDays } from '@/lib/businessTeam'
+import { JoinQrPanel, SeeDaysField } from './staffJoin'
 
 const NO_TAX: StoreTax = { enabled: false, name: 'VAT', rate: 0, inclusive: false }
 import { toCategory, useBizTerms, categoryLabel } from '@/lib/businessCategories'
@@ -98,14 +99,16 @@ function StaffBody({ open, onEditing, stores }: { open: boolean; onEditing: (e: 
   const terms = useBizTerms()
   const toast = useUIStore(s => s.showToastMessage)
   const [staff, setStaff] = useState<StaffMember[] | null>(null)
-  const [edit, setEdit] = useState<{ id?: string; username: string; role: StaffRole; store: string; pay: PayDraft } | null>(null)
+  const [edit, setEdit] = useState<{ id?: string; username: string; role: StaffRole; store: string; pay: PayDraft; seeDays: SeeDays | null } | null>(null)
+  const [joinQr, setJoinQr] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   // Back asks before throwing a filled-in invite away (29 Nov agent test).
   useDraftGuard(!!edit && !edit.id && (!!edit.username.trim() || !!edit.pay?.amount), 'invite')
   const load = () => listStaff().then(setStaff).catch(() => setStaff([]))
-  useEffect(() => { if (open) void load(); else setEdit(null) }, [open])
+  useEffect(() => { if (open) void load(); else { setEdit(null); setJoinQr(false) } }, [open])
   const changeEdit = (e: typeof edit) => { setEdit(e); onEditing(e ? { title: e.id ? 'Edit staff' : 'Invite staff', back: () => changeEdit(null) } : null) }
+  const showJoinQr = (on: boolean) => { setJoinQr(on); onEditing(on ? { title: 'Join by QR', back: () => showJoinQr(false) } : null); if (!on) void load() }
   const storeName = useMemo(() => new Map(stores.map(s => [s.id, s.name])), [stores])
 
   const save = async () => {
@@ -114,11 +117,13 @@ function StaffBody({ open, onEditing, stores }: { open: boolean; onEditing: (e: 
     if (bad) { setError(bad); return }
     setBusy(true); setError(undefined)
     try {
-      if (edit.id) await updateStaff(edit.id, edit.role, edit.store || null)
+      if (edit.id) await updateStaff(edit.id, edit.role, edit.store || null, edit.seeDays)
       else await inviteStaff(edit.username, edit.role, edit.store || null)
       // Their pay (29 Nov): on the staff row, found by username after an invite.
       const rowId = edit.id ?? (await listStaff()).find(m => m.username.toLowerCase() === edit.username.trim().toLowerCase().replace(/^@/, '').replace(/\.arc$/, ''))?.id
       if (rowId) await saveStaffPay(rowId, payFromDraft(edit.pay))
+      // A new invite's history window (only when changed from the role's usual).
+      if (!edit.id && rowId && edit.seeDays !== null) await updateStaff(rowId, edit.role, edit.store || null, edit.seeDays)
       toast(edit.id ? 'Saved' : 'Invite sent', 'success'); changeEdit(null); await load()
     } catch (e) { setError(errorText(e, 'Could not save')) }
     setBusy(false)
@@ -126,16 +131,24 @@ function StaffBody({ open, onEditing, stores }: { open: boolean; onEditing: (e: 
 
   return (
       <div className="px-5 pt-4 pb-6">
-        {edit ? (
+        {joinQr ? (
+          <JoinQrPanel stores={stores} storeLabel={`All ${terms.stores.toLowerCase()}`} onDone={() => showJoinQr(false)} onChanged={() => void load()} />
+        ) : edit ? (
           <StaffForm checkUser={!edit.id} username={edit.username} onUsername={v => setEdit({ ...edit, username: v })} role={edit.role} onRole={r => setEdit({ ...edit, role: r })}
             stores={[{ id: '', name: `All ${terms.stores.toLowerCase()}` }, ...stores.map(s => ({ id: s.id, name: s.name }))]} store={edit.store} onStore={v => setEdit({ ...edit, store: v })}
             busy={busy} error={error} onSave={save} onCancel={() => changeEdit(null)}
-            extra={<PayFields value={edit.pay} onChange={pay => setEdit({ ...edit, pay })} />} />
+            extra={<>
+              <SeeDaysField value={seeDaysOf(edit.role, edit.seeDays)} onChange={d => setEdit({ ...edit, seeDays: d })} />
+              <PayFields value={edit.pay} onChange={pay => setEdit({ ...edit, pay })} />
+            </>} />
         ) : staff === null ? <Skeleton className="h-40 w-full" /> : (
           <StaffView staff={staff.map(m => ({ id: m.id, name: `${m.username}.arc`, role: m.role, status: m.status, store: m.storeId ? storeName.get(m.storeId) : undefined }))}
-            onInvite={() => { setError(undefined); changeEdit({ username: '', role: 'cashier', store: '', pay: payDraftOf() }) }}
-            onEdit={id => { const m = staff.find(x => x.id === id); if (m) { setError(undefined); changeEdit({ id, username: m.username, role: m.role, store: m.storeId ?? '', pay: payDraftOf(m.pay) }) } }}
-            onRemove={async id => { try { await removeStaff(id); await load() } catch (e) { toast(errorText(e, 'Could not remove'), 'error') } }} />
+            onInvite={() => { setError(undefined); changeEdit({ username: '', role: 'cashier', store: '', pay: payDraftOf(), seeDays: null }) }}
+            onEdit={id => { const m = staff.find(x => x.id === id); if (m) { setError(undefined); changeEdit({ id, username: m.username, role: m.role, store: m.storeId ?? '', pay: payDraftOf(m.pay), seeDays: m.seeDays ?? null }) } }}
+            onRemove={async id => { try { await removeStaff(id); await load() } catch (e) { toast(errorText(e, 'Could not remove'), 'error') } }}
+            onJoinQr={() => showJoinQr(true)}
+            onApprove={async id => { try { await approveStaff(id); toast('Approved - they can start work now', 'success'); await load() } catch (e) { toast(errorText(e, 'Could not approve'), 'error') } }}
+            onDecline={async id => { try { await removeStaff(id); await load() } catch (e) { toast(errorText(e, 'Could not remove'), 'error') } }} />
         )}
       </div>
   )

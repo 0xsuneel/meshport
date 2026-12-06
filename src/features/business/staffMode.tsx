@@ -1,7 +1,7 @@
 // Business → staff mode: what a cashier or manager sees on their own phone.
 // They take payments that go straight to the business they work for
 // (staff_create_request) and see its payments (staff_payments: cashiers
-// today only). Managers also get the store's Requests (staff_intents) and a
+// today only, unless the owner sets 7 days, 30 days or all time). Managers also get the store's Requests (staff_intents) and a
 // Statement (with staff_refunds). No balances, refunds, settlements or cash
 // out - those stay with the owner. Pending invites are accepted here.
 import { DesktopTwoColumn } from '@/components/layout/DesktopTwoColumn'
@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useBackLayer } from '@/lib/backLayers'
 import { useUIStore } from '@/store'
 import { chainLogoSrc } from '@/lib/chainLogos'
-import { myMemberships, acceptInvite, declineInvite, staffCreateRequest, staffPayments, staffBusinessPayments, staffRefunds, type Membership } from '@/lib/businessTeam'
+import { myMemberships, acceptInvite, declineInvite, cancelJoinRequest, staffCreateRequest, staffPayments, staffBusinessPayments, staffRefunds, type Membership } from '@/lib/businessTeam'
 import type { MerchantRefund } from '@/lib/merchantRefunds'
 import { ChevronRight, ClipboardList, FileText, QrCode, BadgeDollarSign, ReceiptText, ListChecks } from 'lucide-react'
 import { myAuthUid, type MerchantPayment } from '@/lib/merchantPay'
@@ -162,7 +162,11 @@ export function StaffModePage() {
         catch (e) { toast(errorText(e, 'Could not accept'), 'error') }
       }}
       onDecline={async m => {
-        try { await declineInvite(m.id); toast(`Invite from ${m.ownerName} declined`, 'success'); await load() }
+        try {
+          if (m.status === 'requested') { await cancelJoinRequest(m.id); toast(`Request to ${m.ownerName} cancelled`, 'success') }
+          else { await declineInvite(m.id); toast(`Invite from ${m.ownerName} declined`, 'success') }
+          await load()
+        }
         catch (e) { toast(errorText(e, 'Could not decline'), 'error') }
       }} />
   )

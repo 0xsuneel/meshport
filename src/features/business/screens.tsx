@@ -15,6 +15,7 @@
 // nothing here moves funds out.
 import { ApplyFlow } from '@/features/merchant/ApplyFlow'
 import { searchTerm } from '@/lib/searchTerm'
+import { customerInsights, usualVisitText } from './customerInsights'
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { shopPayLink } from '@/lib/payLinks'
@@ -1110,6 +1111,30 @@ const ZERO_WALLET = /^0x0{40}$/i
 const shortWallet = (w: string) => `${w.slice(0, 6)}…${w.slice(-4)}`
 const toKhataOrder = (i: MerchantIntent) => ({ customerUsername: i.customerUsername, amount: i.amount, received: i.received, status: i.status, expiresAt: i.expiresAt, dueDate: i.dueDate ?? null, completedByMerchant: i.completedByMerchant })
 
+/** A customer's last six months and when they usually come (6 Dec). */
+function SpendingCard({ payments, refundedIds }: { payments: MerchantPayment[]; refundedIds: Set<string> }) {
+  const ins = useMemo(() => customerInsights(payments, refundedIds, new Date(), appLocale()), [payments, refundedIds])
+  const max = Math.max(...ins.months.map(m => m.total), 0)
+  const usual = usualVisitText(ins, appLocale())
+  return (
+    <div className="rounded-2xl bg-surface soft-card p-4">
+      <p className="text-sm font-semibold text-text-primary">Spending by month</p>
+      <div className="flex items-end gap-2 h-[72px] mt-3" role="img"
+        aria-label={ins.months.map(m => `${m.label} ${money(m.total)}`).join(', ')}>
+        {ins.months.map((m, i) => (
+          <div key={m.key} className={`flex-1 rounded-t-[5px] rounded-b-[2px] ${i === ins.months.length - 1 ? 'bg-brand' : 'bg-brand/25'}`}
+            title={`${m.label}: ${money(m.total)}`}
+            style={{ height: `${max > 0 && m.total > 0 ? Math.max(6, (m.total / max) * 100) : 3}%` }} />
+        ))}
+      </div>
+      <div className="flex gap-2 mt-1.5">
+        {ins.months.map(m => <span key={m.key} className="flex-1 text-center text-[11px] text-text-muted">{m.label}</span>)}
+      </div>
+      {usual && <p className="text-xs text-text-secondary mt-3">{usual}</p>}
+    </div>
+  )
+}
+
 export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment, onChat, orders = [], onOrdersChanged, onChats, chatsUnread = 0, detailTarget, emptyDetail, loading = false }: {
   open: boolean; onBack: () => void; payments: MerchantPayment[]
   /** Payments still loading: placeholder rows, not "No customers yet". */
@@ -1231,15 +1256,20 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
             {avatar(current, 52)}
             <span className="flex-1 min-w-0">
               <span className="block text-[15px] font-bold text-text-primary truncate">{current.name}</span>
-              <span className="block text-xs text-text-muted truncate">{sub(current)} · last {timeAgo(current.last)}</span>
+              <span className="block text-xs text-text-muted truncate">{[
+                !current.username && (current.bridge ? 'Through a bridge' : 'Not on MeshPort'),
+                `Customer since ${new Date(current.first).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}`,
+                current.refunded > 0 && `${current.refunded} refunded`,
+              ].filter(Boolean).join(' · ')}</span>
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             {stat('Total paid', money(current.total))}
-            {stat('Average', money(current.visits ? current.total / current.visits : 0))}
             {stat('Payments', String(current.visits))}
-            {stat('Customer since', new Date(current.first).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' }))}
+            {stat('Usual spend', money(current.visits ? current.total / current.visits : 0))}
+            {stat('Last visit', timeAgo(current.last))}
           </div>
+          {current.visits > 0 && <SpendingCard payments={current.payments} refundedIds={refundedIds} />}
           {currentKhata && currentKhata.billed > 0 && (
             <div className="flex flex-col gap-3">
               <div className="flex items-baseline justify-between">

@@ -170,6 +170,25 @@ function ShopCard({ m, onStart, onAccept, onDecline }: { m: Membership; onStart:
   const role = m.role === 'manager' ? 'manager' : 'cashier'
   const where = m.storeName || m.storePublicName
   const invited = m.status === 'invited'
+  const [cancelling, setCancelling] = useState(false)
+  // Scanned the join QR: waiting for the owner to approve.
+  if (m.status === 'requested') return (
+    <div className="rounded-[22px] bg-card border border-card-border p-4 soft-card">
+      <span className="inline-flex text-[12px] font-semibold px-2.5 py-1 rounded-full mb-3" style={{ background: 'color-mix(in srgb, var(--warning) 14%, transparent)', color: 'var(--warning)' }}>Waiting for approval</span>
+      <div className="flex items-center gap-3">
+        <ShopLogo m={m} />
+        <div className="flex-1 min-w-0">
+          <p className="text-[17px] font-bold leading-tight text-text-primary break-words">{m.ownerName}</p>
+          <p className="text-[12.5px] text-text-muted mt-0.5">You asked to join as a <b className="text-text-primary">{roleLabel(role)}</b>{where ? ` · ${where}` : ''}</p>
+        </div>
+      </div>
+      <p className="text-[12.5px] text-text-secondary mt-3">You'll get a message when the owner approves. Then tap Start work here.</p>
+      <button type="button" disabled={cancelling} onClick={async () => { setCancelling(true); try { await onDecline() } finally { setCancelling(false) } }}
+        className="mt-3.5 w-full h-[46px] rounded-2xl border border-border bg-card text-text-primary text-[14px] font-semibold flex items-center justify-center gap-2 active:bg-border/30 disabled:opacity-60">
+        {cancelling && <Loader2 className="size-4 animate-spin" />}Cancel request
+      </button>
+    </div>
+  )
   const todayText = today.day ? DAY_STATUS_LABEL[today.day.status] ?? 'Marked' : 'Not marked'
   return (
     <div className="rounded-[22px] bg-card border border-card-border p-4 soft-card">
@@ -288,7 +307,7 @@ export function StaffWork({ list, username, isDesktop, onStart, onAccept, onDecl
             <p className="text-[13px] text-text-secondary mt-1.5">When a business adds you as staff, the invite shows up here.</p>
             <div className="text-left mt-6 flex flex-col gap-3">
               {[
-                <>Give the owner your username{handle ? <> - <b className="text-text-primary">{handle}</b></> : null}</>,
+                <>Give the owner your username{handle ? <> - <b className="text-text-primary">{handle}</b></> : null}, or scan their staff QR with Scan QR</>,
                 <>They add you in Stores &amp; staff as a cashier or manager</>,
                 <>Accept here, then tap Start work at the counter</>,
               ].map((t, i) => (

@@ -9,7 +9,7 @@ import { supabase } from './supabase'
 
 export type ActivityAction =
   | 'charge_created' | 'bill_created' | 'order_cancelled' | 'order_reopened' | 'order_completed' | 'refund_sent'
-  | 'settle_run' | 'payout_paid' | 'staff_invited' | 'staff_removed' | 'staff_left' | 'staff_joined' | 'staff_role_changed'
+  | 'settle_run' | 'payout_paid' | 'staff_invited' | 'staff_join_requested' | 'staff_removed' | 'staff_left' | 'staff_joined' | 'staff_role_changed'
   | 'store_added' | 'store_edited' | 'store_removed' | 'limits_changed' | 'reminder_sent' | 'due_date_set' | 'cashout_started'
 
 export type ActivityRow = {
@@ -28,6 +28,7 @@ export const ACTION_LABEL: Record<ActivityAction, string> = {
   settle_run: 'Settled to Arc',
   payout_paid: 'Paid out',
   staff_invited: 'Invited staff',
+  staff_join_requested: 'Asked to join staff',
   staff_removed: 'Removed staff',
   staff_left: 'Left the team',
   staff_joined: 'Joined the team',
