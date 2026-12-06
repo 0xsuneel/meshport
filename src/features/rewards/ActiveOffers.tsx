@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, ChevronRight } from 'lucide-react'
 import { P2PSheet } from '@/features/p2p/p2pUi'
-import { activateOffer, fetchOffers, timeLeft, type RewardOffer } from '@/lib/scratchCards'
+import { activateOffer, availableDay, fetchOffers, prizeLabel, timeLeft, type RewardOffer } from '@/lib/scratchCards'
 import { useUIStore } from '@/store'
 
 const RING = 54
@@ -24,19 +24,23 @@ function Ring({ value, steps, label, size = RING }: { value: number; steps: numb
   )
 }
 
-const STEP_WORD: Record<RewardOffer['kind'], string> = { pay: 'Payment', merchant: 'Shop payment', multichain: 'Transfer' }
+const STEP_WORD: Record<RewardOffer['kind'], string> = { pay: 'Payment', merchant: 'Shop payment', multichain: 'Transfer', swap: 'Swap' }
 const GO: Record<RewardOffer['kind'], { label: string; to: string }> = {
   pay: { label: 'Pay now', to: '/pay' },
   merchant: { label: 'Pay at a shop', to: '/scanner' },
   multichain: { label: 'Transfer now', to: '/multichain' },
+  swap: { label: 'Swap now', to: '/swap' },
 }
 
 function stateLine(o: RewardOffer): { text: string; color: string } {
   if (o.state === 'running' && o.steppedToday) return { text: `TODAY DONE · NEXT STEP TOMORROW`, color: 'var(--success-text)' }
   if (o.state === 'running') return { text: `IN PROGRESS · ${timeLeft(o.expiresAt).toUpperCase()}`, color: 'var(--success-text)' }
-  if (o.state === 'done') return { text: 'COMPLETED · CARD WON', color: 'var(--success-text)' }
-  if (o.state === 'expired') return { text: 'ENDED · ACTIVATE AGAIN', color: 'var(--text-secondary)' }
-  return { text: 'NEW OFFER · TAP TO ACTIVATE', color: '#2775CA' }
+  // One activation per offer per week: finished or ended, it says when.
+  const again = o.availableAt ? `AGAIN ON ${availableDay(o.availableAt).toUpperCase()}` : ''
+  if (o.state === 'done') return { text: `COMPLETED · ${again}`, color: 'var(--success-text)' }
+  if (o.state === 'expired') return { text: `ENDED · ${again}`, color: 'var(--text-secondary)' }
+  const prize = prizeLabel(o.prize).toUpperCase()
+  return { text: o.activatedAt ? `AVAILABLE AGAIN · ${prize}` : `NEW OFFER · ${prize}`, color: '#2775CA' }
 }
 
 export function ActiveOffers({ margin, refreshKey }: { margin: number; refreshKey: number }) {
@@ -60,8 +64,10 @@ export function ActiveOffers({ margin, refreshKey }: { margin: number; refreshKe
       await activateOffer(o.id)
       useUIStore.getState().showToastMessage('Offer activated - start paying to fill it', 'success')
       load()
-    } catch {
-      useUIStore.getState().showToastMessage("Couldn't activate this offer - try again", 'error')
+    } catch (e) {
+      const at = /available again at (\S+)/.exec(String((e as { message?: string })?.message ?? ''))?.[1]
+      useUIStore.getState().showToastMessage(at ? `You can activate this offer again on ${availableDay(at)}` : "Couldn't activate this offer - try again", 'error')
+      if (at) load()
     } finally { setBusy(false) }
   }
 
@@ -88,11 +94,11 @@ export function ActiveOffers({ margin, refreshKey }: { margin: number; refreshKe
         ))}
         {offers?.map(o => card(o.id,
           <Ring value={o.state === 'idle' || o.state === 'expired' ? 0 : o.progress} steps={o.steps}
-            label={o.state === 'done' ? '✓' : o.state === 'running' ? `${o.progress}/${o.steps}` : '$'} />,
+            label={o.state === 'done' ? '✓' : o.state === 'running' ? `${o.progress}/${o.steps}` : o.prize.type === 'flat' && !o.prize.usdcCents ? '★' : '$'} />,
           stateLine(o), `${o.title} ${o.line}`, () => setOpenId(o.id)))}
         {/* Always on: every payment wins a card. */}
         {offers !== null && card('every', <Ring value={1} steps={1} label="$" />, { text: 'ALWAYS ON · EVERY PAYMENT', color: 'var(--success-text)' },
-          'Every payment wins a card - random points or real USDC', () => navigate('/pay'))}
+          'Every payment wins a card - bigger payments, bigger prizes', () => navigate('/pay'))}
       </div>
 
       <P2PSheet open={!!open} onClose={() => setOpenId(null)} title="Offer details" id="rw-offer">
@@ -126,7 +132,11 @@ export function ActiveOffers({ margin, refreshKey }: { margin: number; refreshKe
                 })}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: '1px solid var(--border)' }}>
                   <span style={{ width: 24, height: 24, borderRadius: 7, flex: 'none', display: 'grid', placeItems: 'center', background: '#2775CA', color: '#fff', fontWeight: 900, fontSize: 13 }}>$</span>
-                  <span style={{ fontSize: 14, color: 'var(--text-primary)', fontWeight: 600 }}>Win a scratch card with real USDC</span>
+                  <span style={{ fontSize: 14, color: 'var(--text-primary)', fontWeight: 600 }}>
+                    {open.prize.type === 'flat'
+                      ? `${prizeLabel(open.prize)} - a scratch card with ${open.prize.usdcCents ? `$${(open.prize.usdcCents / 100).toFixed(2)} USDC` : `${open.prize.points} points`} inside`
+                      : `${prizeLabel(open.prize)} - a scratch card with real USDC`}
+                  </span>
                 </div>
               </div>
 
@@ -135,14 +145,19 @@ export function ActiveOffers({ margin, refreshKey }: { margin: number; refreshKe
                 <ul style={{ margin: '6px 0 0', paddingLeft: 18, listStyle: 'disc' }}>
                   <li>{open.kind === 'merchant'
                     ? `Activate it, then pay at shops that take MeshPort - each shop payment of $${open.minUsd} or more counts once it's confirmed.`
+                    : open.kind === 'swap'
+                    ? `Activate it, then swap with MeshPort Swap - each swap of $${open.minUsd} or more counts once it's confirmed.`
                     : open.kind === 'multichain'
                     ? `Activate it, then send USDC from Arc to another chain - each transfer of $${open.minUsd} or more counts once it's checked on Arc.`
                     : `Activate it, then pay with MeshPort Pay - each payment of $${open.minUsd} or more counts once it's confirmed.`}</li>
                   <li>One counts per day - the offer can't be finished in a single day.</li>
                   <li>Finish all {open.steps} within {open.windowDays} days of activating.{running && open.expiresAt ? ` ${timeLeft(open.expiresAt)}.` : ''}</li>
                   <li>Payments to your own wallet don't count. Personal accounts only.</li>
-                  <li>The USDC card lands in Scratch &amp; claim - scratch it, then claim the USDC to your wallet.</li>
-                  <li>When it's done or runs out, you can activate it again.</li>
+                  <li>{open.prize.type === 'flat'
+                    ? (open.prize.usdcCents ? `The prize is fixed: $${(open.prize.usdcCents / 100).toFixed(2)} USDC, no luck involved.` : `The prize is fixed: ${open.prize.points} points, no luck involved.`)
+                    : `The prize is random, from $${(open.prize.minCents / 100).toFixed(2)} to $${(open.prize.maxCents / 100).toFixed(2)} USDC${open.prize.losePct ? ` - or, now and then, better luck next time` : ''}.`}</li>
+                  <li>The prize card lands in Scratch &amp; claim - scratch it, then claim USDC to your wallet.</li>
+                  <li>Each offer can be activated once a week - 7 days after you last activated it.</li>
                 </ul>
               </div>
 
@@ -151,10 +166,15 @@ export function ActiveOffers({ margin, refreshKey }: { margin: number; refreshKe
                   style={{ width: '100%', border: 'none', borderRadius: 14, padding: 15, fontSize: 15, fontWeight: 800, color: '#fff', background: 'var(--brand)', marginTop: 16, cursor: 'pointer' }}>
                   {GO[open.kind].label}
                 </button>
+              ) : open.availableAt ? (
+                <button type="button" disabled
+                  style={{ width: '100%', border: 'none', borderRadius: 14, padding: 15, fontSize: 15, fontWeight: 800, color: 'var(--text-secondary)', background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)', marginTop: 16 }}>
+                  Available again on {availableDay(open.availableAt)}
+                </button>
               ) : (
                 <button type="button" disabled={busy} onClick={() => { void activate(open) }}
                   style={{ width: '100%', border: 'none', borderRadius: 14, padding: 15, fontSize: 15, fontWeight: 800, color: '#fff', background: 'var(--brand)', marginTop: 16, cursor: 'pointer', opacity: busy ? 0.6 : 1 }}>
-                  {busy ? 'Activating…' : open.state === 'idle' ? 'Activate offer' : 'Activate again'}
+                  {busy ? 'Activating…' : open.activatedAt ? 'Activate again' : 'Activate offer'}
                 </button>
               )}
             </div>

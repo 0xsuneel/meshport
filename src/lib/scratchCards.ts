@@ -108,39 +108,83 @@ export async function fetchScratchHistory(limit = 100): Promise<ScratchWin[]> {
   }))
 }
 
-// ── Active offers (supabase/migrations/20261118110000_reward_offers.sql) ──
-// Activated by the person; each confirmed qualifying payment moves the
-// progress on the server; finishing one wins a bonus USDC scratch card.
+// ── Active offers (supabase/migrations/20261118110000_reward_offers.sql,
+// 20261206035817_rewards_v3_tiers_weekly_offers.sql) ──
+// Activated by the person; each confirmed qualifying action moves the
+// progress on the server; finishing one wins its prize card. One activation
+// per offer per 7 days. Flat offers pay a known prize; random ones a range,
+// sometimes better luck.
+export interface OfferPrize {
+  type: 'flat' | 'random'
+  /** Flat USDC, in cents. */
+  usdcCents: number | null
+  /** Flat points. */
+  points: number | null
+  /** Random range, in cents. */
+  minCents: number; maxCents: number
+  /** Random: chance (%) of better luck next time. */
+  losePct: number
+}
 export interface RewardOffer {
   id: string; title: string; line: string; steps: number; minUsd: number; windowDays: number
-  /** What counts: Pay payments, shop (merchant) payments, multichain transfers. */
-  kind: 'pay' | 'merchant' | 'multichain'
+  /** What counts: Pay payments, shop (merchant) payments, transfers, swaps. */
+  kind: 'pay' | 'merchant' | 'multichain' | 'swap'
   /** A step was already counted today (one a day). */
   steppedToday: boolean
   activatedAt: string | null; expiresAt: string | null; progress: number; completedAt: string | null
-  /** running · done (won its card) · expired (ran out) · idle (not activated) */
+  prize: OfferPrize
+  /** When it can be activated again (7 days after the last activation); null = now. */
+  availableAt: string | null
+  /** running · done (won its card) · expired (ran out) · idle (can be activated) */
   state: 'running' | 'done' | 'expired' | 'idle'
+}
+
+/** One my_offers row → an offer, as of `now`. */
+export function toOffer(r: Record<string, unknown>, now = Date.now()): RewardOffer {
+  const steps = Number(r.steps) || 1
+  const progress = Number(r.progress) || 0
+  const expiresAt = r.expires_at ? String(r.expires_at) : null
+  const completedAt = r.completed_at ? String(r.completed_at) : null
+  const next = r.next_available_at ? String(r.next_available_at) : null
+  const availableAt = next && Date.parse(next) > now ? next : null
+  const running = !!r.activated_at && progress < steps && !completedAt && !!expiresAt && Date.parse(expiresAt) > now
+  // Finished or ran out: shown as such until it can be activated again.
+  const state: RewardOffer['state'] = running ? 'running'
+    : !r.activated_at || !availableAt ? 'idle'
+    : progress >= steps ? 'done'
+    : 'expired'
+  const num = (v: unknown) => (v == null || v === '' ? null : Number(v))
+  return {
+    kind: r.kind === 'merchant' ? 'merchant' : r.kind === 'multichain' ? 'multichain' : r.kind === 'swap' ? 'swap' : 'pay',
+    steppedToday: !!r.last_step_day && String(r.last_step_day) === new Date(now).toISOString().slice(0, 10),
+    id: String(r.id), title: String(r.title), line: String(r.line), steps, minUsd: Number(r.min_usd) || 0, windowDays: Number(r.window_days) || 0,
+    activatedAt: r.activated_at ? String(r.activated_at) : null, expiresAt, progress, completedAt,
+    prize: {
+      type: r.prize_type === 'flat' ? 'flat' : 'random',
+      usdcCents: num(r.flat_usdc_cents), points: num(r.flat_points),
+      minCents: Number(r.usdc_min_cents) || 0, maxCents: Number(r.usdc_max_cents) || 0, losePct: Number(r.lose_pct) || 0,
+    },
+    availableAt: state === 'running' || state === 'idle' ? null : availableAt,
+    state,
+  }
+}
+
+/** "Win $0.25" · "Win 30 points" · "Win up to $0.20". */
+export function prizeLabel(p: OfferPrize): string {
+  const usd = (c: number) => `$${(c / 100).toFixed(2)}`
+  if (p.type === 'flat') return p.usdcCents ? `Win ${usd(p.usdcCents)}` : `Win ${p.points ?? 0} points`
+  return `Win up to ${usd(p.maxCents)}`
+}
+
+/** "13 Dec" - the day an offer can be activated again. */
+export function availableDay(iso: string): string {
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 }
 
 export async function fetchOffers(): Promise<RewardOffer[]> {
   const { data, error } = await supabase.rpc('my_offers')
   if (error) throw error
-  return ((data ?? []) as Record<string, unknown>[]).map(r => {
-    const steps = Number(r.steps) || 1
-    const progress = Number(r.progress) || 0
-    const expiresAt = r.expires_at ? String(r.expires_at) : null
-    const completedAt = r.completed_at ? String(r.completed_at) : null
-    const state: RewardOffer['state'] = !r.activated_at ? 'idle'
-      : progress >= steps ? 'done'
-      : completedAt || (expiresAt && Date.parse(expiresAt) <= Date.now()) ? 'expired'
-      : 'running'
-    return {
-      kind: r.kind === 'merchant' ? 'merchant' : r.kind === 'multichain' ? 'multichain' : 'pay',
-      steppedToday: !!r.last_step_day && String(r.last_step_day) === new Date().toISOString().slice(0, 10),
-      id: String(r.id), title: String(r.title), line: String(r.line), steps, minUsd: Number(r.min_usd) || 0, windowDays: Number(r.window_days) || 0,
-      activatedAt: r.activated_at ? String(r.activated_at) : null, expiresAt, progress, completedAt, state,
-    }
-  })
+  return ((data ?? []) as Record<string, unknown>[]).map(r => toOffer(r))
 }
 
 export async function activateOffer(id: string): Promise<void> {
