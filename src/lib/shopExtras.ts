@@ -140,15 +140,48 @@ export async function saveStoreLocation(storeId: string, loc: { lat: number; lng
   fail(error); forgetShopExtras()
 }
 
-/** Address search (OpenStreetMap Nominatim) - only when the owner taps Search. */
-export async function searchPlaces(q: string): Promise<{ label: string; lat: number; lng: number }[]> {
+/** A place found on the map: a short address for customers, the full one, and the point. */
+export type FoundPlace = { label: string; full: string; lat: number; lng: number }
+
+/** "12 MG Road, Shivajinagar, Pune 411005" from OpenStreetMap's address parts (falls back to the full name, shortened). */
+export function shortAddress(a: Record<string, string> | null | undefined, full = ''): string {
+  if (a) {
+    const street = [a.house_number, a.road ?? a.pedestrian ?? a.street].filter(Boolean).join(' ')
+    const near = a.neighbourhood ?? a.suburb ?? a.quarter ?? a.city_district ?? a.hamlet
+    const town = a.city ?? a.town ?? a.village ?? a.municipality ?? a.county
+    const place = a.shop ?? a.amenity ?? a.building ?? a.office
+    const parts = [place, street, near, [town, a.postcode].filter(Boolean).join(' ')].map(x => (x ?? '').trim()).filter(Boolean)
+    const uniq = parts.filter((x, i) => parts.findIndex(y => y.toLowerCase() === x.toLowerCase()) === i)
+    if (uniq.length >= 2) return uniq.join(', ')
+  }
+  return full.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4).join(', ')
+}
+
+const NOMINATIM = 'https://nominatim.openstreetmap.org'
+const lang = () => (typeof navigator !== 'undefined' && navigator.language) || 'en'
+
+/** Address search (OpenStreetMap) - only when the owner taps Search. Real places only: the owner picks one. */
+export async function searchPlaces(q: string, near?: { lat: number; lng: number } | null): Promise<FoundPlace[]> {
   const query = q.trim()
   if (query.length < 3) return []
-  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=${encodeURIComponent(query)}`
-  const res = await fetch(url, { headers: { 'Accept-Language': navigator.language || 'en' } })
-  if (!res.ok) throw new Error('Search is busy - try again, or drag the pin')
+  // Near the owner first, when we know where they are (a ~50 km box, not a limit).
+  const box = near ? `&viewbox=${near.lng - 0.5},${near.lat + 0.5},${near.lng + 0.5},${near.lat - 0.5}` : ''
+  const url = `${NOMINATIM}/search?format=jsonv2&addressdetails=1&limit=6${box}&q=${encodeURIComponent(query)}`
+  const res = await fetch(url, { headers: { 'Accept-Language': lang() } })
+  if (!res.ok) throw new Error('Search is busy - try again in a moment')
   const rows = await res.json() as any[]
-  return rows.map(r => ({ label: String(r.display_name), lat: Number(r.lat), lng: Number(r.lon) })).filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng))
+  return rows.map(r => ({ label: shortAddress(r.address, String(r.display_name ?? '')), full: String(r.display_name ?? ''), lat: Number(r.lat), lng: Number(r.lon) }))
+    .filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng))
+}
+
+/** The address at a point (the pin) - so the address always matches where the pin is. Null when not found. */
+export async function addressAt(p: { lat: number; lng: number }): Promise<FoundPlace | null> {
+  const url = `${NOMINATIM}/reverse?format=jsonv2&addressdetails=1&zoom=18&lat=${p.lat.toFixed(6)}&lon=${p.lng.toFixed(6)}`
+  const res = await fetch(url, { headers: { 'Accept-Language': lang() } })
+  if (!res.ok) return null
+  const r = await res.json() as any
+  if (!r || r.error) return null
+  return { label: shortAddress(r.address, String(r.display_name ?? '')), full: String(r.display_name ?? ''), lat: p.lat, lng: p.lng }
 }
 
 /** Google / Apple maps links for Directions. */

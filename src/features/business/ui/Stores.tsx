@@ -357,18 +357,20 @@ export function StoreForm({
         <span className="text-[11px] text-text-muted">Customers see it on this store's QR page and receipts; it also sets the words MeshPort uses here.</span>
       </div>
 
-      <label className="flex flex-col gap-1.5">
-        <span className="text-xs text-text-muted font-medium">Address <span className="normal-case font-normal opacity-60">(optional)</span></span>
-        <input
-          type="text"
-          value={address}
-          onChange={e => onAddress(e.target.value)}
-          placeholder="Street, area, city - customers see it on your Shop QR page"
-          className="h-12 px-4 rounded-2xl bg-card border border-border text-text-primary text-sm ![font-size:max(var(--fs-field,0px),0.875rem)] focus:outline-none focus:ring-2 focus:ring-brand/40"
-        />
-      </label>
+      {!location && (
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs text-text-muted font-medium">Address <span className="normal-case font-normal opacity-60">(optional)</span></span>
+          <input
+            type="text"
+            value={address}
+            onChange={e => onAddress(e.target.value)}
+            placeholder="Street, area, city - customers see it on your Shop QR page"
+            className="h-12 px-4 rounded-2xl bg-card border border-border text-text-primary text-sm ![font-size:max(var(--fs-field,0px),0.875rem)] focus:outline-none focus:ring-2 focus:ring-brand/40"
+          />
+        </label>
+      )}
 
-      {location && <StoreLocationField value={location.value} onChange={location.onChange} />}
+      {location && <StoreLocationField value={location.value} onChange={location.onChange} address={address} onAddress={onAddress} />}
 
       <label className="flex flex-col gap-1.5">
         <span className="text-xs text-text-muted font-medium">Tax / registration no. <span className="normal-case font-normal opacity-60">(optional)</span></span>

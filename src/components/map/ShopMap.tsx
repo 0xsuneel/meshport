@@ -85,7 +85,7 @@ export function ShopMap({ center, approx, onPick, className = '', fallback = { l
     if (center) {
       const was = prev.current
       const z = map.current.getZoom()
-      if (was === 'none' || was === null || !onPick) map.current.setView([center.lat, center.lng], Math.max(z, approx ? 15 : 16))
+      if (was === 'none' || was === null || !onPick) map.current.setView([center.lat, center.lng], Math.max(z, approx ? 15 : onPick ? 18 : 16))
       else map.current.panTo([center.lat, center.lng])
     }
     prev.current = key

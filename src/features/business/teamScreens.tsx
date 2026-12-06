@@ -78,10 +78,10 @@ function StoresBody({ open, onEditing, onChanged, onQr, paymentsByStore, addLock
       <div className="px-5 pt-4 pb-6">
         {edit ? (
           <StoreForm name={edit.name} onName={v => setEdit({ ...edit, name: v })} type={edit.type} onType={v => setEdit({ ...edit, type: v })}
-            address={edit.address} onAddress={v => setEdit({ ...edit, address: v })} taxId={edit.taxId} onTaxId={v => setEdit({ ...edit, taxId: v })}
+            address={edit.address} onAddress={v => setEdit(e => e && { ...e, address: v })} taxId={edit.taxId} onTaxId={v => setEdit({ ...edit, taxId: v })}
             logoUrl={edit.logoUrl ?? null} onLogo={pickLogo} onRemoveLogo={() => setEdit({ ...edit, logoUrl: null })} logoBusy={logoBusy}
             busy={busy || logoBusy} onSave={save}
-            location={{ value: edit.loc ?? NO_LOC, onChange: v => setEdit({ ...edit, loc: v }) }}
+            location={{ value: edit.loc ?? NO_LOC, onChange: v => setEdit(e => e && { ...e, loc: v }) }}
             bills={{ tax: edit.tax, onTax: t => setEdit({ ...edit, tax: t }), footer: edit.billFooter, onFooter: v => setEdit({ ...edit, billFooter: v }) }}
             onDelete={edit.id ? remove : undefined} onCancel={() => changeEdit(null)} />
         ) : stores === null ? <Skeleton className="h-40 w-full" /> : (

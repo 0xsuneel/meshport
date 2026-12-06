@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { offerState, starsBreakdown, distanceText, metersBetween, outletsByDistance, type ShopOutlet } from './shopExtras'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { addressAt, searchPlaces, shortAddress, offerState, starsBreakdown, distanceText, metersBetween, outletsByDistance, type ShopOutlet } from './shopExtras'
 
 describe('shop extras helpers', () => {
   const now = Date.parse('2026-12-06T12:00:00Z')
@@ -35,5 +35,35 @@ describe('outlets', () => {
     const near = outletsByDistance(list, { lat: 12, lng: 77 })
     expect(near.map(x => x.id)).toEqual(['c', 'd', 'a', 'b'])
     expect(near[3].meters).toBeNull()
+  })
+
+  describe('addresses from the map', () => {
+    afterEach(() => { vi.unstubAllGlobals() })
+    it('builds a short address customers can read', () => {
+      expect(shortAddress({ shop: 'Sharma Store', house_number: '12', road: 'MG Road', suburb: 'Shivajinagar', city: 'Pune', postcode: '411005', country: 'India' }))
+        .toBe('Sharma Store, 12 MG Road, Shivajinagar, Pune 411005')
+      expect(shortAddress({ road: 'FC Road', suburb: 'Deccan', city: 'Pune' })).toBe('FC Road, Deccan, Pune')
+    })
+    it('drops repeats and falls back to the full name', () => {
+      expect(shortAddress({ road: 'Pune', city: 'Pune' }, 'A, B, C, D, E')).toBe('A, B, C, D')
+      expect(shortAddress(null, 'Laxmi Road, Pune, Maharashtra, India, 411002')).toBe('Laxmi Road, Pune, Maharashtra, India')
+    })
+    it('search returns real places with a point, near the owner', async () => {
+      const f = vi.fn(async () => ({ ok: true, json: async () => [
+        { lat: '18.52', lon: '73.85', display_name: 'MG Road, Pune, India', address: { road: 'MG Road', city: 'Pune' } },
+        { lat: 'x', lon: '1', display_name: 'bad' },
+      ] }))
+      vi.stubGlobal('fetch', f)
+      const r = await searchPlaces('mg road', { lat: 18.5, lng: 73.8 })
+      expect(r).toEqual([{ label: 'MG Road, Pune', full: 'MG Road, Pune, India', lat: 18.52, lng: 73.85 }])
+      expect(String((f.mock.calls[0] as unknown[])[0])).toContain('viewbox=')
+      expect(await searchPlaces('ab')).toEqual([])
+    })
+    it('reads the address at the pin, keeping the pin', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ display_name: 'X', address: { road: 'Lane 5', suburb: 'Kothrud', city: 'Pune' } }) })))
+      expect(await addressAt({ lat: 1, lng: 2 })).toEqual({ label: 'Lane 5, Kothrud, Pune', full: 'X', lat: 1, lng: 2 })
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ error: 'Unable to geocode' }) })))
+      expect(await addressAt({ lat: 1, lng: 2 })).toBeNull()
+    })
   })
 })
