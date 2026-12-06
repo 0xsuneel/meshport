@@ -1,11 +1,12 @@
 /**
  * ShopProfilePage - /shop/<username> (6 Dec 2026): a business's public page.
  * Rating and reviews, offers & notices, where it is (map, Directions), all
- * its outlets (7 Dec: nearest first once the customer shares where they are), and Pay.
+ * its outlets (7 Dec: nearest first once the customer shares where they are).
+ * No Pay button (7 Dec): this page is for finding and visiting the shop.
  * Anyone with the link can see it; customers who paid can rate it.
  */
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, BadgeCheck, ChevronRight, Copy, LocateFixed, Loader2, MapPin, Navigation, Phone, Star, Store, MessageSquareReply } from 'lucide-react'
 import { getShopInfo, shopSubline, shopTitle, type ShopInfo } from '@/lib/shop'
 import { getShopExtras, listShopReviews, getMyShopReview, directionsUrl, starsBreakdown, distanceText, outletsByDistance, type ShopExtras, type ShopOutlet, type ShopReview, type MyReview } from '@/lib/shopExtras'
@@ -57,13 +58,12 @@ export default function ShopProfilePage() {
   const name = shop ? shopTitle(shop) : ''
   const address = x?.address ?? shop?.address ?? null
   const loc = x?.location ?? null
-  const payHref = `/paylink/${encodeURIComponent(clean)}${store ? `?store=${encodeURIComponent(store)}` : ''}`
   const bars = reviews ? starsBreakdown(reviews) : [0, 0, 0, 0, 0]
   const copy = (t: string) => navigator.clipboard?.writeText(t).then(() => toast('Address copied', 'success')).catch(() => {})
   const card = 'rounded-[20px] bg-surface soft-card'
 
   return (
-    <div className="min-h-[100dvh] bg-background pb-28">
+    <div className="min-h-[100dvh] bg-background pb-10">
       <header className="sticky top-0 z-20 flex items-center gap-2 px-3 h-14 bg-background/90 backdrop-blur" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
         <button type="button" onClick={back} aria-label="Back" className="size-10 flex items-center justify-center rounded-xl text-text-primary active:bg-border/30"><ArrowLeft className="size-5" /></button>
         <p className="flex-1 truncate text-[16px] font-semibold text-text-primary">{name || 'Shop'}</p>
@@ -198,13 +198,6 @@ export default function ShopProfilePage() {
               className="min-h-[40px] rounded-xl border border-border text-[13px] font-semibold text-text-secondary">Show more reviews</button>
           )}
         </section>
-      </div>
-
-      {/* Pay */}
-      <div className="fixed inset-x-0 bottom-0 z-20 px-5 pt-3 bg-background/95 backdrop-blur border-t border-border" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
-        <Link to={payHref} className="max-w-[560px] mx-auto min-h-[52px] rounded-2xl bg-brand text-white text-[16px] font-semibold flex items-center justify-center">
-          Pay {name || 'this shop'}
-        </Link>
       </div>
 
       {shop && (

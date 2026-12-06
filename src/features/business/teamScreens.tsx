@@ -23,8 +23,8 @@ const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigi
 // ── Stores & outlets ─────────────────────────────────────────────────────
 
 
-const NO_LOC: StoreLocationValue = { pin: null, visibility: 'exact' }
-const locOf = (s: Store) => { const loc: StoreLocationValue = { pin: s.lat != null && s.lng != null ? { lat: s.lat, lng: s.lng } : null, visibility: s.locationVisibility }; return { loc, locBefore: JSON.stringify(loc) } }
+const NO_LOC: StoreLocationValue = { pin: null, visibility: 'exact', nearby: true }
+const locOf = (s: Store) => { const loc: StoreLocationValue = { pin: s.lat != null && s.lng != null ? { lat: s.lat, lng: s.lng } : null, visibility: s.locationVisibility, nearby: s.showInNearby }; return { loc, locBefore: JSON.stringify(loc) } }
 type Editing = { title: string; back: () => void } | null
 
 function StoresBody({ open, onEditing, onChanged, onQr, paymentsByStore, addLockedNote }: {
@@ -59,7 +59,7 @@ function StoresBody({ open, onEditing, onChanged, onQr, paymentsByStore, addLock
     setBusy(true)
     try {
       const saved = await saveStore({ ...edit, isDefault: !edit.id && !(stores ?? []).length ? true : undefined })
-      if (edit.loc && JSON.stringify(edit.loc) !== edit.locBefore) await saveStoreLocation(saved.id, edit.loc.pin, edit.loc.visibility)
+      if (edit.loc && JSON.stringify(edit.loc) !== edit.locBefore) await saveStoreLocation(saved.id, edit.loc.pin, edit.loc.visibility, edit.loc.nearby !== false)
       // A new store name is checked before customers see it (like the business name).
       if (saved.nameInReview || saved.logoInReview) toast(`Saved - customers see the new ${saved.nameInReview && saved.logoInReview ? 'name and logo' : saved.nameInReview ? 'store name' : 'logo'} once MeshPort approves it`, 'info')
       changeEdit(null); await load()

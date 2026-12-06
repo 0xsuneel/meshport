@@ -6,7 +6,7 @@ import { useId } from 'react'
 // is mask content: white = ink, black = cut-out. The mask paints one rect in
 // `color`, so the icon takes any colour, cut-outs show the background.
 export type ActionIconName = 'pay' | 'receive' | 'swap' | 'more' | 'bulk' | 'hub' | 'p2p' | 'rewards' | 'insights' | 'clock' | 'chat' | 'qr' | 'list' | 'wallet' | 'recover'
-  | 'search' | 'mute' | 'archive' | 'block' | 'report' | 'tag'
+  | 'search' | 'mute' | 'archive' | 'block' | 'report' | 'tag' | 'nearby'
 
 // Static markup written here (never user data).
 const GLYPHS: Record<ActionIconName, string> = {
@@ -32,6 +32,8 @@ const GLYPHS: Record<ActionIconName, string> = {
   block: "<circle cx=\"12\" cy=\"12\" r=\"9.4\" fill=\"#fff\"/><circle cx=\"12\" cy=\"12\" r=\"6.2\" fill=\"#000\"/><path d=\"M7.6 16.4l8.8-8.8\" fill=\"none\" stroke=\"#fff\" stroke-linecap=\"round\" stroke-width=\"2.6\"/>",
   report: "<path d=\"M5.6 3.4v17.4\" fill=\"none\" stroke=\"#fff\" stroke-linecap=\"round\" stroke-width=\"2.4\"/><path d=\"M6.6 4.2h11.8l-2.7 4.4 2.7 4.4H6.6z\" fill=\"#fff\" stroke=\"#fff\" stroke-linejoin=\"round\" stroke-width=\"1.2\"/>",
   tag: "<path d=\"M3.2 4.6v6.2c0 .5.2 1 .6 1.4l8.6 8.6c.8.8 2 .8 2.8 0l5.8-5.8c.8-.8.8-2 0-2.8L12.4 3.6c-.4-.4-.9-.6-1.4-.6H4.8c-.9 0-1.6.7-1.6 1.6z\" fill=\"#fff\"/><circle cx=\"7.8\" cy=\"7.8\" r=\"1.7\" fill=\"#000\"/>",
+  // Nearby (7 Dec 2026): a map pin with its dot cut out.
+  nearby: "<path d=\"M12 2.4c-4.2 0-7.4 3.2-7.4 7.3 0 5.3 6 10.9 6.6 11.5.45.4 1.15.4 1.6 0 .6-.6 6.6-6.2 6.6-11.5 0-4.1-3.2-7.3-7.4-7.3z\" fill=\"#fff\"/><circle cx=\"12\" cy=\"9.8\" r=\"2.7\" fill=\"#000\"/>",
   chat: "<path d=\"M12 3.2c-5 0-9 3.4-9 7.7 0 2.3 1.2 4.4 3 5.8l-.9 3.7 4.2-2.2c.85.2 1.75.3 2.7.3 5 0 9-3.4 9-7.6S17 3.2 12 3.2z\" fill=\"#fff\"/><circle cx=\"8\" cy=\"11\" r=\"1.35\" fill=\"#000\"/><circle cx=\"12\" cy=\"11\" r=\"1.35\" fill=\"#000\"/><circle cx=\"16\" cy=\"11\" r=\"1.35\" fill=\"#000\"/>",
 }
 

@@ -133,9 +133,9 @@ export function offerState(o: Pick<ShopOffer, 'paused' | 'startsAt' | 'endsAt'>,
 
 // ── Store location (owner) ──────────────────────────────────────────────
 export type LocationVisibility = 'exact' | 'area' | 'hidden'
-export async function saveStoreLocation(storeId: string, loc: { lat: number; lng: number } | null, visibility: LocationVisibility): Promise<void> {
+export async function saveStoreLocation(storeId: string, loc: { lat: number; lng: number } | null, visibility: LocationVisibility, showInNearby = true): Promise<void> {
   const { error } = await supabase.from('business_stores')
-    .update({ lat: loc ? Math.round(loc.lat * 1e6) / 1e6 : null, lng: loc ? Math.round(loc.lng * 1e6) / 1e6 : null, location_visibility: visibility })
+    .update({ lat: loc ? Math.round(loc.lat * 1e6) / 1e6 : null, lng: loc ? Math.round(loc.lng * 1e6) / 1e6 : null, location_visibility: visibility, show_in_nearby: showInNearby })
     .eq('id', storeId)
   fail(error); forgetShopExtras()
 }

@@ -136,6 +136,8 @@ export function CategoryPicker({ value, onChange }: {
 /** A business's category icon (its kind's, else its category's) - chat cards, receipts. */
 export function CategoryIcon({ category, className, style }: { category: string | null | undefined; className?: string; style?: React.CSSProperties }) {
   const s = subCategory(category)
-  const C = (s && (ICONS[s.icon ?? ''] || ICONS[mainById(s.main).icon])) || Store
+  // A main category's id on its own ("health") shows that category's icon (Nearby's chips).
+  const m = s ? mainById(s.main) : MAIN_CATEGORIES.find(x => x.id === category)
+  const C = (s && ICONS[s.icon ?? '']) || (m && ICONS[m.icon]) || Store
   return <C className={className} style={style} />
 }

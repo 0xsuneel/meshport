@@ -10,7 +10,9 @@ import { searchPlaces, type LocationVisibility } from '@/lib/shopExtras'
 
 const ShopMap = lazy(() => import('@/components/map/ShopMap'))
 
-export type StoreLocationValue = { pin: { lat: number; lng: number } | null; visibility: LocationVisibility }
+export type StoreLocationValue = { pin: { lat: number; lng: number } | null; visibility: LocationVisibility
+  /** Listed on the Nearby map (7 Dec); on by default. */
+  nearby?: boolean }
 
 const VIS: { id: LocationVisibility; label: string; hint: string }[] = [
   { id: 'exact', label: 'Exact spot', hint: 'Customers see the pin and get directions' },
@@ -104,6 +106,18 @@ export function StoreLocationField({ value, onChange }: { value: StoreLocationVa
               </button>
             ))}
           </div>
+        )}
+        {value.pin && value.visibility !== 'hidden' && (
+          <button type="button" role="switch" aria-checked={value.nearby !== false} onClick={() => onChange({ ...value, nearby: value.nearby === false })}
+            className="w-full border-t border-border p-3 flex items-center gap-3 text-left">
+            <span className="flex-1 min-w-0">
+              <span className="block text-[13.5px] font-semibold text-text-primary">Show on the Nearby map</span>
+              <span className="block text-[11.5px] text-text-muted">People near you can find this shop and get directions. No username or payment details are shown.</span>
+            </span>
+            <span className={`relative shrink-0 h-6 w-10 rounded-full transition ${value.nearby !== false ? 'bg-brand' : 'bg-border'}`}>
+              <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-[left] ${value.nearby !== false ? 'left-[18px]' : 'left-0.5'}`} />
+            </span>
+          </button>
         )}
       </div>
     </div>

@@ -585,10 +585,11 @@ const TILE_DEFS: Record<string, TileDef> = {
   insights: { id: 'insights', label: 'Insights',       sub: 'Where it went',   path: '/insights',          icon: 'insights', tone: 'peach' },
   staff:    { id: 'staff',    label: 'Staff mode',     sub: 'Your shop',       path: '/business',          icon: 'clock',    tone: 'mint' },
   help:     { id: 'help',     label: 'Help',           sub: 'Get support',     path: '/help-support',      icon: 'chat',     tone: 'mint' },
+  nearby:   { id: 'nearby',   label: 'Nearby',         sub: 'Shops on a map',  path: '/nearby',            icon: 'nearby',   tone: 'butter' },
 }
 const TILE_GROUPS: { title: string; ids: string[] }[] = [
   { title: 'Move money', ids: ['split', 'hub', 'p2p', 'request', 'scan', 'swap'] },
-  { title: 'More', ids: ['rewards', 'insights', 'staff', 'help'] },
+  { title: 'More', ids: ['nearby', 'rewards', 'insights', 'staff', 'help'] },
 ]
 // Home's Quick Actions tab: four of these, then More (27 Nov: was three).
 const HOME_TILE_COUNT = 4
@@ -895,6 +896,7 @@ const QUICK_ACTION_POOL: { id: string; label: string; path: string; icon: React.
     { id: 'claim-rewards', label: 'Claim Rewards', path: '/rewards', icon: <ActionIcon name="rewards" size={17} color={c} /> },
     { id: 'p2p', label: 'P2P', path: '/p2p', icon: <ActionIcon name="p2p" size={17} color={c} /> },
     { id: 'insights', label: 'Insights', path: '/insights', icon: <ActionIcon name="insights" size={17} color={c} /> },
+    { id: 'nearby', label: 'Nearby', path: '/nearby', icon: <ActionIcon name="nearby" size={17} color={c} /> },
   ]
 })()
 const DEFAULT_QUICK_ACTION_IDS = ['pay', 'receive', 'swap', 'split', 'multichain-hub', 'p2p', 'scan-qr', 'claim-rewards']

@@ -1,0 +1,357 @@
+/**
+ * NearbyPage - /nearby (7 Dec 2026): MeshPort shops near you on a map, like a
+ * maps app. Search or tap a chip (Hospitals, Pharmacies, Food…), see pins and a
+ * list nearest first, tap one for Directions / Call / Share. Location only:
+ * no Pay button and no usernames. Shops you've paid come first.
+ */
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as RPointerEvent } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { ArrowLeft, Copy, ExternalLink, Loader2, LocateFixed, MapPin, Navigation, Phone, Search, Share2, Star, X, CheckCircle2, RotateCw } from 'lucide-react'
+import { CategoryIcon } from '@/features/merchant/CategoryPicker'
+import { categoryLabel } from '@/lib/businessCategories'
+import { directionsUrl, distanceText, metersBetween } from '@/lib/shopExtras'
+import {
+  CHIPS, isHealthSearch, lastCenter, mapsSearchUrl, nearbyPlace, nearbyPlaces, paidPlaces, pinColor, saveLastCenter, searchFilter,
+  travelText, withDistance, type Bounds, type LatLng, type NearbyPlace,
+} from '@/lib/nearby'
+import { useAuthStore, useUIStore } from '@/store'
+import type { NearbyMapHandle } from '@/components/map/NearbyMap'
+
+const NearbyMap = lazy(() => import('@/components/map/NearbyMap').then(m => ({ default: m.NearbyMap })))
+
+type Sheet = 'peek' | 'half' | 'full'
+const SHEET_H: Record<Sheet, string> = { peek: '172px', half: '46dvh', full: 'calc(100dvh - 128px)' }
+// No location yet and nothing to go on: a wide view the customer can move or search from.
+const WORLD = { lat: 20.6, lng: 78.9 }
+
+export default function NearbyPage() {
+  const navigate = useNavigate()
+  const [sp, setSp] = useSearchParams()
+  const signedIn = useAuthStore(s => s.isAuthenticated)
+  const toast = useUIStore(s => s.showToastMessage)
+  const mapRef = useRef<NearbyMapHandle>(null)
+
+  const [me, setMe] = useState<LatLng | null>(null)
+  const [locState, setLocState] = useState<'idle' | 'asking' | 'denied' | 'ok'>('idle')
+  const [start] = useState<{ at: LatLng; zoom: number }>(() => { const c = lastCenter(); return c ? { at: c, zoom: 13 } : { at: WORLD, zoom: 4 } })
+  const [chip, setChip] = useState<string | null>(sp.get('c'))
+  const [text, setText] = useState(sp.get('q') ?? '')
+  const [query, setQuery] = useState(sp.get('q') ?? '')
+  const [list, setList] = useState<NearbyPlace[] | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [paid, setPaid] = useState<NearbyPlace[]>([])
+  const [moved, setMoved] = useState(false)
+  const [selected, setSelected] = useState<string | null>(sp.get('place'))
+  const [detail, setDetail] = useState<NearbyPlace[] | null>(null)
+  const [sheet, setSheet] = useState<Sheet>('peek')
+  const viewRef = useRef<Bounds | null>(null)
+  const seq = useRef(0)
+
+  const filter = useMemo(() => {
+    const c = CHIPS.find(x => x.id === chip)
+    if (c) return { categories: c.categories, query: null as string | null, label: c.label, one: c.one ?? c.label.toLowerCase(), emergency: !!c.emergency }
+    if (query.trim()) { const f = searchFilter(query); return { ...f, label: query.trim(), one: query.trim(), emergency: isHealthSearch(f.categories) } }
+    return { categories: null as string[] | null, query: null as string | null, label: null as string | null, one: 'place', emergency: false }
+  }, [chip, query])
+
+  // Keep what's open in the address, so Back and shared links work.
+  useEffect(() => {
+    const next = new URLSearchParams()
+    if (chip) next.set('c', chip); else if (query) next.set('q', query)
+    if (selected) next.set('place', selected)
+    setSp(next, { replace: true })
+  }, [chip, query, selected, setSp])
+
+  // ── Location ──
+  const locate = useCallback((quiet = false) => {
+    if (!navigator.geolocation) { setLocState('denied'); if (!quiet) toast('This browser cannot share location', 'error'); return }
+    setLocState('asking')
+    navigator.geolocation.getCurrentPosition(
+      p => {
+        const at = { lat: p.coords.latitude, lng: p.coords.longitude }
+        setMe(at); setLocState('ok'); saveLastCenter(at)
+        mapRef.current?.flyTo(at, 14)
+      },
+      () => { setLocState('denied'); if (!quiet) toast('Location is off - allow it in your browser to see places near you', 'error') },
+      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 })
+  }, [toast])
+  useEffect(() => {
+    navigator.permissions?.query({ name: 'geolocation' as PermissionName })
+      .then(r => { if (r.state !== 'denied') locate(true); else setLocState('denied') })
+      .catch(() => locate(true))
+  }, [locate])
+
+  useEffect(() => { if (signedIn) paidPlaces().then(setPaid).catch(() => {}) }, [signedIn])
+
+  // ── Places in view ──
+  const load = useCallback((b: Bounds | null) => {
+    if (!b) return
+    const n = ++seq.current
+    setLoading(true); setMoved(false)
+    nearbyPlaces(b, me, { categories: filter.categories, query: filter.query })
+      .then(r => { if (n === seq.current) setList(r) })
+      .catch(() => { if (n === seq.current) { setList(l => l ?? []); toast('Could not load places - check your connection', 'error') } })
+      .finally(() => { if (n === seq.current) setLoading(false) })
+  }, [me, filter, toast])
+
+  const onMoved = useCallback((b: Bounds, _c: LatLng, byUser: boolean) => {
+    viewRef.current = b
+    if (byUser && list !== null) setMoved(true)
+    else load(b)
+  }, [list, load])
+
+  // A new search or chip: look again where the map is, and fit what's found.
+  const fitNext = useRef(!!(sp.get('c') || sp.get('q')))
+  useEffect(() => { if (viewRef.current) { fitNext.current = true; load(viewRef.current) } }, [filter]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!fitNext.current || !list) return
+    fitNext.current = false
+    if (list.length && (filter.categories || filter.query)) mapRef.current?.fit(list.slice(0, 12).map(p => p))
+  }, [list, filter])
+
+  // ── One place ──
+  useEffect(() => {
+    if (!selected) { setDetail(null); return }
+    let live = true
+    nearbyPlace(selected).then(r => { if (live) setDetail(r) }).catch(() => { if (live) setDetail([]) })
+    return () => { live = false }
+  }, [selected])
+  const picked: NearbyPlace | null = useMemo(() => {
+    const p = detail?.[0] ?? list?.find(x => x.id === selected) ?? paid.find(x => x.id === selected) ?? null
+    return p && p.id === selected ? p : null
+  }, [detail, list, paid, selected])
+  useEffect(() => { if (picked) setSheet(s => (s === 'full' ? 'half' : s === 'peek' ? 'half' : s)) }, [picked?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The place's card covers the lower half: show its pin in the upper part.
+  const select = (p: NearbyPlace) => { setSelected(p.id); mapRef.current?.flyTo(p, 16, Math.round(window.innerHeight * 0.2)) }
+  const clearSearch = () => { setChip(null); setQuery(''); setText(''); setSelected(null) }
+  const submit = (e: FormEvent) => { e.preventDefault(); setChip(null); setSelected(null); setQuery(text.trim()) }
+
+  const from = me ?? null
+  const shown = useMemo(() => withDistance(list ?? [], from), [list, from])
+  const mapPlaces = useMemo(() => {
+    const seen = new Set(shown.map(p => p.id))
+    const extra = [...(detail ?? []), ...(filter.categories || filter.query ? [] : paid)].filter(p => !seen.has(p.id) && (seen.add(p.id), true))
+    return [...shown, ...extra]
+  }, [shown, detail, paid, filter])
+  const paidNear = useMemo(() => withDistance(paid, from).slice(0, 5), [paid, from])
+  const filtering = !!(filter.categories || filter.query)
+
+  return (
+    <div className="absolute inset-0 overflow-hidden bg-background">
+      <Suspense fallback={<div className="absolute inset-0 bg-[#eef0ea]" />}>
+        <NearbyMap ref={mapRef} className="absolute inset-0" start={start.at} startZoom={start.zoom} me={me}
+          places={mapPlaces} selected={selected} onSelect={id => { const p = id ? mapPlaces.find(x => x.id === id) : null; if (p) select(p); else setSelected(null) }} onMoved={onMoved}
+          padding={{ top: 130, bottom: sheet === 'peek' ? 200 : Math.round(window.innerHeight * 0.48) }} />
+      </Suspense>
+
+      {/* Search + chips */}
+      <div className="absolute top-0 inset-x-0 z-10 px-3 flex flex-col gap-2" style={{ paddingTop: 'calc(env(safe-area-inset-top) + 10px)' }}>
+        <form onSubmit={submit} className="h-12 rounded-full bg-surface shadow-lg flex items-center gap-1 pl-1 pr-1.5">
+          <button type="button" onClick={() => (filtering || selected ? clearSearch() : window.history.length > 1 ? navigate(-1) : navigate('/'))} aria-label={filtering || selected ? 'Clear search' : 'Back'}
+            className="size-10 rounded-full flex items-center justify-center text-text-primary active:bg-border/40"><ArrowLeft className="size-5" /></button>
+          <input value={text} onChange={e => setText(e.target.value)} onFocus={() => setChip(null)} enterKeyHint="search" maxLength={60}
+            placeholder="Search hospital, pharmacy, café…" aria-label="Search places"
+            className="flex-1 min-w-0 bg-transparent outline-none text-[15px] text-text-primary placeholder:text-text-muted" />
+          {text
+            ? <button type="button" onClick={clearSearch} aria-label="Clear" className="size-9 rounded-full flex items-center justify-center text-text-muted"><X className="size-5" /></button>
+            : <span className="size-9 flex items-center justify-center text-text-muted"><Search className="size-5" /></span>}
+        </form>
+        <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-3 px-3 pb-1">
+          {CHIPS.map(c => {
+            const on = chip === c.id
+            return (
+              <button key={c.id} type="button" onClick={() => { setSelected(null); setQuery(''); setText(on ? '' : c.label); setChip(on ? null : c.id) }} aria-pressed={on}
+                className={`shrink-0 h-9 px-3 rounded-full shadow flex items-center gap-1.5 text-[13px] font-semibold whitespace-nowrap ${on ? 'bg-brand text-white' : 'bg-surface text-text-primary'}`}>
+                <span style={{ color: on ? '#fff' : c.emergency ? '#d9483b' : undefined }} className="inline-flex"><CategoryIcon category={c.categories[0]} className="size-4" /></span>
+                {c.label}
+              </button>
+            )
+          })}
+        </div>
+        {moved && (
+          <button type="button" onClick={() => load(viewRef.current)}
+            className="self-center h-9 px-4 rounded-full bg-surface shadow-lg text-[13px] font-semibold text-brand-text inline-flex items-center gap-1.5">
+            <RotateCw className="size-3.5" /> Search this area
+          </button>
+        )}
+      </div>
+
+      {/* Locate me */}
+      <button type="button" onClick={() => (me ? mapRef.current?.flyTo(me, 15) : locate())} aria-label="Show my location"
+        className="absolute right-3 z-10 size-12 rounded-full bg-surface shadow-lg flex items-center justify-center text-[#2f7cf6] transition-[bottom] duration-300"
+        style={{ bottom: `calc(${SHEET_H[sheet]} + 12px)`, display: sheet === 'full' ? 'none' : undefined }}>
+        {locState === 'asking' ? <Loader2 className="size-5 animate-spin" /> : <LocateFixed className="size-5" />}
+      </button>
+
+      {/* Sheet */}
+      <BottomSheet state={sheet} onState={setSheet}>
+        {picked ? (
+          <PlaceCard p={picked} me={me} branches={(detail ?? []).filter(b => b.id !== picked.id)} onClose={() => setSelected(null)} onPick={select} />
+        ) : (
+          <div className="px-4 pb-6">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-[16px] font-semibold text-text-primary truncate">{filter.label ? `${filter.label} near you` : 'Near you'}</p>
+              {loading && <Loader2 className="size-4 animate-spin text-text-muted shrink-0" />}
+            </div>
+            <p className="text-[12.5px] text-text-muted">
+              {list === null ? 'Finding MeshPort places…' : `${shown.length} MeshPort place${shown.length === 1 ? '' : 's'} on the map${sheet === 'peek' && shown.length > 1 ? ' · drag up for all' : ''}`}
+            </p>
+
+            {locState === 'denied' && !me && (
+              <button type="button" onClick={() => locate()} className="mt-3 w-full rounded-2xl border border-border p-3 flex items-center gap-3 text-left">
+                <span className="size-10 rounded-full bg-[#2f7cf6]/10 text-[#2f7cf6] flex items-center justify-center shrink-0"><LocateFixed className="size-5" /></span>
+                <span className="min-w-0"><span className="block text-[14px] font-semibold text-text-primary">Use my location</span>
+                  <span className="block text-[12.5px] text-text-muted">To find places nearest you. It stays on your phone.</span></span>
+              </button>
+            )}
+
+            {!filtering && paidNear.length > 0 && (
+              <>
+                <p className="mt-4 text-[12px] font-semibold uppercase tracking-wide text-text-muted">Places you've paid</p>
+                <ul className="divide-y divide-border">{paidNear.map(p => <PlaceRow key={`paid-${p.id}`} p={p} onOpen={() => select(p)} />)}</ul>
+              </>
+            )}
+
+            {shown.length > 0 && (
+              <>
+                {!filtering && paidNear.length > 0 && <p className="mt-4 text-[12px] font-semibold uppercase tracking-wide text-text-muted">All nearby</p>}
+                <ul className="divide-y divide-border">{shown.map(p => <PlaceRow key={p.id} p={p} onOpen={() => select(p)} />)}</ul>
+              </>
+            )}
+
+            {list !== null && !loading && shown.length === 0 && (
+              <div className="py-6 text-center">
+                <MapPin className="size-7 mx-auto text-text-muted" />
+                <p className="mt-2 text-[14px] font-semibold text-text-primary">{filtering ? `No MeshPort ${filter.label?.toLowerCase()} here yet` : 'No MeshPort places here yet'}</p>
+                <p className="text-[12.5px] text-text-muted">Move the map or zoom out, then tap Search this area.</p>
+              </div>
+            )}
+
+            {(filter.emergency || (filtering && shown.length === 0)) && (
+              <a href={mapsSearchUrl(filter.one, me ?? null)} target="_blank" rel="noreferrer"
+                className="mt-3 rounded-2xl border border-border p-3 flex items-center gap-3">
+                <span className="size-10 rounded-full bg-border/40 text-text-secondary flex items-center justify-center shrink-0"><ExternalLink className="size-4.5" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[14px] font-semibold text-text-primary">See every {filter.one} near you</span>
+                  <span className="block text-[12.5px] text-text-muted">Opens your maps app - includes places not on MeshPort</span>
+                </span>
+              </a>
+            )}
+          </div>
+        )}
+      </BottomSheet>
+    </div>
+  )
+}
+
+/** One row of the list: icon, name, distance · kind · rating, "Paid here"; Directions on the right. */
+function PlaceRow({ p, onOpen }: { p: NearbyPlace; onOpen: () => void }) {
+  return (
+    <li className="flex items-center gap-2">
+      <button type="button" onClick={onOpen} className="flex-1 min-w-0 flex items-center gap-3 py-3 text-left active:opacity-70">
+        <span className="size-10 rounded-full flex items-center justify-center text-white shrink-0" style={{ background: pinColor(p.category) }}>
+          <CategoryIcon category={p.category} className="size-[18px]" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[14.5px] font-semibold text-text-primary">{p.name}</span>
+          <span className="flex items-center gap-1 text-[12.5px] text-text-muted min-w-0">
+            {p.meters != null && <span className="shrink-0 whitespace-nowrap font-semibold text-text-secondary">{p.approx ? '~' : ''}{distanceText(p.meters)} ·</span>}
+            <span className="truncate">{categoryLabel(p.category)}</span>
+            {p.rating.count > 0 && <span className="shrink-0 inline-flex items-center gap-0.5">· <Star className="size-3 text-amber-500" fill="currentColor" strokeWidth={0} />{p.rating.avg.toFixed(1)}</span>}
+            {p.paid && <span className="shrink-0 font-semibold text-brand-text">· Paid here</span>}
+          </span>
+        </span>
+      </button>
+      <a href={directionsUrl(p, p.name)} target="_blank" rel="noreferrer" aria-label={`Directions to ${p.name}`}
+        className="size-10 shrink-0 rounded-full flex items-center justify-center bg-brand/10 text-brand-text active:bg-brand/20">
+        <Navigation className="size-4.5" />
+      </a>
+    </li>
+  )
+}
+
+/** A picked place: name, rating, kind, distance and time; Directions / Call / Share / Copy; address; branches. No Pay. */
+function PlaceCard({ p, me, branches, onClose, onPick }: { p: NearbyPlace; me: LatLng | null; branches: NearbyPlace[]; onClose: () => void; onPick: (p: NearbyPlace) => void }) {
+  const toast = useUIStore(s => s.showToastMessage)
+  const m = me ? metersBetween(me, p) : null
+  const mapLink = `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}`
+  const share = () => {
+    const text = `${p.name}${p.address ? ` - ${p.address}` : ''}`
+    if (navigator.share) navigator.share({ title: p.name, text, url: mapLink }).catch(() => {})
+    else navigator.clipboard?.writeText(`${text}\n${mapLink}`).then(() => toast('Location copied', 'success')).catch(() => {})
+  }
+  const copy = () => navigator.clipboard?.writeText(p.address ?? `${p.lat}, ${p.lng}`).then(() => toast(p.address ? 'Address copied' : 'Location copied', 'success')).catch(() => {})
+  const near = withDistance(branches, me).slice(0, 6)
+  return (
+    <div className="px-4 pb-6">
+      <div className="flex items-start gap-3">
+        <div className="flex-1 min-w-0">
+          <p className="text-[20px] font-bold text-text-primary leading-tight">{p.name}</p>
+          <p className="mt-0.5 text-[13px] text-text-muted flex flex-wrap items-center gap-x-1">
+            {p.rating.count > 0 && <span className="inline-flex items-center gap-0.5"><b className="text-text-primary">{p.rating.avg.toFixed(1)}</b><Star className="size-3.5 text-amber-500" fill="currentColor" strokeWidth={0} />({p.rating.count}) ·</span>}
+            <span>{categoryLabel(p.category)}</span>
+            {m != null && <span>· {p.approx ? '~' : ''}{distanceText(m)}</span>}
+          </p>
+          {m != null && m < 60_000 && <p className="text-[13px] text-text-muted">{travelText(m)}</p>}
+          {p.paid && <p className="mt-1 text-[12.5px] font-semibold text-brand-text inline-flex items-center gap-1"><CheckCircle2 className="size-3.5" /> You've paid here before</p>}
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close" className="size-9 shrink-0 rounded-full bg-border/40 flex items-center justify-center text-text-secondary"><X className="size-4.5" /></button>
+      </div>
+
+      <div className="mt-3 flex gap-2">
+        <a href={directionsUrl(p, p.name)} target="_blank" rel="noreferrer"
+          className="flex-1 h-11 rounded-full bg-brand text-white text-[14px] font-semibold flex items-center justify-center gap-1.5"><Navigation className="size-4" /> Directions</a>
+        {p.phone && (
+          <a href={`tel:${p.phone.replace(/[^\d+]/g, '')}`} className="h-11 px-4 rounded-full border border-border text-[14px] font-semibold text-text-primary flex items-center gap-1.5"><Phone className="size-4" /> Call</a>
+        )}
+        <button type="button" onClick={share} aria-label="Share location" className="size-11 shrink-0 rounded-full border border-border flex items-center justify-center text-text-primary"><Share2 className="size-4" /></button>
+        <button type="button" onClick={copy} aria-label="Copy address" className="size-11 shrink-0 rounded-full border border-border flex items-center justify-center text-text-primary"><Copy className="size-4" /></button>
+      </div>
+
+      <p className="mt-3 text-[13.5px] text-text-primary flex items-start gap-2">
+        <MapPin className="size-4 mt-0.5 shrink-0 text-text-muted" />
+        <span>{p.address ?? (p.approx ? 'Shows its area only - ask them for the exact spot' : 'On the map')}</span>
+      </p>
+
+      {near.length > 0 && (
+        <>
+          <p className="mt-4 text-[12px] font-semibold uppercase tracking-wide text-text-muted">Other branches · {branches.length}</p>
+          <ul className="divide-y divide-border">{near.map(b => <PlaceRow key={b.id} p={b} onOpen={() => onPick(b)} />)}</ul>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** A sheet over the map: drag its handle (or tap it) between peek, half and full. */
+function BottomSheet({ state, onState, children }: { state: Sheet; onState: (s: Sheet) => void; children: React.ReactNode }) {
+  const drag = useRef<{ y: number; h: number } | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const [dragH, setDragH] = useState<number | null>(null)
+  const down = (e: RPointerEvent) => {
+    drag.current = { y: e.clientY, h: box.current?.getBoundingClientRect().height ?? 0 }
+    ;(e.target as Element).setPointerCapture?.(e.pointerId)
+  }
+  const move = (e: RPointerEvent) => { if (drag.current) setDragH(Math.max(120, drag.current.h + (drag.current.y - e.clientY))) }
+  const up = (e: RPointerEvent) => {
+    const d = drag.current; drag.current = null
+    if (!d) return
+    const dy = d.y - e.clientY
+    setDragH(null)
+    if (Math.abs(dy) < 6) { onState(state === 'peek' ? 'half' : state === 'half' ? 'full' : 'half'); return }
+    const h = d.h + dy, vh = window.innerHeight
+    onState(h > vh * 0.68 ? 'full' : h > vh * 0.3 ? 'half' : 'peek')
+  }
+  return (
+    <div ref={box} className="absolute inset-x-0 bottom-0 z-20 rounded-t-[24px] bg-surface shadow-[0_-6px_24px_rgba(0,0,0,.14)] flex flex-col"
+      style={{ height: dragH != null ? `${dragH}px` : SHEET_H[state], transition: dragH != null ? 'none' : 'height .28s ease', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} role="button" aria-label="Show more or less" tabIndex={0}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onState(state === 'full' ? 'half' : state === 'half' ? 'full' : 'half') }}
+        className="shrink-0 pt-2 pb-2 cursor-grab touch-none flex justify-center">
+        <span className="h-1.5 w-10 rounded-full bg-border" />
+      </div>
+      <div className="flex-1 overflow-y-auto overscroll-contain">{children}</div>
+    </div>
+  )
+}
