@@ -7,13 +7,15 @@
 // happens between the two people, outside the app.
 
 import { currencyForLocale } from '@/lib/localCurrency'
+import { visibleDetails, methodNamesForCountry, regionForCountry } from '@/lib/paymentMethods'
+import { savedCountry } from '@/lib/country'
 import { notifyActivityChanged } from '@/lib/activityChanged'
 import { prepareSigner, getReadySigner } from '@/lib/paymentReadiness'
 import { useLatched } from '@/hooks/useLatched'
 import { SendIcon } from '@/components/ui/SendIcon'
 import { arcExplorerTxUrl } from '@/lib/chainExplorers'
 import { safeStorageUrl, openExternal } from '@/lib/safeUrl'
-import { useState, useEffect, useCallback, useRef, type ReactNode, type CSSProperties } from 'react'
+import { Fragment, useState, useEffect, useCallback, useRef, type ReactNode, type CSSProperties } from 'react'
 import { DIALOG_BACKDROP, POPUP_DIM } from '@/lib/motion'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -513,8 +515,10 @@ export function P2PCreateOfferPage() {
   useBackLayer(step > 1, () => setStep(s => (s > 1 ? ((s - 1) as 1 | 2) : s)))
   const [offerType, setOfferType] = useState<OfferType>('sell')
   // The phone's own currency when the market trades it, else USD - not one country's.
+  // Your country (Profile → Country) first, else the phone's region.
   const [currency, setCurrency] = useState(() => {
-    const local = currencyForLocale(typeof navigator !== 'undefined' ? (navigator.languages?.[0] || navigator.language) : null)
+    const mine = savedCountry()
+    const local = currencyForLocale(mine ? `en-${mine}` : typeof navigator !== 'undefined' ? (navigator.languages?.[0] || navigator.language) : null)
     return CURRENCIES.some(c => c.code === local) ? local : 'USD'
   })
   const [price, setPrice] = useState('')
@@ -536,7 +540,7 @@ export function P2PCreateOfferPage() {
   const [minAmount, setMinAmount] = useState('10')
   const [maxAmount, setMaxAmount] = useState('60')
   const [methods, setMethods] = useState<string[]>([])
-  const [country, setCountry] = useState('Global')
+  const [country, setCountry] = useState(() => regionForCountry(savedCountry()))
   const [terms, setTerms] = useState('')
   const [tradeWindowMinutes, setTradeWindowMinutes] = useState(15)
   const [submitting, setSubmitting] = useState(false)
@@ -767,12 +771,12 @@ export function P2PCreateOfferPage() {
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: COLORS.muted, marginTop: 8 }}><Lock size={13} aria-hidden style={{ flexShrink: 0 }} />Account details are shown only to the buyer of an active order.</div>
                 </>
               ) : (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {PAYMENT_METHOD_TYPES.map(t => (
-                    <button key={t.id} onClick={() => toggleMethod(t.id)} style={{
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, maxHeight: 214, overflowY: 'auto' }}>
+                  {methodNamesForCountry(savedCountry()).map(id => (
+                    <button key={id} onClick={() => toggleMethod(id)} style={{
                       padding: '8px 12px', borderRadius: 10, cursor: 'pointer', background: 'transparent',
-                      border: `1.5px solid ${methods.includes(t.id) ? 'var(--brand)' : COLORS.border}`,
-                    }}><MethodTag name={t.id} size={13} /></button>
+                      border: `1.5px solid ${methods.includes(id) ? 'var(--brand)' : COLORS.border}`,
+                    }}><MethodTag name={id} size={13} /></button>
                   ))}
                 </div>
               )}
@@ -1616,7 +1620,6 @@ export function P2PTradePage() {
         )
         const card: CSSProperties = { background: COLORS.surface, borderRadius: 14, padding: '12px 14px', border: `1px solid ${COLORS.border}`, marginBottom: 10 }
         const unread = messages.filter(m => !m.isSystem && m.senderId !== user.id).length
-        const detailLabels: Record<string, string> = { upi_id: 'UPI ID', account: 'Account no.', ifsc: 'IFSC / SWIFT', bank: 'Bank', iban: 'IBAN', email: 'Email', phone: 'Phone / tag' }
         return (
           <>
             <Header title={title} onBack={goBack} right={
@@ -1685,7 +1688,7 @@ export function P2PTradePage() {
                   {payTo ? (
                     <>
                       {line('Name', <>{payTo.holderName}<CopyBtn label="Name" v={payTo.holderName} /></>)}
-                      {Object.entries(payTo.details).map(([k, v]) => line(detailLabels[k] ?? k, <>{v}<CopyBtn label={detailLabels[k] ?? k} v={v} /></>))}
+                      {visibleDetails(payTo.details).map(d => <Fragment key={d.key}>{line(d.label, <>{d.value}<CopyBtn label={d.label} v={d.value} /></>)}</Fragment>)}
                     </>
                   ) : (
                     <div style={{ fontSize: 13, color: COLORS.muted, padding: '6px 0' }}>
@@ -2376,8 +2379,8 @@ export function P2PMyOffersPage() {
                   onToggle={id => setEditMethodIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : prev.length >= 5 ? prev : [...prev, id])}
                   onAdd={() => setShowPmSheet(true)} />
               ) : (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {PAYMENT_METHOD_TYPES.map(t => t.id).concat(editMethods.filter(m => !PAYMENT_METHOD_TYPES.some(t => t.id === m))).map(m => (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, maxHeight: 214, overflowY: 'auto' }}>
+                  {methodNamesForCountry(savedCountry()).concat(editMethods.filter(m => !PAYMENT_METHOD_TYPES.some(t => t.id === m))).map(m => (
                     <button key={m} onClick={() => toggleEditMethod(m)} style={{
                       padding: '8px 12px', borderRadius: 10, cursor: 'pointer', background: 'transparent',
                       border: `1.5px solid ${editMethods.includes(m) ? 'var(--brand)' : COLORS.border}`,

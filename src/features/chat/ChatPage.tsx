@@ -9,7 +9,7 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, mem
 import { SendIcon } from '@/components/ui/SendIcon'
 import { reachCheck, PAYMENT_REACH_WAIT_MS, chatCountChanged, STRANGER_PAY_BLOCKED, BLOCKED_YOU, cachedPrivacy, fetchMyPrivacy, fetchMyRequestIds, fetchBlocked, blockUser, unblockUser, canMessage, isMuted, muteUser, unmuteUser, BUSINESS_CANT_MESSAGE, type ChatPrivacy } from '@/lib/privacy'
 import { ReportSheet } from './ReportSheet'
-import { Ban, Check, Pin, PinOff, Plus, BellOff, Bell, Flag } from 'lucide-react'
+import { Ban, Check, Pin, PinOff, Plus } from 'lucide-react'
 import { ActionIcon } from '@/components/ui/ActionIcon'
 import { TokenLogo } from '@/components/ui/TokenLogo'
 import { TokenMenu } from '@/components/ui/TokenMenu'
@@ -50,6 +50,7 @@ import {
   fetchConversations,
   fetchContactsDbStrict,
   searchUsersDb,
+  searchPeopleDb,
   addContactDb,
   invalidateConversationsCache,
   getUserByUsername,
@@ -89,6 +90,8 @@ import { SplitGroupRow, useSplitGroups } from '@/features/split/SplitGroupRow'
 import type { SplitGroup } from '@/lib/splits'
 import { errorText } from '@/lib/errorText'
 import { appLocale } from '@/lib/appLocale'
+import { LivePersonProfile, ProfileRow } from '@/components/PersonProfile'
+import { countryFlag, countryName } from '@/lib/country'
 
 /** Chats and split groups in one list: pinned chats first, then everything
  *  by its latest activity (a group by its newest message or payment). */
@@ -535,34 +538,64 @@ function PeopleCard({ title, count, children }: { title: string; count?: number;
   )
 }
 
-function PersonRow({ person, first, busy, action, onClick }: {
+function PersonRow({ person, first, busy, action, onClick, onOpen }: {
   person: DbUser; first: boolean; busy: boolean; action?: 'Message' | 'Add'; onClick: () => void
+  /** Tapping the row (not its button) opens their profile (6 Dec 2026). */
+  onOpen?: () => void
 }) {
   const handle = person.username?.endsWith('.arc') ? person.username : `${person.username}.arc`
+  const business = person.account_type === 'business'
+  const name = (business && person.store_name) || person.display_name || person.username
+  const pill = action ? (
+    <span className="flex-shrink-0 flex items-center justify-center gap-1 h-8 min-w-[84px] px-3 rounded-full text-[13px] font-semibold"
+      style={action === 'Add'
+        ? { background: 'var(--brand)', color: '#fff' }
+        : { background: 'color-mix(in srgb, var(--brand) 12%, transparent)', color: 'var(--brand-text)' }}>
+      {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+        : action === 'Add' ? <><UserPlus className="w-3.5 h-3.5" /> Add</>
+        : <><SendIcon size={13} /> Message</>}
+    </span>
+  ) : (
+    <span className="flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center"
+      style={{ background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>
+      {busy ? <Loader2 className="w-4 h-4 animate-spin" style={{ color: 'var(--brand-text)' }} /> : <SendIcon size={16} color="var(--brand-text)" style={{ marginLeft: 1 }} />}
+    </span>
+  )
+  const body = (
+    <>
+      <Avatar name={name} src={person.avatar_url} size="sm" />
+      <div className="flex-1 min-w-0">
+        <p className="text-[15px] font-semibold text-text-primary flex items-center gap-1.5 min-w-0">
+          <span className="truncate">{name}</span>
+          {business && (
+            <span className="flex-shrink-0 text-[10px] font-bold uppercase tracking-wide px-1.5 py-[1px] rounded-md"
+              style={{ color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 14%, transparent)' }}>Business</span>
+          )}
+          {person.public_country && <span className="flex-shrink-0" aria-label={countryName(person.public_country)}>{countryFlag(person.public_country)}</span>}
+        </p>
+        <p className="text-[12px] mt-0.5 truncate">
+          <span className="text-link">{handle}</span>
+          {person.bio && <span className="text-text-secondary"> · {person.bio}</span>}
+        </p>
+      </div>
+    </>
+  )
+  const rowStyle = { borderTop: first ? undefined : '1px solid color-mix(in srgb, var(--text-primary) 6%, transparent)' }
+  if (onOpen) {
+    return (
+      <div role="button" tabIndex={0} onClick={onOpen} onKeyDown={e => { if (e.key === 'Enter') onOpen() }}
+        className="w-full flex items-center gap-3 px-3.5 py-3 text-left cursor-pointer active:bg-[rgb(var(--text-primary-rgb)/0.05)] transition-colors" style={rowStyle}>
+        {body}
+        <button type="button" disabled={busy} aria-label={`Message ${handle}`} onClick={e => { e.stopPropagation(); onClick() }}
+          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}>{pill}</button>
+      </div>
+    )
+  }
   return (
     <button onClick={onClick} disabled={busy}
-      className="w-full flex items-center gap-3 px-3.5 py-3 text-left active:bg-[rgb(var(--text-primary-rgb)/0.05)] transition-colors"
-      style={{ borderTop: first ? undefined : '1px solid color-mix(in srgb, var(--text-primary) 6%, transparent)' }}>
-      <Avatar name={person.display_name || person.username} src={person.avatar_url} size="sm" />
-      <div className="flex-1 min-w-0">
-        <p className="text-[15px] font-semibold text-text-primary truncate">{person.display_name || person.username}</p>
-        <p className="text-[12px] mt-0.5 truncate text-link">{handle}</p>
-      </div>
-      {action ? (
-        <span className="flex-shrink-0 flex items-center justify-center gap-1 h-8 min-w-[84px] px-3 rounded-full text-[13px] font-semibold"
-          style={action === 'Add'
-            ? { background: 'var(--brand)', color: '#fff' }
-            : { background: 'color-mix(in srgb, var(--brand) 12%, transparent)', color: 'var(--brand-text)' }}>
-          {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            : action === 'Add' ? <><UserPlus className="w-3.5 h-3.5" /> Add</>
-            : <><SendIcon size={13} /> Message</>}
-        </span>
-      ) : (
-        <span className="flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center"
-          style={{ background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>
-          {busy ? <Loader2 className="w-4 h-4 animate-spin" style={{ color: 'var(--brand-text)' }} /> : <SendIcon size={16} color="var(--brand-text)" style={{ marginLeft: 1 }} />}
-        </span>
-      )}
+      className="w-full flex items-center gap-3 px-3.5 py-3 text-left active:bg-[rgb(var(--text-primary-rgb)/0.05)] transition-colors" style={rowStyle}>
+      {body}
+      {pill}
     </button>
   )
 }
@@ -850,14 +883,15 @@ export function ChatListPage({ newChat = false }: { newChat?: boolean } = {}) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   }, [user?.id])
 
-  // Chats search: a full username.arc also looks the person up.
+  // Chats search: people on MeshPort by part of a username, name or store
+  // name (2+ characters, search_people - 6 Dec 2026).
   const [chatSearchPeople, setChatSearchPeople] = useState<DbUser[]>([])
   useEffect(() => {
     const q = search.trim()
-    if (!q.toLowerCase().endsWith('.arc')) { setChatSearchPeople([]); return }
+    if (q.replace(/^@/, '').replace(/\.arc$/i, '').length < 2) { setChatSearchPeople([]); return }
     let cancelled = false
     const timer = setTimeout(() => {
-      searchUsersDb(q, user?.id).then(r => { if (!cancelled) setChatSearchPeople(r) }).catch(() => {})
+      searchPeopleDb(q).then(r => { if (!cancelled) setChatSearchPeople(r.filter(u => u.id !== user?.id)) }).catch(() => {})
     }, 300)
     return () => { cancelled = true; clearTimeout(timer) }
   }, [search, user?.id])
@@ -1422,7 +1456,7 @@ export function ChatListPage({ newChat = false }: { newChat?: boolean } = {}) {
               <PeopleCard title="People" count={peopleMatches.length}>
                 {peopleMatches.map((u, i) => (
                   <PersonRow key={u.id} person={u} first={i === 0} busy={openingId === u.id}
-                    action="Message" onClick={() => startChat(u)} />
+                    action="Message" onClick={() => startChat(u)} onOpen={() => navigate(`/u/${u.username}`)} />
                 ))}
               </PeopleCard>
             </div>
@@ -3898,6 +3932,14 @@ export function ChatConversationPage() {
     if (infoFromList.current) { infoFromList.current = false; setShowProfile(false) }
     else closeProfile()
   }
+  // From a profile page (/u/:username): open Request or message Search here.
+  useEffect(() => {
+    const st = location.state as any
+    if (st?.openRequest) setShowRequest(true)
+    if (st?.openSearch) setMsgSearchOpen(true)
+    if (st?.openRequest || st?.openSearch) navigate(location.pathname, { replace: true, state: {} })
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, [])
   // Drop the one-time "open info" flag so a refresh shows the chat.
   useEffect(() => {
     if ((location.state as any)?.openInfo) navigate(location.pathname, { replace: true, state: {} })
@@ -5423,142 +5465,54 @@ export function ChatConversationPage() {
         {showProfile && (() => {
           const profileContent = (
             <>
-              {/* Avatar + name */}
-              <div className="flex flex-col items-center pt-4 pb-5 px-6">
-                <Avatar name={otherUser?.display_name ?? ""} src={otherUser?.avatar_url ?? null} size="xl" className="!w-[72px] !h-[72px] mb-3" />
-                <p className="text-[18px] font-bold text-text-primary flex items-center gap-1.5">
-                  {otherUser?.display_name ?? ""}
-
-                </p>
-                <p className="text-[13px] text-link mt-0.5">{recipientClean}.arc</p>
-                {otherUser?.wallet_address && (
-                  <p className="text-[11px] text-text-muted mt-1 font-mono">
-                    {otherUser?.wallet_address?.slice(0,6)}...{otherUser?.wallet_address?.slice(-6)}
-                  </p>
-                )}
-              </div>
-
-              {/* Stats */}
-              <div className="px-5 pb-4 flex gap-3">
-                <div className="flex-1 rounded-2xl p-3.5 text-center" style={{ background:'color-mix(in srgb, var(--brand) 10%, transparent)', border:'1px solid color-mix(in srgb, var(--brand) 20%, transparent)' }}>
-                  <p className="text-[11px] text-text-secondary mb-1">Total Sent</p>
-                  <p className="text-[17px] font-bold text-brand-text">{formatAmount(totalSent)}</p>
-                  <p className="text-[11px] text-text-secondary">USDC</p>
-                </div>
-                <div className="flex-1 rounded-2xl p-3.5 text-center" style={{ background:'color-mix(in srgb, var(--success) 8%, transparent)', border:'1px solid color-mix(in srgb, var(--success) 20%, transparent)' }}>
-                  <p className="text-[11px] text-text-secondary mb-1">Total Received</p>
-                  <p className="text-[17px] font-bold text-success">{formatAmount(totalReceived)}</p>
-                  <p className="text-[11px] text-text-secondary">USDC</p>
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className="px-5 space-y-2.5">
-                {/* Pay */}
-                <button
-                  onClick={() => { infoToChat(); handlePay() }}
-                  className="w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl active:scale-[0.98] transition-transform"
-                  style={{ background:'color-mix(in srgb, var(--brand) 10%, transparent)', border:'1px solid color-mix(in srgb, var(--brand) 20%, transparent)' }}>
-                  <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background:'color-mix(in srgb, var(--brand) 20%, transparent)' }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--brand-text)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="10"/><path d="M8 12h8M13 8l4 4-4 4"/>
-                    </svg>
-                  </div>
-                  <span className="text-[15px] font-semibold text-text-primary">Pay {recipientClean}.arc</span>
-                </button>
-
-                {/* Transaction history */}
-                <button
-                  onClick={openHistory}
-                  className="w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl active:scale-[0.98] transition-transform"
-                  style={{ background:'color-mix(in srgb, var(--text-primary) 4%, transparent)', border:'1px solid color-mix(in srgb, var(--text-primary) 8%, transparent)' }}>
-                  <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background:'color-mix(in srgb, var(--text-primary) 8%, transparent)' }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-                    </svg>
-                  </div>
-                  <span className="text-[15px] font-semibold text-text-primary">Transaction History</span>
-                </button>
-
-                {/* Archive / Unarchive (nothing is deleted; a new message
-                    brings an archived chat back to All) */}
-                {(() => {
-                  const addr = useAuthStore.getState().walletAddress
-                  const archived = !!(conversationId && getHiddenChatsMap(addr)[conversationId])
-                  const Icon = archived ? ArchiveRestore : Archive
-                  return (
-                    <button
-                      onClick={() => {
-                        if (!conversationId) return
-                        if (archived) {
-                          closeProfile()
-                          unhideChat(conversationId, addr)
-                          if (otherUser?.id && addr) {
-                            import('@/lib/removedContacts').then(({ removeFromRemovedContacts }) => removeFromRemovedContacts(addr, otherUser.id)).catch(() => {})
+              {otherUser?.id && otherUser?.username ? (
+                <LivePersonProfile
+                  person={{ ...otherUser, store_name: chatBizName || otherUser.store_name }}
+                  stats={{ sent: totalSent, received: totalReceived }}
+                  onMessage={closeProfile}
+                  onPay={() => { infoToChat(); handlePay() }}
+                  onRequest={() => { infoToChat(); setShowRequest(true) }}
+                  onSearch={() => { infoToChat(); setMsgSearchOpen(true) }}
+                  onHistory={openHistory}>
+                  {/* Mute (a business), Archive (nothing is deleted; a new
+                      message brings an archived chat back to All), Block,
+                      Report (a business). */}
+                  {chatBizName && otherUser.id !== user?.id && (
+                    <ProfileRow first icon="mute" label={peerMuted ? 'Unmute messages' : 'Mute messages'} sub="Payments and bills still notify you"
+                      onClick={() => { void toggleMute() }} />
+                  )}
+                  {(() => {
+                    const addr = useAuthStore.getState().walletAddress
+                    const archived = !!(conversationId && getHiddenChatsMap(addr)[conversationId])
+                    return (
+                      <ProfileRow first={!(chatBizName && otherUser.id !== user?.id)} icon="archive" label={archived ? 'Unarchive chat' : 'Archive chat'}
+                        onClick={() => {
+                          if (!conversationId) return
+                          if (archived) {
+                            closeProfile()
+                            unhideChat(conversationId, addr)
+                            if (otherUser?.id && addr) {
+                              import('@/lib/removedContacts').then(({ removeFromRemovedContacts }) => removeFromRemovedContacts(addr, otherUser.id)).catch(() => {})
+                            }
+                            invalidateConversationsCache()
+                            useUIStore.getState().showToastMessage('Chat moved back to All', 'success')
+                          } else {
+                            hideChat(conversationId, addr)
+                            invalidateConversationsCache()
+                            setShowProfile(false)
+                            navigate('/chat', { replace: true })
                           }
-                          invalidateConversationsCache()
-                          useUIStore.getState().showToastMessage('Chat moved back to All', 'success')
-                        } else {
-                          hideChat(conversationId, addr)
-                          invalidateConversationsCache()
-                          setShowProfile(false)
-                          navigate('/chat', { replace: true })
-                        }
-                      }}
-                      className="w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl active:scale-[0.98] transition-transform"
-                      style={{ background:'color-mix(in srgb, var(--brand) 10%, transparent)', border:'1px solid color-mix(in srgb, var(--brand) 20%, transparent)' }}>
-                      <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background:'color-mix(in srgb, var(--brand) 20%, transparent)' }}>
-                        <Icon className="w-4 h-4 text-brand-text" />
-                      </div>
-                      <span className="text-[15px] font-semibold text-brand-text">{archived ? 'Unarchive chat' : 'Archive chat'}</span>
-                    </button>
-                  )
-                })()}
-
-                {/* A business: Mute messages and Report */}
-                {chatBizName && otherUser?.id && otherUser.id !== user?.id && (<>
-                  <button onClick={() => { void toggleMute() }}
-                    className="w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl active:scale-[0.98] transition-transform"
-                    style={{ background:'color-mix(in srgb, var(--text-primary) 4%, transparent)', border:'1px solid color-mix(in srgb, var(--text-primary) 8%, transparent)' }}>
-                    <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background:'color-mix(in srgb, var(--text-primary) 8%, transparent)' }}>
-                      {peerMuted ? <Bell className="w-4 h-4 text-text-secondary" /> : <BellOff className="w-4 h-4 text-text-secondary" />}
-                    </div>
-                    <span className="flex-1 text-left">
-                      <span className="block text-[15px] font-semibold text-text-primary">{peerMuted ? 'Unmute messages' : 'Mute messages'}</span>
-                      <span className="block text-[12px] text-text-secondary">Payments and bills still notify you</span>
-                    </span>
-                  </button>
-                  <button onClick={() => setShowReport(true)}
-                    className="w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl active:scale-[0.98] transition-transform"
-                    style={{ background:'color-mix(in srgb, var(--danger) 6%, transparent)', border:'1px solid color-mix(in srgb, var(--danger) 18%, transparent)' }}>
-                    <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background:'color-mix(in srgb, var(--danger) 12%, transparent)' }}>
-                      <Flag className="w-4 h-4 text-danger" />
-                    </div>
-                    <span className="text-[15px] font-semibold text-danger">Report {chatBizName}</span>
-                  </button>
-                </>)}
-
-                {/* Block / Unblock */}
-                {otherUser?.id && otherUser.id !== user?.id && (chatGate === 'iBlocked' ? (
-                  <button onClick={() => { closeProfile(); unblockChat() }}
-                    className="w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl active:scale-[0.98] transition-transform"
-                    style={{ background:'color-mix(in srgb, var(--brand) 10%, transparent)', border:'1px solid color-mix(in srgb, var(--brand) 20%, transparent)' }}>
-                    <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background:'color-mix(in srgb, var(--brand) 20%, transparent)' }}>
-                      <Ban className="w-4 h-4 text-brand-text" />
-                    </div>
-                    <span className="text-[15px] font-semibold text-brand-text">Unblock {recipientClean}.arc</span>
-                  </button>
-                ) : (
-                  <button onClick={() => { setShowProfile(false); blockChat() }}
-                    className="w-full flex items-center gap-3.5 px-4 py-3.5 rounded-2xl active:scale-[0.98] transition-transform"
-                    style={{ background:'color-mix(in srgb, var(--danger) 6%, transparent)', border:'1px solid color-mix(in srgb, var(--danger) 18%, transparent)' }}>
-                    <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background:'color-mix(in srgb, var(--danger) 12%, transparent)' }}>
-                      <Ban className="w-4 h-4 text-danger" />
-                    </div>
-                    <span className="text-[15px] font-semibold text-danger">Block {recipientClean}.arc</span>
-                  </button>
-                ))}
-              </div>
+                        }} />
+                    )
+                  })()}
+                  {otherUser.id !== user?.id && (chatGate === 'iBlocked'
+                    ? <ProfileRow icon="block" label={`Unblock ${recipientClean}.arc`} onClick={() => { closeProfile(); unblockChat() }} />
+                    : <ProfileRow danger icon="block" label={`Block ${recipientClean}.arc`} onClick={() => { setShowProfile(false); blockChat() }} />)}
+                  {chatBizName && otherUser.id !== user?.id && (
+                    <ProfileRow danger icon="report" label={`Report ${chatBizName}`} onClick={() => setShowReport(true)} />
+                  )}
+                </LivePersonProfile>
+              ) : null}
             </>
           )
           return (
@@ -5573,7 +5527,7 @@ export function ChatConversationPage() {
                 <button onClick={closeProfile} className="back-btn" aria-label={isDesktop ? 'Close' : 'Back'}>
                   {isDesktop ? <X className="w-5 h-5 text-text-primary" /> : <ArrowLeft className="w-5 h-5 text-text-primary" />}
                 </button>
-                <h1 className="text-xl font-bold text-text-primary">Contact info</h1>
+                <h1 className="text-xl font-bold text-text-primary">{chatBizName ? 'Business info' : 'Contact info'}</h1>
               </div>
               <div className="flex-1 overflow-y-auto pb-10" style={{ width: '100%', maxWidth: 560, margin: '0 auto' }}>{profileContent}</div>
             </motion.div>

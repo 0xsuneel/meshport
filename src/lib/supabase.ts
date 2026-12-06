@@ -411,7 +411,7 @@ async function restInsertMessage(row: Record<string, unknown>): Promise<{ data: 
 // Public profile columns. users.email is private: other people's email is
 // never selected (and isn't readable by the app); your own comes from the
 // sign-in (supabase.auth) or the my_profile() RPC.
-const USER_COLS = 'id, username, display_name, wallet_address, avatar_url, created_at, account_type, store_name'
+const USER_COLS = 'id, username, display_name, wallet_address, avatar_url, created_at, account_type, store_name, bio, public_country'
 // Plus the account's type (personal / business) - for sign-in decisions.
 const ACCOUNT_COLS = 'id, username, display_name, wallet_address, avatar_url, created_at, account_type'
 
@@ -428,6 +428,10 @@ export interface DbUser {
   account_type?: string | null
   /** A business's own name for customers (its store name), when it set one. */
   store_name?: string | null
+  /** "About", up to 140 characters (6 Dec 2026). */
+  bio?: string | null
+  /** Their country when they show it (ISO 3166-1 alpha-2); null when hidden. */
+  public_country?: string | null
 }
 
 export interface DbConversation {
@@ -474,6 +478,19 @@ export interface DbContact {
  * Works for ALL user types: email, create-wallet, import-wallet.
  * Excludes the current user from results.
  */
+/**
+ * People by part of a username, name or store name (2+ characters, 20 at
+ * most) - Chats search only (6 Dec 2026, search_people). Never use it to pick
+ * who to pay: Pay, Scanner and Bulk pay keep searchUsersDb's exact match.
+ */
+export async function searchPeopleDb(query: string): Promise<DbUser[]> {
+  const q = query.trim()
+  if (q.replace(/^@/, '').replace(/\.arc$/i, '').length < 2) return []
+  const { data, error } = await supabase.rpc('search_people', { p_q: q })
+  if (error) { console.error('[Supabase] search_people error:', error.message); return [] }
+  return (data ?? []) as DbUser[]
+}
+
 export async function searchUsersDb(
   query: string,
   excludeUserId?: string

@@ -79,6 +79,19 @@ export async function saveMyCountry(code: string): Promise<void> {
   remember(code)
 }
 
+/** Whether your country shows on your profile (on unless you turned it off). */
+export async function fetchShowCountry(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('my_country')
+  if (error) throw error
+  const row = (Array.isArray(data) ? data[0] : data) as { show_country?: boolean | null } | undefined
+  return row?.show_country !== false
+}
+
+export async function saveShowCountry(show: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_show_country', { p_show: show })
+  if (error) throw error
+}
+
 /** A first guess: where this request comes from, else the phone's region. */
 export async function guessCountry(): Promise<string | null> {
   try {

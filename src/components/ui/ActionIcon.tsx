@@ -6,6 +6,7 @@ import { useId } from 'react'
 // is mask content: white = ink, black = cut-out. The mask paints one rect in
 // `color`, so the icon takes any colour, cut-outs show the background.
 export type ActionIconName = 'pay' | 'receive' | 'swap' | 'more' | 'bulk' | 'hub' | 'p2p' | 'rewards' | 'insights' | 'clock' | 'chat' | 'qr' | 'list' | 'wallet' | 'recover'
+  | 'search' | 'mute' | 'archive' | 'block' | 'report' | 'tag'
 
 // Static markup written here (never user data).
 const GLYPHS: Record<ActionIconName, string> = {
@@ -24,6 +25,13 @@ const GLYPHS: Record<ActionIconName, string> = {
   wallet: "<path d=\"M5.4 6.2 15.2 3.1c1.1-.35 2.2.45 2.2 1.6v1.5\" fill=\"none\" stroke=\"#fff\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/><rect x=\"2.4\" y=\"6\" width=\"19.2\" height=\"14.6\" rx=\"3.2\" fill=\"#fff\"/><rect x=\"13.6\" y=\"10.2\" width=\"8\" height=\"6\" rx=\"2.2\" fill=\"#000\"/><circle cx=\"16.8\" cy=\"13.2\" r=\"1.3\" fill=\"#fff\"/>",
   // Recover (Multichain Hub): a circular arrow turning back.
   recover: "<path d=\"M3.6 12a8.4 8.4 0 1 0 2.5-6l-2.5 2.4\" fill=\"none\" stroke=\"#fff\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.4\"/><path d=\"M3.4 3.2v5.6h5.6z\" fill=\"#fff\" stroke=\"#fff\" stroke-linejoin=\"round\" stroke-width=\"1.4\"/>",
+  // Profiles (6 Dec 2026): Search, Mute, Archive, Block, Report, Category.
+  search: "<circle cx=\"10.4\" cy=\"10.4\" r=\"6.3\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.5\"/><path d=\"M15.2 15.2l5 5\" fill=\"none\" stroke=\"#fff\" stroke-linecap=\"round\" stroke-width=\"2.7\"/>",
+  mute: "<path d=\"M12 3c-3.6 0-6 2.7-6 6.2v3.6L4.2 16c-.4.7.1 1.5.9 1.5h13.8c.8 0 1.3-.8.9-1.5L18 12.8V9.2C18 5.7 15.6 3 12 3z\" fill=\"#fff\"/><path d=\"M9.6 19.2a2.5 2.5 0 0 0 4.8 0z\" fill=\"#fff\"/><path d=\"M3.6 3.6l16.8 16.8\" fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-width=\"4.6\"/><path d=\"M3.6 3.6l16.8 16.8\" fill=\"none\" stroke=\"#fff\" stroke-linecap=\"round\" stroke-width=\"2.2\"/>",
+  archive: "<rect x=\"2.6\" y=\"3.6\" width=\"18.8\" height=\"5\" rx=\"1.5\" fill=\"#fff\"/><path d=\"M4.2 10.2h15.6v8.4c0 1.2-.9 2-2 2H6.2c-1.1 0-2-.8-2-2z\" fill=\"#fff\"/><path d=\"M9.6 13.6h4.8\" fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-width=\"1.9\"/>",
+  block: "<circle cx=\"12\" cy=\"12\" r=\"9.4\" fill=\"#fff\"/><circle cx=\"12\" cy=\"12\" r=\"6.2\" fill=\"#000\"/><path d=\"M7.6 16.4l8.8-8.8\" fill=\"none\" stroke=\"#fff\" stroke-linecap=\"round\" stroke-width=\"2.6\"/>",
+  report: "<path d=\"M5.6 3.4v17.4\" fill=\"none\" stroke=\"#fff\" stroke-linecap=\"round\" stroke-width=\"2.4\"/><path d=\"M6.6 4.2h11.8l-2.7 4.4 2.7 4.4H6.6z\" fill=\"#fff\" stroke=\"#fff\" stroke-linejoin=\"round\" stroke-width=\"1.2\"/>",
+  tag: "<path d=\"M3.2 4.6v6.2c0 .5.2 1 .6 1.4l8.6 8.6c.8.8 2 .8 2.8 0l5.8-5.8c.8-.8.8-2 0-2.8L12.4 3.6c-.4-.4-.9-.6-1.4-.6H4.8c-.9 0-1.6.7-1.6 1.6z\" fill=\"#fff\"/><circle cx=\"7.8\" cy=\"7.8\" r=\"1.7\" fill=\"#000\"/>",
   chat: "<path d=\"M12 3.2c-5 0-9 3.4-9 7.7 0 2.3 1.2 4.4 3 5.8l-.9 3.7 4.2-2.2c.85.2 1.75.3 2.7.3 5 0 9-3.4 9-7.6S17 3.2 12 3.2z\" fill=\"#fff\"/><circle cx=\"8\" cy=\"11\" r=\"1.35\" fill=\"#000\"/><circle cx=\"12\" cy=\"11\" r=\"1.35\" fill=\"#000\"/><circle cx=\"16\" cy=\"11\" r=\"1.35\" fill=\"#000\"/>",
 }
 

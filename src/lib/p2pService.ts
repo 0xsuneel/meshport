@@ -2914,7 +2914,7 @@ export interface P2PPaymentMethod {
 export function paymentMethodSummary(m: Pick<P2PPaymentMethod, 'holderName' | 'details'>, mask = true): string {
   const d = m.details ?? {}
   const acct = d.account ? (mask && d.account.length > 4 ? `••${d.account.slice(-4)}` : d.account) : ''
-  return [m.holderName, d.upi_id, d.bank, acct, d.ifsc ? `IFSC ${d.ifsc}` : '', d.iban, d.email, d.phone].filter(Boolean).join(' · ')
+  return [m.holderName, d.upi_id, d.pix_key, d.payid, d.bank, acct, d.ifsc ? `${d.code_label || 'IFSC'} ${d.ifsc}` : '', d.sort_code ? `Sort code ${d.sort_code}` : '', d.clabe ? `CLABE ${d.clabe}` : '', d.iban, d.email, d.phone].filter(Boolean).join(' · ')
 }
 
 const pmFromRow = (r: any): P2PPaymentMethod => ({ id: r.id, method: r.method, holderName: r.holder_name, details: r.details ?? {} })

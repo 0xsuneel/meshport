@@ -41,6 +41,9 @@ import { markP2PNotificationRead, markAllP2PNotificationsReadOnServer, P2P_TYPES
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { WalletSecretFrame, phraseFrameHeight } from '@/components/wallet/WalletSecretFrame'
 import { appLocale } from '@/lib/appLocale'
+import { countryFlag, countryName, fetchShowCountry, saveShowCountry, savedCountry } from '@/lib/country'
+
+const BIO_MAX = 140
 
 /** Small uppercase heading above a Security page card. */
 function SecSectionLabel({ children }: { children: React.ReactNode }) {
@@ -797,6 +800,26 @@ export function EditProfilePage() {
   const [saving, setSaving] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const [cropFile, setCropFile] = useState<File | null>(null)
+  // About (bio) and "Show my country" (6 Dec 2026): saved with your own
+  // account (set_my_bio / set_show_country), next to the signed name/photo.
+  const [bio, setBio] = useState('')
+  const [bioLoaded, setBioLoaded] = useState<string | null>(null)
+  const [showCountry, setShowCountry] = useState(true)
+  const [showCountryLoaded, setShowCountryLoaded] = useState<boolean | null>(null)
+  const myCountry = savedCountry()
+  const userId = user?.id
+  useEffect(() => {
+    if (!userId) return
+    let cancelled = false
+    import('@/lib/supabase').then(({ supabase }) =>
+      supabase.from('users').select('bio').eq('id', userId).maybeSingle()).then(({ data }) => {
+      if (cancelled) return
+      const b = (data as { bio?: string | null } | null)?.bio ?? ''
+      setBio(b); setBioLoaded(b)
+    }, () => { /* offline */ })
+    fetchShowCountry().then(v => { if (!cancelled) { setShowCountry(v); setShowCountryLoaded(v) } }, () => { /* offline */ })
+    return () => { cancelled = true }
+  }, [userId])
 
   if (!user) return null
 
@@ -877,6 +900,16 @@ export function EditProfilePage() {
         return
       }
 
+      const cleanBio = bio.replace(/\s+/g, ' ').trim()
+      if (bioLoaded !== null && cleanBio !== bioLoaded.trim()) {
+        const { supabase } = await import('@/lib/supabase')
+        const { error } = await supabase.rpc('set_my_bio', { p_bio: cleanBio })
+        if (error) { showToastMessage("Couldn't save your About - try again", 'error'); return }
+      }
+      if (showCountryLoaded !== null && showCountry !== showCountryLoaded) {
+        await saveShowCountry(showCountry)
+      }
+
       // The device's profile cache must not keep showing the old name/photo.
       import('@/lib/supabase').then(({ forgetCachedProfile }) => forgetCachedProfile(wa)).catch(() => {})
       // Update local Zustand store immediately
@@ -921,6 +954,27 @@ export function EditProfilePage() {
       </div>
       <Input label="Display Name" value={displayName} onChange={e => setDisplayName(e.target.value)} />
       <Input label="Username" value={user.username} disabled className="opacity-60" />
+      <div>
+        <label htmlFor="mp-bio" className="block text-sm font-medium text-text-secondary mb-1.5">About</label>
+        <textarea id="mp-bio" value={bio} maxLength={BIO_MAX} rows={3} disabled={bioLoaded === null}
+          onChange={e => setBio(e.target.value.replace(/\n/g, ' ').slice(0, BIO_MAX))}
+          placeholder="Say something about you or your shop"
+          className="w-full rounded-xl px-4 py-3 text-[15px] text-text-primary bg-surface resize-none outline-none"
+          style={{ border: '1px solid var(--border)', fontFamily: 'inherit' }} />
+        <p className="text-right text-[12px] text-text-secondary mt-1">{bio.length} / {BIO_MAX}</p>
+        <p className="text-[12px] text-text-secondary">Anyone on MeshPort can see this on your profile.</p>
+      </div>
+      <label className="flex items-center gap-3 py-1 cursor-pointer">
+        <span className="flex-1 min-w-0">
+          <span className="block text-[15px] font-medium text-text-primary">Show my country on my profile</span>
+          <span className="block text-[12.5px] text-text-secondary mt-0.5">
+            {myCountry ? `${countryFlag(myCountry)} ${countryName(myCountry)}` : 'Choose your country in Profile → Country'}
+          </span>
+        </span>
+        <input type="checkbox" role="switch" checked={showCountry} disabled={showCountryLoaded === null}
+          onChange={e => setShowCountry(e.target.checked)} aria-label="Show my country on my profile"
+          style={{ width: 22, height: 22, accentColor: 'var(--brand)' }} />
+      </label>
       <Button fullWidth onClick={handleSave} disabled={saving}>
         {saving ? 'Saving...' : 'Save Changes'}
       </Button>

@@ -64,6 +64,7 @@ const AppearancePage        = lazyRetry(() => import('./features/profile/Profile
 const BackupPage            = lazyRetry(() => import('./features/profile/ProfileSubPages').then(m => ({ default: m.BackupPage })), 'BackupPage')
 const ChangePasscodePage    = lazyRetry(() => import('./features/profile/ProfileSubPages').then(m => ({ default: m.ChangePasscodePage })), 'ChangePasscodePage')
 const EditProfilePage       = lazyRetry(() => import('./features/profile/ProfileSubPages').then(m => ({ default: m.EditProfilePage })), 'EditProfilePage')
+const PersonProfilePage     = lazyRetry(() => import('./features/profile/PersonProfilePage').then(m => ({ default: m.PersonProfilePage })), 'PersonProfilePage')
 const NotificationsPage     = lazyRetry(() => import('./features/profile/ProfileSubPages').then(m => ({ default: m.NotificationsPage })), 'NotificationsPage')
 const FeatureGuidePage      = lazyRetry(() => import('./features/profile/FeatureGuidePage').then(m => ({ default: m.FeatureGuidePage })), 'FeatureGuidePage')
 const AboutPage             = lazyRetry(() => import('./features/profile/AboutPage').then(m => ({ default: m.AboutPage })), 'AboutPage')
@@ -520,6 +521,8 @@ const router = createBrowserRouter([
         ],
       },
       { path: 'activity',                   element: <ActivityPage /> },
+      // Someone's profile (Chats search) - components/PersonProfile
+      { path: 'u/:username',                element: <PersonProfilePage /> },
       { path: 'notifications',              element: <FeatureGate feature="notifications_enabled"><NotificationsPage /></FeatureGate> },
       {
         // Settings and its pages - desktop: a Settings menu beside the page

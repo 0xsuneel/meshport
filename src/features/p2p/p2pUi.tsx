@@ -10,27 +10,11 @@ import { useState, type ReactNode } from 'react'
 import { ShieldCheck, X as XIcon, Check } from 'lucide-react'
 import { ActionSheet } from '@/components/ui/ActionSheet'
 import { savePaymentMethod, paymentMethodSummary, type P2PPaymentMethod, type MerchantStats } from '@/lib/p2pService'
+import { PAYMENT_METHOD_TYPES, fieldsFor, methodsForCountry, bankCode, type MethodType } from '@/lib/paymentMethods'
+import { countryFlag, countryName, savedCountry } from '@/lib/country'
 
-// Each type lists the details a buyer needs to pay it. Global methods first;
-// country-specific ones (UPI, IMPS) after them.
-export const PAYMENT_METHOD_TYPES: { id: string; color: string; fields: { key: string; label: string; placeholder: string }[] }[] = [
-  { id: 'Bank Transfer', color: '#16A37A', fields: [
-    { key: 'account', label: 'Account number', placeholder: '000123456789' },
-    { key: 'ifsc', label: 'SWIFT / routing / IFSC', placeholder: 'e.g. CHASUS33' },
-    { key: 'bank', label: 'Bank', placeholder: 'Bank name' }] },
-  { id: 'SEPA', color: '#003399', fields: [{ key: 'iban', label: 'IBAN', placeholder: 'DE89 3704 0044 0532 0130 00' }, { key: 'bank', label: 'Bank', placeholder: 'Bank name' }] },
-  { id: 'Wise', color: '#9FE870', fields: [{ key: 'email', label: 'Wise email', placeholder: 'you@example.com' }] },
-  { id: 'PayPal', color: '#0070BA', fields: [{ key: 'email', label: 'PayPal email', placeholder: 'you@example.com' }] },
-  { id: 'Revolut', color: '#0075EB', fields: [{ key: 'phone', label: 'Revolut phone or @tag', placeholder: '@yourtag' }] },
-  { id: 'Zelle', color: '#6D1ED4', fields: [{ key: 'email', label: 'Zelle email or phone', placeholder: 'you@example.com' }] },
-  { id: 'Cash App', color: '#00D632', fields: [{ key: 'phone', label: '$Cashtag', placeholder: '$yourtag' }] },
-  { id: 'Venmo', color: '#3D95CE', fields: [{ key: 'phone', label: 'Venmo @username', placeholder: '@you' }] },
-  { id: 'UPI', color: '#F5A524', fields: [{ key: 'upi_id', label: 'UPI ID', placeholder: 'name@okaxis' }] },
-  { id: 'IMPS', color: '#1E5AA8', fields: [
-    { key: 'account', label: 'Account number', placeholder: '000123456789' },
-    { key: 'ifsc', label: 'IFSC', placeholder: 'HDFC0001234' },
-    { key: 'bank', label: 'Bank', placeholder: 'HDFC Bank' }] },
-]
+// The payment-method types, by country, live in lib/paymentMethods.
+export { PAYMENT_METHOD_TYPES } from '@/lib/paymentMethods'
 
 export function methodColor(name: string): string {
   const base = name.replace(/\s*\(Demo\)$/, '')
@@ -108,44 +92,71 @@ export function P2PSheet({ open, onClose, title, children, id }: { open: boolean
   )
 }
 
-/** Add or edit a saved payment account. */
+/** Add or edit a saved payment account. Your country's methods come first
+ *  ("Popular in India"), the rest under "Other countries". */
 export function PaymentMethodSheet({ open, onClose, userId, editing, defaultName, onSaved }: {
   open: boolean; onClose: () => void; userId: string
   editing?: P2PPaymentMethod | null; defaultName?: string
   onSaved: (m: P2PPaymentMethod) => void
 }) {
-  const [type, setType] = useState(editing?.method ?? 'Bank Transfer')
+  const [country] = useState(() => savedCountry())
+  const groups = methodsForCountry(country)
+  const [type, setType] = useState(editing?.method ?? groups.popular[0]?.id ?? 'Bank Transfer')
   const [holder, setHolder] = useState(editing?.holderName ?? defaultName ?? '')
   const [details, setDetails] = useState<Record<string, string>>(editing?.details ?? {})
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [showOthers, setShowOthers] = useState(() => !!editing && !groups.popular.some(t => t.id === editing.method))
   const spec = PAYMENT_METHOD_TYPES.find(t => t.id === type) ?? PAYMENT_METHOD_TYPES[0]
+  // A bank account keeps the country its code was entered for (an old one: as saved).
+  const fields = spec.id === 'Bank Transfer' && editing?.details?.code_label ? spec.fields.map(f => f.key === 'ifsc' ? { ...f, label: editing.details.code_label } : f) : fieldsFor(spec, editing ? null : country)
 
   const save = async () => {
     setSaving(true); setError('')
-    const kept = Object.fromEntries(spec.fields.map(f => [f.key, details[f.key] ?? '']))
+    const kept: Record<string, string> = Object.fromEntries(fields.map(f => [f.key, details[f.key] ?? '']))
+    if (spec.id === 'Bank Transfer' && kept.ifsc) {
+      const label = editing ? editing.details?.code_label : country ? bankCode(country).label : null
+      if (label) kept.code_label = label
+    }
     const { method, error: err } = await savePaymentMethod(userId, { id: editing?.id, method: type, holderName: holder, details: kept })
     setSaving(false)
     if (!method) { setError(err || 'Could not save'); return }
     onSaved(method); onClose()
   }
 
+  const chip = (t: MethodType) => (
+    <button key={t.id} type="button" onClick={() => setType(t.id)} disabled={!!editing && editing.method !== t.id}
+      style={{ padding: '6px 11px', borderRadius: 999, fontSize: 13, fontWeight: 600, cursor: 'pointer',
+        border: `1.5px solid ${type === t.id ? 'var(--text-primary)' : 'transparent'}`,
+        background: type === t.id ? 'var(--surface)' : 'color-mix(in srgb, var(--text-primary) 5%, transparent)',
+        color: type === t.id ? 'var(--text-primary)' : 'var(--text-secondary)', opacity: editing && editing.method !== t.id ? 0.4 : 1 }}>
+      <MethodTag name={t.id} size={12.5} />
+    </button>
+  )
+  const groupTitle: React.CSSProperties = { fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', margin: '0 0 7px' }
+
   return (
     <P2PSheet open={open} onClose={onClose} title={editing ? 'Edit payment method' : 'Add payment method'} id="p2p-pm">
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
-        {PAYMENT_METHOD_TYPES.map(t => (
-          <button key={t.id} type="button" onClick={() => setType(t.id)} disabled={!!editing && editing.method !== t.id}
-            style={{ padding: '6px 11px', borderRadius: 999, fontSize: 13, fontWeight: 600, cursor: 'pointer',
-              border: `1.5px solid ${type === t.id ? 'var(--text-primary)' : 'transparent'}`,
-              background: type === t.id ? 'var(--surface)' : 'color-mix(in srgb, var(--text-primary) 5%, transparent)',
-              color: type === t.id ? 'var(--text-primary)' : 'var(--text-secondary)', opacity: editing && editing.method !== t.id ? 0.4 : 1 }}>
-            <MethodTag name={t.id} size={12.5} />
-          </button>
-        ))}
+      <p style={groupTitle}>{country ? <>Popular in {countryFlag(country)} {countryName(country)}</> : 'Available everywhere'}</p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+        {groups.popular.map(chip)}
       </div>
+      {showOthers ? (
+        <>
+          <p style={groupTitle}>{country ? 'Other countries' : 'By country'}</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 14, maxHeight: 168, overflowY: 'auto' }}>
+            {groups.others.map(chip)}
+          </div>
+        </>
+      ) : (
+        <button type="button" onClick={() => setShowOthers(true)}
+          style={{ background: 'none', border: 'none', padding: '0 0 14px', fontSize: 13, fontWeight: 700, color: 'var(--brand-text)', cursor: 'pointer' }}>
+          {country ? 'Other countries’ methods' : 'Methods by country'} ›
+        </button>
+      )}
       <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>Account holder name</label>
       <input value={holder} onChange={e => setHolder(e.target.value)} placeholder="Name as on the account" style={{ ...inputStyle, marginBottom: 12 }} />
-      {spec.fields.map(f => (
+      {fields.map(f => (
         <div key={f.key} style={{ marginBottom: 12 }}>
           <label style={{ display: 'block', fontSize: 13, color: 'var(--text-secondary)', marginBottom: 6 }}>{f.label}</label>
           <input value={details[f.key] ?? ''} onChange={e => setDetails(d => ({ ...d, [f.key]: e.target.value }))} placeholder={f.placeholder} style={inputStyle} />
@@ -163,7 +174,6 @@ export function PaymentMethodSheet({ open, onClose, userId, editing, defaultName
   )
 }
 
-/** Pick which saved accounts to use (ad posting / selling into a buy ad). */
 export function PaymentMethodPicker({ methods, selected, onToggle, onAdd, single }: {
   methods: P2PPaymentMethod[]; selected: string[]; onToggle: (id: string) => void; onAdd: () => void; single?: boolean
 }) {
