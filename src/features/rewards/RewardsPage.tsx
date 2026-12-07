@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react'
+import { StepList } from '@/components/ui/StepList'
 import { useStaggerIn } from '@/lib/staggerIn'
 import { getReadySigner } from '@/lib/paymentReadiness'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
 import { arcExplorerTxUrl } from '@/lib/chainExplorers'
-import { Info, Check, X } from 'lucide-react'
+import { Info } from 'lucide-react'
 import { useAuthStore } from '@/store'
 import {
   fetchUserPoints, claimPointsAsUSDC, fetchPendingClaim, fetchClaimsHistory, fetchPointHistory,
@@ -109,23 +110,20 @@ function RewardClaimReceipt({ claim, onClose }: { claim: ClaimRecord; onClose: (
   )
 }
 
-// ── Claim progress: MeshPort's logo while it runs, a check that travels down
-// the steps as each REALLY finishes (rewards.ts onStep), then a drawn check.
+// ── Claim progress: MeshPort's logo while it runs, the app's checklist ticking
+// each step as it REALLY finishes (rewards.ts onStep), then a drawn check.
 type StepKey = 'check' | 'approve' | 'send'
 const STEPS: { key: StepKey; label: string }[] = [
   { key: 'check', label: 'Checking your points' },
   { key: 'approve', label: 'Approving your reward' },
   { key: 'send', label: 'Sending USDC on Arc' },
 ]
-const STEP_H = 40
 const CLAIM_PROGRESS_CSS = `
 @keyframes rwFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .rw-ok{animation:mpOkIn .45s var(--ease-out) both}
 .rw-ok path{stroke-dasharray:60;stroke-dashoffset:60;animation:mpOkDraw .45s .25s ease-out forwards}
 .rw-fade{animation:rwFade .35s .2s ease-out both}
-.rw-tick{animation:mpStepTick .25s ease-out both}
-.rw-trav{transition:transform .55s var(--ease-out)}
-@media (prefers-reduced-motion: reduce){.rw-ok,.rw-ok path,.rw-fade,.rw-tick{animation:none;stroke-dashoffset:0}.rw-trav{transition:none}}
+@media (prefers-reduced-motion: reduce){.rw-ok,.rw-ok path,.rw-fade{animation:none;stroke-dashoffset:0}}
 `
 export interface ClaimProgress {
   points: number; usdc: number
@@ -169,12 +167,10 @@ function HowItWorksMenu({ rect, onClose }: { rect: DOMRect; onClose: () => void 
   )
 }
 
-function ClaimProgressCard({ p, balanceLeft, onClose, onRetry, usdcLifetimeMicro, leftTodayPoints }: { p: ClaimProgress; balanceLeft: number; onClose: () => void; onRetry: () => void; usdcLifetimeMicro?: number; leftTodayPoints?: number }) {
+export function ClaimProgressCard({ p, balanceLeft, onClose, onRetry, usdcLifetimeMicro, leftTodayPoints }: { p: ClaimProgress; balanceLeft: number; onClose: () => void; onRetry: () => void; usdcLifetimeMicro?: number; leftTodayPoints?: number }) {
   const doneIdx = p.done.length // steps finished
   const failedIdx = p.phase === 'failed' ? Math.min(doneIdx, STEPS.length - 1) : -1
-  const travIdx = Math.min(doneIdx, STEPS.length - 1)
   const ok = p.phase === 'success'
-  const dim = 'color-mix(in srgb, var(--text-primary) 45%, transparent)'
   const running = p.phase === 'running'
   // The app's centred popup (bare: this card draws itself). While the claim
   // runs it can't be closed (tap outside / Esc do nothing, and the page's
@@ -211,36 +207,17 @@ function ClaimProgressCard({ p, balanceLeft, onClose, onRetry, usdcLifetimeMicro
           </div>}
         </div>
 
-        {/* Steps with the travelling check */}
-        <div style={{ position: 'relative', textAlign: 'left', margin: '18px 0 0' }}>
-          <div style={{ position: 'absolute', left: 13, top: 12, width: 2, height: STEP_H * (STEPS.length - 1), background: 'var(--border)' }} />
-          <div style={{ position: 'absolute', left: 13, top: 12, width: 2, height: STEP_H * (STEPS.length - 1), background: 'var(--success)',
-            transformOrigin: 'top', transform: `scaleY(${Math.min(doneIdx, STEPS.length - 1) / Math.max(1, STEPS.length - 1)})`, transition: 'transform .55s var(--ease-out)' }} />
-          {p.phase === 'running' && (
-            <div className="rw-trav" aria-hidden style={{ position: 'absolute', left: 0, top: 6, width: 28, height: 28, borderRadius: '50%', zIndex: 3, transform: `translateY(${travIdx * STEP_H}px)`,
-              background: 'var(--success)', color: '#fff', fontWeight: 900, fontSize: 14, display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: '0 0 0 5px color-mix(in srgb, var(--success) 22%, transparent), 0 4px 14px color-mix(in srgb, var(--success) 45%, transparent)' }}><Check size={15} strokeWidth={3} /></div>
-          )}
-          {STEPS.map((s, i) => {
-            const isDone = i < doneIdx
-            const isFailed = i === failedIdx
+        {/* Steps: the app's one checklist (StepList), each ticking as it REALLY finishes */}
+        <div style={{ textAlign: 'left', margin: '18px 0 0' }}>
+          <StepList steps={STEPS.map((s, i) => {
             const t = p.times[s.key]
-            return (
-              <div key={s.key} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, height: STEP_H, fontSize: 14 }}>
-                <span style={{ width: 28, display: 'flex', justifyContent: 'center', flexShrink: 0, position: 'relative', zIndex: 2 }}>
-                  {isDone ? (
-                    <span className="rw-tick" style={{ width: 24, height: 24, borderRadius: '50%', background: 'var(--success)', color: '#fff', fontSize: 13, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Check size={14} strokeWidth={3} /></span>
-                  ) : isFailed ? (
-                    <span style={{ width: 24, height: 24, borderRadius: '50%', background: 'var(--danger)', color: '#fff', fontSize: 13, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><X size={14} strokeWidth={3} /></span>
-                  ) : (
-                    <span style={{ width: 24, height: 24, borderRadius: '50%', background: 'var(--surface)', border: '2px solid var(--border)' }} />
-                  )}
-                </span>
-                <span style={{ color: isFailed ? 'var(--danger-text)' : isDone || i === doneIdx ? 'var(--text-primary)' : dim, fontWeight: i === doneIdx && p.phase === 'running' ? 600 : 500 }}>{p.usdcRewards && s.key === 'check' ? 'Checking your rewards' : s.label}</span>
-                {isDone && t != null && <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--text-secondary)' }}>{t < 1000 ? `${(t / 1000).toFixed(1)}s` : `${(t / 1000).toFixed(1)}s`}</span>}
-              </div>
-            )
-          })}
+            return {
+              key: s.key,
+              title: p.usdcRewards && s.key === 'check' ? 'Checking your rewards' : s.label,
+              state: i < doneIdx ? 'done' : i === failedIdx ? 'fail' : i === doneIdx && p.phase === 'running' ? 'now' : 'todo',
+              aside: i < doneIdx && t != null ? `${(t / 1000).toFixed(1)}s` : undefined,
+            }
+          })} />
         </div>
 
         {p.phase === 'running' && <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 14 }}>Keep the app open - this takes a few seconds</div>}

@@ -1,4 +1,5 @@
 import { ScratchGift } from '@/components/rewards/ScratchGift'
+import { StepList, type StepItem } from '@/components/ui/StepList'
 import { useStaggerIn } from '@/lib/staggerIn'
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
 import { prepareSigner, getReadySigner } from '@/lib/paymentReadiness'
@@ -36,7 +37,6 @@ import { hasAnyActivityForTx } from '@/lib/ActivityService'
 import { amountFontSize } from '@/lib/amountFontSize'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { DesktopHistoryPanel, DesktopHistoryEmpty } from '@/components/ui/DesktopHistoryPanel'
-import { MeshLoader } from '@/components/ui/MeshLoader'
 import { ARC_EXPLORER } from '@/lib/chainExplorers'
 import { settleBalancesAfterSwap, BALANCES_STALE_EVENT, pendingTxBalance, isLaggingRead, type TxToken } from '@/lib/balanceRefresh'
 import { loadAssetSlot, saveAssetSlot } from '@/lib/assetSlot'
@@ -325,7 +325,7 @@ function SwapProcessingHero({ step, tokenIn, tokenOut, amountIn, amountOut, minO
   )
 }
 
-function SwapChecklist({ step, error, txHash, progress }: { step: string; error: string; txHash?: string; progress: SwapProgressState }) {
+export function SwapChecklist({ step, error, txHash, progress }: { step: string; error: string; txHash?: string; progress: SwapProgressState }) {
   const [elapsed, setElapsed] = useState(0)
   useEffect(() => {
     if (step !== 'swapping') { setElapsed(0); return }
@@ -364,70 +364,18 @@ function SwapChecklist({ step, error, txHash, progress }: { step: string; error:
   const swapHash = progress.swapHash || txHash
 
   return (
-    <div style={{ background: 'color-mix(in srgb, var(--text-primary) 3%, transparent)', border: '1px solid var(--border)', borderRadius: 16, padding: '18px 18px 18px 16px' }}>
-      {stepDefs.map((s, i) => {
-        const isLast = i === stepDefs.length - 1
+    <div style={{ background: 'color-mix(in srgb, var(--text-primary) 3%, transparent)', border: '1px solid var(--border)', borderRadius: 16, padding: '16px 16px 16px 14px' }}>
+      <StepList steps={stepDefs.map((s, i): StepItem => {
         const errored = isFailed && s.active
-        return (
-          <div key={s.label} style={{ display: 'flex', gap: 12 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
-              <div style={{ position: 'relative', width: 24, height: 24, flexShrink: 0 }}>
-                <div style={{
-                  width: 24, height: 24, borderRadius: '50%',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  background: s.done ? 'color-mix(in srgb, var(--success) 15%, transparent)' : errored ? 'color-mix(in srgb, var(--danger) 15%, transparent)' : s.active ? 'color-mix(in srgb, var(--brand) 15%, transparent)' : 'color-mix(in srgb, var(--text-primary) 4%, transparent)',
-                  border: s.done ? '1.5px solid var(--success)' : errored ? '1.5px solid var(--danger)' : s.active ? '1.5px solid var(--brand)' : '1.5px solid color-mix(in srgb, var(--text-primary) 15%, transparent)',
-                }}>
-                  {s.done ? (
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--success)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                  ) : errored ? (
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                      <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-                    </svg>
-                  ) : s.active ? (
-<MeshLoader size={15} label="In progress" />
-                  ) : (
-                    // A step still to come: its number, as on the other progress lists.
-                    <span style={{ fontSize: 11, fontWeight: 700, lineHeight: 1, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>{i + 1}</span>
-                  )}
-                </div>
-              </div>
-              {!isLast && (
-                <div style={{ position: 'relative', width: 1.5, flex: 1, minHeight: 22, margin: '2px 0', background: 'var(--border)', overflow: 'hidden' }}>
-                  <motion.div
-                    initial={false}
-                    animate={{ scaleY: s.done ? 1 : 0 }}
-                    transition={{ duration: 0.35, ease: 'easeOut' }}
-                    style={{ position: 'absolute', inset: 0, background: 'var(--success)', transformOrigin: 'top' }}
-                  />
-                </div>
-              )}
-            </div>
-            <div style={{ paddingBottom: isLast ? 0 : 18, flex: 1, minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px', color: s.done ? 'var(--success-text)' : errored ? 'var(--danger-text)' : s.active ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
-                  {s.label}
-                </p>
-                {s.active && !isFailed && (
-                  <span style={{ fontSize: 11, color: 'var(--brand-text)', flexShrink: 0 }}>{fmt(elapsed)}</span>
-                )}
-              </div>
-              <p style={{ fontSize: 12, margin: 0, color: 'var(--text-secondary)' }}>{isFailed && s.active ? (error || 'Transaction failed') : s.msg}</p>
-              {(i === 0 ? progress.approveHash : i === 1 && s.done ? swapHash : undefined) && (() => {
-                const h = (i === 0 ? progress.approveHash : swapHash)!
-                return (
-                  <a href={`${ARC_EXPLORER}/tx/${h}`} target="_blank" rel="noopener noreferrer"
-                    style={{ fontSize: 11, color: 'var(--brand-text)', fontFamily: 'monospace', marginTop: 2, display: 'block', textDecoration: 'none' }}>
-                    {h.slice(0, 16)}…
-                  </a>
-                )
-              })()}
-            </div>
-          </div>
-        )
-      })}
+        const h = i === 0 ? progress.approveHash : i === 1 && s.done ? swapHash : undefined
+        return {
+          key: s.label, title: s.label,
+          state: s.done ? 'done' : errored ? 'fail' : s.active ? 'now' : 'todo',
+          sub: errored ? (error || 'Transaction failed') : s.msg,
+          aside: s.active && !isFailed ? fmt(elapsed) : undefined,
+          link: h ? { hash: h, href: `${ARC_EXPLORER}/tx/${h}` } : undefined,
+        }
+      })} />
     </div>
   )
 }

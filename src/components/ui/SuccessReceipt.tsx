@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
+import { StepList } from '@/components/ui/StepList'
 import { useBusinessTab } from '@/lib/merchant'
 import { UserPhoto } from './PhotoFill'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
@@ -370,14 +371,9 @@ export function SuccessReceipt({
                   {!!steps?.length && (
                     <>
                       <h5 style={h5}>Process</h5>
-                      {steps.map((s, i) => (
-                        <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'center', fontSize: 13, padding: '6px 0' }}>
-                          <span style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--brand)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                            <Check size={12} strokeWidth={3} />
-                          </span>
-                          <span>{s}</span>
-                        </div>
-                      ))}
+                      <div style={{ padding: '6px 0 4px' }}>
+                        <StepList compact steps={steps.map((s, i) => ({ key: String(i), title: s, state: 'done' as const }))} />
+                      </div>
                     </>
                   )}
                   {!!detailRows?.length && (

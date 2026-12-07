@@ -4,6 +4,7 @@
 // inside Business. A due group shows here and as a notification; nothing is
 // sent without the owner.
 import { SalariesCard, type SalaryRunRow } from './staffPayUi'
+import { StepList, stepTimer } from '@/components/ui/StepList'
 import { recordSalaryPayment } from '@/lib/staffPay'
 import { logBusiness } from '@/lib/businessActivity'
 import { listStaff, type StaffMember } from '@/lib/businessTeam'
@@ -11,9 +12,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Trash2, Users, CalendarClock, Check, ChevronRight, AlertCircle, Loader2, ShieldCheck } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
 import { SuccessReceipt, ReceiptAmount } from '@/components/ui/SuccessReceipt'
-import { MeshLoader } from '@/components/ui/MeshLoader'
 import { ARC_EXPLORER } from '@/lib/chainExplorers'
 import { useAuthStore, useUIStore, useWalletStore } from '@/store'
 import { Avatar } from '@/components/ui/Avatar'
@@ -656,42 +655,17 @@ function DraftScreen({ open, draft, setDraft, onDone, onDelete }: {
 }
 
 // ── Paying: the Swap-style step list ─────────────────────────────────────
-function PayoutSteps({ steps, at, startedAt }: { steps: { label: string; msg: string }[]; at: number; startedAt: number }) {
+export function PayoutSteps({ steps, at, startedAt }: { steps: { label: string; msg: string }[]; at: number; startedAt: number }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t) }, [])
   const secs = Math.max(0, Math.floor((now - startedAt) / 1000))
-  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
   return (
-    <div style={{ background: 'color-mix(in srgb, var(--text-primary) 3%, transparent)', border: '1px solid var(--border)', borderRadius: 16, padding: '18px 18px 18px 16px' }}>
-      {steps.map((s, i) => {
-        const done = i < at, active = i === at, last = i === steps.length - 1
-        return (
-          <div key={s.label} style={{ display: 'flex', gap: 12 }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
-              <div style={{ width: 24, height: 24, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: done ? 'color-mix(in srgb, var(--success) 15%, transparent)' : active ? 'color-mix(in srgb, var(--brand) 12%, transparent)' : 'transparent',
-                border: done ? '1.5px solid var(--success)' : active ? '1.5px solid var(--brand)' : '1.5px solid color-mix(in srgb, var(--text-primary) 15%, transparent)' }}>
-                {done ? <Check className="size-3" strokeWidth={3.5} style={{ color: 'var(--success)' }} />
-                  : active ? <MeshLoader size={15} label="In progress" />
-                  : <span style={{ fontSize: 11, fontWeight: 700, lineHeight: 1, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>{i + 1}</span>}
-              </div>
-              {!last && (
-                <div style={{ position: 'relative', width: 1.5, flex: 1, minHeight: 22, margin: '2px 0', background: 'var(--border)', overflow: 'hidden' }}>
-                  <motion.div initial={false} animate={{ scaleY: done ? 1 : 0 }} transition={{ duration: 0.35, ease: 'easeOut' }}
-                    style={{ position: 'absolute', inset: 0, background: 'var(--success)', transformOrigin: 'top' }} />
-                </div>
-              )}
-            </div>
-            <div style={{ paddingBottom: last ? 0 : 18, flex: 1, minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                <p style={{ fontSize: 14, fontWeight: 500, margin: '0 0 2px', color: done ? 'var(--success-text)' : active ? 'var(--text-primary)' : 'var(--text-secondary)' }}>{s.label}</p>
-                {active && <span style={{ fontSize: 11, color: 'var(--brand-text)', flexShrink: 0 }}>{clock}</span>}
-              </div>
-              <p style={{ fontSize: 12, margin: 0, color: 'var(--text-secondary)' }}>{s.msg}</p>
-            </div>
-          </div>
-        )
-      })}
+    <div style={{ background: 'color-mix(in srgb, var(--text-primary) 3%, transparent)', border: '1px solid var(--border)', borderRadius: 16, padding: '16px 16px 16px 14px' }}>
+      <StepList steps={steps.map((s, i) => ({
+        key: s.label, title: s.label, sub: s.msg,
+        state: i < at ? 'done' : i === at ? 'now' : 'todo',
+        aside: i === at ? stepTimer(secs) : undefined,
+      }))} />
     </div>
   )
 }

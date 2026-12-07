@@ -13,7 +13,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, Check, X } from 'lucide-react'
-import { MeshLoader } from '@/components/ui/MeshLoader'
+import { StepList, stepTimer, type StepItem } from '@/components/ui/StepList'
 import { TrackDetails, type TrackDetailRow } from './TrackDetails'
 import { formatAmount, trimTrailingZeros } from '@/lib/utils'
 import { chainLogoByName } from '@/lib/chainLogos'
@@ -151,8 +151,8 @@ export function MoveProgress({
             <span style={{ marginLeft: 'auto', color: 'var(--text-secondary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{steps[at - 1].done} · Show</span>
           </button>
         )}
-        {steps.map((s, i) => {
-          if (folded && i < at) return null
+        <StepList steps={steps.flatMap((s, i): StepItem[] => {
+          if (folded && i < at) return []
           const done = !loading && i < at
           const active = !loading && i === at && !errored
           const bad = !loading && i === at && errored
@@ -161,44 +161,14 @@ export function MoveProgress({
           // usually takes and what failed - the running step only repeats
           // that while the card is folded away (Track Progress).
           const text = done ? s.done : active ? (focus ? s.active : '') : bad ? (focus ? failed! : 'Didn’t finish') : s.upcoming
-          const isLast = i === n - 1
-          return (
-            <div key={s.label} style={{ display: 'flex', gap: 12 }}>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', flexShrink: 0 }}>
-                <span style={{
-                  width: 24, height: 24, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)',
-                  border: `1.5px solid ${done ? 'var(--success)' : bad ? 'var(--danger)' : active ? 'var(--brand)' : 'var(--border)'}`,
-                  background: done ? 'color-mix(in srgb, var(--success) 15%, transparent)' : bad ? 'color-mix(in srgb, var(--danger) 15%, transparent)' : active ? 'color-mix(in srgb, var(--brand) 15%, transparent)' : 'transparent',
-                }}>
-                  {done ? (
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--success)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
-                  ) : bad ? (
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-                  ) : active ? <MeshLoader size={15} label="In progress" /> : i + 1}
-                </span>
-                {!isLast && <div style={{ width: 1.5, flex: 1, minHeight: 16, margin: '2px 0', background: done ? 'var(--success)' : 'var(--border)' }} />}
-              </div>
-              <div style={{
-                flex: 1, minWidth: 0, paddingBottom: isLast ? 0 : 14,
-                ...(focus && active ? { background: 'color-mix(in srgb, var(--brand) 8%, transparent)', borderRadius: 12, padding: '8px 10px 10px', marginBottom: isLast ? 0 : 10 } : {}),
-              }}>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-                  <span style={{ fontSize: 14, fontWeight: 600, color: done ? 'var(--success-text)' : bad ? 'var(--danger-text)' : active ? 'var(--text-primary)' : 'var(--text-secondary)' }}>{s.label}</span>
-                  {active && (
-                    <span style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 600, color: 'var(--accent-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-                      {elapsed != null && elapsed > 0 ? `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}` : focus ? s.eta : ''}
-                    </span>
-                  )}
-                </div>
-                {text && <p style={{ fontSize: 13, lineHeight: 1.4, margin: '2px 0 0', color: bad ? 'var(--danger-text)' : 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{text}</p>}
-                {tx && (tx.href
-                  ? <a href={tx.href} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 3, fontSize: 12, fontFamily: 'monospace', color: 'var(--accent-text)', textDecoration: 'none' }}>{tx.hash.slice(0, 10)}…{tx.hash.slice(-6)} ↗</a>
-                  : <span style={{ display: 'inline-block', marginTop: 3, fontSize: 12, fontFamily: 'monospace', color: 'var(--text-secondary)' }}>{tx.hash.slice(0, 10)}…{tx.hash.slice(-6)}</span>)}
-              </div>
-            </div>
-          )
-        })}
+          return [{
+            key: s.label, n: i + 1, title: s.label, sub: text,
+            state: done ? 'done' : active ? 'now' : bad ? 'fail' : 'todo',
+            aside: active ? (elapsed != null && elapsed > 0 ? stepTimer(elapsed) : focus ? s.eta : undefined) : undefined,
+            link: tx ? { hash: tx.hash, href: tx.href } : undefined,
+            highlight: focus && active,
+          }]
+        })} />
         {notes}
       </div>
 

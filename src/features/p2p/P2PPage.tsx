@@ -7,6 +7,7 @@
 // happens between the two people, outside the app.
 
 import { currencyForLocale } from '@/lib/localCurrency'
+import { StepList } from '@/components/ui/StepList'
 import { visibleDetails, methodNamesForCountry, regionForCountry } from '@/lib/paymentMethods'
 import { savedCountry } from '@/lib/country'
 import { notifyActivityChanged } from '@/lib/activityChanged'
@@ -1790,13 +1791,10 @@ export function P2PTradePage() {
               {/* Timeline */}
               {timelineSteps.length > 1 && (
                 <div style={{ background: COLORS.surfaceSecondary, borderRadius: 14, padding: '12px 14px', marginBottom: 10 }}>
-                  {timelineSteps.map((step, i) => (
-                    <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, paddingBottom: i < timelineSteps.length - 1 ? 10 : 0 }}>
-                      <div style={{ width: 7, height: 7, borderRadius: '50%', background: COLORS.success, flexShrink: 0 }} />
-                      <div style={{ flex: 1, fontSize: 12, color: COLORS.text }}>{step.label}</div>
-                      <div style={{ fontSize: 11, color: COLORS.muted }}>{new Date(step.at).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })}</div>
-                    </div>
-                  ))}
+                  <StepList compact steps={timelineSteps.map((step, i) => ({
+                    key: String(i), title: step.label, state: 'done' as const,
+                    aside: new Date(step.at).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' }),
+                  }))} />
                 </div>
               )}
               <div style={{ fontSize: 13, fontWeight: 700, color: COLORS.muted, margin: '6px 0 4px' }}>Chat with {isBuyer ? 'seller' : 'buyer'}</div>

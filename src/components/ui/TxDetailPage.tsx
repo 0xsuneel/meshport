@@ -6,6 +6,7 @@
 // multichain transfers, bridges in, reward claims, bulk payments) and by a
 // chat's payment cards - so a payment looks the same from everywhere.
 import { useState, type ReactNode } from 'react'
+import { StepList, type StepState } from '@/components/ui/StepList'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowLeft, BadgeCheck, Check, ChevronDown, Clock, Copy, ExternalLink, Share2, X, Zap } from 'lucide-react'
@@ -186,16 +187,10 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
     } catch { /* share sheet closed */ }
   }
 
-  const stepMark = (i: number) => {
-    const done = d.status === 'success' || i === 0
-    const bad = d.status === 'failed' && i === 1
-    return (
-      <span style={{ width: 24, height: 24, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center', position: 'relative', zIndex: 1,
-        background: bad ? 'var(--danger)' : done ? 'var(--success)' : 'var(--surface)', border: done || bad ? 'none' : '2px solid var(--border)' }}>
-        {bad ? <X size={13} color="#fff" strokeWidth={3.2} /> : done ? <Check size={13} color="#fff" strokeWidth={3.2} /> : null}
-      </span>
-    )
-  }
+  // The steps it went through, in the app's one checklist: done when it went through; the
+  // second step is where a failed one stopped or a pending one is now.
+  const stepState = (i: number): StepState =>
+    d.status === 'success' || i === 0 ? 'done' : i === 1 ? (d.status === 'failed' ? 'fail' : 'now') : 'todo'
 
   const head = (
       <div className="header-row mp-glass-header flex-shrink-0 gap-3 px-5 pt-header pb-header" style={{ position: 'relative', zIndex: 2 }}>
@@ -410,14 +405,8 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                 <div style={{ borderTop: '1px solid var(--border)', padding: '6px 0 10px' }}>
                   {/* The steps it went through (18 Nov 2026: inside the details). */}
                   {d.steps.length > 0 && (
-                    <div style={{ position: 'relative', padding: '6px 0 8px', marginBottom: 6, borderBottom: '1px solid var(--border)' }}>
-                      <span aria-hidden style={{ position: 'absolute', left: 11, top: 20, bottom: 22, width: 2, background: 'color-mix(in srgb, var(--success) 35%, transparent)' }} />
-                      {d.steps.map((st, i) => (
-                        <motion.div key={i} initial={desktop ? { opacity: 0, x: -10 } : false} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4, ease: EASE_OUT, delay: desktop ? i * 0.09 : 0 }}
-                          style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, padding: '7px 0', fontSize: 14 }}>
-                          {stepMark(i)}<span style={{ minWidth: 0 }}>{st}</span>
-                        </motion.div>
-                      ))}
+                    <div style={{ padding: '10px 0 12px', marginBottom: 6, borderBottom: '1px solid var(--border)' }}>
+                      <StepList compact steps={d.steps.map((st, i) => ({ key: String(i), title: st, state: stepState(i) }))} />
                     </div>
                   )}
                   {infoRows.map(r => (

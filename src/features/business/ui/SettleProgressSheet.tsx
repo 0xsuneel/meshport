@@ -18,7 +18,8 @@
  * settlement, it never sends the business to the transfer Recover page.
  */
 import React from 'react'
-import { X, Loader2, AlertCircle, ArrowRight, ReceiptText, LifeBuoy, Check, Copy, ChevronDown, ExternalLink } from 'lucide-react'
+import { X, Loader2, AlertCircle, ArrowRight, ReceiptText, LifeBuoy, Check, Copy, ChevronDown } from 'lucide-react'
+import { StepList } from '@/components/ui/StepList'
 import { copyToClipboard } from '@/lib/utils'
 import { useUIStore } from '@/store'
 import { motion } from 'framer-motion'
@@ -52,49 +53,24 @@ export interface SettleProgressSheetProps {
   startedAt?: string | null
 }
 
-const shortHash = (h: string) => (h.length > 14 ? `${h.slice(0, 6)}…${h.slice(-4)}` : h)
-
-/** Steps on a line: green tick when done, a spinning ring for the current one, grey to come, amber when stuck. */
+/** The settlement's steps in the app's one checklist (StepList); a stuck network gets Recover under its step. */
 function Steps({ steps, row, onRecover }: { steps: Step[]; row?: SettleProgressRow; onRecover?: (id: string) => void }) {
   return (
-    <ol className="relative">
-      {steps.map((st, i) => {
-        const last = i === steps.length - 1
-        return (
-          <li key={st.title + i} className={`relative flex gap-3 ${last ? '' : 'pb-3.5'}`}>
-            {!last && <span aria-hidden className={`absolute left-[11px] top-6 bottom-0 w-0.5 ${st.state === 'done' ? 'bg-success' : 'bg-border'}`} />}
-            <span aria-hidden className={`relative z-[1] size-6 shrink-0 rounded-full flex items-center justify-center text-[11px] font-extrabold ${
-              st.state === 'done' ? 'bg-success text-white' : st.state === 'now' ? 'bg-brand text-white ring-[5px] ring-brand/15'
-              : st.state === 'warn' ? 'bg-warning text-white' : 'bg-border/60 text-text-muted'}`}>
-              {st.state === 'done' ? <Check className="size-3.5" strokeWidth={3} /> : st.state === 'now' ? <Loader2 className="size-3.5 animate-spin" />
-                : st.state === 'warn' ? '!' : i + 1}
-            </span>
-            <div className="flex-1 min-w-0 pt-0.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className={`text-[14px] ${st.state === 'todo' ? 'font-medium text-text-muted' : st.state === 'warn' ? 'font-semibold text-warning' : 'font-semibold text-text-primary'}`}>{st.title}</p>
-                {st.aside && <span className="text-[11.5px] text-text-muted tabular-nums shrink-0">{st.aside}</span>}
-              </div>
-              {st.sub && <p className="text-[12.5px] text-text-muted mt-0.5">{st.sub}</p>}
-              {st.link && (st.link.href
-                ? <a href={st.link.href} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-brand-text tabular-nums">{shortHash(st.link.hash)} <ExternalLink className="size-3" /></a>
-                : <p className="mt-1 text-[12px] font-semibold text-text-secondary tabular-nums">{shortHash(st.link.hash)}</p>)}
-              {st.recover && row && onRecover && (
-                <div className="mt-2 flex flex-col gap-1.5">
-                  <button type="button" onClick={() => onRecover(row.id)} disabled={row.recover?.busy} aria-label={`Recover ${row.label}`}
-                    className="self-start inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-brand text-white text-[12.5px] font-semibold disabled:opacity-60">
-                    {row.recover?.busy ? <Loader2 className="size-3.5 animate-spin" /> : <LifeBuoy className="size-3.5" />}
-                    {row.recover?.busy ? 'Checking…' : 'Recover'}
-                  </button>
-                  {row.recover?.text && (
-                    <p className={`text-[12px] ${row.recover.tone === 'ok' ? 'text-success' : row.recover.tone === 'bad' ? 'text-danger' : 'text-text-secondary'}`}>{row.recover.text}</p>
-                  )}
-                </div>
-              )}
-            </div>
-          </li>
-        )
-      })}
-    </ol>
+    <StepList steps={steps.map(st => ({
+      key: st.title, title: st.title, state: st.state, sub: st.sub, aside: st.aside, link: st.link,
+      extra: st.recover && row && onRecover ? (
+        <div className="mt-2 flex flex-col gap-1.5">
+          <button type="button" onClick={() => onRecover(row.id)} disabled={row.recover?.busy} aria-label={`Recover ${row.label}`}
+            className="self-start inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-brand text-white text-[12.5px] font-semibold disabled:opacity-60">
+            {row.recover?.busy ? <Loader2 className="size-3.5 animate-spin" /> : <LifeBuoy className="size-3.5" />}
+            {row.recover?.busy ? 'Checking…' : 'Recover'}
+          </button>
+          {row.recover?.text && (
+            <p className={`text-[12px] ${row.recover.tone === 'ok' ? 'text-success' : row.recover.tone === 'bad' ? 'text-danger' : 'text-text-secondary'}`}>{row.recover.text}</p>
+          )}
+        </div>
+      ) : undefined,
+    }))} />
   )
 }
 

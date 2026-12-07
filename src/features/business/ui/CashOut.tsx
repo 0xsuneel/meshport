@@ -6,6 +6,7 @@
  * Presentational only: CashOutScreen (../cashOutScreen.tsx) feeds them data.
  */
 import React from 'react'
+import { StepList } from '@/components/ui/StepList'
 import { ShieldCheck, Send, AlertTriangle, Plus, Landmark, UserRound, Check, ChevronRight, X, Clock } from 'lucide-react'
 import { Skeleton } from './primitives'
 import { AmountField, type QuickAmount } from '@/components/ui/AmountField'
@@ -187,25 +188,12 @@ export function CashOutTracker({ amountUsdc, amountFiat, buyer, account, stage, 
         <p className="text-xs text-text-secondary">for {amountUsdc} · to {account}</p>
       </div>
       {at >= 0 ? (
-        <ol className="rounded-2xl bg-card soft-card px-4 py-2">
-          {steps.map((s, i) => {
-            const done = i < at || at >= 4
-            const now = i === at
-            return (
-              <li key={i} className="relative grid grid-cols-[22px_1fr] gap-3 py-2.5">
-                {i < steps.length - 1 && <span className={`absolute left-[10px] top-[34px] -bottom-[10px] w-0.5 ${done ? 'bg-success' : 'bg-border'}`} />}
-                <span className={`relative size-[22px] rounded-full inline-flex items-center justify-center text-[11px] font-bold ${
-                  done ? 'bg-success text-white' : now ? 'bg-brand text-white ring-4 ring-brand/20' : 'border-2 border-border text-text-muted bg-card'}`}>
-                  {done ? <Check className="size-3" strokeWidth={3.5} /> : i + 1}
-                </span>
-                <span className="min-w-0">
-                  <span className={`block text-[13px] font-semibold ${done || now ? 'text-text-primary' : 'text-text-muted'}`}>{s.title}</span>
-                  <span className="block text-xs text-text-secondary">{s.detail}</span>
-                </span>
-              </li>
-            )
-          })}
-        </ol>
+        <div className="rounded-2xl bg-card soft-card px-4 py-3.5">
+          <StepList steps={steps.map((s, i) => ({
+            key: String(i), title: s.title, sub: s.detail,
+            state: i < at || at >= 4 ? 'done' : i === at ? (stage === 'payment_sent' ? 'warn' : 'now') : 'todo',
+          }))} />
+        </div>
       ) : (
         <div className="rounded-2xl bg-card soft-card p-4 text-sm text-text-secondary">
           {stage === 'cancelled'
