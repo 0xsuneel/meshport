@@ -169,7 +169,7 @@ export const NearbyMap = forwardRef<NearbyMapHandle, NearbyMapProps>(function Ne
   }
 
   // Redraw when the places or the selection change.
-  useEffect(() => { if (ready) drawPins() }, [ready, places, selected]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ready) drawPins() }, [ready, places, selected])
 
   // The customer's blue dot.
   useEffect(() => {
