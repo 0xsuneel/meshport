@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { isOsm, osmAmenities, osmHealthPlaces, osmToPlace, overpassQuery, withoutMeshPort, OSM_MAX_SPAN } from './osmHealth'
 import type { NearbyPlace } from './nearby'
-import { parseOsmAsk, osmQuery, slim } from '../../api/_lib/osmHealth'
+import { parseOsmAsk, osmQuery, slim, fromNominatim, firstOk } from '../../api/_lib/osmHealth'
 
 const ours = (over: Partial<NearbyPlace>): NearbyPlace => ({
   id: 'store-1', name: 'Shop', category: 'health.pharmacy', address: null, lat: 17.5, lng: 73.5, approx: false, phone: null,
@@ -71,5 +71,19 @@ describe('osmHealth', () => {
     expect(osmQuery([1, 2, 1.1, 2.1], ['clinic', 'doctors'])).toContain('nwr["amenity"~"^(clinic|doctors)$"](1.0000,2.0000,1.1000,2.1000)')
     expect(slim([{ type: 'way', id: 5, center: { lat: 1, lon: 2 }, tags: { amenity: 'hospital', name: 'A', operator: 'x' } }, { type: 'node', id: 6 }]))
       .toEqual([{ type: 'way', id: 5, lat: 1, lon: 2, tags: { amenity: 'hospital', name: 'A' } }])
+  })
+
+  it('the place-search fallback gives the same shape, health kinds only', async () => {
+    const r = { osm_type: 'node', osm_id: 77, lat: '17.53', lon: '73.51', category: 'amenity', type: 'pharmacy', name: 'Shree Medical',
+      address: { road: 'Bazar Peth', town: 'Chiplun' }, extratags: { 'contact:phone': '+91 2355 1234' } }
+    expect(fromNominatim(r, ['pharmacy'])).toEqual({ type: 'node', id: 77, lat: 17.53, lon: 73.51,
+      tags: { amenity: 'pharmacy', name: 'Shree Medical', 'addr:street': 'Bazar Peth', 'addr:city': 'Chiplun', phone: '+91 2355 1234' } })
+    expect(fromNominatim(r, ['hospital'])).toBeNull()
+    expect(fromNominatim({ ...r, category: 'shop' }, ['pharmacy'])).toBeNull()
+    // And it reads back as a grey place.
+    expect(osmToPlace(fromNominatim(r, ['pharmacy']))).toMatchObject({ id: 'osm:node/77', name: 'Shree Medical', address: 'Bazar Peth, Chiplun', phone: '+91 2355 1234' })
+    // The first source to answer wins; it fails only if all fail.
+    await expect(firstOk([Promise.reject(new Error('x')), Promise.resolve(2)])).resolves.toBe(2)
+    await expect(firstOk([Promise.reject(new Error('x'))])).rejects.toThrow()
   })
 })
