@@ -3,6 +3,8 @@
  * maps app. Search or tap a chip (Hospitals, Pharmacies, Food…), see pins and a
  * list nearest first, tap one for Directions / Call / Share. Location only:
  * no Pay button and no usernames. Shops you've paid come first.
+ * Health searches also show every hospital / pharmacy / doctor from
+ * OpenStreetMap as grey "Not on MeshPort" pins, under ours.
  */
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as RPointerEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -18,6 +20,7 @@ import { useAuthStore, useUIStore } from '@/store'
 import type { NearbyMapHandle } from '@/components/map/NearbyMap'
 import { getMyLocation, roughLocation } from '@/lib/myLocation'
 import { useLocationAsk } from '@/components/ui/LocationAsk'
+import { isOsm, OSM_GREY, osmHealthPlaces, withoutMeshPort } from '@/lib/osmHealth'
 
 const NearbyMap = lazy(() => import('@/components/map/NearbyMap').then(m => ({ default: m.NearbyMap })))
 
@@ -42,6 +45,8 @@ export default function NearbyPage() {
   const [query, setQuery] = useState(sp.get('q') ?? '')
   const [list, setList] = useState<NearbyPlace[] | null>(null)
   const [loading, setLoading] = useState(false)
+  // Health only: OpenStreetMap's places in view (grey pins). null = not looked / not health.
+  const [osm, setOsm] = useState<NearbyPlace[] | null>(null)
   const [paid, setPaid] = useState<NearbyPlace[]>([])
   const [moved, setMoved] = useState(false)
   const [selected, setSelected] = useState<string | null>(sp.get('place'))
@@ -107,6 +112,11 @@ export default function NearbyPage() {
       .then(r => { if (n === seq.current) setList(r) })
       .catch(() => { if (n === seq.current) { setList(l => l ?? []); toast('Could not load places - check your connection', 'error') } })
       .finally(() => { if (n === seq.current) setLoading(false) })
+    // Health: every one nearby from OpenStreetMap too. Quietly nothing if it can't be reached.
+    if (filter.emergency) {
+      if (n === seq.current) setOsm(o => o ?? [])
+      osmHealthPlaces(b, filter.categories).then(r => { if (n === seq.current) setOsm(r) }).catch(() => {})
+    } else setOsm(null)
   }, [me, filter, toast])
 
   const onMoved = useCallback((b: Bounds, _c: LatLng, byUser: boolean) => {
@@ -126,15 +136,15 @@ export default function NearbyPage() {
 
   // ── One place ──
   useEffect(() => {
-    if (!selected) { setDetail(null); return }
+    if (!selected || isOsm({ id: selected })) { setDetail(null); return }
     let live = true
     nearbyPlace(selected).then(r => { if (live) setDetail(r) }).catch(() => { if (live) setDetail([]) })
     return () => { live = false }
   }, [selected])
   const picked: NearbyPlace | null = useMemo(() => {
-    const p = detail?.[0] ?? list?.find(x => x.id === selected) ?? paid.find(x => x.id === selected) ?? null
+    const p = detail?.[0] ?? list?.find(x => x.id === selected) ?? paid.find(x => x.id === selected) ?? osm?.find(x => x.id === selected) ?? null
     return p && p.id === selected ? p : null
-  }, [detail, list, paid, selected])
+  }, [detail, list, paid, osm, selected])
   useEffect(() => { if (picked) setSheet(s => (s === 'full' || s === 'peek' || s === 'min' ? 'half' : s)) }, [picked?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The place's card covers the lower half: show its pin in the upper part.
@@ -144,11 +154,13 @@ export default function NearbyPage() {
 
   const from = me ?? null
   const shown = useMemo(() => withDistance(list ?? [], from), [list, from])
+  // OpenStreetMap's health places that aren't a MeshPort shop already, nearest first.
+  const others = useMemo(() => (osm ? withDistance(withoutMeshPort(osm, list ?? []), from) : []), [osm, list, from])
   const mapPlaces = useMemo(() => {
     const seen = new Set(shown.map(p => p.id))
     const extra = [...(detail ?? []), ...(filter.categories || filter.query ? [] : paid)].filter(p => !seen.has(p.id) && (seen.add(p.id), true))
-    return [...shown, ...extra]
-  }, [shown, detail, paid, filter])
+    return [...shown, ...extra, ...others]
+  }, [shown, detail, paid, filter, others])
   const paidNear = useMemo(() => withDistance(paid, from).slice(0, 5), [paid, from])
   const filtering = !!(filter.categories || filter.query)
 
@@ -202,7 +214,7 @@ export default function NearbyPage() {
 
       {/* Sheet */}
       <BottomSheet state={sheet} onState={setSheet}
-        minLabel={picked ? picked.name : list === null ? 'Finding places…' : `${shown.length} MeshPort place${shown.length === 1 ? '' : 's'} · Show list`}>
+        minLabel={picked ? picked.name : list === null ? 'Finding places…' : `${shown.length} MeshPort place${shown.length === 1 ? '' : 's'}${others.length ? ` · ${others.length} more` : ''} · Show list`}>
         {picked ? (
           <PlaceCard p={picked} me={me} branches={(detail ?? []).filter(b => b.id !== picked.id)} onClose={() => setSelected(null)} onPick={select} />
         ) : (
@@ -212,7 +224,7 @@ export default function NearbyPage() {
               {loading && <Loader2 className="size-4 animate-spin text-text-muted shrink-0" />}
             </div>
             <p className="text-[12.5px] text-text-muted">
-              {list === null ? 'Finding MeshPort places…' : `${shown.length} MeshPort place${shown.length === 1 ? '' : 's'} on the map${sheet === 'peek' && shown.length > 1 ? ' · drag up for all' : ''}`}
+              {list === null ? 'Finding MeshPort places…' : `${shown.length} MeshPort place${shown.length === 1 ? '' : 's'}${others.length ? ` · ${others.length} not on MeshPort` : ' on the map'}${sheet === 'peek' && shown.length + others.length > 1 ? ' · drag up for all' : ''}`}
             </p>
 
             {locState === 'denied' && !me && (
@@ -241,8 +253,16 @@ export default function NearbyPage() {
               <div className="py-6 text-center">
                 <MapPin className="size-7 mx-auto text-text-muted" />
                 <p className="mt-2 text-[14px] font-semibold text-text-primary">{filtering ? `No MeshPort ${filter.label?.toLowerCase()} here yet` : 'No MeshPort places here yet'}</p>
-                <p className="text-[12.5px] text-text-muted">Move the map or zoom out, then tap Search this area.</p>
+                <p className="text-[12.5px] text-text-muted">{others.length ? `Other ${filter.label?.toLowerCase()} nearby are below.` : 'Move the map or zoom out, then tap Search this area.'}</p>
               </div>
+            )}
+
+            {others.length > 0 && (
+              <>
+                <p className="mt-4 text-[12px] font-semibold uppercase tracking-wide text-text-muted">Not on MeshPort · {others.length}</p>
+                <ul className="divide-y divide-border">{others.slice(0, 60).map(p => <PlaceRow key={p.id} p={p} onOpen={() => select(p)} />)}</ul>
+                <p className="mt-2 text-[11.5px] text-text-muted">These are from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap</a> - check before you go, details may be out of date.</p>
+              </>
             )}
 
             {(filter.emergency || (filtering && shown.length === 0)) && (
@@ -262,12 +282,15 @@ export default function NearbyPage() {
   )
 }
 
+/** The small green dot before "Accepts MeshPort". */
+const MeshMark = () => <span aria-hidden className="size-1.5 rounded-full bg-brand" />
+
 /** One row of the list: icon, name, distance · kind · rating, "Paid here"; Directions on the right. */
 function PlaceRow({ p, onOpen }: { p: NearbyPlace; onOpen: () => void }) {
   return (
     <li className="flex items-center gap-2">
       <button type="button" onClick={onOpen} className="flex-1 min-w-0 flex items-center gap-3 py-3 text-left active:opacity-70">
-        <span className="size-10 rounded-full flex items-center justify-center text-white shrink-0" style={{ background: pinColor(p.category) }}>
+        <span className="size-10 rounded-full flex items-center justify-center text-white shrink-0" style={{ background: isOsm(p) ? OSM_GREY : pinColor(p.category) }}>
           <CategoryIcon category={p.category} className="size-[18px]" />
         </span>
         <span className="min-w-0 flex-1">
@@ -278,6 +301,9 @@ function PlaceRow({ p, onOpen }: { p: NearbyPlace; onOpen: () => void }) {
             {p.rating.count > 0 && <span className="shrink-0 inline-flex items-center gap-0.5">· <Star className="size-3 text-amber-500" fill="currentColor" strokeWidth={0} />{p.rating.avg.toFixed(1)}</span>}
             {p.paid && <span className="shrink-0 font-semibold text-brand-text">· Paid here</span>}
           </span>
+          {isOsm(p)
+            ? <span className="block text-[11.5px] text-text-muted">Not on MeshPort</span>
+            : <span className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-semibold text-brand-text"><MeshMark /> Accepts MeshPort</span>}
         </span>
       </button>
       <a href={directionsUrl(p, p.name)} target="_blank" rel="noreferrer" aria-label={`Directions to ${p.name}`}
@@ -311,7 +337,10 @@ function PlaceCard({ p, me, branches, onClose, onPick }: { p: NearbyPlace; me: L
             {m != null && <span>· {p.approx ? '~' : ''}{distanceText(m)}</span>}
           </p>
           {m != null && m < 60_000 && <p className="text-[13px] text-text-muted">{travelText(m)}</p>}
-          {p.paid && <p className="mt-1 text-[12.5px] font-semibold text-brand-text inline-flex items-center gap-1"><CheckCircle2 className="size-3.5" /> You've paid here before</p>}
+          {isOsm(p)
+            ? <p className="mt-1.5 inline-flex items-center rounded-full bg-border/50 px-2 py-0.5 text-[12px] font-semibold text-text-secondary">Not on MeshPort</p>
+            : <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-brand/10 px-2 py-0.5 text-[12px] font-semibold text-brand-text"><MeshMark /> Accepts MeshPort</p>}
+          {p.paid && <p className="mt-1 text-[12.5px] font-semibold text-brand-text flex items-center gap-1"><CheckCircle2 className="size-3.5" /> You've paid here before</p>}
         </div>
         <button type="button" onClick={onClose} aria-label="Close" className="size-9 shrink-0 rounded-full bg-border/40 flex items-center justify-center text-text-secondary"><X className="size-4.5" /></button>
       </div>
@@ -330,6 +359,10 @@ function PlaceCard({ p, me, branches, onClose, onPick }: { p: NearbyPlace; me: L
         <MapPin className="size-4 mt-0.5 shrink-0 text-text-muted" />
         <span>{p.address ?? (p.approx ? 'Shows its area only - ask them for the exact spot' : 'On the map')}</span>
       </p>
+
+      {isOsm(p) && (
+        <p className="mt-3 text-[11.5px] text-text-muted">From <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap</a> - check before you go, details may be out of date. Ask them if they take MeshPort.</p>
+      )}
 
       {near.length > 0 && (
         <>

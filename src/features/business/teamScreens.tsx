@@ -4,7 +4,7 @@ import { saveStoreLocation } from '@/lib/shopExtras'
 import type { StoreLocationValue } from './ui/StoreLocation'
 import { PayFields, payDraftOf, payFromDraft, payProblem, type PayDraft } from './staffPayUi'
 import { saveStaffPay } from '@/lib/staffPay'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useUIStore } from '@/store'
 import { listStores, saveStore, uploadStoreLogo, deleteStore, setDefaultStore, listStaff, inviteStaff, updateStaff, removeStaff, approveStaff, seeDaysOf, type Store, type StaffMember, type StaffRole, type StoreTax, type SeeDays } from '@/lib/businessTeam'
 import { JoinQrPanel, SeeDaysField } from './staffJoin'
@@ -27,8 +27,10 @@ const NO_LOC: StoreLocationValue = { pin: null, visibility: 'exact', nearby: tru
 const locOf = (s: Store) => { const loc: StoreLocationValue = { pin: s.lat != null && s.lng != null ? { lat: s.lat, lng: s.lng } : null, visibility: s.locationVisibility, nearby: s.showInNearby }; return { loc, locBefore: JSON.stringify(loc) } }
 type Editing = { title: string; back: () => void } | null
 
-function StoresBody({ open, onEditing, onChanged, onQr, paymentsByStore, addLockedNote }: {
+function StoresBody({ open, onEditing, onChanged, onQr, paymentsByStore, addLockedNote, editFirst }: {
   addLockedNote?: string
+  /** Open this store's form as soon as the list loads (Home's "Set your shop location"). */
+  editFirst?: string | null
   open: boolean; onEditing: (e: Editing) => void; onChanged: (stores: Store[]) => void; onQr: (id: string) => void
   paymentsByStore: Map<string, { total: number; count: number }>
 }) {
@@ -53,6 +55,17 @@ function StoresBody({ open, onEditing, onChanged, onQr, paymentsByStore, addLock
   // title and the form change together and the step push pictures the list
   // (an effect a render later showed the form first, then slid it in again).
   const changeEdit = (e: typeof edit) => { setEdit(e); onEditing(e ? { title: e.id ? 'Edit store' : 'New store', back: () => changeEdit(null) } : null) }
+
+  const editStore = (id: string) => {
+    const s = stores?.find(x => x.id === id)
+    if (s) changeEdit({ id, name: s.name, type: toCategory(s.type ?? defaultType), address: s.address ?? '', taxId: s.taxId ?? '', logoUrl: s.logoUrl, tax: s.tax.rate ? s.tax : { ...NO_TAX, ...s.tax, name: s.tax.name === 'Tax' ? 'VAT' : s.tax.name }, billFooter: s.billFooter ?? '', ...locOf(s) })
+  }
+  // Opened from Home for one store: its form, once, when the list is in.
+  const firstDone = useRef<string | null>(null)
+  useEffect(() => {
+    if (!open) { firstDone.current = null; return }
+    if (editFirst && stores && firstDone.current !== editFirst) { firstDone.current = editFirst; editStore(editFirst) }
+  }, [open, editFirst, stores]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
     if (!edit) return
@@ -91,7 +104,7 @@ function StoresBody({ open, onEditing, onChanged, onQr, paymentsByStore, addLock
               payments: p ? `${money(p.total)} · ${p.count} payment${p.count === 1 ? '' : 's'}` : 'No payments yet' }
           })}
             onAdd={() => changeEdit({ name: '', type: defaultType, address: '', taxId: '', tax: NO_TAX, billFooter: '' })}
-            onEdit={id => { const s = stores.find(x => x.id === id); if (s) changeEdit({ id, name: s.name, type: toCategory(s.type ?? defaultType), address: s.address ?? '', taxId: s.taxId ?? '', logoUrl: s.logoUrl, tax: s.tax.rate ? s.tax : { ...NO_TAX, ...s.tax, name: s.tax.name === 'Tax' ? 'VAT' : s.tax.name }, billFooter: s.billFooter ?? '', ...locOf(s) }) }}
+            onEdit={editStore}
             onSetPrimary={async id => { try { await setDefaultStore(id); await load(); toast('Main store updated', 'success') } catch (e) { toast(errorText(e, 'Could not update'), 'error') } }}
             onQr={onQr} addLockedNote={addLockedNote} />
         )}
@@ -162,7 +175,9 @@ function StaffBody({ open, onEditing, stores }: { open: boolean; onEditing: (e: 
 
 // ── Stores & staff (one screen) ──────────────────────────────────────────
 
-export function TeamScreen({ open, onBack, stores, onChanged, onQr, paymentsByStore, canAddStores = true, onAttendance }: {
+export function TeamScreen({ open, onBack, stores, onChanged, onQr, paymentsByStore, canAddStores = true, onAttendance, editStore }: {
+  /** Open straight on this store's form. */
+  editStore?: string | null
   /** Stores are opened once the business is approved */
   canAddStores?: boolean
   /** Staff → Attendance (check-ins and payment alerts for staff). */
@@ -197,7 +212,7 @@ export function TeamScreen({ open, onBack, stores, onChanged, onQr, paymentsBySt
         </div>
       )}
       {view === 'stores'
-        ? <StoresBody open={open} onEditing={setEditing} onChanged={onChanged} onQr={onQr} paymentsByStore={paymentsByStore}
+        ? <StoresBody open={open} onEditing={setEditing} onChanged={onChanged} onQr={onQr} paymentsByStore={paymentsByStore} editFirst={editStore}
             addLockedNote={canAddStores ? undefined : 'You can add stores once your business is approved'} />
         : <StaffBody open={open} onEditing={setEditing} stores={stores} />}
     </BusinessScreen>

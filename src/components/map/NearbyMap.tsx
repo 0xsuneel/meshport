@@ -2,13 +2,15 @@
  * NearbyMap (7 Dec 2026) - the Nearby screen's map: MapLibre with OpenFreeMap's
  * free vector map (no API key), loaded only when Nearby opens.
  * Pins are coloured by category; pins close together on screen share a bubble
- * with their count. The customer is a blue dot.
+ * with their count. The customer is a blue dot. OpenStreetMap's places (health
+ * searches) are smaller grey pins that sit under MeshPort's.
  */
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import type * as ML from 'maplibre-gl'
 import { CategoryIcon } from '@/features/merchant/CategoryPicker'
 import { cluster, pinColor, type Bounds, type LatLng, type NearbyPlace } from '@/lib/nearby'
+import { isOsm, OSM_GREY } from '@/lib/osmHealth'
 
 export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty'
 
@@ -139,18 +141,20 @@ export const NearbyMap = forwardRef<NearbyMapHandle, NearbyMapProps>(function Ne
         const p = g.items[0]
         const on = p.id === sel
         node.className = 'mp-pin'
-        node.style.zIndex = on ? '3' : p.paid ? '2' : '1'
+        node.style.zIndex = on ? '3' : p.paid ? '2' : isOsm(p) ? '0' : '1'
         const root = createRoot(node)
         root.render(<Pin p={p} on={on} />)
         node.addEventListener('click', e => { e.stopPropagation(); props.current.onSelect(p.id) })
         pins.current.push({ m: new L.Marker({ element: node, anchor: 'bottom' }).setLngLat([p.lng, p.lat]).addTo(m), root })
       } else {
+        const allOsm = g.items.every(isOsm)
         node.className = 'mp-cluster'
+        node.style.zIndex = allOsm ? '0' : '1'
         node.textContent = String(g.items.length)
         node.setAttribute('role', 'button')
         node.setAttribute('aria-label', `${g.items.length} places - zoom in`)
         Object.assign(node.style, {
-          width: '40px', height: '40px', borderRadius: '999px', background: '#1f5c52', color: '#fff', fontWeight: '700', fontSize: '14px',
+          width: '40px', height: '40px', borderRadius: '999px', background: allOsm ? OSM_GREY : '#1f5c52', color: '#fff', fontWeight: '700', fontSize: '14px',
           display: 'flex', alignItems: 'center', justifyContent: 'center', border: '3px solid #fff', boxShadow: '0 2px 8px rgba(0,0,0,.25)', cursor: 'pointer',
         })
         node.addEventListener('click', e => {
@@ -195,16 +199,17 @@ export const NearbyMap = forwardRef<NearbyMapHandle, NearbyMapProps>(function Ne
 
 /** One place's pin: its category icon on its colour; bigger when picked, with "approx" shown as a soft ring. */
 function Pin({ p, on }: { p: NearbyPlace; on: boolean }) {
-  const color = pinColor(p.category)
-  const size = on ? 44 : 32
+  const osm = isOsm(p)
+  const color = osm ? OSM_GREY : pinColor(p.category)
+  const size = on ? 44 : osm ? 26 : 32
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', cursor: 'pointer' }} aria-label={p.name} role="button">
       <span style={{ width: size, height: size, borderRadius: 999, background: color, border: '2.5px solid #fff', boxShadow: '0 2px 6px rgba(0,0,0,.28)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', outline: p.approx ? `6px solid ${color}33` : undefined }}>
-        <CategoryIcon category={p.category} style={{ width: on ? 21 : 16, height: on ? 21 : 16, strokeWidth: 2.2 }} />
+        <CategoryIcon category={p.category} style={{ width: on ? 21 : osm ? 13 : 16, height: on ? 21 : osm ? 13 : 16, strokeWidth: 2.2 }} />
       </span>
       <span style={{ width: 0, height: 0, marginTop: -2, borderLeft: '6px solid transparent', borderRight: '6px solid transparent', borderTop: `8px solid ${color}` }} />
       {!on && (
-        <span style={{ marginTop: 1, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11, fontWeight: 600, color: '#1d1d1b', background: 'rgba(255,255,255,.85)', borderRadius: 4, padding: '0 4px' }}>{p.name}</span>
+        <span style={{ marginTop: 1, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: osm ? 10 : 11, fontWeight: 600, color: osm ? '#5a6068' : '#1d1d1b', background: 'rgba(255,255,255,.85)', borderRadius: 4, padding: '0 4px' }}>{p.name}</span>
       )}
     </div>
   )

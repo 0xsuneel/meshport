@@ -9,7 +9,7 @@ import React from 'react'
 import { Copy, Check } from 'lucide-react'
 import { copyToClipboard } from '@/lib/utils'
 import { useUIStore } from '@/store'
-import { ChevronDown, CreditCard, QrCode, BadgeDollarSign, ReceiptText, Link2, ShoppingBag, Users, ChevronRight, ArrowDownToLine } from 'lucide-react'
+import { ChevronDown, CreditCard, QrCode, BadgeDollarSign, ReceiptText, Link2, ShoppingBag, Users, ChevronRight, ArrowDownToLine, MapPin } from 'lucide-react'
 import type { Payment, ReactNode } from './types'
 import { Skeleton } from './primitives'
 import { PaymentRow } from './OverviewView'
@@ -265,7 +265,7 @@ export function BizHomeView(p: BizHomeViewProps) {
               <button key={a.id} type="button" onClick={a.onClick}
                 className={`${card} shrink-0 flex items-center gap-2 px-3 py-2 text-[12.5px] font-semibold active:scale-[0.97] transition-transform`}
                 style={{ color: a.tone === 'warning' ? 'var(--warning-text)' : 'var(--text-primary)' }}>
-                {a.id === 'orders' ? <ShoppingBag className="size-4" /> : a.id === 'arriving' ? <ArrowDownToLine className="size-4" /> : <Users className="size-4" />}
+                {a.id === 'orders' ? <ShoppingBag className="size-4" /> : a.id === 'location' ? <MapPin className="size-4" /> : a.id === 'arriving' ? <ArrowDownToLine className="size-4" /> : <Users className="size-4" />}
                 {a.label}
                 <ChevronRight className="size-3.5 opacity-60" />
               </button>

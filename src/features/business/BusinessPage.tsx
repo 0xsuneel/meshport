@@ -607,6 +607,16 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const [collectStart, setCollectStart] = useState<'qr' | 'charge' | 'bill' | undefined>(undefined)
   const open = (id: ScreenId) => () => setStack(rootScreen && id !== rootScreen ? [rootScreen, id] : [id])
   const close = () => setStack(rootScreen ? [rootScreen] : [])
+  // Stores that customers can't find on Nearby: no pin yet (and not hidden on purpose).
+  const [editStoreId, setEditStoreId] = useState<string | null>(null)
+  useEffect(() => { if (!stack.includes('team')) setEditStoreId(null) }, [stack])
+  const unpinned = isMerchant ? stores.filter(st => st.lat == null && st.showInNearby && st.locationVisibility !== 'hidden') : []
+  const pinNudge = unpinned.length ? {
+    id: 'location',
+    label: unpinned.length === 1 ? (stores.length > 1 ? `Put ${unpinned[0].name} on the map` : 'Put your shop on the map') : `${unpinned.length} stores aren't on the map`,
+    hint: "Customers can't find you on Nearby yet",
+    onClick: () => { setEditStoreId(unpinned.length === 1 ? unpinned[0].id : null); open('team')() },
+  } : null
   const back = () => {
     // The tab's own screen stays (it is the page).
     if (rootScreen && stack.length <= 1) return
@@ -930,6 +940,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       onClick: () => navigate('/biz/balance') }] : []),
     ...(pendingCredit > 0 ? [{ id: 'credit', label: `${money(pendingCredit)} owed in your credit book`, hint: `${terms.customers} you billed`,
       tone: 'warn' as const, onClick: open('credit') }] : []),
+    ...(pinNudge ? [pinNudge] : []),
   ]
   // The right column, by page (desktop).
   const verifiedPanel = (count: number) => (
@@ -1081,6 +1092,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               onCashOut={open('cashout')} onPayStaff={open('payouts')}
               attention={[
                 ...(settle.total > 0 ? [{ id: 'arriving', label: `${money(settle.total)} on other networks · Settle`, tone: 'brand' as const, onClick: () => beginSettle() }] : []),
+                ...(pinNudge ? [{ id: pinNudge.id, label: pinNudge.label, onClick: pinNudge.onClick }] : []),
               ]}
               recent={payments.slice(0, 5)} onSeeAll={() => navigate('/biz/payments')} onPayment={setDetail} hideRecent={isDesktop} />
   )
@@ -1525,7 +1537,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         <ActivityScreen open={stack.includes('activity')} onBack={back} />
       ))}
       {level('team', (
-        <TeamScreen open={stack.includes('team')} onBack={back} canAddStores={isMerchant} stores={stores} onChanged={setStores} paymentsByStore={paymentsByStore}
+        <TeamScreen open={stack.includes('team')} onBack={back} canAddStores={isMerchant} stores={stores} onChanged={setStores} paymentsByStore={paymentsByStore} editStore={editStoreId}
           onQr={id => { pickStore(id); child('qr') }} onAttendance={() => child('attendance')} />
       ))}
       </>}
