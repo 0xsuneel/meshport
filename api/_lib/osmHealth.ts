@@ -54,6 +54,7 @@ export async function handleOsmHealth(req: VercelRequest, res: VercelResponse) {
   if (!ask) { res.setHeader('Cache-Control', 'public, max-age=3600'); return res.status(400).json({ error: 'bad box or kinds' }) }
   const data = new URLSearchParams({ data: osmQuery(ask.box, ask.kinds) }).toString()
   const started = Date.now()
+  const tried: string[] = []
   for (const url of SERVERS) {
     const left = 24_000 - (Date.now() - started)
     if (left < 2_000) break
@@ -63,12 +64,12 @@ export async function handleOsmHealth(req: VercelRequest, res: VercelResponse) {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'MeshPort/1.0 (+https://meshport.xyz)', Accept: 'application/json' },
         signal: AbortSignal.timeout(Math.min(left, 15_000)),
       })
-      if (!r.ok) continue
+      if (!r.ok) { tried.push(`${new URL(url).host} ${r.status} ${(await r.text().catch(() => '')).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)}`); continue }
       const j = await r.json() as { elements?: unknown }
       res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=86400, stale-while-revalidate=604800')
       return res.status(200).json({ elements: slim(j.elements) })
-    } catch { /* next server */ }
+    } catch (e) { tried.push(`${new URL(url).host} ${e instanceof Error ? e.name + ': ' + e.message : 'failed'}`.slice(0, 200)) }
   }
   res.setHeader('Cache-Control', 'no-store')
-  return res.status(502).json({ error: 'OpenStreetMap could not be reached' })
+  return res.status(502).json({ error: 'OpenStreetMap could not be reached', tried })
 }
