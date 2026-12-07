@@ -99,8 +99,10 @@ const TOKEN_MESSENGERS = ['0x8fe6b999dc680ccfdd5bf7eb0974218be2542daa', '0x28b5a
 const BRIDGE_KITS = ['0xc5567a5e3370d4dbfb0540025078e283e36a363d', '0xb3fa262d0fb521cc93be83d87b322b8a23daf3f0']
 const CCTPX_SERVICE = '0x63753e722bd2c2a5df6ee19c5106662208b81077'
 /**
- * CCTPx's token managers on Arc - what an EURC / cirBTC transfer approves
- * (CrossChainTokenService.resolveTokenManager, read on Arc testnet 7 Dec 2026).
+ * CCTPx's token managers - what an EURC / cirBTC transfer approves
+ * (CrossChainTokenService.resolveTokenManager, read 7 Dec 2026 on Arc testnet,
+ * Ethereum Sepolia, Base Sepolia, Avalanche Fuji and World Chain Sepolia:
+ * the same two addresses on every one).
  * The service pulls through them, so the transfer call is what is counted.
  */
 const CCTPX_MANAGERS = ['0xe5d6eacf2ed5a7f81cc89d2a216f004092c0c2e0', '0xb995f4060c38b7608626d0ccabe547cdc2c7390a']
@@ -262,8 +264,20 @@ const PULL_FUNCTIONS = new Map<string, Set<string>>([
   [CCTPX_SERVICE, new Set(['crossChainTransfer'])],
 ])
 
+// Calls that move tokens FROM the address in their first argument:
+// ERC-20 transferFrom, ERC-721 / ERC-1155 safeTransferFrom (and batch).
+const FROM_FIRST = new Set(['0x23b872dd', '0x42842e0e', '0xb88d4fde', '0xf242432a', '0x2eb2c2d6'])
+/** Whether a call (made by a contract this wallet has approved) takes from `self` directly. */
+export function takesFrom(self: string, target: string, data: string): boolean {
+  const d = lower(data)
+  // Permit2 moves whatever allowances the wallet gave there: never from inside a swap.
+  if (lower(target) === PERMIT2) return true
+  if (!FROM_FIRST.has(d.slice(0, 10))) return false
+  return d.length < 74 || '0x' + d.slice(34, 74) === self
+}
+
 /** What a call to one of Circle's pulling contracts takes from the wallet, or a reason it can't be read. */
-function readPull(to: string, data: string, spends: Spends): string | null {
+function readPull(self: string, to: string, data: string, spends: Spends): string | null {
   let d: ReturnType<typeof decodeFunctionData<typeof PULL_ABI>>
   try { d = decodeFunctionData({ abi: PULL_ABI, data: data as Hex }) } catch { return 'a call to a Circle contract this wallet can\'t read' }
   if (!PULL_FUNCTIONS.get(to)?.has(d.functionName)) return 'a call to a Circle contract this wallet can\'t read'
@@ -277,6 +291,12 @@ function readPull(to: string, data: string, spends: Spends): string | null {
   switch (d.functionName) {
     case 'execute': {
       for (const ti of a[1] as readonly { token: string; amount: bigint }[]) { const r = take(ti.token, big(ti.amount)); if (r) return r }
+      // The swap's own steps run from the swap contract's balance. One that
+      // takes from this wallet directly (an allowance it holds) would move
+      // more than tokenInputs says: refused, whatever Circle signed.
+      for (const ins of (a[0] as { instructions: readonly { target: string; data: string }[] }).instructions) {
+        if (takesFrom(self, ins.target, ins.data)) return 'a swap step that takes from your wallet directly'
+      }
       return null
     }
     case 'depositForBurn': case 'depositForBurnWithHook':
@@ -346,7 +366,7 @@ function classifyTransaction(self: string, tx: Record<string, unknown>): Classif
     } catch { return refuse('a Gateway call other than a deposit') }
   }
   if (PULL_FUNCTIONS.has(to)) {
-    const why = readPull(to, data, spends)
+    const why = readPull(self, to, data, spends)
     return why ? refuse(why) : { ok: true, spends, calls: [] }
   }
   if (MOVING.has(selector)) return refuse('a token transfer or approval this wallet can\'t read')

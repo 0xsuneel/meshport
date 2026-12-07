@@ -12,7 +12,7 @@ const tx = (over: Record<string, unknown>) => ({ type: 'eip1559', chainId: 50420
 const spends = (c: ReturnType<typeof classify>) => (c.ok ? c.spends : c.reason)
 // Circle's call shapes (@circle-fin/adapter-viem-v2; fastCctpx), encoded for real.
 const EURC_ID = '0x2587821a0ee7daa174b95436b5dab1731cfa1844775b010217d3c0dd02a4eecd'
-const swapCall = (inputs: Array<[string, bigint]>) => encodeFunctionData({
+const swapCall = (inputs: Array<[string, bigint]>, steps: Array<[string, `0x${string}`]> = []) => encodeFunctionData({
   abi: parseAbi([
     'struct Instruction { address target; bytes data; uint256 value; address tokenIn; uint256 amountToApprove; address tokenOut; uint256 minTokenOut; }',
     'struct TokenRecipient { address token; address beneficiary; }',
@@ -21,7 +21,7 @@ const swapCall = (inputs: Array<[string, bigint]>) => encodeFunctionData({
     'function execute(ExecutionParams params, TokenInput[] tokenInputs, bytes signature) payable',
   ]),
   functionName: 'execute',
-  args: [{ instructions: [], tokens: [], execId: 1n, deadline: 2n, metadata: '0x' }, inputs.map(([token, amount]) => ({ permitType: 0, token: token as `0x${string}`, amount, permitCalldata: '0x' as const })), '0x'],
+  args: [{ instructions: steps.map(([target, data]) => ({ target: target as `0x${string}`, data, value: 0n, tokenIn: target as `0x${string}`, amountToApprove: 0n, tokenOut: target as `0x${string}`, minTokenOut: 0n })), tokens: [], execId: 1n, deadline: 2n, metadata: '0x' }, inputs.map(([token, amount]) => ({ permitType: 0, token: token as `0x${string}`, amount, permitCalldata: '0x' as const })), '0x'],
 })
 const cctpxCall = (tokenId: string, amount: bigint) => encodeFunctionData({
   abi: parseAbi(['struct Claim { bytes signedQuote; address refundAddress; }', 'function crossChainTransfer(bytes32 tokenId, uint256 amount, uint32 destinationDomain, bytes destinationAddress, bytes32 destinationCaller, uint32 minFinalityThreshold, Claim claim, bool autoExecuteHookData, bytes hookData) payable']),
@@ -354,6 +354,28 @@ describe('spend limits: contracts and old allowances (audit 7 Dec)', () => {
     // Anything else at the swap contract, or a token it doesn't know: refused.
     expect(call(SWAP, '0x12345678').ok).toBe(false)
     expect(call(SWAP, swapCall([[them, 1n]])).ok).toBe(false)
+  })
+
+  it("a swap step that takes from the wallet directly (beyond what the swap lists) is refused", () => {
+    const pull = (from: string) => encodeFunctionData({ abi: erc20Abi, functionName: 'transferFrom', args: [from as `0x${string}`, them, 1_000_000_000n] })
+    // A step moving 1000 EURC out of this wallet through an allowance the swap contract holds.
+    const sneaky = call(SWAP, swapCall([[ARC_USDC, 1_000_000n]], [[EURC, pull(me)]]))
+    expect(sneaky.ok ? null : sneaky.reason).toMatch(/takes from your wallet directly/)
+    // Same for an NFT, or anything through Permit2.
+    const nft = encodeFunctionData({ abi: parseAbi(['function safeTransferFrom(address,address,uint256)']), functionName: 'safeTransferFrom', args: [me, them, 1n] })
+    expect(call(SWAP, swapCall([[ARC_USDC, 1n]], [[them, nft]])).ok).toBe(false)
+    expect(call(SWAP, swapCall([[ARC_USDC, 1n]], [['0x000000000022D473030F116dDEE9F6B43aC78BA3', '0x36c78516']])).ok).toBe(false)
+    // Ordinary steps: the swap contract moving its own tokens, or paying this wallet out - fine, counted by tokenInputs.
+    const own = call(SWAP, swapCall([[ARC_USDC, 4_000_000n]], [[ARC_USDC, pull(SWAP)], [them, encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [me, 1n] })]]))
+    expect(spends(own)).toEqual({ USDC: 4n * 10n ** 18n })
+  })
+
+  it("CCTPx's token managers are the same on every test network: an approval to one counts nothing there too", () => {
+    const SEPOLIA_EURC = '0x08210F9170F89Ab7658F0B5E3fF39b0E03C594D4'
+    const a = classify(me, 'sign:transaction', { transaction: tx({ chainId: 11155111, to: SEPOLIA_EURC, data: encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: ['0xe5d6eacf2ed5a7f81cc89d2a216f004092c0c2e0', 5_000_000n] }) }) })
+    expect(spends(a)).toEqual({ EURC: 0n })
+    const t = classify(me, 'sign:transaction', { transaction: tx({ chainId: 11155111, to: '0x63753E722bd2C2A5DF6EE19C5106662208B81077', data: cctpxCall(EURC_ID, 5_000_000n) }) })
+    expect(spends(t)).toEqual({ EURC: 5n * 10n ** 18n })
   })
 
   it('a CCTP burn counts its amount; the approval for it counts nothing', () => {
