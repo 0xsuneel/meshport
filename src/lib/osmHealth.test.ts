@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { isOsm, osmAmenities, osmHealthPlaces, osmToPlace, overpassQuery, withoutMeshPort, OSM_MAX_SPAN } from './osmHealth'
 import type { NearbyPlace } from './nearby'
+import { parseOsmAsk, osmQuery, slim } from '../../api/_lib/osmHealth'
 
 const ours = (over: Partial<NearbyPlace>): NearbyPlace => ({
   id: 'store-1', name: 'Shop', category: 'health.pharmacy', address: null, lat: 17.5, lng: 73.5, approx: false, phone: null,
@@ -57,5 +58,18 @@ describe('osmHealth', () => {
       expect(await osmHealthPlaces({ south: 10, west: 20, north: 10.2, east: 20.2 }, ['food'])).toEqual([])
       expect(fetchMock).toHaveBeenCalledTimes(1)
     } finally { vi.unstubAllGlobals() }
+  })
+
+  it('our server takes only a small box and the health kinds, and builds the query itself', () => {
+    expect(parseOsmAsk('18.46,73.82,18.58,73.90', 'hospital,pharmacy,cafe')).toEqual({ box: [18.46, 73.82, 18.58, 73.9], kinds: ['hospital', 'pharmacy'] })
+    expect(parseOsmAsk('10,20,11,21', 'hospital')).toBeNull() // too big
+    expect(parseOsmAsk('10,20,10.1', 'hospital')).toBeNull()
+    expect(parseOsmAsk('10,20,10.1,20.1', 'cafe')).toBeNull()
+    expect(parseOsmAsk('10,20,10.1,20.1', 'hospital);out;(')).toBeNull()
+    // The app's widest box (0.3, rounded out to 0.02) is accepted.
+    expect(parseOsmAsk('18.36,73.70,18.70,74.04', 'hospital')).not.toBeNull()
+    expect(osmQuery([1, 2, 1.1, 2.1], ['clinic', 'doctors'])).toContain('nwr["amenity"~"^(clinic|doctors)$"](1.0000,2.0000,1.1000,2.1000)')
+    expect(slim([{ type: 'way', id: 5, center: { lat: 1, lon: 2 }, tags: { amenity: 'hospital', name: 'A', operator: 'x' } }, { type: 'node', id: 6 }]))
+      .toEqual([{ type: 'way', id: 5, lat: 1, lon: 2, tags: { amenity: 'hospital', name: 'A' } }])
   })
 })

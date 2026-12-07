@@ -17,12 +17,19 @@
     },
     "api/arc-rpc.js": {
       "maxDuration": 30
+    },
+    "api/profile.ts": {
+      "maxDuration": 30
     }
   },
   "rewrites": [
     {
       "source": "/api/geo",
       "destination": "/api/profile?view=geo"
+    },
+    {
+      "source": "/api/osm-health",
+      "destination": "/api/profile?view=osm"
     },
     {
       "source": "/api/(.*)",

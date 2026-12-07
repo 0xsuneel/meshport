@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { verifyMessage } from 'viem'
 import { handleGeo } from './_lib/geo'
+import { handleOsmHealth } from './_lib/osmHealth'
 
 /**
  * MERGED FUNCTIONS (to stay under Vercel's 12-function limit):
@@ -241,6 +242,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   // /api/geo (vercel.json rewrite): the request's country - see _lib/geo.ts.
   if (req.query.view === 'geo') return handleGeo(req, res)
+  // /api/osm-health (vercel.json rewrite): Nearby's health places - see _lib/osmHealth.ts.
+  if (req.query.view === 'osm') return handleOsmHealth(req, res)
   if (req.method === 'GET')  return handleGetProfile(req, res)
   if (req.method === 'POST') return handleUpdateProfile(req, res)
 

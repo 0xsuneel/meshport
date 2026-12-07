@@ -76,9 +76,12 @@ export async function osmHealthPlaces(view: Bounds, categories: string[] | null 
     if (c.kinds === kinds && c.box.south <= b.south && c.box.west <= b.west && c.box.north >= b.north && c.box.east >= b.east)
       return c.p.then(list => list.filter(x => x.lat >= b.south && x.lat <= b.north && x.lng >= b.west && x.lng <= b.east))
   }
-  const ask = (url: string) => fetch(url, { method: 'POST', body: new URLSearchParams({ data: overpassQuery(b, amenities) }), signal: AbortSignal.timeout?.(20_000) })
-    .then(r => { if (!r.ok) throw new Error(`OpenStreetMap ${r.status}`); return r.json() })
-  const p = ask(OVERPASS[0]).catch(() => ask(OVERPASS[1]))
+  const ok = (r: Response) => { if (!r.ok) throw new Error(`OpenStreetMap ${r.status}`); return r.json() }
+  const direct = (url: string) => fetch(url, { method: 'POST', body: new URLSearchParams({ data: overpassQuery(b, amenities) }), signal: AbortSignal.timeout?.(20_000) }).then(ok)
+  // Our server first (it caches each area for everyone); straight to OpenStreetMap if it can't answer.
+  const box = [b.south, b.west, b.north, b.east].map(n => n.toFixed(2)).join(',')
+  const p = fetch(`/api/osm-health?b=${box}&k=${amenities.join(',')}`, { signal: AbortSignal.timeout?.(28_000) }).then(ok)
+    .catch(() => direct(OVERPASS[0])).catch(() => direct(OVERPASS[1]))
     .then(j => (Array.isArray(j?.elements) ? j.elements.map(osmToPlace).filter((x: NearbyPlace | null): x is NearbyPlace => !!x) : []))
   cache.set(key, { at: Date.now(), p, box: b, kinds })
   p.catch(() => cache.delete(key))
