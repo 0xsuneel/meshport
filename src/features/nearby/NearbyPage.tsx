@@ -18,7 +18,7 @@ import {
 } from '@/lib/nearby'
 import { useAuthStore, useUIStore } from '@/store'
 import type { NearbyMapHandle } from '@/components/map/NearbyMap'
-import { getMyLocation, roughLocation } from '@/lib/myLocation'
+import { getMyLocation, roughHelp, roughLocation } from '@/lib/myLocation'
 import { useLocationAsk } from '@/components/ui/LocationAsk'
 import { isOsm, OSM_GREY, osmHealthPlaces, withoutMeshPort } from '@/lib/osmHealth'
 
@@ -74,9 +74,11 @@ export default function NearbyPage() {
   // ── Location ──
   const loc = useLocationAsk()
   const nearCity = () => { if (!lastCenter()) roughLocation().then(r => { if (r) mapRef.current?.flyTo(r, 12) }) }
-  const found = useCallback((p: LatLng) => {
+  // The phone gave only a rough spot (towers, or "approximate" allowed): say so and how to fix it.
+  const [rough, setRough] = useState<string | null>(null)
+  const found = useCallback((p: LatLng & { accuracy?: number }) => {
     const at = { lat: p.lat, lng: p.lng }
-    setMe(at); setLocState('ok'); saveLastCenter(at)
+    setMe(at); setLocState('ok'); saveLastCenter(at); setRough(roughHelp(p.accuracy ?? 0))
     mapRef.current?.flyTo(at, 14)
   }, [])
   // Tapped: MeshPort's "Allow location?" screen, then the phone's own pop-up (or how to turn it back on).
@@ -229,6 +231,18 @@ export default function NearbyPage() {
             <p className="text-[12.5px] text-text-muted">
               {list === null ? 'Finding MeshPort places…' : `${shown.length} MeshPort place${shown.length === 1 ? '' : 's'}${others.length ? ` · ${others.length} not on MeshPort` : ' on the map'}${sheet === 'peek' && shown.length + others.length > 1 ? ' · drag up for all' : ''}`}
             </p>
+
+            {rough && (
+              <div className="mt-3 rounded-2xl bg-warning/10 p-3 text-[12.5px] text-text-secondary flex gap-2.5">
+                <LocateFixed className="size-4 mt-0.5 shrink-0 text-warning" />
+                <span className="flex-1 min-w-0">{rough}
+                  <span className="mt-1.5 flex gap-4">
+                    <button type="button" onClick={() => void locate()} className="font-semibold text-brand-text">Try again</button>
+                    <button type="button" onClick={() => setRough(null)} className="font-semibold text-text-muted">Dismiss</button>
+                  </span>
+                </span>
+              </div>
+            )}
 
             {locState === 'denied' && !me && (
               <button type="button" onClick={() => void locate()} className="mt-3 w-full rounded-2xl border border-border p-3 flex items-center gap-3 text-left">

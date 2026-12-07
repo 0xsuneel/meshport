@@ -11,7 +11,7 @@
  */
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { Crosshair, Loader2, MapPin, Search, X } from 'lucide-react'
-import { roughLocation } from '@/lib/myLocation'
+import { roughHelp, roughLocation } from '@/lib/myLocation'
 import { useLocationAsk } from '@/components/ui/LocationAsk'
 import { addressAt, metersBetween, searchPlaces, type FoundPlace, type LocationVisibility } from '@/lib/shopExtras'
 
@@ -81,7 +81,7 @@ export function StoreLocationField({ value, onChange, address, onAddress }: {
     if (!p) return
     const pin = { lat: p.lat, lng: p.lng }
     me.current = pin; pinMoved(pin)
-    if (p.accuracy > 100) setErr(`Accurate to about ${Math.round(p.accuracy)} m - drag the pin onto your door`)
+    if (p.accuracy > 100) setErr(roughHelp(p.accuracy) ?? `Accurate to about ${Math.round(p.accuracy)} m - drag the pin onto your door`)
   }
   const search = async (e?: React.FormEvent, text = q) => {
     e?.preventDefault()

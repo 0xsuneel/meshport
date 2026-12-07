@@ -31,12 +31,46 @@ function once(opts: PositionOptions): Promise<GeolocationPosition> {
   return new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, opts))
 }
 
+/** Good enough to stop listening (metres). */
+export const EXACT_M = 30
+/** After the first answer, how long to keep listening for a better one. */
+const SETTLE_MS = 6_000
+
+/**
+ * The best fix within a few seconds. A phone's first answer is usually a quick
+ * guess from mobile towers (1-3 km off); GPS comes in a few seconds later.
+ * So: listen, keep the most accurate answer, stop at ~30 m or after 6 s.
+ */
+function sharpest(opts: PositionOptions): Promise<GeolocationPosition> {
+  const g = navigator.geolocation
+  if (typeof g.watchPosition !== 'function') return once(opts)
+  return new Promise((res, rej) => {
+    let top: GeolocationPosition | null = null
+    let settle: ReturnType<typeof setTimeout> | undefined
+    let over = false
+    const stop = () => { over = true; g.clearWatch(id); clearTimeout(settle); clearTimeout(hard) }
+    const win = (p: GeolocationPosition) => { if (!over) { stop(); res(p) } }
+    const id = g.watchPosition(p => {
+      if (over) return
+      if (!top || p.coords.accuracy < top.coords.accuracy) top = p
+      if (p.coords.accuracy <= EXACT_M) win(p)
+      else settle ??= setTimeout(() => top && win(top), SETTLE_MS)
+    }, e => {
+      if (over) return
+      if (top && e.code !== 1) win(top)
+      else { stop(); rej(e) }
+    }, opts)
+    const hard = setTimeout(() => { if (top) win(top); else if (!over) { stop(); rej({ code: 3 }) } }, (opts.timeout ?? 12_000) + SETTLE_MS)
+  })
+}
+
 /** The phone's location. A precise fix first; if that's slow (indoors), a rougher one. Rejects with LocationError. */
 export async function getMyLocation({ precise = true, maxAgeMs = 0 }: { precise?: boolean; maxAgeMs?: number } = {}): Promise<LatLngAcc> {
   if (typeof navigator === 'undefined' || !('geolocation' in navigator)) throw new LocationError('unsupported')
   const done = (p: GeolocationPosition) => ({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy })
   try {
-    return done(await once({ enableHighAccuracy: precise, timeout: precise ? 12_000 : 10_000, maximumAge: maxAgeMs }))
+    const o = { enableHighAccuracy: precise, timeout: precise ? 12_000 : 10_000, maximumAge: maxAgeMs }
+    return done(await (precise ? sharpest(o) : once(o)))
   } catch (e) {
     const code = (e as GeolocationPositionError)?.code
     if (code === 1) throw new LocationError('blocked')
@@ -46,6 +80,13 @@ export async function getMyLocation({ precise = true, maxAgeMs = 0 }: { precise?
     }
     throw new LocationError(code === 2 ? 'off' : 'timeout')
   }
+}
+
+/** When the phone only gave a rough spot: why, and how to get the exact one. Null when it's exact enough. */
+export function roughHelp(accuracy: number): string | null {
+  if (!(accuracy > 300)) return null
+  const km = accuracy >= 1000 ? `${Math.round(accuracy / 1000)} km` : `${Math.round(accuracy / 100) * 100} m`
+  return `Your phone only gave a rough location (about ${km} off). For the exact spot: phone Settings → Apps → your browser → Permissions → Location → turn on "Use precise location". Also turn on Google Location Accuracy (Settings → Location).`
 }
 
 export const problemOf = (e: unknown): LocationProblem => (e instanceof LocationError ? e.kind : 'timeout')
