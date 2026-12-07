@@ -258,6 +258,20 @@ describe('approval: value-moving signatures need the passcode, checked by the fr
     expect((await ask('sign:transaction', { address, transaction: { ...tx(rewards, 0n, data), chainId: 1 } }))!.msg.error.code).toBe('approval-required')
   })
 
+  // Self-cancels and rewards claims are free but each pays a fee: only a few
+  // in a while, so a script in the app can't burn the balance on fees.
+  it('free transactions: a few in ten minutes, then they are confirmed like any other', async () => {
+    const address = await walletWithPasscode()
+    const { FREE_TX_MAX, FREE_TX_WINDOW_MS, takeFreeTx } = await import('./main')
+    for (let i = 0; i < FREE_TX_MAX; i++) {
+      expect((await ask('sign:transaction', { address, transaction: { ...tx(address, 0n), nonce: i } }))!.msg.result.serialized).toMatch(/^0x/)
+    }
+    expect((await ask('sign:transaction', { address, transaction: { ...tx(address, 0n), nonce: 99 } }))!.msg.error.code).toBe('approval-required')
+    // Counted per wallet, and free again once the window has passed.
+    expect(takeFreeTx(other)).toBe(true)
+    expect(takeFreeTx(address, Date.now() + FREE_TX_WINDOW_MS + 1)).toBe(true)
+  })
+
   it('the approval lasts 2 minutes, and lock ends it', async () => {
     const address = await walletWithPasscode()
     await approveInWallet(address, '123456')
@@ -451,9 +465,23 @@ describe('confirmations', () => {
     expect((await ask('sign:transaction', { address, transaction: tx({ nonce: 9, to: eurc, value: 0n, data: approve }) }))!.msg.error.code).toBe('approval-required')
   })
 
+  // An allowance left over from before (a failed swap) can't be spent by a call the limit counts as nothing.
+  it("inside a spend limit, a Circle swap call goes through only after its approval in the same window", async () => {
+    const { address } = await wallet()
+    const SWAP = '0xbbd70b01a1cabc96d5b7b129ae1aaabdf50dd40b'
+    const USDC = '0x3600000000000000000000000000000000000000'
+    const { encodeFunctionData, erc20Abi } = await import('viem')
+    await approveInWallet(address, '123456', { scope: { limits: [{ asset: 'USDC', amount: '5' }] } })
+    const swap = () => ask('sign:transaction', { address, transaction: tx({ to: SWAP, value: 0n, data: '0x12345678' }) })
+    expect((await swap())!.msg.error).toMatchObject({ code: 'approval-required', reason: 'over-limit' })
+    const approve = encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [SWAP, 4_000_000n] })
+    expect((await ask('sign:transaction', { address, transaction: tx({ to: USDC, value: 0n, data: approve }) }))!.msg.result.serialized).toMatch(/^0x/)
+    expect((await swap())!.msg.result.serialized).toMatch(/^0x/)
+  })
+
   it("a spend limit refuses what it can't read: unknown contracts, approvals for all, Permit2, Solana, other chains' coin", async () => {
     const { address } = await wallet()
-    const escrow = '0x4444444444444444444444444444444444444444'
+    const escrow = '0x5f88b9edc2d6805ea7a6975aeb151ceebb334022' // MeshPort's P2P escrow (the wallet knows it)
     await approveInWallet(address, '123456', { scope: { limits: [{ asset: 'USDC', amount: '50' }], contracts: [{ address: escrow, label: 'MeshPort P2P escrow' }] } })
     const call = (to: string, data: string, over: Record<string, unknown> = {}) => ask('sign:transaction', { address, transaction: tx({ to, value: 0n, data, ...over }) })
     // A contract the limit names, with a call that moves nothing by itself: allowed.

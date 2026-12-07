@@ -99,7 +99,7 @@ const signer = (address: string) => privateKeyToAccount(vault.keyFor(address) as
 // A wallet with no passcode on this device signs nothing that needs approval
 // until 'passcode:check' gives it one and confirm.html approves.
 const APPROVAL_MS = 2 * 60_000
-interface SpendWindow { scope: Scope; remaining: Spends; until: number; solanaLeft: number }
+interface SpendWindow { scope: Scope; remaining: Spends; until: number; solanaLeft: number; granted: Set<string> }
 const spendWindows = new Map<string, SpendWindow>()
 function requireApproval(address: string, method: string, params: Record<string, unknown>) {
   const a = address.toLowerCase()
@@ -121,8 +121,12 @@ function requireApproval(address: string, method: string, params: Record<string,
   else if (w && method === 'solana:sign' && w.solanaLeft > 0) { w.solanaLeft--; return }
   else if (w) {
     const c = classify(a, method, params)
-    const next = c.ok ? fits(w.scope, w.remaining, c) : null
-    if (next) { w.remaining = next; return }
+    const next = c.ok ? fits(w.scope, w.remaining, c, w.granted) : null
+    if (next) {
+      w.remaining = next
+      for (const g of (c.ok && c.grants) || []) w.granted.add(g)
+      return
+    }
     reason = c.ok ? 'over-limit' : 'unreadable'
   }
   const refused = new RpcError('approval-required', 'Confirm this in your wallet')
@@ -169,6 +173,22 @@ function isRewardsClaim(tx: Record<string, unknown>): boolean {
     const price = big(tx.maxFeePerGas ?? tx.gasPrice)
     return gas > 0n && gas <= 500_000n && gas * price <= REWARDS_CLAIM_MAX_FEE
   } catch { return false }
+}
+
+// The two transactions above go without a passcode, but each still pays a
+// network fee (a failed claim too). A script in the app could sign them over
+// and over and burn the balance in fees (audit 7 Dec), so only a few go free
+// in a while; past that, the app asks for that exact one on confirm.html.
+export const FREE_TX_MAX = 6
+export const FREE_TX_WINDOW_MS = 10 * 60_000
+const freeTx = new Map<string, number[]>()
+/** Counts one free transaction for `address`; false when it has had its share lately. */
+export function takeFreeTx(address: string, now = Date.now()): boolean {
+  const a = address.toLowerCase()
+  const recent = (freeTx.get(a) ?? []).filter(t => now - t < FREE_TX_WINDOW_MS)
+  if (recent.length >= FREE_TX_MAX) { freeTx.set(a, recent); return false }
+  freeTx.set(a, [...recent, now])
+  return true
 }
 
 const REGISTER_FIELDS = 'name:string,account:address,kind:uint8,displayName:string,nonce:uint256,deadline:uint256'
@@ -361,7 +381,7 @@ try {
         await vault.checkPasscode(c.address, passcode)
         await vault.unlock(c.address, passcode)
         c.signUntil = Date.now() + APPROVAL_MS
-        if (c.scope) spendWindows.set(c.address, { scope: c.scope, remaining: { ...c.scope.limits }, until: c.signUntil, solanaLeft: c.scope.solana })
+        if (c.scope) spendWindows.set(c.address, { scope: c.scope, remaining: { ...c.scope.limits }, until: c.signUntil, solanaLeft: c.scope.solana, granted: new Set() })
         c.outcome = { status: 'approved', viaBiometric: d.via === 'biometric' }
         channel.postMessage({ type: 'checked', ticket: d.ticket, ok: true })
       } catch (err) {
@@ -545,7 +565,7 @@ const handlers: Handlers = {
       }
       if (!matchesIntent(c.intent, transaction)) throw new RpcError('mismatch', 'This is not the payment you confirmed')
       confirms.delete(confirmation as string)
-    } else if (confirmation != null || !(isSelfCancel(a, transaction) || isRewardsClaim(transaction))) requireApproval(a, 'sign:transaction', params)
+    } else if (confirmation != null || !(isSelfCancel(a, transaction) || isRewardsClaim(transaction)) || !takeFreeTx(a)) requireApproval(a, 'sign:transaction', params)
     return { serialized: await signer(a).signTransaction(transaction as any) }
   },
 

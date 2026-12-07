@@ -84,6 +84,24 @@ export const CIRCLE_CONTRACTS = new Map<string, string>([
   ['0xb3fa262d0fb521cc93be83d87b322b8a23daf3f0', 'Circle Bridge Kit'],
 ])
 /**
+ * Circle contracts that take the person's tokens through an allowance (the
+ * swap adapter, CCTP's TokenMessenger, Bridge Kit, CCTPx). Inside a spend
+ * limit a call to one fits only after THIS window approved it (approve or a
+ * Permit, both counted): an allowance left over from before - a swap or burn
+ * that failed after its approval - could otherwise be spent again by a call
+ * the limit counts as nothing (audit 7 Dec). With no fresh approval the app
+ * asks for that exact call on confirm.html.
+ */
+export const PULLS_BY_ALLOWANCE = new Set([
+  '0xbbd70b01a1cabc96d5b7b129ae1aaabdf50dd40b', '0x7fb8c7260b63934d8da38af902f87ae6e284a845', // swap
+  '0x8fe6b999dc680ccfdd5bf7eb0974218be2542daa', '0x28b5a0e9c621a5badaa536219b3a228c8168cf5d', // TokenMessenger v2
+  '0xc5567a5e3370d4dbfb0540025078e283e36a363d', '0xb3fa262d0fb521cc93be83d87b322b8a23daf3f0', // Bridge Kit
+  '0x63753e722bd2c2a5df6ee19c5106662208b81077', // CCTPx
+])
+/** Multicall3 (the same address on every chain): Bulk Pay / Pay staff. It holds no allowance from the wallet. */
+export const MULTICALL3 = '0xca11bde05977b3631167028862be2a173976ca11'
+
+/**
  * MeshPort's own contracts on Arc - named on the confirm screen so they never
  * read as "a contract this wallet does not recognise". Display only: unlike
  * CIRCLE_CONTRACTS this list never lets a spend limit cover anything more.
@@ -173,7 +191,13 @@ const to18 = (raw: bigint, decimals: number) => raw * 10n ** BigInt(SCALE - deci
 const lower = (v: unknown) => (typeof v === 'string' ? v.toLowerCase() : '')
 
 export type Spends = Partial<Record<Asset, bigint>>
-export type Classified = { ok: true; spends: Spends; calls: string[] } | { ok: false; reason: string }
+/**
+ * calls: contracts the request calls, which the limit must allow.
+ * grants: spenders it sets a fresh allowance for (approve / Permit) - see PULLS_BY_ALLOWANCE.
+ * bySignature: the call is a typed-data signature a contract checks (MeshPort's
+ * BridgePermit), not a transaction this wallet sends to it.
+ */
+export type Classified = { ok: true; spends: Spends; calls: string[]; grants?: string[]; bySignature?: boolean } | { ok: false; reason: string }
 const add = (s: Spends, asset: Asset, amount: bigint) => { s[asset] = (s[asset] ?? 0n) + amount }
 const refuse = (reason: string): Classified => ({ ok: false, reason })
 
@@ -200,6 +224,10 @@ function classifyTransaction(self: string, tx: Record<string, unknown>): Classif
       const d = decodeFunctionData({ abi: TOKEN_ABI, data: data as Hex })
       const a = d.args as readonly unknown[]
       let amount = 0n
+      const grants: string[] = []
+      // approve sets the allowance (what was there before is replaced); increaseAllowance adds to it, so it is no fresh start.
+      if (d.functionName === 'approve' && big(a[1]) > 0n) grants.push(lower(a[0]))
+      if (d.functionName === 'permit' && lower(a[0]) === self && big(a[2]) > 0n) grants.push(lower(a[1]))
       if (d.functionName === 'approve' || d.functionName === 'increaseAllowance') {
         // Letting Gateway take a set amount for a deposit to this wallet's own
         // Unified Balance (the deposit and its spend are read below / counted
@@ -209,7 +237,7 @@ function classifyTransaction(self: string, tx: Record<string, unknown>): Classif
       else if (d.functionName === 'transferFrom') amount = lower(a[0]) === self ? big(a[2]) : 0n
       else amount = lower(a[0]) === self ? big(a[2]) : 0n // permit / *WithAuthorization: the owner's value
       add(spends, token.asset, to18(amount, token.decimals))
-      return { ok: true, spends, calls: [] }
+      return { ok: true, spends, calls: [], grants }
     } catch { return refuse(`an unrecognised call to the ${token.asset} contract`) }
   }
   if (GATEWAY_WALLETS.has(to)) {
@@ -252,7 +280,8 @@ function classifyTypedData(self: string, td: Record<string, unknown>): Classifie
     const toGateway = GATEWAY_WALLETS.has(lower(type === 'Permit' ? message.spender : message.to))
     if (toGateway && big(message.value) < 2n ** 255n) return { ok: true, spends, calls: [] }
     add(spends, token.asset, to18(big(message.value), token.decimals))
-    return { ok: true, spends, calls: [] }
+    const grants = type === 'Permit' && big(message.value) > 0n ? [lower(message.spender)] : []
+    return { ok: true, spends, calls: [], grants }
   }
   if (type === 'BurnIntent' || type === 'BurnIntentSet') {
     const intents = type === 'BurnIntentSet' ? (message.intents as unknown[] | undefined) ?? [] : [message]
@@ -268,7 +297,7 @@ function classifyTypedData(self: string, td: Record<string, unknown>): Classifie
   // MeshPort's router: pairs with a Permit (counted) for the same funds.
   if (type === 'BridgePermit' && domain.name === 'MeshPortRouter' && contract) {
     if (lower(message.from) !== self) return refuse('a bridge permit for another account')
-    return { ok: true, spends, calls: [contract] }
+    return { ok: true, spends, calls: [contract], bySignature: true }
   }
   return refuse(`a ${type || 'typed-data'} signature this wallet can't read`)
 }
@@ -453,7 +482,10 @@ export function parseScope(raw: unknown): Scope {
 export function describeScope(scope: Scope): IntentView {
   const parts = ASSETS.filter(a => scope.limits[a]).map(a => `${units(scope.limits[a]!, SCALE)} ${a}`)
   const rows: IntentView['rows'] = [{ label: 'For', value: 'the next 2 minutes' }]
-  const contracts = [...scope.contracts.entries()].map(([a, l]) => `${l} (${getAddress(a)}, named by MeshPort)`)
+  const contracts = [...scope.contracts.entries()].map(([a, l]) => {
+    const own = MESHPORT_CONTRACTS.get(a) ?? (a === MULTICALL3 ? 'Multicall3' : null)
+    return own ? `${own} (${getAddress(a)})` : `${l} (${getAddress(a)}, named by the app)`
+  })
   if (contracts.length) rows.push({ label: 'May also call', value: contracts.join(', ') })
   const source = 'Your wallet counts what every signature in that time moves; anything more, or anything it can\'t read, asks you again.'
   // A limit of nothing (a P2P order or release: the money moves from the
@@ -463,9 +495,29 @@ export function describeScope(scope: Scope): IntentView {
   return { action: 'Up to', amount: parts.join(' + '), token: '', to: 'may leave your wallet', rows, warnings: [], source }
 }
 
-/** Whether `c` fits what's left of `scope` (a copy of the remaining limits), and the remainder. */
-export function fits(scope: Scope, remaining: Spends, c: Extract<Classified, { ok: true }>): Spends | null {
-  for (const call of c.calls) if (!CIRCLE_CONTRACTS.has(call) && !scope.contracts.has(call)) return null
+/**
+ * A contract the app names in a limit that a transaction may call: only one
+ * this bundle knows (MeshPort's own, Multicall3). The app's list is the app's
+ * word, and a compromised app could name a contract that holds an old
+ * allowance from this wallet (audit 7 Dec). Others - MeshPort's routers on
+ * other chains, which this bundle doesn't list - still fit for the bridge
+ * permit they check (a signature; the funds move by the counted Permit).
+ */
+export const CALLABLE_IN_LIMIT = new Set([...MESHPORT_CONTRACTS.keys(), MULTICALL3])
+
+/**
+ * Whether `c` fits what's left of `scope` (a copy of the remaining limits),
+ * and the remainder. `granted`: spenders this window has approved (see PULLS_BY_ALLOWANCE).
+ */
+export function fits(scope: Scope, remaining: Spends, c: Extract<Classified, { ok: true }>, granted: ReadonlySet<string> = new Set()): Spends | null {
+  for (const call of c.calls) {
+    if (CIRCLE_CONTRACTS.has(call)) {
+      if (PULLS_BY_ALLOWANCE.has(call) && !granted.has(call)) return null
+      continue
+    }
+    if (!scope.contracts.has(call)) return null
+    if (!c.bySignature && !CALLABLE_IN_LIMIT.has(call)) return null
+  }
   const next: Spends = { ...remaining }
   for (const a of ASSETS) {
     const s = c.spends[a]

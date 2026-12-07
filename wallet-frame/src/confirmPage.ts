@@ -16,7 +16,7 @@ import '@fontsource-variable/geist'
 import { CONFIRM_CHANNEL, parseOrigins, type ConfirmBiometric, type ConfirmSummary } from '@/wallet/protocol'
 import type { IntentView } from './intent'
 import { compare, agrees } from './confirmMatch'
-import { BLIP_MS } from './visibleGate'
+import { BLIP_MS, MIN_VISIBLE_MS } from './visibleGate'
 
 const PARENTS = parseOrigins(import.meta.env.VITE_WALLET_PARENT_ORIGINS as string | undefined
   ?? (import.meta.env.DEV ? 'http://localhost:5173,http://127.0.0.1:5173' : ''))
@@ -74,7 +74,18 @@ try { new ResizeObserver(tellSize).observe(document.body) } catch { /* sized onc
 
 // ── Visibility ──────────────────────────────────────────────────────────────
 let visible = true
-let settledAt = -Infinity // last moment the page was visible after a settled stretch (>=400ms)
+// When the current in-view stretch began, and when a settled stretch (in view
+// MIN_VISIBLE_MS or more) last ended - for a short flicker of "not visible".
+let visibleSince = -Infinity
+let leftAt = -Infinity
+/** In view, and for long enough that something laid over it can't have just been pulled away. */
+function settledInView(): boolean {
+  return visible && performance.now() - visibleSince >= MIN_VISIBLE_MS
+}
+/** How long until the page has been in view long enough (0 when it has, or isn't in view). */
+function untilSettled(): number {
+  return visible ? Math.max(0, MIN_VISIBLE_MS - (performance.now() - visibleSince)) : 0
+}
 /** Whether the browser will say if the page is in view (false: input is simply accepted). */
 function watchVisibility(onChange: () => void): boolean {
   const IO = window.IntersectionObserver as unknown as (new (cb: (entries: Array<IntersectionObserverEntry & { isVisible?: boolean }>) => void, o: object) => IntersectionObserver) | undefined
@@ -84,21 +95,20 @@ function watchVisibility(onChange: () => void): boolean {
       const last = entries[entries.length - 1]
       if (!last || last.isVisible === undefined) return // v1 only: nothing to tell
       const wasVisible = visible
+      const now = performance.now()
       visible = last.isVisible
       if (visible && !wasVisible) {
-        // Page just became visible - start tracking settled period
-        settledAt = performance.now()
+        // A new stretch, even after a short flicker: something laid over the
+        // page and pulled away again must not count as time in view.
+        visibleSince = now
       } else if (!visible && wasVisible) {
-        // Page just became hidden - only record settledAt if we had a settled visible period
-        if (performance.now() - settledAt >= 400) {
-          // Settled period complete
-        }
+        if (now - visibleSince >= MIN_VISIBLE_MS) leftAt = now
       }
       onChange()
     }, { threshold: [0.98, 1], trackVisibility: true, delay: 100 })
     if (!('trackVisibility' in io)) { io.disconnect(); return false } // not v2
     visible = false // until the browser says so
-    settledAt = -Infinity // not settled yet
+    visibleSince = -Infinity
     io.observe(document.body)
     return true
   } catch { return false /* not supported: keep accepting */ }
@@ -303,10 +313,7 @@ function run(channel: BroadcastChannel, first: Req | null, appSummary: ConfirmSu
   // Six digits in: on their way once the page is known to be in view for the required duration.
   const trySubmit = () => {
     if (busy || digits.length !== LENGTH || !visKnown) return
-    // Use settledAt for proper visibility gate: must be visible >=400ms or in blip window
-    const now = performance.now()
-    const visibleOk = visible && (now - settledAt >= 400 || now - settledAt <= 700)
-    if (!visibleOk) return
+    if (!settledInView()) return
     submit(digits, 'passcode')
   }
 
@@ -317,6 +324,14 @@ function run(channel: BroadcastChannel, first: Req | null, appSummary: ConfirmSu
   // The app keeps the sheet out of sight while this page gets ready, so being
   // hidden before it was ever shown is expected - said only after that.
   let everVisible = false
+  let settleTimer: ReturnType<typeof setTimeout> | null = null
+  // What waits for the page to be in view: six digits typed, a fingerprint tap, the automatic prompt.
+  const onSettled = () => {
+    trySubmit()
+    const w = bioWanted
+    if (w && Date.now() < w.until && !busy && settledInView()) { bioWanted = null; const k = bioCell; void runFingerprint(w.biometric, k) }
+    maybeAutoBio()
+  }
   const refreshVisibility = () => {
     visKnown = true
     if (hiddenTimer) { clearTimeout(hiddenTimer); hiddenTimer = null }
@@ -337,10 +352,14 @@ function run(channel: BroadcastChannel, first: Req | null, appSummary: ConfirmSu
       everVisible = true
       if (earlyTimer) { clearTimeout(earlyTimer); earlyTimer = null }
       if (say.textContent === HIDDEN_SAY) sayIt('')
-      trySubmit()
-      const w = bioWanted
-      if (w && Date.now() < w.until && !busy) { bioWanted = null; const k = bioCell; void runFingerprint(w.biometric, k) }
-      maybeAutoBio()
+      onSettled()
+      // Not in view long enough yet: look again once it has been (no other
+      // event comes if nothing changes).
+      const wait = untilSettled()
+      if (wait > 0) {
+        if (settleTimer) clearTimeout(settleTimer)
+        settleTimer = setTimeout(() => { settleTimer = null; if (settledInView()) onSettled() }, wait + 20)
+      }
     }
     paint()
   }
@@ -395,7 +414,7 @@ function run(channel: BroadcastChannel, first: Req | null, appSummary: ConfirmSu
       // the last "visible" reading still counts. Nothing is sent until the page
       // reads visible again (trySubmit).
       const now = performance.now()
-      if (everVisible && now - settledAt > BLIP_MS) return
+      if (everVisible && now - leftAt > BLIP_MS) return
       if (!everVisible && !earlyTimer) earlyTimer = setTimeout(() => { earlyTimer = null; if (!visible && !busy) { digits = ''; paint() } }, 600)
     }
     digits += digit
@@ -432,9 +451,7 @@ function run(channel: BroadcastChannel, first: Req | null, appSummary: ConfirmSu
       setTimeout(() => { if (bioWanted && Date.now() >= bioWanted.until && !busy) { bioWanted = null; sayIt(HIDDEN_SAY, false, true) } }, 1050)
       return
     }
-    const now = performance.now()
-    const visibleOk = visible && (now - settledAt >= 400 || now - settledAt <= 700)
-    if (!visibleOk) {
+    if (!settledInView()) {
       bioWanted = { biometric, until: Date.now() + 1000 }
       setTimeout(() => { if (bioWanted && Date.now() >= bioWanted.until && !busy) { bioWanted = null; sayIt(HIDDEN_SAY, false, true) } }, 1050)
       return
@@ -529,9 +546,7 @@ function run(channel: BroadcastChannel, first: Req | null, appSummary: ConfirmSu
     if (!bioMode || bioRunning || busy || !req || !b || lockedUntil > Date.now()) return
     // Only on a page confirmed in view for the required duration (as the keypad): a tap before that waits for it.
     if (!visKnown) return
-    const now = performance.now()
-    const visibleOk = visible && (now - settledAt >= 400 || now - settledAt <= 700)
-    if (!visibleOk) {
+    if (!settledInView()) {
       if (!auto) { bioWanted = null; bioAutoDone = false; bioSay.textContent = 'One moment…' }
       return
     }
@@ -554,9 +569,7 @@ function run(channel: BroadcastChannel, first: Req | null, appSummary: ConfirmSu
   }
   function maybeAutoBio() {
     if (!bioMode || bioAutoDone || !req || !visKnown) return
-    const now = performance.now()
-    const visibleOk = visible && (now - settledAt >= 400 || now - settledAt <= 700)
-    if (!visibleOk) return
+    if (!settledInView()) return
     bioAutoDone = true
     void bioAttempt(true)
   }

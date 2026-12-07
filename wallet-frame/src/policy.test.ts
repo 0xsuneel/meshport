@@ -154,7 +154,13 @@ describe('spend limit policy', () => {
     expect(spends(call)).toEqual({ USDC: 3n * 10n ** 16n })
     const scope = parseScope({ limits: [{ asset: 'EURC', amount: '2.1' }, { asset: 'USDC', amount: '0.5' }] })
     let left: ReturnType<typeof fits> = scope.limits
-    for (const c of [a, call]) { expect(c.ok).toBe(true); left = c.ok && left ? fits(scope, left, c) : null; expect(left).not.toBeNull() }
+    const granted = new Set<string>()
+    for (const c of [a, call]) {
+      expect(c.ok).toBe(true)
+      left = c.ok && left ? fits(scope, left, c, granted) : null
+      expect(left).not.toBeNull()
+      for (const g of (c.ok && c.grants) || []) granted.add(g)
+    }
   })
 
   it('a batch payout through Multicall3 fits a limit that names it, and only then', () => {
@@ -203,10 +209,13 @@ describe('spend limit policy', () => {
     const approve = classify(me, 'sign:transaction', { transaction: tx({ to: ARC_USDC, data: encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [KIT, 1_100_000n] }) }) })
     const afterApprove = approve.ok ? fits(scope, left, approve) : null
     expect(afterApprove).not.toBeNull()
+    expect(approve.ok && approve.grants).toEqual([KIT.toLowerCase()])
     left = afterApprove!
-    // The burn call itself (its own selector, no value): moves USDC only through the counted approval.
+    // The burn call itself (its own selector, no value): moves USDC only through the approval counted in this window.
     const burn = classify(me, 'sign:transaction', { transaction: tx({ to: KIT, data: '0x12345678' + '00'.repeat(64) }) })
-    expect(burn.ok && fits(scope, left, burn)).not.toBeNull()
+    expect(burn.ok && fits(scope, left, burn, new Set([KIT.toLowerCase()]))).not.toBeNull()
+    // With no approval in this window (an allowance left from before), it asks again.
+    expect(burn.ok ? fits(scope, left, burn) : null).toBeNull()
     const unknown = classify(me, 'sign:transaction', { transaction: tx({ to: them, data: '0x12345678' + '00'.repeat(64) }) })
     expect(unknown.ok ? fits(scope, left, unknown) : null).toBeNull()
   })
@@ -280,5 +289,67 @@ describe('Solana allowance in a scope', () => {
     expect(parseScope({ ...base, solana: 1 }).solana).toBe(1)
     expect(() => parseScope({ ...base, solana: 9 })).toThrow()
     expect(() => parseScope({ ...base, solana: -1 })).toThrow()
+  })
+})
+
+describe('spend limits: contracts and old allowances (audit 7 Dec)', () => {
+  const SWAP = '0xbbd70b01a1cabc96d5b7b129ae1aaabdf50dd40b'
+  const MESSENGER = '0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA'
+  const burnCall = (to: string) => classify(me, 'sign:transaction', { transaction: tx({ to, data: '0x8e0250ee' + '00'.repeat(64) }) })
+
+  it("a contract the app names that the wallet doesn't know can't be called inside a limit", () => {
+    const stranger = '0x4444444444444444444444444444444444444444'
+    const scope = parseScope({ limits: [{ asset: 'USDC', amount: '5' }], contracts: [{ address: stranger, label: 'MeshPort router' }] })
+    const c = burnCall(stranger)
+    expect(c.ok ? fits(scope, scope.limits, c) : null).toBeNull()
+    // MeshPort's own (named by the limit) still can.
+    const ESCROW = '0x5f88B9EDC2D6805Ea7a6975aEB151CeebB334022'
+    const own = parseScope({ limits: [{ asset: 'USDC', amount: '5' }], contracts: [{ address: ESCROW, label: 'x' }] })
+    const e = burnCall(ESCROW)
+    expect(e.ok ? fits(own, own.limits, e) : null).not.toBeNull()
+  })
+
+  it("a router on another chain still fits for the bridge permit it checks (a signature, not a call)", () => {
+    const router = '0x4444444444444444444444444444444444444444'
+    const scope = parseScope({ limits: [{ asset: 'USDC', amount: '5' }], contracts: [{ address: router, label: 'MeshPort router' }] })
+    const c = classify(me, 'sign:typed-data', { typedData: { domain: { name: 'MeshPortRouter', chainId: 84532, verifyingContract: router }, primaryType: 'BridgePermit', types: {}, message: { from: me } } })
+    expect(c.ok && c.bySignature).toBe(true)
+    expect(c.ok ? fits(scope, scope.limits, c) : null).not.toBeNull()
+  })
+
+  it('a Circle swap or burn fits only after an approval in the same window - not an old allowance', () => {
+    const scope = parseScope({ limits: [{ asset: 'USDC', amount: '5' }] })
+    for (const to of [SWAP, MESSENGER]) {
+      const c = burnCall(to)
+      expect(c.ok ? fits(scope, scope.limits, c) : null).toBeNull()
+      expect(c.ok ? fits(scope, scope.limits, c, new Set([to.toLowerCase()])) : null).not.toBeNull()
+    }
+    // increaseAllowance adds to an old allowance: no fresh start. approve(…, 0) grants nothing.
+    const inc = classify(me, 'sign:transaction', { transaction: tx({ to: ARC_USDC, data: encodeFunctionData({ abi: parseAbi(['function increaseAllowance(address,uint256)']), functionName: 'increaseAllowance', args: [SWAP, 1n] }) }) })
+    expect(inc.ok && inc.grants).toEqual([])
+    const zero = classify(me, 'sign:transaction', { transaction: tx({ to: ARC_USDC, data: encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [SWAP, 0n] }) }) })
+    expect(zero.ok && zero.grants).toEqual([])
+    // A signed Permit to it is a fresh allowance too.
+    const permit = classify(me, 'sign:typed-data', { typedData: { domain: { verifyingContract: ARC_USDC }, primaryType: 'Permit', types: {}, message: { owner: me, spender: SWAP, value: 1_000_000n } } })
+    expect(permit.ok && permit.grants).toEqual([SWAP])
+  })
+
+  it("Circle's mint side (MessageTransmitter, Gateway minter) needs no approval", () => {
+    const scope = parseScope({ limits: [{ asset: 'USDC', amount: '5' }] })
+    for (const to of ['0xe737e5cebeeba77efe34d4aa090756590b1ce275', '0x0022222abe238cc2c7bb1f21003f0a260052475b']) {
+      const c = burnCall(to)
+      expect(c.ok ? fits(scope, scope.limits, c) : null).not.toBeNull()
+    }
+  })
+
+  it('the confirm screen names only what the wallet knows as MeshPort', () => {
+    const v = describeScope(parseScope({ limits: [{ asset: 'USDC', amount: '5' }], contracts: [
+      { address: '0x5f88B9EDC2D6805Ea7a6975aEB151CeebB334022', label: 'anything' },
+      { address: '0x4444444444444444444444444444444444444444', label: 'MeshPort router' },
+    ] }))
+    const row = v.rows.find(r => r.label === 'May also call')!.value
+    expect(row).toContain('MeshPort P2P Escrow (0x5f88')
+    expect(row).toContain('MeshPort router (0x4444444444444444444444444444444444444444, named by the app)')
+    expect(row).not.toContain('named by MeshPort')
   })
 })
