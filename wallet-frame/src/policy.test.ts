@@ -378,6 +378,16 @@ describe('spend limits: contracts and old allowances (audit 7 Dec)', () => {
     expect(spends(t)).toEqual({ EURC: 5n * 10n ** 18n })
   })
 
+  // 7 Dec: a real Circle swap on Arc set 1,013,773 gas at 259.44 gwei (≈0.26 USDC
+  // at most). The old 0.1 USDC cap refused it mid-swap - a second passcode.
+  it("a Circle swap's real network fee fits; a fee over 0.5 USDC doesn't", () => {
+    const swap = (gas: bigint, maxFeePerGas: bigint) => classify(me, 'sign:transaction', { transaction: tx({ to: SWAP, data: swapCall([[ARC_USDC, 2_000_000n]]), gas, maxFeePerGas }) })
+    const real = swap(1_013_773n, 259_440_000_000n)
+    expect(spends(real)).toEqual({ USDC: 2n * 10n ** 18n })
+    expect(real.ok && real.arcFee).toBe(1_013_773n * 259_440_000_000n)
+    expect(swap(1_000_000n, 600_000_000_000n).ok).toBe(false)
+  })
+
   it('a CCTP burn counts its amount; the approval for it counts nothing', () => {
     expect(spends(call(ARC_USDC, encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [MESSENGER, 3_000_000n] })))).toEqual({ USDC: 0n })
     expect(spends(call(MESSENGER, encodeFunctionData({ abi: parseAbi(['function depositForBurn(uint256,uint32,bytes32,address,bytes32,uint256,uint32)']), functionName: 'depositForBurn', args: [3_000_000n, 6, pad(them), ARC_USDC, pad('0x'), 1000n, 1000] }))))

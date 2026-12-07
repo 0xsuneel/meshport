@@ -182,8 +182,15 @@ const GATEWAY_ABI = [
   { type: 'function', name: 'depositWithAuthorization', stateMutability: 'nonpayable', outputs: [], inputs: [{ name: 'token', type: 'address' }, { name: 'from', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'validAfter', type: 'uint256' }, { name: 'validBefore', type: 'uint256' }, { name: 'nonce', type: 'bytes32' }, { name: 'v', type: 'uint8' }, { name: 'r', type: 'bytes32' }, { name: 's', type: 'bytes32' }] },
   { type: 'function', name: 'depositWithAuthorization', stateMutability: 'nonpayable', outputs: [], inputs: [{ name: 'token', type: 'address' }, { name: 'from', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'validAfter', type: 'uint256' }, { name: 'validBefore', type: 'uint256' }, { name: 'nonce', type: 'bytes32' }, { name: 'signature', type: 'bytes' }] },
 ] as const
-/** Most a single transaction may spend on fees inside a spend limit (native units). */
-const MAX_FEE_ARC = 100_000_000_000_000_000n // 0.1 USDC
+/**
+ * Most a single transaction may spend on fees inside a spend limit (native
+ * units). On Arc 0.5 USDC: a Circle swap asks for about 1M gas at ~260 gwei
+ * (≈0.26 USDC at most, 7 Dec) - the old 0.1 cap refused it mid-swap and asked
+ * for the passcode a second time. All fees in one window share FEE_BUDGET_ARC.
+ */
+const MAX_FEE_ARC = 500_000_000_000_000_000n // 0.5 USDC
+/** Most all of one spend limit's Arc transactions may spend on fees together (main.ts counts it). */
+export const FEE_BUDGET_ARC = 1_000_000_000_000_000_000n // 1 USDC
 const MAX_FEE_OTHER = 10_000_000_000_000_000n // 0.01 of that chain's coin
 
 const TOKEN_ABI = [
@@ -209,10 +216,11 @@ const lower = (v: unknown) => (typeof v === 'string' ? v.toLowerCase() : '')
 export type Spends = Partial<Record<Asset, bigint>>
 /**
  * calls: contracts the request calls, which the limit must allow.
+ * arcFee: the most an Arc transaction may pay in fees (counted per window).
  * bySignature: the call is a typed-data signature a contract checks (MeshPort's
  * BridgePermit), not a transaction this wallet sends to it.
  */
-export type Classified = { ok: true; spends: Spends; calls: string[]; bySignature?: boolean } | { ok: false; reason: string }
+export type Classified = { ok: true; spends: Spends; calls: string[]; bySignature?: boolean; arcFee?: bigint } | { ok: false; reason: string }
 const add = (s: Spends, asset: Asset, amount: bigint) => { s[asset] = (s[asset] ?? 0n) + amount }
 const refuse = (reason: string): Classified => ({ ok: false, reason })
 
@@ -423,7 +431,13 @@ function classifyTypedData(self: string, td: Record<string, unknown>): Classifie
 export function classify(self: string, method: string, params: Record<string, unknown>): Classified {
   const me = self.toLowerCase()
   try {
-    if (method === 'sign:transaction') return classifyTransaction(me, (params.transaction ?? {}) as Record<string, unknown>)
+    if (method === 'sign:transaction') {
+      const tx = (params.transaction ?? {}) as Record<string, unknown>
+      const c = classifyTransaction(me, tx)
+      // The most an Arc transaction may pay in fees (USDC): counted against the window's FEE_BUDGET_ARC.
+      if (c.ok && Number(tx.chainId) === ARC_CHAIN_ID) c.arcFee = big(tx.gas ?? 0) * big(tx.maxFeePerGas ?? tx.gasPrice)
+      return c
+    }
     if (method === 'sign:typed-data') return classifyTypedData(me, (params.typedData ?? {}) as Record<string, unknown>)
   } catch { return refuse('a request this wallet can\'t read') }
   if (method === 'solana:sign') return refuse('a Solana transaction')

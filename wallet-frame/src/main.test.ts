@@ -496,6 +496,18 @@ describe('confirmations', () => {
     expect((await send(SWAP, swapData(USDC, 2_000_000n)))!.msg.error.code).toBe('approval-required')
   })
 
+  // Arc fees are USDC: one window's transactions share 1 USDC of them, so a
+  // script can't burn the balance on fees under a higher per-transaction cap.
+  it("a spend limit's Arc fees share a 1 USDC budget", async () => {
+    const { address } = await wallet()
+    await approveInWallet(address, '123456', { scope: { limits: [{ asset: 'USDC', amount: '50' }] } })
+    // 0.4 USDC of fees each (400k gas at 1000 gwei): two fit, the third doesn't.
+    const send = (nonce: number) => ask('sign:transaction', { address, transaction: tx({ nonce, value: 10n ** 18n, gas: 400_000n, maxFeePerGas: 1_000_000_000_000n }) })
+    expect((await send(1))!.msg.result.serialized).toMatch(/^0x/)
+    expect((await send(2))!.msg.result.serialized).toMatch(/^0x/)
+    expect((await send(3))!.msg.error.code).toBe('approval-required')
+  })
+
   it("a spend limit refuses what it can't read: unknown contracts, approvals for all, Permit2, Solana, other chains' coin", async () => {
     const { address } = await wallet()
     const escrow = '0x5f88b9edc2d6805ea7a6975aeb151ceebb334022' // MeshPort's P2P escrow (the wallet knows it)

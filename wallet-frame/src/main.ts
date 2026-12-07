@@ -22,7 +22,7 @@ import {
 } from '@/wallet/protocol'
 import * as keys from './keys'
 import { parseIntent, describeIntent, matchesIntent, type IntentView } from './intent'
-import { classify, fits, canonical, describeRequest, describeScope, parseScope, CONFIRMABLE, type Scope, type Spends } from './policy'
+import { classify, fits, canonical, FEE_BUDGET_ARC, describeRequest, describeScope, parseScope, CONFIRMABLE, type Scope, type Spends } from './policy'
 import { zeroDomainDigest } from './zeroDomain'
 import { deriveChatSeed } from '@/lib/chatIdentity'
 import { chatPublicKey, wrapMessageKey, unwrapMessageKey, openV1 } from '@/lib/chatWrap'
@@ -99,7 +99,7 @@ const signer = (address: string) => privateKeyToAccount(vault.keyFor(address) as
 // A wallet with no passcode on this device signs nothing that needs approval
 // until 'passcode:check' gives it one and confirm.html approves.
 const APPROVAL_MS = 2 * 60_000
-interface SpendWindow { scope: Scope; remaining: Spends; until: number; solanaLeft: number }
+interface SpendWindow { scope: Scope; remaining: Spends; until: number; solanaLeft: number; arcFeeLeft: bigint }
 const spendWindows = new Map<string, SpendWindow>()
 function requireApproval(address: string, method: string, params: Record<string, unknown>) {
   const a = address.toLowerCase()
@@ -122,7 +122,9 @@ function requireApproval(address: string, method: string, params: Record<string,
   else if (w) {
     const c = classify(a, method, params)
     const next = c.ok ? fits(w.scope, w.remaining, c) : null
-    if (next) { w.remaining = next; return }
+    // Fees on Arc are USDC too: all of one window's transactions share a budget.
+    const fee = (c.ok && c.arcFee) || 0n
+    if (next && fee <= w.arcFeeLeft) { w.remaining = next; w.arcFeeLeft -= fee; return }
     reason = c.ok ? 'over-limit' : 'unreadable'
   }
   const refused = new RpcError('approval-required', 'Confirm this in your wallet')
@@ -377,7 +379,7 @@ try {
         await vault.checkPasscode(c.address, passcode)
         await vault.unlock(c.address, passcode)
         c.signUntil = Date.now() + APPROVAL_MS
-        if (c.scope) spendWindows.set(c.address, { scope: c.scope, remaining: { ...c.scope.limits }, until: c.signUntil, solanaLeft: c.scope.solana })
+        if (c.scope) spendWindows.set(c.address, { scope: c.scope, remaining: { ...c.scope.limits }, until: c.signUntil, solanaLeft: c.scope.solana, arcFeeLeft: FEE_BUDGET_ARC })
         c.outcome = { status: 'approved', viaBiometric: d.via === 'biometric' }
         channel.postMessage({ type: 'checked', ticket: d.ticket, ok: true })
       } catch (err) {

@@ -50,6 +50,9 @@ function plainMessage(message: SignableMessage): string | { raw: Hex } {
 export async function approvedCall<M extends ConfirmRequest['method']>(method: M, params: WalletParams<M>): Promise<WalletResult<M>> {
   try { return await callWallet(method, params) } catch (e) {
     if (!(e instanceof WalletFrameError) || e.code !== 'approval-required') throw e
+    // Why the open limit didn't cover it (a second passcode mid-flow is traced by this - 7 Dec).
+    void import('@/lib/walletEvents')
+      .then(m => m.logWalletEvent({ kind: 'frame', event: 'sign', ok: false, detail: `asked again: ${method}`, error: `approval-required${e.reason ? ` (${e.reason})` : ''}` })).catch(() => {})
     const { requestWalletApproval } = await import('@/lib/walletApproval')
     const confirmation = await requestWalletApproval({ method, params: params as Record<string, unknown> })
     if (!confirmation) throw e
