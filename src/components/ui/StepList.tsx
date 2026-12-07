@@ -62,13 +62,14 @@ export function StepList({ steps, compact = false, className = '' }: { steps: St
   )
 }
 
-/** One step's circle - also for places that draw a single status mark. */
-export function StepDot({ state, n }: { state: StepState; n?: number }) {
+/** One step's circle - also for places that draw a single status mark.
+ *  `still`: the current step of a form (the page you're on) - its number, no spinner. */
+export function StepDot({ state, n, still = false }: { state: StepState; n?: number; still?: boolean }) {
   return (
     <span aria-hidden className={`relative z-[1] size-6 shrink-0 rounded-full flex items-center justify-center text-[11px] font-extrabold ${
       state === 'done' ? 'bg-success text-white' : state === 'now' ? 'bg-brand text-white ring-[5px] ring-brand/15'
       : state === 'warn' ? 'bg-warning text-white' : state === 'fail' ? 'bg-danger text-white' : 'bg-border/60 text-text-muted'}`}>
-      {state === 'done' ? <Check className="size-3.5" strokeWidth={3} /> : state === 'now' ? <Loader2 className="size-3.5 animate-spin" />
+      {state === 'done' ? <Check className="size-3.5" strokeWidth={3} /> : state === 'now' ? (still ? n ?? '' : <Loader2 className="size-3.5 animate-spin" />)
         : state === 'warn' ? '!' : state === 'fail' ? <X className="size-3.5" strokeWidth={3} /> : n ?? ''}
     </span>
   )

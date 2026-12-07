@@ -7,7 +7,7 @@
 // happens between the two people, outside the app.
 
 import { currencyForLocale } from '@/lib/localCurrency'
-import { StepList } from '@/components/ui/StepList'
+import { StepDot, StepList } from '@/components/ui/StepList'
 import { visibleDetails, methodNamesForCountry, regionForCountry } from '@/lib/paymentMethods'
 import { savedCountry } from '@/lib/country'
 import { notifyActivityChanged } from '@/lib/activityChanged'
@@ -677,15 +677,14 @@ export function P2PCreateOfferPage() {
       <Header title="Post ad" onBack={() => (step > 1 ? setStep(s => (s - 1) as 1 | 2) : goBack())} />
 
       {/* Steps */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '2px 16px 16px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 18px 16px' }}>
         {stepLabels.map((l, i) => {
           const n = i + 1, done = n < step, on = n === step
           return (
             <div key={l} style={{ display: 'contents' }}>
-              {i > 0 && <span style={{ flex: 1, borderTop: `1px dashed ${COLORS.border}` }} />}
+              {i > 0 && <span style={{ flex: 1, height: 2, borderRadius: 1, background: n <= step ? 'var(--success)' : 'var(--border)' }} />}
               <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: on ? 700 : 500, color: on ? COLORS.text : COLORS.muted }}>
-                <span style={{ width: 20, height: 20, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700,
-                  background: done ? 'var(--success)' : on ? COLORS.text : 'color-mix(in srgb, var(--text-primary) 8%, transparent)', color: done ? '#fff' : on ? COLORS.bg : COLORS.muted }}>{done ? <Check size={12} strokeWidth={3} aria-hidden /> : n}</span>
+                <StepDot state={done ? 'done' : on ? 'now' : 'todo'} n={n} still />
                 {on && l}
               </span>
             </div>

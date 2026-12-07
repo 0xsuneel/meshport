@@ -6,7 +6,7 @@
 // multichain transfers, bridges in, reward claims, bulk payments) and by a
 // chat's payment cards - so a payment looks the same from everywhere.
 import { useState, type ReactNode } from 'react'
-import { StepList, type StepState } from '@/components/ui/StepList'
+import { StepDot, StepList, type StepState } from '@/components/ui/StepList'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowLeft, BadgeCheck, Check, ChevronDown, Clock, Copy, ExternalLink, Share2, X, Zap } from 'lucide-react'
@@ -348,12 +348,12 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                     </div>
                     {g.note && <p style={{ margin: '0 0 6px', fontSize: 13, color: muted }}>{g.note}</p>}
                     {g.steps.map((h, i) => (
-                      <div key={`${h.label}:${h.hash}`} style={{ display: 'flex', alignItems: 'stretch', gap: 10 }}>
-                        {/* The journey: a dot per step, joined by a line */}
-                        <span aria-hidden style={{ position: 'relative', width: 12, flex: 'none', display: 'flex', justifyContent: 'center' }}>
-                          {i > 0 && <span style={{ position: 'absolute', top: 0, height: '50%', width: 2, background: 'color-mix(in srgb, var(--brand) 35%, transparent)' }} />}
-                          {i < g.steps.length - 1 && <span style={{ position: 'absolute', top: '50%', bottom: 0, width: 2, background: 'color-mix(in srgb, var(--brand) 35%, transparent)' }} />}
-                          <span style={{ position: 'relative', alignSelf: 'center', width: 10, height: 10, borderRadius: '50%', background: 'var(--brand)' }} />
+                      <div key={`${h.label}:${h.hash}`} style={{ display: 'flex', alignItems: 'stretch', gap: 12 }}>
+                        {/* The journey: the app's done tick per step (StepList's), joined by a green line */}
+                        <span aria-hidden style={{ position: 'relative', width: 24, flex: 'none', display: 'flex', justifyContent: 'center' }}>
+                          {i > 0 && <span style={{ position: 'absolute', top: 0, height: '50%', width: 2, background: 'var(--success)' }} />}
+                          {i < g.steps.length - 1 && <span style={{ position: 'absolute', top: '50%', bottom: 0, width: 2, background: 'var(--success)' }} />}
+                          <span style={{ position: 'relative', alignSelf: 'center' }}><StepDot state="done" /></span>
                         </span>
                         <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '5px 0', fontSize: 14 }}>
                           <span style={{ flex: 1, minWidth: 0 }}>
