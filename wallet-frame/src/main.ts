@@ -99,7 +99,7 @@ const signer = (address: string) => privateKeyToAccount(vault.keyFor(address) as
 // A wallet with no passcode on this device signs nothing that needs approval
 // until 'passcode:check' gives it one and confirm.html approves.
 const APPROVAL_MS = 2 * 60_000
-interface SpendWindow { scope: Scope; remaining: Spends; until: number; solanaLeft: number; granted: Set<string> }
+interface SpendWindow { scope: Scope; remaining: Spends; until: number; solanaLeft: number }
 const spendWindows = new Map<string, SpendWindow>()
 function requireApproval(address: string, method: string, params: Record<string, unknown>) {
   const a = address.toLowerCase()
@@ -121,12 +121,8 @@ function requireApproval(address: string, method: string, params: Record<string,
   else if (w && method === 'solana:sign' && w.solanaLeft > 0) { w.solanaLeft--; return }
   else if (w) {
     const c = classify(a, method, params)
-    const next = c.ok ? fits(w.scope, w.remaining, c, w.granted) : null
-    if (next) {
-      w.remaining = next
-      for (const g of (c.ok && c.grants) || []) w.granted.add(g)
-      return
-    }
+    const next = c.ok ? fits(w.scope, w.remaining, c) : null
+    if (next) { w.remaining = next; return }
     reason = c.ok ? 'over-limit' : 'unreadable'
   }
   const refused = new RpcError('approval-required', 'Confirm this in your wallet')
@@ -381,7 +377,7 @@ try {
         await vault.checkPasscode(c.address, passcode)
         await vault.unlock(c.address, passcode)
         c.signUntil = Date.now() + APPROVAL_MS
-        if (c.scope) spendWindows.set(c.address, { scope: c.scope, remaining: { ...c.scope.limits }, until: c.signUntil, solanaLeft: c.scope.solana, granted: new Set() })
+        if (c.scope) spendWindows.set(c.address, { scope: c.scope, remaining: { ...c.scope.limits }, until: c.signUntil, solanaLeft: c.scope.solana })
         c.outcome = { status: 'approved', viaBiometric: d.via === 'biometric' }
         channel.postMessage({ type: 'checked', ticket: d.ticket, ok: true })
       } catch (err) {

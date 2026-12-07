@@ -465,18 +465,35 @@ describe('confirmations', () => {
     expect((await ask('sign:transaction', { address, transaction: tx({ nonce: 9, to: eurc, value: 0n, data: approve }) }))!.msg.error.code).toBe('approval-required')
   })
 
-  // An allowance left over from before (a failed swap) can't be spent by a call the limit counts as nothing.
-  it("inside a spend limit, a Circle swap call goes through only after its approval in the same window", async () => {
+  // An allowance left over from before (a failed swap, or an old one for
+  // another token) can't be spent by a call the limit doesn't count.
+  it('inside a spend limit, a Circle swap counts what it takes, in the token it takes', async () => {
     const { address } = await wallet()
     const SWAP = '0xbbd70b01a1cabc96d5b7b129ae1aaabdf50dd40b'
     const USDC = '0x3600000000000000000000000000000000000000'
-    const { encodeFunctionData, erc20Abi } = await import('viem')
+    const EURC = '0x89B50855Aa3bE2F677cD6303Cec089B5F319D72a'
+    const { encodeFunctionData, erc20Abi, parseAbi } = await import('viem')
+    const swapData = (token: string, amount: bigint) => encodeFunctionData({
+      abi: parseAbi([
+        'struct Instruction { address target; bytes data; uint256 value; address tokenIn; uint256 amountToApprove; address tokenOut; uint256 minTokenOut; }',
+        'struct TokenRecipient { address token; address beneficiary; }',
+        'struct ExecutionParams { Instruction[] instructions; TokenRecipient[] tokens; uint256 execId; uint256 deadline; bytes metadata; }',
+        'struct TokenInput { uint8 permitType; address token; uint256 amount; bytes permitCalldata; }',
+        'function execute(ExecutionParams params, TokenInput[] tokenInputs, bytes signature) payable',
+      ]),
+      functionName: 'execute',
+      args: [{ instructions: [], tokens: [], execId: 1n, deadline: 2n, metadata: '0x' }, [{ permitType: 0, token: token as `0x${string}`, amount, permitCalldata: '0x' }], '0x'],
+    })
     await approveInWallet(address, '123456', { scope: { limits: [{ asset: 'USDC', amount: '5' }] } })
-    const swap = () => ask('sign:transaction', { address, transaction: tx({ to: SWAP, value: 0n, data: '0x12345678' }) })
-    expect((await swap())!.msg.error).toMatchObject({ code: 'approval-required', reason: 'over-limit' })
-    const approve = encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [SWAP, 4_000_000n] })
-    expect((await ask('sign:transaction', { address, transaction: tx({ to: USDC, value: 0n, data: approve }) }))!.msg.result.serialized).toMatch(/^0x/)
-    expect((await swap())!.msg.result.serialized).toMatch(/^0x/)
+    const send = (to: string, data: string) => ask('sign:transaction', { address, transaction: tx({ to, value: 0n, data }) })
+    // A tiny USDC approval to the swap contract, then a swap taking 1000 EURC from an old approval: refused.
+    expect((await send(USDC, encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [SWAP, 1n] })))!.msg.result.serialized).toMatch(/^0x/)
+    expect((await send(SWAP, swapData(EURC, 1_000_000_000n)))!.msg.error).toMatchObject({ code: 'approval-required', reason: 'over-limit' })
+    // The real swap: approve 4 USDC, swap 4 USDC - one passcode for both.
+    expect((await send(USDC, encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [SWAP, 4_000_000n] })))!.msg.result.serialized).toMatch(/^0x/)
+    expect((await send(SWAP, swapData(USDC, 4_000_000n)))!.msg.result.serialized).toMatch(/^0x/)
+    // And nothing more: the limit is used up.
+    expect((await send(SWAP, swapData(USDC, 2_000_000n)))!.msg.error.code).toBe('approval-required')
   })
 
   it("a spend limit refuses what it can't read: unknown contracts, approvals for all, Permit2, Solana, other chains' coin", async () => {

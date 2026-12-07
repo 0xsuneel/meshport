@@ -85,19 +85,33 @@ export const CIRCLE_CONTRACTS = new Map<string, string>([
 ])
 /**
  * Circle contracts that take the person's tokens through an allowance (the
- * swap adapter, CCTP's TokenMessenger, Bridge Kit, CCTPx). Inside a spend
- * limit a call to one fits only after THIS window approved it (approve or a
- * Permit, both counted): an allowance left over from before - a swap or burn
- * that failed after its approval - could otherwise be spent again by a call
- * the limit counts as nothing (audit 7 Dec). With no fresh approval the app
- * asks for that exact call on confirm.html.
+ * swap adapter, CCTP's TokenMessenger, Bridge Kit, CCTPx and its token
+ * managers). Counting the approval and leaving the call at nothing let an
+ * allowance left over from before - a swap or burn that failed after its
+ * approval, or an old one for another token - be spent again by a call the
+ * limit didn't count (audit 7 Dec). So it's the other way round: an approval
+ * or Permit to one of these counts as nothing (an unlimited one still counts
+ * in full), and the call itself is read - which token, how much - and counted.
+ * A call to one of them the wallet can't read is refused.
  */
-export const PULLS_BY_ALLOWANCE = new Set([
-  '0xbbd70b01a1cabc96d5b7b129ae1aaabdf50dd40b', '0x7fb8c7260b63934d8da38af902f87ae6e284a845', // swap
-  '0x8fe6b999dc680ccfdd5bf7eb0974218be2542daa', '0x28b5a0e9c621a5badaa536219b3a228c8168cf5d', // TokenMessenger v2
-  '0xc5567a5e3370d4dbfb0540025078e283e36a363d', '0xb3fa262d0fb521cc93be83d87b322b8a23daf3f0', // Bridge Kit
-  '0x63753e722bd2c2a5df6ee19c5106662208b81077', // CCTPx
+const SWAP_ADAPTERS = ['0xbbd70b01a1cabc96d5b7b129ae1aaabdf50dd40b', '0x7fb8c7260b63934d8da38af902f87ae6e284a845']
+const TOKEN_MESSENGERS = ['0x8fe6b999dc680ccfdd5bf7eb0974218be2542daa', '0x28b5a0e9c621a5badaa536219b3a228c8168cf5d']
+const BRIDGE_KITS = ['0xc5567a5e3370d4dbfb0540025078e283e36a363d', '0xb3fa262d0fb521cc93be83d87b322b8a23daf3f0']
+const CCTPX_SERVICE = '0x63753e722bd2c2a5df6ee19c5106662208b81077'
+/**
+ * CCTPx's token managers on Arc - what an EURC / cirBTC transfer approves
+ * (CrossChainTokenService.resolveTokenManager, read on Arc testnet 7 Dec 2026).
+ * The service pulls through them, so the transfer call is what is counted.
+ */
+const CCTPX_MANAGERS = ['0xe5d6eacf2ed5a7f81cc89d2a216f004092c0c2e0', '0xb995f4060c38b7608626d0ccabe547cdc2c7390a']
+/** CCTPx token ids (src/lib/gaslessToken CCTPX_TOKEN_IDS) → what they are. */
+const CCTPX_TOKENS = new Map<string, { asset: Asset; decimals: number }>([
+  ['0x2587821a0ee7daa174b95436b5dab1731cfa1844775b010217d3c0dd02a4eecd', { asset: 'EURC', decimals: 6 }],
+  ['0x7c27b7b6485f3ea49b7d1a439e288d3c3116f533302afabb7e372dfc0770cc7d', { asset: 'cirBTC', decimals: 8 }],
 ])
+/** Spenders whose approval counts as nothing: the call that uses it is read and counted instead. */
+export const PULL_SPENDERS = new Set([...SWAP_ADAPTERS, ...TOKEN_MESSENGERS, ...BRIDGE_KITS, CCTPX_SERVICE, ...CCTPX_MANAGERS])
+
 /** Multicall3 (the same address on every chain): Bulk Pay / Pay staff. It holds no allowance from the wallet. */
 export const MULTICALL3 = '0xca11bde05977b3631167028862be2a173976ca11'
 
@@ -193,13 +207,92 @@ const lower = (v: unknown) => (typeof v === 'string' ? v.toLowerCase() : '')
 export type Spends = Partial<Record<Asset, bigint>>
 /**
  * calls: contracts the request calls, which the limit must allow.
- * grants: spenders it sets a fresh allowance for (approve / Permit) - see PULLS_BY_ALLOWANCE.
  * bySignature: the call is a typed-data signature a contract checks (MeshPort's
  * BridgePermit), not a transaction this wallet sends to it.
  */
-export type Classified = { ok: true; spends: Spends; calls: string[]; grants?: string[]; bySignature?: boolean } | { ok: false; reason: string }
+export type Classified = { ok: true; spends: Spends; calls: string[]; bySignature?: boolean } | { ok: false; reason: string }
 const add = (s: Spends, asset: Asset, amount: bigint) => { s[asset] = (s[asset] ?? 0n) + amount }
 const refuse = (reason: string): Classified => ({ ok: false, reason })
+
+const BRIDGE_PARAMS = { name: 'bridgeParams', type: 'tuple', components: [
+  { name: 'amount', type: 'uint256' }, { name: 'maxFee', type: 'uint256' }, { name: 'fee', type: 'uint256' },
+  { name: 'mintRecipient', type: 'bytes32' }, { name: 'destinationCaller', type: 'bytes32' }, { name: 'burnToken', type: 'address' },
+  { name: 'feeRecipient', type: 'address' }, { name: 'destinationDomain', type: 'uint32' }, { name: 'minFinalityThreshold', type: 'uint32' },
+] } as const
+const PERMIT_PARAMS = { name: 'permitParams', type: 'tuple', components: [{ name: 'deadline', type: 'uint256' }, { name: 'v', type: 'uint8' }, { name: 'r', type: 'bytes32' }, { name: 's', type: 'bytes32' }] } as const
+const BURN_ARGS = [
+  { name: 'amount', type: 'uint256' }, { name: 'destinationDomain', type: 'uint32' }, { name: 'mintRecipient', type: 'bytes32' },
+  { name: 'burnToken', type: 'address' }, { name: 'destinationCaller', type: 'bytes32' }, { name: 'maxFee', type: 'uint256' },
+  { name: 'minFinalityThreshold', type: 'uint32' },
+] as const
+// Circle's own ABIs (@circle-fin/adapter-viem-v2 adapterContractAbi, bridge contract; fastCctpx SERVICE_ABI).
+const PULL_ABI = [
+  { type: 'function', name: 'execute', stateMutability: 'payable', outputs: [], inputs: [
+    { name: 'params', type: 'tuple', components: [
+      { name: 'instructions', type: 'tuple[]', components: [
+        { name: 'target', type: 'address' }, { name: 'data', type: 'bytes' }, { name: 'value', type: 'uint256' }, { name: 'tokenIn', type: 'address' },
+        { name: 'amountToApprove', type: 'uint256' }, { name: 'tokenOut', type: 'address' }, { name: 'minTokenOut', type: 'uint256' },
+      ] },
+      { name: 'tokens', type: 'tuple[]', components: [{ name: 'token', type: 'address' }, { name: 'beneficiary', type: 'address' }] },
+      { name: 'execId', type: 'uint256' }, { name: 'deadline', type: 'uint256' }, { name: 'metadata', type: 'bytes' },
+    ] },
+    { name: 'tokenInputs', type: 'tuple[]', components: [
+      { name: 'permitType', type: 'uint8' }, { name: 'token', type: 'address' }, { name: 'amount', type: 'uint256' }, { name: 'permitCalldata', type: 'bytes' },
+    ] },
+    { name: 'signature', type: 'bytes' },
+  ] },
+  { type: 'function', name: 'depositForBurn', stateMutability: 'nonpayable', outputs: [], inputs: BURN_ARGS },
+  { type: 'function', name: 'depositForBurnWithHook', stateMutability: 'nonpayable', outputs: [], inputs: [...BURN_ARGS, { name: 'hookData', type: 'bytes' }] },
+  { type: 'function', name: 'bridgeWithPreapproval', stateMutability: 'nonpayable', outputs: [], inputs: [BRIDGE_PARAMS] },
+  { type: 'function', name: 'bridgeWithPreapprovalAndHook', stateMutability: 'nonpayable', outputs: [], inputs: [BRIDGE_PARAMS, { name: 'hookData', type: 'bytes' }] },
+  { type: 'function', name: 'bridgeWithPermit', stateMutability: 'nonpayable', outputs: [], inputs: [BRIDGE_PARAMS, PERMIT_PARAMS] },
+  { type: 'function', name: 'bridgeWithPermitAndHook', stateMutability: 'nonpayable', outputs: [], inputs: [BRIDGE_PARAMS, PERMIT_PARAMS, { name: 'hookData', type: 'bytes' }] },
+  { type: 'function', name: 'crossChainTransfer', stateMutability: 'payable', outputs: [], inputs: [
+    { name: 'tokenId', type: 'bytes32' }, { name: 'amount', type: 'uint256' }, { name: 'destinationDomain', type: 'uint32' },
+    { name: 'destinationAddress', type: 'bytes' }, { name: 'destinationCaller', type: 'bytes32' }, { name: 'minFinalityThreshold', type: 'uint32' },
+    { name: 'claim', type: 'tuple', components: [{ name: 'signedQuote', type: 'bytes' }, { name: 'refundAddress', type: 'address' }] },
+    { name: 'autoExecuteHookData', type: 'bool' }, { name: 'hookData', type: 'bytes' },
+  ] },
+] as const
+/** Which functions each pulling contract may be called with. */
+const PULL_FUNCTIONS = new Map<string, Set<string>>([
+  ...SWAP_ADAPTERS.map(a => [a, new Set(['execute'])] as const),
+  ...TOKEN_MESSENGERS.map(a => [a, new Set(['depositForBurn', 'depositForBurnWithHook'])] as const),
+  ...BRIDGE_KITS.map(a => [a, new Set(['bridgeWithPreapproval', 'bridgeWithPreapprovalAndHook', 'bridgeWithPermit', 'bridgeWithPermitAndHook'])] as const),
+  [CCTPX_SERVICE, new Set(['crossChainTransfer'])],
+])
+
+/** What a call to one of Circle's pulling contracts takes from the wallet, or a reason it can't be read. */
+function readPull(to: string, data: string, spends: Spends): string | null {
+  let d: ReturnType<typeof decodeFunctionData<typeof PULL_ABI>>
+  try { d = decodeFunctionData({ abi: PULL_ABI, data: data as Hex }) } catch { return 'a call to a Circle contract this wallet can\'t read' }
+  if (!PULL_FUNCTIONS.get(to)?.has(d.functionName)) return 'a call to a Circle contract this wallet can\'t read'
+  const take = (token: unknown, amount: bigint): string | null => {
+    const t = TOKENS.get(lower(token))
+    if (!t) return 'a Circle call with a token this wallet doesn\'t know'
+    add(spends, t.asset, to18(amount, t.decimals))
+    return null
+  }
+  const a = d.args as readonly any[]
+  switch (d.functionName) {
+    case 'execute': {
+      for (const ti of a[1] as readonly { token: string; amount: bigint }[]) { const r = take(ti.token, big(ti.amount)); if (r) return r }
+      return null
+    }
+    case 'depositForBurn': case 'depositForBurnWithHook':
+      return take(a[3], big(a[0]))
+    case 'crossChainTransfer': {
+      const t = CCTPX_TOKENS.get(lower(a[0]))
+      if (!t) return 'a CCTPx transfer of a token this wallet doesn\'t know'
+      add(spends, t.asset, to18(big(a[1]), t.decimals))
+      return null
+    }
+    default: { // Bridge Kit: the amount and Circle's fee, in the token it burns
+      const b = a[0] as { amount: bigint; fee: bigint; burnToken: string }
+      return take(b.burnToken, big(b.amount) + big(b.fee))
+    }
+  }
+}
 
 function classifyTransaction(self: string, tx: Record<string, unknown>): Classified {
   if (tx.authorizationList != null || tx.type === 'eip7702' || tx.blobs != null || tx.blobVersionedHashes != null) return refuse('a delegation or blob transaction')
@@ -224,20 +317,19 @@ function classifyTransaction(self: string, tx: Record<string, unknown>): Classif
       const d = decodeFunctionData({ abi: TOKEN_ABI, data: data as Hex })
       const a = d.args as readonly unknown[]
       let amount = 0n
-      const grants: string[] = []
-      // approve sets the allowance (what was there before is replaced); increaseAllowance adds to it, so it is no fresh start.
-      if (d.functionName === 'approve' && big(a[1]) > 0n) grants.push(lower(a[0]))
-      if (d.functionName === 'permit' && lower(a[0]) === self && big(a[2]) > 0n) grants.push(lower(a[1]))
       if (d.functionName === 'approve' || d.functionName === 'increaseAllowance') {
         // Letting Gateway take a set amount for a deposit to this wallet's own
         // Unified Balance (the deposit and its spend are read below / counted
-        // as burn intents). An unlimited one still counts in full.
-        amount = GATEWAY_WALLETS.has(lower(a[0])) && big(a[1]) < 2n ** 255n ? 0n : big(a[1])
+        // as burn intents), or one of Circle's pulling contracts take what the
+        // call it makes is counted for (PULL_SPENDERS). An unlimited one still counts in full.
+        const spender = lower(a[0])
+        amount = (GATEWAY_WALLETS.has(spender) || PULL_SPENDERS.has(spender)) && big(a[1]) < 2n ** 255n ? 0n : big(a[1])
       } else if (d.functionName === 'transfer') amount = big(a[1])
       else if (d.functionName === 'transferFrom') amount = lower(a[0]) === self ? big(a[2]) : 0n
+      else if (d.functionName === 'permit' && PULL_SPENDERS.has(lower(a[1])) && big(a[2]) < 2n ** 255n) amount = 0n
       else amount = lower(a[0]) === self ? big(a[2]) : 0n // permit / *WithAuthorization: the owner's value
       add(spends, token.asset, to18(amount, token.decimals))
-      return { ok: true, spends, calls: [], grants }
+      return { ok: true, spends, calls: [] }
     } catch { return refuse(`an unrecognised call to the ${token.asset} contract`) }
   }
   if (GATEWAY_WALLETS.has(to)) {
@@ -252,6 +344,10 @@ function classifyTransaction(self: string, tx: Record<string, unknown>): Classif
       add(spends, t.asset, to18(big(a[2]), t.decimals)) // credited to someone else
       return { ok: true, spends, calls: [] }
     } catch { return refuse('a Gateway call other than a deposit') }
+  }
+  if (PULL_FUNCTIONS.has(to)) {
+    const why = readPull(to, data, spends)
+    return why ? refuse(why) : { ok: true, spends, calls: [] }
   }
   if (MOVING.has(selector)) return refuse('a token transfer or approval this wallet can\'t read')
   if (to === PERMIT2) return refuse('a Permit2 call')
@@ -279,9 +375,10 @@ function classifyTypedData(self: string, td: Record<string, unknown>): Classifie
     // An unlimited one still counts in full.
     const toGateway = GATEWAY_WALLETS.has(lower(type === 'Permit' ? message.spender : message.to))
     if (toGateway && big(message.value) < 2n ** 255n) return { ok: true, spends, calls: [] }
+    // A Permit for one of Circle's pulling contracts: the call that uses it is counted.
+    if (type === 'Permit' && PULL_SPENDERS.has(lower(message.spender)) && big(message.value) < 2n ** 255n) return { ok: true, spends, calls: [] }
     add(spends, token.asset, to18(big(message.value), token.decimals))
-    const grants = type === 'Permit' && big(message.value) > 0n ? [lower(message.spender)] : []
-    return { ok: true, spends, calls: [], grants }
+    return { ok: true, spends, calls: [] }
   }
   if (type === 'BurnIntent' || type === 'BurnIntentSet') {
     const intents = type === 'BurnIntentSet' ? (message.intents as unknown[] | undefined) ?? [] : [message]
@@ -505,16 +602,10 @@ export function describeScope(scope: Scope): IntentView {
  */
 export const CALLABLE_IN_LIMIT = new Set([...MESHPORT_CONTRACTS.keys(), MULTICALL3])
 
-/**
- * Whether `c` fits what's left of `scope` (a copy of the remaining limits),
- * and the remainder. `granted`: spenders this window has approved (see PULLS_BY_ALLOWANCE).
- */
-export function fits(scope: Scope, remaining: Spends, c: Extract<Classified, { ok: true }>, granted: ReadonlySet<string> = new Set()): Spends | null {
+/** Whether `c` fits what's left of `scope` (a copy of the remaining limits), and the remainder. */
+export function fits(scope: Scope, remaining: Spends, c: Extract<Classified, { ok: true }>): Spends | null {
   for (const call of c.calls) {
-    if (CIRCLE_CONTRACTS.has(call)) {
-      if (PULLS_BY_ALLOWANCE.has(call) && !granted.has(call)) return null
-      continue
-    }
+    if (CIRCLE_CONTRACTS.has(call)) continue
     if (!scope.contracts.has(call)) return null
     if (!c.bySignature && !CALLABLE_IN_LIMIT.has(call)) return null
   }

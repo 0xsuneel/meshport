@@ -10,6 +10,29 @@ const SEPOLIA_USDC = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238'
 const GATEWAY = '0x0077777d7EBA4688BDeF3E311b846F25870A19B9'
 const tx = (over: Record<string, unknown>) => ({ type: 'eip1559', chainId: 5042002, nonce: 0, to: them, value: 0n, gas: 100_000n, maxFeePerGas: 1_000_000_000n, ...over })
 const spends = (c: ReturnType<typeof classify>) => (c.ok ? c.spends : c.reason)
+// Circle's call shapes (@circle-fin/adapter-viem-v2; fastCctpx), encoded for real.
+const EURC_ID = '0x2587821a0ee7daa174b95436b5dab1731cfa1844775b010217d3c0dd02a4eecd'
+const swapCall = (inputs: Array<[string, bigint]>) => encodeFunctionData({
+  abi: parseAbi([
+    'struct Instruction { address target; bytes data; uint256 value; address tokenIn; uint256 amountToApprove; address tokenOut; uint256 minTokenOut; }',
+    'struct TokenRecipient { address token; address beneficiary; }',
+    'struct ExecutionParams { Instruction[] instructions; TokenRecipient[] tokens; uint256 execId; uint256 deadline; bytes metadata; }',
+    'struct TokenInput { uint8 permitType; address token; uint256 amount; bytes permitCalldata; }',
+    'function execute(ExecutionParams params, TokenInput[] tokenInputs, bytes signature) payable',
+  ]),
+  functionName: 'execute',
+  args: [{ instructions: [], tokens: [], execId: 1n, deadline: 2n, metadata: '0x' }, inputs.map(([token, amount]) => ({ permitType: 0, token: token as `0x${string}`, amount, permitCalldata: '0x' as const })), '0x'],
+})
+const cctpxCall = (tokenId: string, amount: bigint) => encodeFunctionData({
+  abi: parseAbi(['struct Claim { bytes signedQuote; address refundAddress; }', 'function crossChainTransfer(bytes32 tokenId, uint256 amount, uint32 destinationDomain, bytes destinationAddress, bytes32 destinationCaller, uint32 minFinalityThreshold, Claim claim, bool autoExecuteHookData, bytes hookData) payable']),
+  functionName: 'crossChainTransfer',
+  args: [tokenId as `0x${string}`, amount, 6, '0x1234', pad('0x'), 1000, { signedQuote: '0x', refundAddress: me }, false, '0x'],
+})
+const kitBurn = (token: string, amount: bigint, fee: bigint) => encodeFunctionData({
+  abi: parseAbi(['struct BridgeParams { uint256 amount; uint256 maxFee; uint256 fee; bytes32 mintRecipient; bytes32 destinationCaller; address burnToken; address feeRecipient; uint32 destinationDomain; uint32 minFinalityThreshold; }', 'function bridgeWithPreapproval(BridgeParams bridgeParams)']),
+  functionName: 'bridgeWithPreapproval',
+  args: [{ amount, maxFee: 0n, fee, mintRecipient: pad(them), destinationCaller: pad('0x'), burnToken: token as `0x${string}`, feeRecipient: them, destinationDomain: 5, minFinalityThreshold: 1000 }],
+})
 
 describe('spend limit policy', () => {
   it('counts native USDC, token transfers and approvals in one 18-decimal unit', () => {
@@ -146,21 +169,17 @@ describe('spend limit policy', () => {
   // crossChainTransfer with the fee as native USDC value.
   it("a CCTPx transfer's approval and its native-USDC fee call are covered by one limit", () => {
     const SERVICE = '0x63753E722bd2C2A5DF6EE19C5106662208B81077'
+    const MANAGER = '0xe5d6eacf2ed5a7f81cc89d2a216f004092c0c2e0' // EURC's token manager on Arc
     const EURC = '0x89B50855Aa3bE2F677cD6303Cec089B5F319D72a'
-    const approve = encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [SERVICE, 2_000_000n] })
+    const approve = encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [MANAGER, 2_000_000n] })
     const a = classify(me, 'sign:transaction', { transaction: tx({ to: EURC, data: approve }) })
-    const call = classify(me, 'sign:transaction', { transaction: tx({ to: SERVICE, value: 3n * 10n ** 16n, data: '0x12345678' }) })
-    expect(spends(a)).toEqual({ EURC: 2n * 10n ** 18n })
-    expect(spends(call)).toEqual({ USDC: 3n * 10n ** 16n })
+    const call = classify(me, 'sign:transaction', { transaction: tx({ to: SERVICE, value: 3n * 10n ** 16n, data: cctpxCall(EURC_ID, 2_000_000n) }) })
+    // The approval counts as nothing; the transfer counts its 2 EURC and its USDC fee.
+    expect(spends(a)).toEqual({ EURC: 0n })
+    expect(spends(call)).toEqual({ EURC: 2n * 10n ** 18n, USDC: 3n * 10n ** 16n })
     const scope = parseScope({ limits: [{ asset: 'EURC', amount: '2.1' }, { asset: 'USDC', amount: '0.5' }] })
     let left: ReturnType<typeof fits> = scope.limits
-    const granted = new Set<string>()
-    for (const c of [a, call]) {
-      expect(c.ok).toBe(true)
-      left = c.ok && left ? fits(scope, left, c, granted) : null
-      expect(left).not.toBeNull()
-      for (const g of (c.ok && c.grants) || []) granted.add(g)
-    }
+    for (const c of [a, call]) { expect(c.ok).toBe(true); left = c.ok && left ? fits(scope, left, c) : null; expect(left).not.toBeNull() }
   })
 
   it('a batch payout through Multicall3 fits a limit that names it, and only then', () => {
@@ -207,15 +226,12 @@ describe('spend limit policy', () => {
     const scope = parseScope({ limits: [{ asset: 'USDC', amount: '1.2' }] })
     let left = { ...scope.limits }
     const approve = classify(me, 'sign:transaction', { transaction: tx({ to: ARC_USDC, data: encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [KIT, 1_100_000n] }) }) })
-    const afterApprove = approve.ok ? fits(scope, left, approve) : null
-    expect(afterApprove).not.toBeNull()
-    expect(approve.ok && approve.grants).toEqual([KIT.toLowerCase()])
-    left = afterApprove!
-    // The burn call itself (its own selector, no value): moves USDC only through the approval counted in this window.
-    const burn = classify(me, 'sign:transaction', { transaction: tx({ to: KIT, data: '0x12345678' + '00'.repeat(64) }) })
-    expect(burn.ok && fits(scope, left, burn, new Set([KIT.toLowerCase()]))).not.toBeNull()
-    // With no approval in this window (an allowance left from before), it asks again.
-    expect(burn.ok ? fits(scope, left, burn) : null).toBeNull()
+    expect(spends(approve)).toEqual({ USDC: 0n })
+    left = (approve.ok ? fits(scope, left, approve) : null)!
+    // The burn call itself: its amount and Circle's fee, counted.
+    const burn = classify(me, 'sign:transaction', { transaction: tx({ to: KIT, data: kitBurn(ARC_USDC, 1_000_000n, 100_000n) }) })
+    expect(spends(burn)).toEqual({ USDC: 11n * 10n ** 17n })
+    expect(burn.ok && fits(scope, left, burn)).not.toBeNull()
     const unknown = classify(me, 'sign:transaction', { transaction: tx({ to: them, data: '0x12345678' + '00'.repeat(64) }) })
     expect(unknown.ok ? fits(scope, left, unknown) : null).toBeNull()
   })
@@ -295,21 +311,22 @@ describe('Solana allowance in a scope', () => {
 describe('spend limits: contracts and old allowances (audit 7 Dec)', () => {
   const SWAP = '0xbbd70b01a1cabc96d5b7b129ae1aaabdf50dd40b'
   const MESSENGER = '0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA'
-  const burnCall = (to: string) => classify(me, 'sign:transaction', { transaction: tx({ to, data: '0x8e0250ee' + '00'.repeat(64) }) })
+  const EURC = '0x89B50855Aa3bE2F677cD6303Cec089B5F319D72a'
+  const call = (to: string, data: string, value = 0n) => classify(me, 'sign:transaction', { transaction: tx({ to, data, value }) })
 
   it("a contract the app names that the wallet doesn't know can't be called inside a limit", () => {
     const stranger = '0x4444444444444444444444444444444444444444'
     const scope = parseScope({ limits: [{ asset: 'USDC', amount: '5' }], contracts: [{ address: stranger, label: 'MeshPort router' }] })
-    const c = burnCall(stranger)
+    const c = call(stranger, '0x12345678')
     expect(c.ok ? fits(scope, scope.limits, c) : null).toBeNull()
     // MeshPort's own (named by the limit) still can.
     const ESCROW = '0x5f88B9EDC2D6805Ea7a6975aEB151CeebB334022'
     const own = parseScope({ limits: [{ asset: 'USDC', amount: '5' }], contracts: [{ address: ESCROW, label: 'x' }] })
-    const e = burnCall(ESCROW)
+    const e = call(ESCROW, '0x12345678')
     expect(e.ok ? fits(own, own.limits, e) : null).not.toBeNull()
   })
 
-  it("a router on another chain still fits for the bridge permit it checks (a signature, not a call)", () => {
+  it('a router on another chain still fits for the bridge permit it checks (a signature, not a call)', () => {
     const router = '0x4444444444444444444444444444444444444444'
     const scope = parseScope({ limits: [{ asset: 'USDC', amount: '5' }], contracts: [{ address: router, label: 'MeshPort router' }] })
     const c = classify(me, 'sign:typed-data', { typedData: { domain: { name: 'MeshPortRouter', chainId: 84532, verifyingContract: router }, primaryType: 'BridgePermit', types: {}, message: { from: me } } })
@@ -317,27 +334,43 @@ describe('spend limits: contracts and old allowances (audit 7 Dec)', () => {
     expect(c.ok ? fits(scope, scope.limits, c) : null).not.toBeNull()
   })
 
-  it('a Circle swap or burn fits only after an approval in the same window - not an old allowance', () => {
+  it('a swap counts what it takes, in the token it takes - an old EURC approval behind a tiny USDC one is still counted', () => {
+    // The approvals to the swap contract count as nothing (approve or Permit)...
+    expect(spends(call(ARC_USDC, encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [SWAP, 1n] })))).toEqual({ USDC: 0n })
+    expect(spends(classify(me, 'sign:typed-data', { typedData: { domain: { verifyingContract: ARC_USDC }, primaryType: 'Permit', types: {}, message: { owner: me, spender: SWAP, value: 1_000_000n } } }))).toEqual({})
+    // ...an unlimited one still counts in full.
+    expect(spends(call(ARC_USDC, encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [SWAP, maxUint256] })))).toEqual({ USDC: maxUint256 * 10n ** 12n })
+    // The swap itself: 1000 EURC taken (from an approval left over from before), counted as EURC.
+    const swap = call(SWAP, swapCall([[EURC, 1_000_000_000n]]))
+    expect(spends(swap)).toEqual({ EURC: 1000n * 10n ** 18n })
     const scope = parseScope({ limits: [{ asset: 'USDC', amount: '5' }] })
-    for (const to of [SWAP, MESSENGER]) {
-      const c = burnCall(to)
-      expect(c.ok ? fits(scope, scope.limits, c) : null).toBeNull()
-      expect(c.ok ? fits(scope, scope.limits, c, new Set([to.toLowerCase()])) : null).not.toBeNull()
-    }
-    // increaseAllowance adds to an old allowance: no fresh start. approve(…, 0) grants nothing.
-    const inc = classify(me, 'sign:transaction', { transaction: tx({ to: ARC_USDC, data: encodeFunctionData({ abi: parseAbi(['function increaseAllowance(address,uint256)']), functionName: 'increaseAllowance', args: [SWAP, 1n] }) }) })
-    expect(inc.ok && inc.grants).toEqual([])
-    const zero = classify(me, 'sign:transaction', { transaction: tx({ to: ARC_USDC, data: encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [SWAP, 0n] }) }) })
-    expect(zero.ok && zero.grants).toEqual([])
-    // A signed Permit to it is a fresh allowance too.
-    const permit = classify(me, 'sign:typed-data', { typedData: { domain: { verifyingContract: ARC_USDC }, primaryType: 'Permit', types: {}, message: { owner: me, spender: SWAP, value: 1_000_000n } } })
-    expect(permit.ok && permit.grants).toEqual([SWAP])
+    expect(swap.ok ? fits(scope, scope.limits, swap) : null).toBeNull()
+    // A real 4 USDC swap fits the 5 USDC limit.
+    const real = call(SWAP, swapCall([[ARC_USDC, 4_000_000n]]))
+    expect(spends(real)).toEqual({ USDC: 4n * 10n ** 18n })
+    expect(real.ok ? fits(scope, scope.limits, real) : null).not.toBeNull()
+    // A native-coin swap: only the value it carries.
+    expect(spends(call(SWAP, swapCall([]), 2n * 10n ** 18n))).toEqual({ USDC: 2n * 10n ** 18n })
+    // Anything else at the swap contract, or a token it doesn't know: refused.
+    expect(call(SWAP, '0x12345678').ok).toBe(false)
+    expect(call(SWAP, swapCall([[them, 1n]])).ok).toBe(false)
   })
 
-  it("Circle's mint side (MessageTransmitter, Gateway minter) needs no approval", () => {
+  it('a CCTP burn counts its amount; the approval for it counts nothing', () => {
+    expect(spends(call(ARC_USDC, encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [MESSENGER, 3_000_000n] })))).toEqual({ USDC: 0n })
+    expect(spends(call(MESSENGER, encodeFunctionData({ abi: parseAbi(['function depositForBurn(uint256,uint32,bytes32,address,bytes32,uint256,uint32)']), functionName: 'depositForBurn', args: [3_000_000n, 6, pad(them), ARC_USDC, pad('0x'), 1000n, 1000] }))))
+      .toEqual({ USDC: 3n * 10n ** 18n })
+    expect(spends(call(MESSENGER, encodeFunctionData({ abi: parseAbi(['function depositForBurnWithHook(uint256,uint32,bytes32,address,bytes32,uint256,uint32,bytes)']), functionName: 'depositForBurnWithHook', args: [3_000_000n, 6, pad(them), ARC_USDC, pad('0x'), 1000n, 1000, '0x01'] }))))
+      .toEqual({ USDC: 3n * 10n ** 18n })
+    expect(call(MESSENGER, '0x12345678').ok).toBe(false)
+    // CCTPx: a token id the wallet doesn't know is refused.
+    expect(call('0x63753E722bd2C2A5DF6EE19C5106662208B81077', cctpxCall(pad('0x99'), 1n)).ok).toBe(false)
+  })
+
+  it("Circle's mint side (MessageTransmitter, Gateway minter) needs nothing counted", () => {
     const scope = parseScope({ limits: [{ asset: 'USDC', amount: '5' }] })
     for (const to of ['0xe737e5cebeeba77efe34d4aa090756590b1ce275', '0x0022222abe238cc2c7bb1f21003f0a260052475b']) {
-      const c = burnCall(to)
+      const c = call(to, '0x12345678')
       expect(c.ok ? fits(scope, scope.limits, c) : null).not.toBeNull()
     }
   })
