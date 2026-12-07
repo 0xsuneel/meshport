@@ -47,6 +47,7 @@ export default function NearbyPage() {
   const [loading, setLoading] = useState(false)
   // Health only: OpenStreetMap's places in view (grey pins). null = not looked / not health.
   const [osm, setOsm] = useState<NearbyPlace[] | null>(null)
+  const [osmState, setOsmState] = useState<'idle' | 'loading' | 'failed'>('idle')
   const [paid, setPaid] = useState<NearbyPlace[]>([])
   const [moved, setMoved] = useState(false)
   const [selected, setSelected] = useState<string | null>(sp.get('place'))
@@ -114,9 +115,11 @@ export default function NearbyPage() {
       .finally(() => { if (n === seq.current) setLoading(false) })
     // Health: every one nearby from OpenStreetMap too. Quietly nothing if it can't be reached.
     if (filter.emergency) {
-      if (n === seq.current) setOsm(o => o ?? [])
-      osmHealthPlaces(b, filter.categories).then(r => { if (n === seq.current) setOsm(r) }).catch(() => {})
-    } else setOsm(null)
+      if (n === seq.current) { setOsm(o => o ?? []); setOsmState('loading') }
+      osmHealthPlaces(b, filter.categories)
+        .then(r => { if (n === seq.current) { setOsm(r); setOsmState('idle') } })
+        .catch(() => { if (n === seq.current) setOsmState('failed') })
+    } else { setOsm(null); setOsmState('idle') }
   }, [me, filter, toast])
 
   const onMoved = useCallback((b: Bounds, _c: LatLng, byUser: boolean) => {
@@ -255,6 +258,15 @@ export default function NearbyPage() {
                 <p className="mt-2 text-[14px] font-semibold text-text-primary">{filtering ? `No MeshPort ${filter.label?.toLowerCase()} here yet` : 'No MeshPort places here yet'}</p>
                 <p className="text-[12.5px] text-text-muted">{others.length ? `Other ${filter.label?.toLowerCase()} nearby are below.` : 'Move the map or zoom out, then tap Search this area.'}</p>
               </div>
+            )}
+
+            {filter.emergency && osmState === 'loading' && others.length === 0 && (
+              <p className="mt-4 flex items-center gap-2 text-[12.5px] text-text-muted"><Loader2 className="size-3.5 animate-spin" /> Looking for other {filter.label?.toLowerCase()} nearby…</p>
+            )}
+            {filter.emergency && osmState === 'failed' && others.length === 0 && (
+              <button type="button" onClick={() => load(viewRef.current)} className="mt-4 w-full text-left text-[12.5px] text-text-muted">
+                Couldn't load other {filter.label?.toLowerCase()} nearby. <span className="font-semibold text-brand-text">Try again</span>
+              </button>
             )}
 
             {others.length > 0 && (

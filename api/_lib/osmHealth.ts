@@ -48,28 +48,46 @@ export function slim(elements: unknown): { type: string; id: number; lat: number
   })
 }
 
+/** The first promise that succeeds; fails only when all fail. */
+export function firstOk<T>(ps: Promise<T>[]): Promise<T> {
+  return new Promise((resolve, reject) => {
+    let left = ps.length
+    if (!left) reject(new Error('none'))
+    ps.forEach(p => p.then(resolve, () => { if (--left === 0) reject(new Error('all failed')) }))
+  })
+}
+
 export async function handleOsmHealth(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'method not allowed' })
   const ask = parseOsmAsk(req.query.b, req.query.k)
   if (!ask) { res.setHeader('Cache-Control', 'public, max-age=3600'); return res.status(400).json({ error: 'bad box or kinds' }) }
   const data = new URLSearchParams({ data: osmQuery(ask.box, ask.kinds) }).toString()
-  const started = Date.now()
+  // The main server first; if it hasn't answered in 4 s, a mirror too, then the third at 8 s.
+  // The first good answer wins and the rest are stopped.
   const tried: string[] = []
-  for (const url of SERVERS) {
-    const left = 24_000 - (Date.now() - started)
-    if (left < 2_000) break
+  const stop = new AbortController()
+  const one = async (url: string, delay: number): Promise<unknown> => {
+    if (delay) await new Promise(r => setTimeout(r, delay))
+    if (stop.signal.aborted) throw new Error('not needed')
+    const host = new URL(url).host
     try {
       const r = await fetch(url, {
         method: 'POST', body: data,
         headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'MeshPort/1.0 (+https://meshport.xyz)', Accept: 'application/json' },
-        signal: AbortSignal.timeout(Math.min(left, 15_000)),
+        signal: AbortSignal.any([stop.signal, AbortSignal.timeout(20_000 - delay)]),
       })
-      if (!r.ok) { tried.push(`${new URL(url).host} ${r.status} ${(await r.text().catch(() => '')).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)}`); continue }
+      if (!r.ok) throw new Error(`${r.status} ${(await r.text().catch(() => '')).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)}`)
       const j = await r.json() as { elements?: unknown }
-      res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=86400, stale-while-revalidate=604800')
-      return res.status(200).json({ elements: slim(j.elements) })
-    } catch (e) { tried.push(`${new URL(url).host} ${e instanceof Error ? e.name + ': ' + e.message : 'failed'}`.slice(0, 200)) }
+      if (!Array.isArray(j?.elements)) throw new Error('no elements')
+      return j.elements
+    } catch (e) { tried.push(`${host} ${e instanceof Error ? e.message : 'failed'}`.slice(0, 200)); throw e }
   }
+  try {
+    const elements = await firstOk(SERVERS.map((u, i) => one(u, i * 4_000)))
+    stop.abort()
+    res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=86400, stale-while-revalidate=604800')
+    return res.status(200).json({ elements: slim(elements) })
+  } catch { /* all failed */ }
   res.setHeader('Cache-Control', 'no-store')
   return res.status(502).json({ error: 'OpenStreetMap could not be reached', tried })
 }

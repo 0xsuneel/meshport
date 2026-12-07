@@ -80,8 +80,10 @@ export async function osmHealthPlaces(view: Bounds, categories: string[] | null 
   const direct = (url: string) => fetch(url, { method: 'POST', body: new URLSearchParams({ data: overpassQuery(b, amenities) }), signal: AbortSignal.timeout?.(20_000) }).then(ok)
   // Our server first (it caches each area for everyone); straight to OpenStreetMap if it can't answer.
   const box = [b.south, b.west, b.north, b.east].map(n => n.toFixed(2)).join(',')
-  const p = fetch(`/api/osm-health?b=${box}&k=${amenities.join(',')}`, { signal: AbortSignal.timeout?.(28_000) }).then(ok)
-    .catch(() => direct(OVERPASS[0])).catch(() => direct(OVERPASS[1]))
+  const ours = () => fetch(`/api/osm-health?b=${box}&k=${amenities.join(',')}`, { signal: AbortSignal.timeout?.(28_000) }).then(ok)
+  // Busy free servers come and go: one more go through ours after a short wait.
+  const p = ours().catch(() => direct(OVERPASS[0])).catch(() => direct(OVERPASS[1]))
+    .catch(() => new Promise(r => setTimeout(r, 2_500)).then(ours))
     .then(j => (Array.isArray(j?.elements) ? j.elements.map(osmToPlace).filter((x: NearbyPlace | null): x is NearbyPlace => !!x) : []))
   cache.set(key, { at: Date.now(), p, box: b, kinds })
   p.catch(() => cache.delete(key))
