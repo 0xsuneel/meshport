@@ -11,6 +11,8 @@
  */
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { Crosshair, Loader2, MapPin, Search, X } from 'lucide-react'
+import { getMyLocation, problemOf, roughLocation, type LocationProblem } from '@/lib/myLocation'
+import { LocationHelp } from '@/components/ui/LocationHelp'
 import { addressAt, metersBetween, searchPlaces, type FoundPlace, type LocationVisibility } from '@/lib/shopExtras'
 
 const ShopMap = lazy(() => import('@/components/map/ShopMap'))
@@ -34,6 +36,10 @@ export function StoreLocationField({ value, onChange, address, onAddress }: {
 }) {
   const [locating, setLocating] = useState(false)
   const [err, setErr] = useState<string | null>(null)
+  const [locErr, setLocErr] = useState<LocationProblem | null>(null)
+  // No pin yet: open the map near the owner's city, not the whole world.
+  const [near, setNear] = useState<LatLng | null>(null)
+  useEffect(() => { if (!value.pin) roughLocation().then(setNear) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [q, setQ] = useState('')
   const [results, setResults] = useState<FoundPlace[] | null>(null)
   const [searching, setSearching] = useState(false)
@@ -68,18 +74,15 @@ export function StoreLocationField({ value, onChange, address, onAddress }: {
   }
   useEffect(() => () => { lookup.current++ }, [])
 
-  const useMine = () => {
-    if (!('geolocation' in navigator)) { setErr('This device can\'t share its location - search or drag the pin'); return }
-    setLocating(true); setErr(null)
-    navigator.geolocation.getCurrentPosition(
-      p => {
-        setLocating(false)
-        const pin = { lat: p.coords.latitude, lng: p.coords.longitude }
-        me.current = pin; pinMoved(pin)
-        if (p.coords.accuracy > 100) setErr(`Accurate to about ${Math.round(p.coords.accuracy)} m - drag the pin onto your door`)
-      },
-      e => { setLocating(false); setErr(e.code === 1 ? 'Location is blocked for MeshPort - allow it in settings, or search below' : 'Couldn\'t find you - try again, or search below') },
-      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 })
+  const useMine = async () => {
+    setLocating(true); setErr(null); setLocErr(null)
+    try {
+      const p = await getMyLocation()
+      const pin = { lat: p.lat, lng: p.lng }
+      me.current = pin; pinMoved(pin)
+      if (p.accuracy > 100) setErr(`Accurate to about ${Math.round(p.accuracy)} m - drag the pin onto your door`)
+    } catch (e) { setLocErr(problemOf(e)) }
+    setLocating(false)
   }
   const search = async (e?: React.FormEvent, text = q) => {
     e?.preventDefault()
@@ -109,7 +112,7 @@ export function StoreLocationField({ value, onChange, address, onAddress }: {
       <div className="rounded-2xl bg-card border border-card-border overflow-hidden">
         <div className="relative">
           <Suspense fallback={<div className="h-48 bg-surface animate-pulse" />}>
-            <ShopMap center={value.pin} onPick={p => pinMoved(p)} className="h-48 w-full" label="Your shop" />
+            <ShopMap center={value.pin} near={near} onPick={p => { setLocErr(null); pinMoved(p) }} className="h-48 w-full" label="Your shop" />
           </Suspense>
           {!value.pin && (
             <div className="pointer-events-none absolute inset-0 z-[500] flex items-center justify-center">
@@ -151,6 +154,7 @@ export function StoreLocationField({ value, onChange, address, onAddress }: {
               ))}
             </ul>
           )}
+          {locErr && <LocationHelp kind={locErr} />}
           {err && <p className="text-[12px] font-semibold text-warning">{err}</p>}
           {value.pin && <p className="text-[11.5px] text-text-muted">Drag the pin to your door{withAddr ? ' - the address follows it' : ''}. Staff who mark present more than 200 m away show as "Not at shop".</p>}
           {withAddr && value.pin && (
@@ -195,3 +199,4 @@ export function StoreLocationField({ value, onChange, address, onAddress }: {
     </div>
   )
 }
+

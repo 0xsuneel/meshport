@@ -17,6 +17,8 @@ export interface ShopMapProps {
   className?: string
   /** Where to start when there's no pin yet. */
   fallback?: LatLng
+  /** With no pin yet: open the map around here (e.g. the phone's rough city), close enough to tap the shop. */
+  near?: LatLng | null
   zoom?: number
   label?: string
 }
@@ -31,13 +33,14 @@ function loadLeaflet() {
   return leafletP
 }
 
-export function ShopMap({ center, approx, onPick, className = '', fallback = { lat: 20, lng: 0 }, zoom, label }: ShopMapProps) {
+export function ShopMap({ center, approx, onPick, className = '', fallback = { lat: 20, lng: 0 }, zoom, label, near }: ShopMapProps) {
   const el = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const mark = useRef<L.Marker | L.Circle | null>(null)
   const lib = useRef<typeof L | null>(null)
   const pickRef = useRef(onPick); pickRef.current = onPick
   const [failed, setFailed] = useState(false)
+  const [ready, setReady] = useState(false)
 
   // Create the map once.
   useEffect(() => {
@@ -45,9 +48,9 @@ export function ShopMap({ center, approx, onPick, className = '', fallback = { l
     loadLeaflet().then(Lf => {
       if (dead || !el.current || map.current) return
       lib.current = Lf
-      const start = center ?? fallback
+      const start = center ?? near ?? fallback
       const m = Lf.map(el.current, { zoomControl: !!onPick, attributionControl: true, scrollWheelZoom: !!onPick, dragging: true })
-        .setView([start.lat, start.lng], zoom ?? (center ? (approx ? 15 : 17) : 2))
+        .setView([start.lat, start.lng], zoom ?? (center ? (approx ? 15 : 17) : near ? 13 : 2))
       Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
       }).addTo(m)
@@ -55,6 +58,7 @@ export function ShopMap({ center, approx, onPick, className = '', fallback = { l
       if (onPick) m.on('click', (e: L.LeafletMouseEvent) => pickRef.current?.({ lat: e.latlng.lat, lng: e.latlng.lng }))
       map.current = m
       draw()
+      setReady(true)
       setTimeout(() => m.invalidateSize(), 50)
     }).catch(() => setFailed(true))
     return () => { dead = true; map.current?.remove(); map.current = null; mark.current = null }
@@ -91,6 +95,14 @@ export function ShopMap({ center, approx, onPick, className = '', fallback = { l
     prev.current = key
     // eslint-disable-next-line react-hooks/exhaustive-deps -- key carries the pin
   }, [key])
+
+  // No pin yet: go near the person once we know roughly where they are.
+  const nearKey = near ? `${near.lat},${near.lng}` : ''
+  useEffect(() => {
+    if (!map.current || !near || center) return
+    map.current.setView([near.lat, near.lng], 13)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nearKey carries it
+  }, [nearKey, ready])
 
   if (failed) return <div className={`flex items-center justify-center bg-surface text-[13px] text-text-muted ${className}`}>Map didn't load - check your connection</div>
   return <div ref={el} className={`isolate z-0 bg-surface ${className}`} role="region" aria-label={label ? `Map: ${label}` : 'Map'} />

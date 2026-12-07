@@ -2,15 +2,17 @@
 // Served by api/profile.ts (/api/geo rewrites to /api/profile?view=geo) -
 // Vercel's 12-function limit.
 //
-// GET  /api/geo   → { country: 'IN' | null }
+// GET  /api/geo   → { country: 'IN' | null, near: { lat, lng } | null }
 //   Vercel's IP country for this request. Prefills the country picker.
+//   `near` (7 Dec): the connection's rough spot, rounded to ~10 km - only so a
+//   map can open near the person when the phone won't share its location.
 // POST /api/geo   (Authorization: Bearer <Supabase session>)
 //   → { country } and records it as the person's sign-in country
 //   (user_country.ip_country, via record_ip_country - service role only), so
 //   the app itself can never write it. Later, features a country switches off
 //   follow the stricter of this and the country the person chose.
 //
-// Nothing else is returned or kept: no IP address, no city.
+// Nothing else is returned, and nothing but the POST's country is kept: no IP address.
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 
 const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim()
@@ -30,10 +32,18 @@ async function authUid(token: string): Promise<string | null> {
   return u?.id ?? null
 }
 
+/** The request's rough position (Vercel's IP lat/lng), rounded to 0.1° (~10 km), or null. */
+export function requestNear(lat: string | string[] | undefined, lng: string | string[] | undefined): { lat: number; lng: number } | null {
+  const one = (v: string | string[] | undefined) => Number(String(Array.isArray(v) ? v[0] : v ?? '').trim() || NaN)
+  const a = one(lat), b = one(lng)
+  if (!Number.isFinite(a) || !Number.isFinite(b) || Math.abs(a) > 90 || Math.abs(b) > 180) return null
+  return { lat: Math.round(a * 10) / 10, lng: Math.round(b * 10) / 10 }
+}
+
 export async function handleGeo(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'private, no-store')
   const country = requestCountry(req.headers['x-vercel-ip-country'])
-  if (req.method === 'GET') return res.status(200).json({ country })
+  if (req.method === 'GET') return res.status(200).json({ country, near: requestNear(req.headers['x-vercel-ip-latitude'], req.headers['x-vercel-ip-longitude']) })
   if (req.method !== 'POST') return res.status(405).json({ error: 'method not allowed' })
 
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')

@@ -16,6 +16,8 @@ import {
 } from '@/lib/nearby'
 import { useAuthStore, useUIStore } from '@/store'
 import type { NearbyMapHandle } from '@/components/map/NearbyMap'
+import { getMyLocation, locationHelp, problemOf, roughLocation, type LocationProblem } from '@/lib/myLocation'
+import { LocationHelp } from '@/components/ui/LocationHelp'
 
 const NearbyMap = lazy(() => import('@/components/map/NearbyMap').then(m => ({ default: m.NearbyMap })))
 
@@ -63,21 +65,23 @@ export default function NearbyPage() {
   }, [chip, query, selected, setSp])
 
   // ── Location ──
+  const [locProblem, setLocProblem] = useState<LocationProblem | null>(null)
   const locate = useCallback((quiet = false) => {
-    if (!navigator.geolocation) { setLocState('denied'); if (!quiet) toast('This browser cannot share location', 'error'); return }
     setLocState('asking')
-    navigator.geolocation.getCurrentPosition(
-      p => {
-        const at = { lat: p.coords.latitude, lng: p.coords.longitude }
-        setMe(at); setLocState('ok'); saveLastCenter(at)
-        mapRef.current?.flyTo(at, 14)
-      },
-      () => { setLocState('denied'); if (!quiet) toast('Location is off - allow it in your browser to see places near you', 'error') },
-      { enableHighAccuracy: true, timeout: 12_000, maximumAge: 60_000 })
+    getMyLocation({ maxAgeMs: 60_000 }).then(p => {
+      const at = { lat: p.lat, lng: p.lng }
+      setMe(at); setLocState('ok'); setLocProblem(null); saveLastCenter(at)
+      mapRef.current?.flyTo(at, 14)
+    }).catch(e => {
+      setLocState('denied'); setLocProblem(quiet ? null : problemOf(e))
+      if (!quiet) toast(`${locationHelp(problemOf(e)).title} - see the steps below`, 'error')
+      // Open near the person's city at least (not the whole country), unless they've been here before.
+      if (!lastCenter()) roughLocation().then(r => { if (r) mapRef.current?.flyTo(r, 12) })
+    })
   }, [toast])
   useEffect(() => {
     navigator.permissions?.query({ name: 'geolocation' as PermissionName })
-      .then(r => { if (r.state !== 'denied') locate(true); else setLocState('denied') })
+      .then(r => { if (r.state !== 'denied') locate(true); else { setLocState('denied'); if (!lastCenter()) roughLocation().then(c => { if (c) mapRef.current?.flyTo(c, 12) }) } })
       .catch(() => locate(true))
   }, [locate])
 
@@ -205,6 +209,7 @@ export default function NearbyPage() {
                   <span className="block text-[12.5px] text-text-muted">To find places nearest you. It stays on your phone.</span></span>
               </button>
             )}
+            {locState === 'denied' && !me && locProblem && <LocationHelp kind={locProblem} className="mt-2" alt="Or move the map to your area - places there still show." />}
 
             {!filtering && paidNear.length > 0 && (
               <>

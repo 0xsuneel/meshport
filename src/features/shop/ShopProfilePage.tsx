@@ -6,6 +6,7 @@
  * Anyone with the link can see it; customers who paid can rate it.
  */
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { getMyLocation, locationHelp, problemOf } from '@/lib/myLocation'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, BadgeCheck, ChevronRight, Copy, LocateFixed, Loader2, MapPin, Navigation, Phone, Star, Store, MessageSquareReply } from 'lucide-react'
 import { getShopInfo, shopSubline, shopTitle, type ShopInfo } from '@/lib/shop'
@@ -220,12 +221,11 @@ function OutletsList({ outlets, current, shopName, onPick }: {
   const [all, setAll] = useState(false)
   const toast = useUIStore(s => s.showToastMessage)
   const locate = (quiet = false) => {
-    if (!navigator.geolocation) { if (!quiet) toast('Your browser cannot share location', 'error'); return }
     setLocating(true)
-    navigator.geolocation.getCurrentPosition(
-      p => { setMe({ lat: p.coords.latitude, lng: p.coords.longitude }); setLocating(false) },
-      () => { setLocating(false); if (!quiet) toast('Could not get your location - allow it in the browser to see the nearest outlet', 'error') },
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 })
+    getMyLocation({ precise: false, maxAgeMs: 300_000 })
+      .then(p => setMe({ lat: p.lat, lng: p.lng }))
+      .catch(e => { if (!quiet) { const h = locationHelp(problemOf(e)); toast(`${h.title}. ${h.steps[0]}`, 'error') } })
+      .finally(() => setLocating(false))
   }
   // Already allowed before: show distances without asking again.
   useEffect(() => {
