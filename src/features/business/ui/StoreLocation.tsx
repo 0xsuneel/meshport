@@ -11,8 +11,8 @@
  */
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { Crosshair, Loader2, MapPin, Search, X } from 'lucide-react'
-import { getMyLocation, problemOf, roughLocation, type LocationProblem } from '@/lib/myLocation'
-import { LocationHelp } from '@/components/ui/LocationHelp'
+import { roughLocation } from '@/lib/myLocation'
+import { useLocationAsk } from '@/components/ui/LocationAsk'
 import { addressAt, metersBetween, searchPlaces, type FoundPlace, type LocationVisibility } from '@/lib/shopExtras'
 
 const ShopMap = lazy(() => import('@/components/map/ShopMap'))
@@ -36,7 +36,7 @@ export function StoreLocationField({ value, onChange, address, onAddress }: {
 }) {
   const [locating, setLocating] = useState(false)
   const [err, setErr] = useState<string | null>(null)
-  const [locErr, setLocErr] = useState<LocationProblem | null>(null)
+  const loc = useLocationAsk()
   // No pin yet: open the map near the owner's city, not the whole world.
   const [near, setNear] = useState<LatLng | null>(null)
   useEffect(() => { if (!value.pin) roughLocation().then(setNear) }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -75,14 +75,13 @@ export function StoreLocationField({ value, onChange, address, onAddress }: {
   useEffect(() => () => { lookup.current++ }, [])
 
   const useMine = async () => {
-    setLocating(true); setErr(null); setLocErr(null)
-    try {
-      const p = await getMyLocation()
-      const pin = { lat: p.lat, lng: p.lng }
-      me.current = pin; pinMoved(pin)
-      if (p.accuracy > 100) setErr(`Accurate to about ${Math.round(p.accuracy)} m - drag the pin onto your door`)
-    } catch (e) { setLocErr(problemOf(e)) }
+    setLocating(true); setErr(null)
+    const p = await loc.ask({ why: 'To put your shop on the map exactly where it is, so customers nearby can find it and get directions.' })
     setLocating(false)
+    if (!p) return
+    const pin = { lat: p.lat, lng: p.lng }
+    me.current = pin; pinMoved(pin)
+    if (p.accuracy > 100) setErr(`Accurate to about ${Math.round(p.accuracy)} m - drag the pin onto your door`)
   }
   const search = async (e?: React.FormEvent, text = q) => {
     e?.preventDefault()
@@ -99,6 +98,7 @@ export function StoreLocationField({ value, onChange, address, onAddress }: {
 
   return (
     <div className="flex flex-col gap-1.5">
+      {loc.sheet}
       <span className="text-xs text-text-muted font-medium">{withAddr ? 'Address & location' : 'Shop location'} <span className="normal-case font-normal opacity-60">(optional)</span></span>
       {legacy && (
         <div className="rounded-2xl border border-warning/40 bg-warning/10 p-3 flex flex-col gap-2">
@@ -112,7 +112,7 @@ export function StoreLocationField({ value, onChange, address, onAddress }: {
       <div className="rounded-2xl bg-card border border-card-border overflow-hidden">
         <div className="relative">
           <Suspense fallback={<div className="h-48 bg-surface animate-pulse" />}>
-            <ShopMap center={value.pin} near={near} onPick={p => { setLocErr(null); pinMoved(p) }} className="h-48 w-full" label="Your shop" />
+            <ShopMap center={value.pin} near={near} onPick={p => pinMoved(p)} className="h-48 w-full" label="Your shop" />
           </Suspense>
           {!value.pin && (
             <div className="pointer-events-none absolute inset-0 z-[500] flex items-center justify-center">
@@ -154,7 +154,6 @@ export function StoreLocationField({ value, onChange, address, onAddress }: {
               ))}
             </ul>
           )}
-          {locErr && <LocationHelp kind={locErr} />}
           {err && <p className="text-[12px] font-semibold text-warning">{err}</p>}
           {value.pin && <p className="text-[11.5px] text-text-muted">Drag the pin to your door{withAddr ? ' - the address follows it' : ''}. Staff who mark present more than 200 m away show as "Not at shop".</p>}
           {withAddr && value.pin && (

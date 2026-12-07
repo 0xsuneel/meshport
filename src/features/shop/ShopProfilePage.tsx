@@ -6,7 +6,8 @@
  * Anyone with the link can see it; customers who paid can rate it.
  */
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
-import { getMyLocation, locationHelp, problemOf } from '@/lib/myLocation'
+import { getMyLocation } from '@/lib/myLocation'
+import { useLocationAsk } from '@/components/ui/LocationAsk'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, BadgeCheck, ChevronRight, Copy, LocateFixed, Loader2, MapPin, Navigation, Phone, Star, Store, MessageSquareReply } from 'lucide-react'
 import { getShopInfo, shopSubline, shopTitle, type ShopInfo } from '@/lib/shop'
@@ -219,17 +220,17 @@ function OutletsList({ outlets, current, shopName, onPick }: {
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null)
   const [locating, setLocating] = useState(false)
   const [all, setAll] = useState(false)
-  const toast = useUIStore(s => s.showToastMessage)
-  const locate = (quiet = false) => {
+  const loc = useLocationAsk()
+  const locate = async (quiet = false) => {
     setLocating(true)
-    getMyLocation({ precise: false, maxAgeMs: 300_000 })
-      .then(p => setMe({ lat: p.lat, lng: p.lng }))
-      .catch(e => { if (!quiet) { const h = locationHelp(problemOf(e)); toast(`${h.title}. ${h.steps[0]}`, 'error') } })
-      .finally(() => setLocating(false))
+    const p = quiet ? await getMyLocation({ precise: false, maxAgeMs: 300_000 }).catch(() => null)
+      : await loc.ask({ why: 'To show which outlet is nearest to you and how far it is.', precise: false, maxAgeMs: 300_000 })
+    if (p) setMe({ lat: p.lat, lng: p.lng })
+    setLocating(false)
   }
   // Already allowed before: show distances without asking again.
   useEffect(() => {
-    navigator.permissions?.query({ name: 'geolocation' as PermissionName }).then(r => { if (r.state === 'granted') locate(true) }).catch(() => {})
+    navigator.permissions?.query({ name: 'geolocation' as PermissionName }).then(r => { if (r.state === 'granted') void locate(true) }).catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once
   }, [])
   const label = (o: ShopOutlet, i: number) => o.name ?? (o.main ? shopName || 'Main shop' : `Outlet ${i + 1}`)
@@ -240,13 +241,14 @@ function OutletsList({ outlets, current, shopName, onPick }: {
 
   return (
     <section aria-label="All outlets" className="rounded-[20px] bg-surface soft-card overflow-hidden">
+      {loc.sheet}
       <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-2">
         <div className="min-w-0">
           <p className="text-[16px] font-semibold text-text-primary">All outlets <span className="font-normal text-text-muted">· {outlets.length}</span></p>
           {me && anyLoc && <p className="text-[12px] text-text-muted">Nearest to you first</p>}
         </div>
         {anyLoc && !me && (
-          <button type="button" onClick={() => locate()} disabled={locating}
+          <button type="button" onClick={() => void locate()} disabled={locating}
             className="shrink-0 min-h-[36px] px-3 rounded-full border border-border text-[12.5px] font-semibold text-text-primary inline-flex items-center gap-1.5 disabled:opacity-60">
             {locating ? <Loader2 className="size-3.5 animate-spin" /> : <LocateFixed className="size-3.5" />} Near me
           </button>

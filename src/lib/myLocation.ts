@@ -18,7 +18,7 @@ export function locationHelp(kind: LocationProblem): { title: string; steps: str
       steps: [
         'Tap the icon at the left of the web address (a lock, ⓘ or shield) → Permissions or Site settings → Location → Allow.',
         'Also check phone Settings → Apps → your browser → Permissions → Location → Allow.',
-        'Then tap "Use my location" again.',
+        'Then come back here and tap "Try again".',
       ],
     }
     case 'off': return { title: "Your phone's Location is off", steps: ['Turn on Location from the quick settings (swipe down from the top), then try again.'] }
@@ -61,4 +61,23 @@ export function roughLocation(): Promise<{ lat: number; lng: number } | null> {
     })
     .catch(() => null)
   return rough
+}
+
+/** A one-line check of where a "no" comes from, for a screenshot to support: the site's rule, the browser's answer, the browser. */
+export async function locationDiagnostics(): Promise<string> {
+  const parts: string[] = []
+  try {
+    const d = document as Document & { featurePolicy?: { allowsFeature(f: string): boolean }; permissionsPolicy?: { allowsFeature(f: string): boolean } }
+    const pol = d.permissionsPolicy ?? d.featurePolicy
+    parts.push(`site ${pol ? (pol.allowsFeature('geolocation') ? 'allows' : 'blocks') : '?'}`)
+  } catch { parts.push('site ?') }
+  try {
+    const st = await navigator.permissions?.query({ name: 'geolocation' as PermissionName })
+    parts.push(`browser ${st?.state ?? '?'}`)
+  } catch { parts.push('browser ?') }
+  parts.push(window.isSecureContext ? 'secure' : 'not secure')
+  if (navigator.serviceWorker?.controller) parts.push('sw')
+  const ua = navigator.userAgent
+  parts.push(/; wv\)/.test(ua) ? 'in-app webview' : /Chrome\/(\d+)/.test(ua) ? `Chrome ${RegExp.$1}` : /Safari/.test(ua) ? 'Safari' : 'other')
+  return parts.join(' · ')
 }

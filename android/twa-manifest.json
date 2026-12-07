@@ -27,6 +27,10 @@
   "appVersionCode": 1,
   "minSdkVersion": 21,
   "shortcuts": [],
-  "features": {},
+  "features": {
+    "locationDelegation": {
+      "enabled": true
+    }
+  },
   "additionalTrustedOrigins": []
 }

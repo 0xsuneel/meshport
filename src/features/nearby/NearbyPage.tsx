@@ -16,8 +16,8 @@ import {
 } from '@/lib/nearby'
 import { useAuthStore, useUIStore } from '@/store'
 import type { NearbyMapHandle } from '@/components/map/NearbyMap'
-import { getMyLocation, locationHelp, problemOf, roughLocation, type LocationProblem } from '@/lib/myLocation'
-import { LocationHelp } from '@/components/ui/LocationHelp'
+import { getMyLocation, roughLocation } from '@/lib/myLocation'
+import { useLocationAsk } from '@/components/ui/LocationAsk'
 
 const NearbyMap = lazy(() => import('@/components/map/NearbyMap').then(m => ({ default: m.NearbyMap })))
 
@@ -65,25 +65,35 @@ export default function NearbyPage() {
   }, [chip, query, selected, setSp])
 
   // ── Location ──
-  const [locProblem, setLocProblem] = useState<LocationProblem | null>(null)
-  const locate = useCallback((quiet = false) => {
+  const loc = useLocationAsk()
+  const nearCity = () => { if (!lastCenter()) roughLocation().then(r => { if (r) mapRef.current?.flyTo(r, 12) }) }
+  const found = useCallback((p: LatLng) => {
+    const at = { lat: p.lat, lng: p.lng }
+    setMe(at); setLocState('ok'); saveLastCenter(at)
+    mapRef.current?.flyTo(at, 14)
+  }, [])
+  // Tapped: MeshPort's "Allow location?" screen, then the phone's own pop-up (or how to turn it back on).
+  const locate = useCallback(async () => {
     setLocState('asking')
-    getMyLocation({ maxAgeMs: 60_000 }).then(p => {
-      const at = { lat: p.lat, lng: p.lng }
-      setMe(at); setLocState('ok'); setLocProblem(null); saveLastCenter(at)
-      mapRef.current?.flyTo(at, 14)
-    }).catch(e => {
-      setLocState('denied'); setLocProblem(quiet ? null : problemOf(e))
-      if (!quiet) toast(`${locationHelp(problemOf(e)).title} - see the steps below`, 'error')
-      // Open near the person's city at least (not the whole country), unless they've been here before.
-      if (!lastCenter()) roughLocation().then(r => { if (r) mapRef.current?.flyTo(r, 12) })
-    })
-  }, [toast])
+    const p = await loc.ask({ why: 'To show MeshPort shops, hospitals and pharmacies nearest to you, with directions.', maxAgeMs: 60_000 })
+    if (p) found(p); else { setLocState('denied'); nearCity() }
+  }, [loc.ask, found]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Opening Nearby: already allowed → straight to you. Never asked → the ask screen once (like apps
+  // opening a map). Said no before → the "Use my location" card, no nagging.
   useEffect(() => {
-    navigator.permissions?.query({ name: 'geolocation' as PermissionName })
-      .then(r => { if (r.state !== 'denied') locate(true); else { setLocState('denied'); if (!lastCenter()) roughLocation().then(c => { if (c) mapRef.current?.flyTo(c, 12) }) } })
-      .catch(() => locate(true))
-  }, [locate])
+    let live = true
+    ;(async () => {
+      let st: string = 'unknown'
+      try { st = (await navigator.permissions?.query({ name: 'geolocation' as PermissionName }))?.state ?? 'unknown' } catch { /* old browser */ }
+      if (!live) return
+      if (st === 'granted') { setLocState('asking'); getMyLocation({ maxAgeMs: 60_000 }).then(found).catch(() => { setLocState('denied'); nearCity() }); return }
+      let asked = false
+      try { asked = localStorage.getItem('mp_loc_asked') === '1'; localStorage.setItem('mp_loc_asked', '1') } catch { /* private */ }
+      if (st !== 'denied' && !asked) void locate()
+      else { setLocState('denied'); nearCity() }
+    })()
+    return () => { live = false }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (signedIn) paidPlaces().then(setPaid).catch(() => {}) }, [signedIn])
 
@@ -143,6 +153,7 @@ export default function NearbyPage() {
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-background">
+      {loc.sheet}
       <Suspense fallback={<div className="absolute inset-0 bg-[#eef0ea]" />}>
         <NearbyMap ref={mapRef} className="absolute inset-0" start={start.at} startZoom={start.zoom} me={me}
           places={mapPlaces} selected={selected} onSelect={id => { const p = id ? mapPlaces.find(x => x.id === id) : null; if (p) select(p); else setSelected(null) }} onMoved={onMoved}
@@ -182,7 +193,7 @@ export default function NearbyPage() {
       </div>
 
       {/* Locate me */}
-      <button type="button" onClick={() => (me ? mapRef.current?.flyTo(me, 15) : locate())} aria-label="Show my location"
+      <button type="button" onClick={() => (me ? mapRef.current?.flyTo(me, 15) : void locate())} aria-label="Show my location"
         className="absolute right-3 z-10 size-12 rounded-full bg-surface shadow-lg flex items-center justify-center text-[#2f7cf6] transition-[bottom] duration-300"
         style={{ bottom: `calc(${SHEET_H[sheet]} + 12px)`, display: sheet === 'full' ? 'none' : undefined }}>
         {locState === 'asking' ? <Loader2 className="size-5 animate-spin" /> : <LocateFixed className="size-5" />}
@@ -203,13 +214,12 @@ export default function NearbyPage() {
             </p>
 
             {locState === 'denied' && !me && (
-              <button type="button" onClick={() => locate()} className="mt-3 w-full rounded-2xl border border-border p-3 flex items-center gap-3 text-left">
+              <button type="button" onClick={() => void locate()} className="mt-3 w-full rounded-2xl border border-border p-3 flex items-center gap-3 text-left">
                 <span className="size-10 rounded-full bg-[#2f7cf6]/10 text-[#2f7cf6] flex items-center justify-center shrink-0"><LocateFixed className="size-5" /></span>
                 <span className="min-w-0"><span className="block text-[14px] font-semibold text-text-primary">Use my location</span>
                   <span className="block text-[12.5px] text-text-muted">To find places nearest you. It stays on your phone.</span></span>
               </button>
             )}
-            {locState === 'denied' && !me && locProblem && <LocationHelp kind={locProblem} className="mt-2" alt="Or move the map to your area - places there still show." />}
 
             {!filtering && paidNear.length > 0 && (
               <>

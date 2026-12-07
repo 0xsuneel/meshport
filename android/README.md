@@ -30,3 +30,11 @@ Before the first build:
 - After uploading to Play Console, copy the app-signing SHA-256 fingerprint
   into `public/.well-known/assetlinks.json` (Digital Asset Links), or the app
   opens with an address bar.
+
+## Location
+
+`features.locationDelegation` is on, so when the app asks for location the
+person gets Android's own pop-up ("Allow MeshPort to access this device's
+location?") and the app appears under Settings → Apps → MeshPort →
+Permissions, like any other app. After changing it, run `bubblewrap update`
+and `bubblewrap build` again and upload the new bundle.
