@@ -115,8 +115,10 @@ export async function handleOsmHealth(req: VercelRequest, res: VercelResponse) {
         signal: AbortSignal.any([stop.signal, AbortSignal.timeout(20_000 - delay)]),
       })
       if (!r.ok) throw new Error(`${r.status} ${(await r.text().catch(() => '')).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160)}`)
-      const j = await r.json() as { elements?: unknown }
+      const j = await r.json() as { elements?: unknown; remark?: unknown }
       if (!Array.isArray(j?.elements)) throw new Error('no elements')
+      // A busy server can answer 200 with nothing and a note saying it gave up - not a real "none here".
+      if (!j.elements.length && /error|timed out|out of memory/i.test(String(j.remark ?? ''))) throw new Error(`gave up: ${String(j.remark).slice(0, 120)}`)
       return j.elements
     } catch (e) { tried.push(`${host} ${e instanceof Error ? e.message : 'failed'}`.slice(0, 200)); throw e }
   }
