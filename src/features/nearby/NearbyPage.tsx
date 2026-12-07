@@ -6,7 +6,7 @@
  */
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as RPointerEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Copy, ExternalLink, Loader2, LocateFixed, MapPin, Navigation, Phone, Search, Share2, Star, X, CheckCircle2, RotateCw } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ChevronUp, Copy, ExternalLink, Loader2, LocateFixed, MapPin, Navigation, Phone, Search, Share2, Star, X, CheckCircle2, RotateCw } from 'lucide-react'
 import { CategoryIcon } from '@/features/merchant/CategoryPicker'
 import { categoryLabel } from '@/lib/businessCategories'
 import { directionsUrl, distanceText, metersBetween } from '@/lib/shopExtras'
@@ -21,8 +21,9 @@ import { useLocationAsk } from '@/components/ui/LocationAsk'
 
 const NearbyMap = lazy(() => import('@/components/map/NearbyMap').then(m => ({ default: m.NearbyMap })))
 
-type Sheet = 'peek' | 'half' | 'full'
-const SHEET_H: Record<Sheet, string> = { peek: '172px', half: '46dvh', full: 'calc(100dvh - 128px)' }
+// 'min': hidden away - only a "Show list" bar, the map is free (like maps apps).
+type Sheet = 'min' | 'peek' | 'half' | 'full'
+const SHEET_H: Record<Sheet, string> = { min: '60px', peek: '172px', half: '46dvh', full: 'calc(100dvh - 128px)' }
 // No location yet and nothing to go on: a wide view the customer can move or search from.
 const WORLD = { lat: 20.6, lng: 78.9 }
 
@@ -134,7 +135,7 @@ export default function NearbyPage() {
     const p = detail?.[0] ?? list?.find(x => x.id === selected) ?? paid.find(x => x.id === selected) ?? null
     return p && p.id === selected ? p : null
   }, [detail, list, paid, selected])
-  useEffect(() => { if (picked) setSheet(s => (s === 'full' ? 'half' : s === 'peek' ? 'half' : s)) }, [picked?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (picked) setSheet(s => (s === 'full' || s === 'peek' || s === 'min' ? 'half' : s)) }, [picked?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The place's card covers the lower half: show its pin in the upper part.
   const select = (p: NearbyPlace) => { setSelected(p.id); mapRef.current?.flyTo(p, 16, Math.round(window.innerHeight * 0.2)) }
@@ -157,7 +158,7 @@ export default function NearbyPage() {
       <Suspense fallback={<div className="absolute inset-0 bg-[#eef0ea]" />}>
         <NearbyMap ref={mapRef} className="absolute inset-0" start={start.at} startZoom={start.zoom} me={me}
           places={mapPlaces} selected={selected} onSelect={id => { const p = id ? mapPlaces.find(x => x.id === id) : null; if (p) select(p); else setSelected(null) }} onMoved={onMoved}
-          padding={{ top: 130, bottom: sheet === 'peek' ? 200 : Math.round(window.innerHeight * 0.48) }} />
+          padding={{ top: 130, bottom: sheet === 'min' ? 90 : sheet === 'peek' ? 200 : Math.round(window.innerHeight * 0.48) }} />
       </Suspense>
 
       {/* Search + chips */}
@@ -200,7 +201,8 @@ export default function NearbyPage() {
       </button>
 
       {/* Sheet */}
-      <BottomSheet state={sheet} onState={setSheet}>
+      <BottomSheet state={sheet} onState={setSheet}
+        minLabel={picked ? picked.name : list === null ? 'Finding places…' : `${shown.length} MeshPort place${shown.length === 1 ? '' : 's'} · Show list`}>
         {picked ? (
           <PlaceCard p={picked} me={me} branches={(detail ?? []).filter(b => b.id !== picked.id)} onClose={() => setSelected(null)} onPick={select} />
         ) : (
@@ -339,34 +341,50 @@ function PlaceCard({ p, me, branches, onClose, onPick }: { p: NearbyPlace; me: L
   )
 }
 
-/** A sheet over the map: drag its handle (or tap it) between peek, half and full. */
-function BottomSheet({ state, onState, children }: { state: Sheet; onState: (s: Sheet) => void; children: React.ReactNode }) {
+/** A sheet over the map. Drag its top (or tap the handle) between peek, half and full;
+ *  drag it down or tap the arrow to hide it to a "Show list" bar, like maps apps. */
+function BottomSheet({ state, onState, minLabel, children }: { state: Sheet; onState: (s: Sheet) => void; minLabel: string; children: React.ReactNode }) {
   const drag = useRef<{ y: number; h: number } | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const [dragH, setDragH] = useState<number | null>(null)
   const down = (e: RPointerEvent) => {
+    if ((e.target as Element).closest('[data-no-drag]')) return
     drag.current = { y: e.clientY, h: box.current?.getBoundingClientRect().height ?? 0 }
-    ;(e.target as Element).setPointerCapture?.(e.pointerId)
+    ;(e.currentTarget as Element).setPointerCapture?.(e.pointerId)
   }
-  const move = (e: RPointerEvent) => { if (drag.current) setDragH(Math.max(120, drag.current.h + (drag.current.y - e.clientY))) }
+  const move = (e: RPointerEvent) => { if (drag.current) setDragH(Math.max(48, drag.current.h + (drag.current.y - e.clientY))) }
   const up = (e: RPointerEvent) => {
     const d = drag.current; drag.current = null
     if (!d) return
     const dy = d.y - e.clientY
     setDragH(null)
-    if (Math.abs(dy) < 6) { onState(state === 'peek' ? 'half' : state === 'half' ? 'full' : 'half'); return }
+    if (Math.abs(dy) < 6) { onState(state === 'min' ? 'peek' : state === 'peek' ? 'half' : state === 'half' ? 'full' : 'half'); return }
     const h = d.h + dy, vh = window.innerHeight
-    onState(h > vh * 0.68 ? 'full' : h > vh * 0.3 ? 'half' : 'peek')
+    onState(h > vh * 0.68 ? 'full' : h > vh * 0.3 ? 'half' : h > 120 ? 'peek' : 'min')
   }
+  const hidden = state === 'min' && dragH == null
   return (
-    <div ref={box} className="absolute inset-x-0 bottom-0 z-20 rounded-t-[24px] bg-surface shadow-[0_-6px_24px_rgba(0,0,0,.14)] flex flex-col"
-      style={{ height: dragH != null ? `${dragH}px` : SHEET_H[state], transition: dragH != null ? 'none' : 'height .28s ease', paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <div onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} role="button" aria-label="Show more or less" tabIndex={0}
-        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') onState(state === 'full' ? 'half' : state === 'half' ? 'full' : 'half') }}
-        className="shrink-0 pt-2 pb-2 cursor-grab touch-none flex justify-center">
+    <div ref={box} className="absolute inset-x-0 bottom-0 z-20 rounded-t-[24px] bg-surface shadow-[0_-6px_24px_rgba(0,0,0,.14)] flex flex-col overflow-hidden"
+      style={{ height: dragH != null ? `${dragH}px` : SHEET_H[state], transition: dragH != null ? 'none' : 'height .28s ease', paddingBottom: hidden ? undefined : 'env(safe-area-inset-bottom)' }}>
+      {/* The grab area: the whole top strip, with the hide / show arrow at its right */}
+      <div onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+        className="relative shrink-0 h-7 cursor-grab touch-none flex justify-center items-start pt-2">
         <span className="h-1.5 w-10 rounded-full bg-border" />
+        {!hidden && (
+          <button type="button" data-no-drag onClick={() => onState('min')} aria-label="Hide list"
+            className="absolute right-2 top-1 size-9 rounded-full flex items-center justify-center text-text-muted active:bg-border/40">
+            <ChevronDown className="size-5" />
+          </button>
+        )}
       </div>
-      <div className="flex-1 overflow-y-auto overscroll-contain">{children}</div>
+      {hidden ? (
+        <button type="button" onClick={() => onState('peek')}
+          className="-mt-3 flex-1 flex items-center justify-center gap-1.5 px-4 text-[14px] font-semibold text-text-primary">
+          <ChevronUp className="size-4 text-text-muted" /> <span className="truncate">{minLabel}</span>
+        </button>
+      ) : (
+        <div className="flex-1 overflow-y-auto overscroll-contain">{children}</div>
+      )}
     </div>
   )
 }
