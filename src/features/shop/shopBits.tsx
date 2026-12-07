@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, Gift, Megaphone, PartyPopper, Star, X, Loader2 } from 'lucide-react'
 import { ActionSheet } from '@/components/ui/ActionSheet'
-import { getShopExtras, submitShopReview, deleteMyShopReview, type ShopExtras, type OfferKind, type ShopOfferPublic } from '@/lib/shopExtras'
+import { getShopExtras, getMyShopReview, submitShopReview, deleteMyShopReview, type ShopExtras, type OfferKind, type ShopOfferPublic } from '@/lib/shopExtras'
 import { errorText } from '@/lib/errorText'
 import { useUIStore } from '@/store'
 
@@ -125,10 +125,66 @@ export function RateShopSheet({ open, onClose, username, shopName, initial, onSa
 }
 
 /** After paying a business: tap a star to rate it (Payment successful screen). */
+// ── Asking for a rating after paying (7 Dec 2026) ──────────────────────────
+// Like other apps: ask once. Already rated → a small "You rated 4★ · Change"
+// line. Passed by without rating → not asked on every payment again: again
+// after 3 more payments or 30 days, whichever comes first.
+const RATE_KEY = (u: string) => `mp_rate_ask_${u.toLowerCase()}`
+export const RATE_AGAIN_AFTER = { payments: 3, days: 30 }
+export type RateAsk = { last: number; pays: number }
+/** Should this payment's success screen ask for a rating? And what to remember. */
+export function rateAskDecision(prev: RateAsk | null, now = Date.now()): { ask: boolean; next: RateAsk } {
+  if (!prev) return { ask: true, next: { last: now, pays: 0 } }
+  const pays = prev.pays + 1
+  if (pays >= RATE_AGAIN_AFTER.payments || now - prev.last >= RATE_AGAIN_AFTER.days * 86_400_000) return { ask: true, next: { last: now, pays: 0 } }
+  return { ask: false, next: { last: prev.last, pays } }
+}
+function readAsk(u: string): RateAsk | null {
+  try { const v = JSON.parse(localStorage.getItem(RATE_KEY(u)) || 'null'); return v && Number.isFinite(v.last) && Number.isFinite(v.pays) ? v : null } catch { return null }
+}
+function writeAsk(u: string, v: RateAsk) { try { localStorage.setItem(RATE_KEY(u), JSON.stringify(v)) } catch { /* private mode */ } }
+// One decision per success screen: a re-render or React's dev double-run reuses it instead of counting twice.
+const decided = new Map<string, { ask: boolean; at: number }>()
+function decideOnce(u: string): boolean {
+  const k = u.toLowerCase(), was = decided.get(k)
+  if (was && Date.now() - was.at < 10_000) return was.ask
+  const d = rateAskDecision(readAsk(u))
+  writeAsk(u, d.next)
+  decided.set(k, { ask: d.ask, at: Date.now() })
+  return d.ask
+}
+
 export function RateAfterPay({ username, shopName }: { username: string; shopName: string }) {
   const [open, setOpen] = useState(false)
   const [done, setDone] = useState<{ stars: number; comment: string } | null>(null)
   const [pick, setPick] = useState(0)
+  // null: still checking (show nothing, no flash); 'rated': their review; 'ask' / 'skip'.
+  const [mode, setMode] = useState<'ask' | 'rated' | 'skip' | null>(null)
+  const [mine, setMine] = useState<{ stars: number; comment: string | null } | null>(null)
+  useEffect(() => {
+    let live = true
+    getMyShopReview(username).then(r => r.review, () => null).then(review => {
+      if (!live) return
+      if (review) { setMine({ stars: review.stars, comment: review.comment }); setMode('rated'); return }
+      setMode(decideOnce(username) ? 'ask' : 'skip')
+    })
+    return () => { live = false }
+  }, [username])
+
+  const sheet = (
+    <RateShopSheet open={open} onClose={() => setOpen(false)} username={username} shopName={shopName} justPaid
+      initial={done ?? mine} startStars={pick} onSaved={v => { setDone(v); setMine(v) }} />
+  )
+  if (mode === null || mode === 'skip') return null
+  if (mode === 'rated' && !done) {
+    return (
+      <div className="mt-3 flex items-center justify-center gap-1.5 text-[12.5px] text-text-muted">
+        You rated {shopName} <Stars value={mine?.stars ?? 0} size={12} />
+        <button type="button" onClick={() => { setPick(0); setOpen(true) }} className="font-semibold text-brand-text px-1 py-1">Change</button>
+        {sheet}
+      </div>
+    )
+  }
   return (
     <div className="rounded-2xl p-4 mt-3" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
       <p className="text-[14px] font-semibold text-text-primary">{done ? 'Thanks for rating!' : `How was ${shopName}?`}</p>
@@ -141,8 +197,7 @@ export function RateAfterPay({ username, shopName }: { username: string; shopNam
           </button>
         ))}
       </div>
-      <RateShopSheet open={open} onClose={() => setOpen(false)} username={username} shopName={shopName} justPaid
-        initial={done} startStars={pick} onSaved={setDone} />
+      {sheet}
     </div>
   )
 }
