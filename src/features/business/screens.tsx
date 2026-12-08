@@ -1061,7 +1061,7 @@ const HELP_CHAINS = ['Arc_Testnet', 'Base_Sepolia', 'Ethereum_Sepolia', 'Arbitru
 const FAQ = [
   { q: 'A customer says they paid but nothing shows', a: 'Ask for the transaction hash (it is in their wallet history), pick the chain and the order, then Check & attach. MeshPort reads it from the chain and adds it to the order if it paid your wallet.' },
   { q: 'A payment came in without an order', a: 'It shows under "Payments without an order". Pick the open order it belongs to and tap Assign.' },
-  { q: 'How do I refund?', a: 'Open the payment in Payments and tap Refund. The USDC goes back to the wallet that paid, on the chain it was paid on: from your Arc balance for Arc payments; for another chain, from your USDC still there, or from Arc by CCTP to that chain. You can refund a payment in parts, several times, up to what they paid.' },
+  { q: 'How do I refund?', a: 'Open the payment in Payments and tap Refund. The USDC goes back to the wallet that paid, on the chain it was paid on: from your Arc balance for Arc payments; for another chain, from your USDC still on that chain (refunds are always a direct transfer, never a bridge or a swap). You can refund a payment in parts, several times, up to what they paid.' },
   { q: 'When does money from other chains reach Arc?', a: 'When you settle. Settlements moves it over CCTP and MeshPort pays the gas; it usually arrives in a few minutes.' },
 ]
 

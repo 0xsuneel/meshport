@@ -2,10 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/lib/arc', () => ({ arcTransport: () => ({}) }))
-vi.mock('@/blockchain/chains', () => ({ ARC_CHAIN_INLINE: {}, circleForwarderMintsTo: () => false }))
+vi.mock('@/blockchain/chains', () => ({ ARC_CHAIN_INLINE: {} }))
 vi.mock('@/lib/describeFunctionsError', () => ({ describeFunctionsError: async () => '' }))
-vi.mock('@/lib/cctpTracker', () => ({ CCTP_DOMAINS: {} }))
-vi.mock('@/lib/gaslessBridge', () => ({ FORWARD_HOOK: '0x', FAST_FINALITY: 1000, ARC_DOMAIN: 26 }))
 
 import { nextRefundNo, refundRef, paymentRef, REFUNDS_CONTRACT } from './merchantRefunds'
 

@@ -54,7 +54,7 @@ import { recoverSettlementLeg } from '@/lib/settlementRecovery'
 import { legRows, needsAttention } from './settlementRows'
 import { settlementDetail, settlementRecordDetail } from './settlementDetail'
 import { TxDetailPage } from '@/components/ui/TxDetailPage'
-import { listMyRefunds, subscribeMyRefunds, refundPayment, chainUsdcBalance, canRefundOnChain, checkRefundableSender, type SenderCheck, REFUND_REASONS, type MerchantRefund, type RefundRoute } from '@/lib/merchantRefunds'
+import { listMyRefunds, subscribeMyRefunds, refundPayment, chainUsdcBalance, checkRefundableSender, type SenderCheck, REFUND_REASONS, type MerchantRefund, type RefundRoute } from '@/lib/merchantRefunds'
 import { mergeSales } from '@/lib/businessSales'
 import { groupRefunds, refundedSum, remainingAfter, isFullyRefunded, canRefundMore, netPayments, MIN_REFUND } from '@/lib/refundTotals'
 import { makePeriod, inPeriod, inPrevious, periodTrend, savedPeriod, savePeriod, type PeriodId } from './period'
@@ -673,12 +673,11 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   // ── Refund (signed on this device) ────────────────────────────────────
   // Always back to the wallet on the chain the payment came in on: an Arc
   // payment through MeshPortRefunds on Arc; another chain's from the USDC
-  // still there, or from Arc by CCTP to that chain - never to Arc.
+  // still there. Always a direct transfer - never a bridge or a swap.
   const [refundFor, setRefundFor] = useState<MerchantPayment | null>(null)
   const refundId = useRef<string | null>(null)
   const [refundReason, setRefundReason] = useState(REFUND_REASONS[0])
   const [refundNote, setRefundNote] = useState('')
-  const [refundDest, setRefundDest] = useState<RefundRoute>('arc')
   // USDC still on the payment's chain (the refund comes from there when it can).
   const [chainLeft, setChainLeft] = useState<number | null>(null)
   const [refundBusy, setRefundBusy] = useState(false)
@@ -689,14 +688,9 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     setRefundFor(p); refundId.current = p.id; setRefundAmount((Math.floor(Math.min(amount ?? left, left) * 100 + 1e-6) / 100).toFixed(2)); setRefundReason(REFUND_REASONS[0]); setRefundNote(''); setRefundError(undefined)
     // Paid on another chain: refund from the USDC still on that chain.
     setChainLeft(null)
-    if (p.chain === 'Arc_Testnet') { setRefundDest('arc'); return }
-    setRefundDest('chain')
+    if (p.chain === 'Arc_Testnet') return
     if (!walletAddress) return
-    chainUsdcBalance(p.chain, walletAddress).then(b => {
-      if (refundId.current !== p.id) return
-      setChainLeft(b)
-      if (b !== null && b < Math.min(amount ?? left, left) && canRefundOnChain(p.chain)) setRefundDest('origin')
-    })
+    chainUsdcBalance(p.chain, walletAddress).then(b => { if (refundId.current === p.id) setChainLeft(b) })
   }
   const [refundAmount, setRefundAmount] = useState('')
   // What can still go back on the payment being refunded.
@@ -717,7 +711,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       const reason = (refundNote.trim() ? `${refundReason}: ${refundNote.trim()}` : refundReason).slice(0, 140)
       const amount = Number(refundAmount)
       if (!(amount + 1e-9 >= MIN_REFUND) || amount > refundLeft + 1e-9) throw new Error(`Enter ${money(MIN_REFUND)} to ${money(refundLeft)}`)
-      const route: RefundRoute = refundFor.chain === 'Arc_Testnet' ? 'arc' : refundDest === 'origin' ? 'origin' : 'chain'
+      // A direct transfer on the network it was paid on - never a bridge.
+      const route: RefundRoute = refundFor.chain === 'Arc_Testnet' ? 'arc' : 'chain'
       await refundPayment({ paymentId: refundFor.id, customer: refundFor.from, amount, reason, signer, route, chain: refundFor.chain, remaining: refundLeft })
       await loadRefunds()
       refreshArc(true)
@@ -727,11 +722,10 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     setRefundBusy(false)
   }
   // Not enough USDC on the payment's chain for the route picked.
-  const refundShort = !!refundFor && refundFor.chain !== 'Arc_Testnet' && refundDest === 'chain' && chainLeft !== null
+  const refundShort = !!refundFor && refundFor.chain !== 'Arc_Testnet' && chainLeft !== null
     && chainLeft < (Number(refundAmount) || refundLeft) - 1e-9
-  const refundBlocked = refundShort && refundFor ? (canRefundOnChain(refundFor.chain)
-    ? `Not enough USDC on ${chainLabel(refundFor.chain)} - pick From Arc to send it there`
-    : `Not enough USDC on ${chainLabel(refundFor.chain)} - add some to refund`) : undefined
+  const refundBlocked = refundShort && refundFor
+    ? `Not enough USDC left on ${chainLabel(refundFor.chain)}. Refunds go back on the network the customer paid on - add USDC there to refund.` : undefined
   const [receiptFor, setReceiptFor] = useState<MerchantPayment | null>(null)
 
   // Refund only to a person's own wallet: checked on the chain it was paid on.
@@ -1267,18 +1261,10 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         reasons={REFUND_REASONS} reason={refundReason} onReason={setRefundReason} note={refundNote} onNote={setRefundNote}
         value={refundAmount} onValue={setRefundAmount} max={refundShown ? refundShownLeft : undefined}
         busy={refundBusy} error={refundError} onConfirm={confirmRefund} onClose={() => { if (!refundBusy) setRefundFor(null) }}
-        destinations={refundShown && refundShown.chain !== 'Arc_Testnet' ? [
-          { id: 'chain', label: `From ${chainLabel(refundShown.chain)}`,
-            hint: chainLeft === null ? `Checking your ${chainLabel(refundShown.chain)} balance…` : chainLeft >= (Number(refundAmount) || refundShownLeft)
-              ? `Your ${money(chainLeft)} there · back to their wallet` : `Only ${money(chainLeft)} left there (settled)` },
-          ...(canRefundOnChain(refundShown.chain) ? [{ id: 'origin', label: 'From Arc',
-            hint: `Your Arc balance · arrives on ${chainLabel(refundShown.chain)}` }] : []),
-        ] : undefined}
-        destination={refundDest}
-        onDestination={id => { if (id === 'chain' && refundShown && chainLeft !== null && chainLeft < (Number(refundAmount) || refundShownLeft)) return; setRefundDest(id as RefundRoute) }}
         blocked={refundBlocked}
-        note2={refundShown && refundDest === 'chain' ? `Sent from your USDC on ${chainLabel(refundShown.chain)} - MeshPort pays the gas.`
-          : refundShown && refundDest === 'origin' ? `Sent from Arc to their wallet on ${chainLabel(refundShown.chain)} by CCTP - Circle's small fee is added on top.` : undefined} />
+        note2={refundShown && refundShown.chain !== 'Arc_Testnet'
+          ? `Sent from your USDC on ${chainLabel(refundShown.chain)}, straight to their wallet - MeshPort pays the gas.${chainLeft === null ? '' : ` You have ${money(chainLeft)} there.`}`
+          : undefined} />
 
       <SettleProgressSheet open={progressOpen || !!historyClaim || !!viewRecordId} running={progressOpen && settle.running} rows={progressRows}
         onClose={() => { setProgressOpen(false); setHistoryId(null); setViewRecordId(null) }}
@@ -1304,7 +1290,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       <PinSheet open={!!pin} title={pinShown?.kind === 'refund' ? 'Confirm refund' : 'Confirm settle'}
         // Desktop: the refund popup (z 200) stays open under it - the passcode opened behind it.
         zIndex={isDesktop ? 210 : undefined}
-        // Refund: the amount (+ Circle's fee when it goes back by CCTP); settle: the balances moved to Arc.
+        // Refund: the amount; settle: the balances moved to Arc.
         walletConfirm={{ scope: pinShown?.kind === 'refund' ? refundScope(Number(refundAmount) || 0) : bridgeScope('USDC', pinShown?.kind === 'one' ? (chains ?? []).find(c => c.id === pinShown.chainId)?.balance ?? 0
           : pinShown?.kind === 'settle' && pinShown.retry ? settle.run.filter(r => pinShown.retry!.includes(r.id)).reduce((s, r) => s + r.balance, 0) : settle.total, 1) }}
         subtitle={pinShown?.kind === 'refund' ? `Send ${money(Number(refundAmount) || 0)} back to ${refundShown ? who(refundShown) : 'the customer'}`
