@@ -844,7 +844,7 @@ export async function merchantClaimAll(p: {
   const leg = async (l: ClaimAllLeg) => { try { await p.onLeg?.(l) } catch { /* progress only */ } }
   const out = { cctp: 0, failed: [] as string[] }
   try {
-    const [{ canBringOverCctp, bringFundsGasless }, { submitClaim }] = await Promise.all([
+    const [{ canBringOverCctp, bringFundsGasless }, { submitClaimAfterBurn }] = await Promise.all([
       import('./gaslessBridge'), import('./claimService'),
     ])
     const due = p.chains.filter(c => c.balance >= CLAIM_ALL_MIN_CHAIN && canBringOverCctp(c.chainId))
@@ -852,35 +852,40 @@ export async function merchantClaimAll(p: {
       const amount = floorUsdc(c.balance)
       step(c.chainId, 'working', 'Signing…')
       await leg({ chainId: c.chainId, kind: 'sending' })
+      // Once the burn is through, the money has left: nothing after it may
+      // report this network as failed or skipped.
+      let burn: { hash: string; amount: number; fee: number; eta: string } | null = null
       try {
         // Solana: one burn signed by the account's Solana wallet, MeshPort
         // pays the SOL; Circle's forwarder mints on Arc; a claim like the rest.
         if (c.chainId === 'Solana_Devnet') {
           const { bringAccountSolanaToArc } = await import('./solanaBridge')
           const r = await bringAccountSolanaToArc(p.walletAddress, amount)
-          const fee = Number(r.fee) / 1e6
-          const burned = Number(r.amount) / 1e6
-          const claim = await submitClaim({ walletAddress: p.walletAddress, sourceChain: c.chainId, amount: burned, txHash: r.signature, meshportFee: fee })
-          out.cctp += amount
-          await leg({ chainId: c.chainId, kind: 'sent', burnHash: r.signature, claimId: claim.claimId, amount: burned, fee })
-          step(c.chainId, 'done', 'On its way to Arc · about a minute', claim.claimId)
-          return
+          burn = { hash: r.signature, amount: Number(r.amount) / 1e6, fee: Number(r.fee) / 1e6, eta: 'about a minute' }
+        } else {
+          const r = await bringFundsGasless({
+            chainId: c.chainId, amountUsdc: amount, signer: p.signer, walletAddress: p.walletAddress,
+            onStatus: msg => step(c.chainId, 'working', msg === 'Submitting…' || msg === 'Confirming…' ? 'MeshPort is sending the transfer…' : msg),
+          })
+          // The claim is the burned amount: MeshPort's fee was taken before the burn.
+          burn = { hash: r.txHash, amount: Math.max(0, amount - r.fee), fee: r.fee, eta: 'a few minutes' }
         }
-        const r = await bringFundsGasless({
-          chainId: c.chainId, amountUsdc: amount, signer: p.signer, walletAddress: p.walletAddress,
-          onStatus: msg => step(c.chainId, 'working', msg === 'Submitting…' || msg === 'Confirming…' ? 'MeshPort is sending the transfer…' : msg),
-        })
-        // The claim is the burned amount: MeshPort's fee was taken before the burn.
-        const burned = Math.max(0, amount - r.fee)
-        const claim = await submitClaim({ walletAddress: p.walletAddress, sourceChain: c.chainId, amount: burned, txHash: r.txHash, meshportFee: r.fee })
-        out.cctp += amount
-        await leg({ chainId: c.chainId, kind: 'sent', burnHash: r.txHash, claimId: claim.claimId, amount: burned, fee: r.fee })
-        step(c.chainId, 'done', 'On its way to Arc · a few minutes', claim.claimId)
       } catch (e) {
         out.failed.push(c.chainId)
         await leg({ chainId: c.chainId, kind: 'error', error: e })
         step(c.chainId, 'error', (e instanceof Error ? e.message : 'Claim failed').slice(0, 90))
+        return
       }
+      out.cctp += amount
+      // Recorded as sent by its hash first, so the record never calls it unsent.
+      await leg({ chainId: c.chainId, kind: 'sent', burnHash: burn.hash, amount: burn.amount, fee: burn.fee })
+      let claimId: string | undefined
+      try {
+        const claim = await submitClaimAfterBurn({ walletAddress: p.walletAddress, sourceChain: c.chainId, amount: burn.amount, txHash: burn.hash, meshportFee: burn.fee })
+        claimId = claim.claimId
+      } catch { /* the burn stands; its claim is filed from Arc's side */ }
+      if (claimId) await leg({ chainId: c.chainId, kind: 'sent', burnHash: burn.hash, claimId, amount: burn.amount, fee: burn.fee })
+      step(c.chainId, 'done', claimId ? `On its way to Arc · ${burn.eta}` : 'Sent - it will show in history shortly', claimId)
     })
     // The 6-hour wait starts only when something actually moved.
     if (out.cctp > 0) {

@@ -111,6 +111,22 @@ export async function submitClaim(params: {
   }
 }
 
+/**
+ * submitClaim after a burn, tried a few times: the money has already left,
+ * so a dropped request mustn't leave it without a claim. claim-submit
+ * returns the existing claim for a hash it already has, so a retry never
+ * files twice.
+ */
+export async function submitClaimAfterBurn(params: Parameters<typeof submitClaim>[0], tries = 3, waitMs = 1_500): ReturnType<typeof submitClaim> {
+  let last: Awaited<ReturnType<typeof submitClaim>> = { success: false, error: 'Failed to submit claim' }
+  for (let i = 0; i < tries; i++) {
+    last = await submitClaim(params)
+    if (last.success) return last
+    if (i < tries - 1) await new Promise(r => setTimeout(r, waitMs * (i + 1)))
+  }
+  return last
+}
+
 // ── Optional acceleration kick ───────────────────────────────────────────────
 // claim-worker's own doc comment is explicit: it's "never dependent on any
 // browser tab" - pg_cron alone guarantees every claim eventually finishes,

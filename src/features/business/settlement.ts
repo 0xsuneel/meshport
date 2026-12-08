@@ -30,7 +30,7 @@ import { lastClaimAllAt, CLAIM_ALL_COOLDOWN_MS, CLAIM_ALL_MIN_CHAIN } from '@/li
 import { useLeaveGuard } from '@/lib/leaveGuard'
 import { logBusiness } from '@/lib/businessActivity'
 import {
-  startSettlement, reportLeg, watchSettlement, listSettlements, lastSettlementAt, planLegs, skipReason, skipCodeFor,
+  startSettlement, reportLeg, watchSettlement, listSettlements, lastSettlementAt, planLegs, skipReason, skipCodeFor, openLegsAfterError,
   SettlementsUnavailable, type Settlement, type SkipCode,
 } from '@/lib/settlements'
 
@@ -137,6 +137,8 @@ function logSettled(sent: Map<string, number>) {
   void logBusiness('settle_run', { target: moved.map(([id]) => chainLabel(id)).join(', '), amount: moved.reduce((t, [, a]) => t + a, 0) })
 }
 
+const SENT_NO_CLAIM = 'Sent - it will show in history shortly'
+
 export function useSettlement() {
   const wallet = useAuthStore(s => s.walletAddress)
   const passcodeHash = useAuthStore(s => s.passcode)
@@ -182,13 +184,16 @@ export function useSettlement() {
     const list = only ? run.rows.filter(r => only.includes(r.id)) : due
     if (!list.length) return
     dispatch({ type: 'start', rows: list, only })
+    // The record's open legs, and how far each got (for closing them if this errors).
+    let legIds: Map<string, string> | null = null
+    const legState = new Map<string, 'sending' | 'done'>()
     try {
       const signer = await unlockSigner(passcode)
       const { merchantClaimAll } = await import('@/lib/ubClaim')
       const rowOf = (id: string) => list.find(c => c.id === id)
 
       // ── Settlement record: checks first, then every network at once ──
-      let legIds: Map<string, string> | null = null
+      legIds = null
       let chainsToMove = list.map(c => ({ chainId: c.id, balance: c.balance }))
       if (recordsOn) {
         // Each network's balance again, now, with a time limit: one that
@@ -207,6 +212,7 @@ export function useSettlement() {
           const started = await startSettlement(wallet, plan)
           legIds = new Map(started.legs.map(l => [l.chain, l.id]))
           setRecordId(started.id)
+          for (const l of plan) if (l.skip) legState.set(l.chain, 'done')
           for (const l of plan) if (l.skip) dispatch({ type: 'row', id: l.chain, patch: { stage: 'skipped', message: l.skip.reason } })
           chainsToMove = plan.filter(l => !l.skip).map(l => ({ chainId: l.chain, balance: l.amount }))
         } catch (e) {
@@ -233,7 +239,8 @@ export function useSettlement() {
         onLeg: legIds ? async l => {
           const legId = legIds!.get(l.chainId)
           if (!legId) return
-          if (l.kind === 'sending') return reportLeg(legId, { status: 'sending' })
+          if (l.kind === 'sending') { legState.set(l.chainId, 'sending'); return reportLeg(legId, { status: 'sending' }) }
+          legState.set(l.chainId, 'done')
           if (l.kind === 'sent') { sent.set(l.chainId, l.amount); return reportLeg(legId, { status: 'sent', burnHash: l.burnHash, claimId: l.claimId, amount: l.amount, fee: l.fee }) }
           const code: SkipCode = skipCodeFor(l.error)
           const c = rowOf(l.chainId)
@@ -247,6 +254,17 @@ export function useSettlement() {
       rescan()
     } catch (e) {
       dispatch({ type: 'fail', ids: list.map(c => c.id), message: e instanceof Error ? e.message : 'Settle failed' })
+      // Close the record's open legs now, so the business isn't told "a
+      // settlement is already running" for the next 15 minutes.
+      if (legIds) {
+        const ids = legIds
+        await Promise.all(openLegsAfterError(ids, legState).map(({ chain, code }) => {
+          const c = list.find(x => x.id === chain)
+          const reason = skipReason(code, c?.label ?? chainLabel(chain), c?.balance ?? 0)
+          dispatch({ type: 'row', id: chain, patch: { stage: 'skipped', message: reason } })
+          return reportLeg(ids.get(chain)!, { status: 'skipped', code, reason })
+        }))
+      }
     }
     dispatch({ type: 'end' })
   }
@@ -263,7 +281,7 @@ export function useSettlement() {
     try {
       if (c.balance < SINGLE_MIN) throw new Error(`Needs at least $${SINGLE_MIN.toFixed(2)} on ${c.label}`)
       const signer = await unlockSigner(passcode)
-      const [{ bringFundsGasless }, { submitClaim }] = await Promise.all([import('@/lib/gaslessBridge'), import('@/lib/claimService')])
+      const [{ bringFundsGasless }, { submitClaimAfterBurn }] = await Promise.all([import('@/lib/gaslessBridge'), import('@/lib/claimService')])
       const amount = Math.floor(c.balance * 1e6) / 1e6
       // One network is a settlement too: its own ID, steps and receipt. If
       // the record can't start (another one running, or no record service),
@@ -280,22 +298,32 @@ export function useSettlement() {
       const r = await bringFundsGasless({ chainId: c.id, amountUsdc: amount, signer, walletAddress: wallet,
         onStatus: msg => dispatch({ type: 'row', id: c.id, patch: { stage: 'sending', message: msg } }) })
       burned = true
-      notifyExternalBalanceChanged(c.id, wallet, { spent: amount })
-      // The claim is the burned amount: MeshPort's fee was taken before the burn.
-      const claim = await submitClaim({ walletAddress: wallet, sourceChain: c.id, amount: Math.max(0, amount - r.fee), txHash: r.txHash, meshportFee: r.fee })
-      if (legId) await reportLeg(legId, { status: 'sent', burnHash: r.txHash, claimId: claim.claimId ?? undefined, amount: Math.max(0, amount - r.fee), fee: r.fee })
-      logSettled(new Map([[c.id, Math.max(0, amount - r.fee)]]))
-      dispatch({ type: 'row', id: c.id, patch: claim.success
-        ? { stage: 'bridging', message: undefined, claimId: claim.claimId ?? undefined }
-        : { stage: 'bridging', message: 'Sent - it will show in history shortly' } })
-      rescan()
+      // The money has left: from here on nothing may show this as failed.
+      const net = Math.max(0, amount - r.fee)
+      let claimId: string | undefined
+      try {
+        // Sent by its hash first, so the record never calls it unsent.
+        if (legId) await reportLeg(legId, { status: 'sent', burnHash: r.txHash, amount: net, fee: r.fee })
+        notifyExternalBalanceChanged(c.id, wallet, { spent: amount })
+        // The claim is the burned amount: MeshPort's fee was taken before the burn.
+        const claim = await submitClaimAfterBurn({ walletAddress: wallet, sourceChain: c.id, amount: net, txHash: r.txHash, meshportFee: r.fee })
+        claimId = claim.claimId ?? undefined
+        if (legId && claimId) await reportLeg(legId, { status: 'sent', burnHash: r.txHash, claimId, amount: net, fee: r.fee })
+        logSettled(new Map([[c.id, net]]))
+        rescan()
+      } catch { /* the burn stands; its claim is filed from Arc's side */ }
+      dispatch({ type: 'row', id: c.id, patch: claimId
+        ? { stage: 'bridging', message: undefined, claimId }
+        : { stage: 'bridging', message: SENT_NO_CLAIM } })
     } catch (e) {
       // Never left its network: the settlement says why (no fee).
       if (legId && !burned) {
         const code = skipCodeFor(e)
         await reportLeg(legId, { status: 'skipped', code, reason: skipReason(code, c.label, c.balance) })
       }
-      dispatch({ type: 'fail', ids: [c.id], message: e instanceof Error ? e.message.slice(0, 120) : 'Settle failed' })
+      dispatch(burned
+        ? { type: 'row', id: c.id, patch: { stage: 'bridging', message: SENT_NO_CLAIM } }
+        : { type: 'fail', ids: [c.id], message: e instanceof Error ? e.message.slice(0, 120) : 'Settle failed' })
     }
     dispatch({ type: 'end' })
   }

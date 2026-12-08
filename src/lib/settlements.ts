@@ -19,7 +19,7 @@ import { subscribeWithRetry } from '@/lib/chatService'
 
 export type SettlementStatus = 'running' | 'completed' | 'partial' | 'failed'
 export type LegStatus = 'planned' | 'sending' | 'sent' | 'arrived' | 'failed' | 'skipped'
-export type SkipCode = 'too_small' | 'network_slow' | 'balance_changed' | 'rejected' | 'signature_expired' | 'not_confirmed'
+export type SkipCode = 'too_small' | 'network_slow' | 'balance_changed' | 'rejected' | 'signature_expired' | 'not_confirmed' | 'not_started'
 
 export interface SettlementLeg {
   id: string; chain: string; plannedAmount: number; amount: number | null; status: LegStatus
@@ -52,14 +52,16 @@ function mapSettlement(r: any, legs: any[] = []): Settlement {
 // ── Skip reasons (what the business reads) ────────────────────────────────
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
-/** The sentence for a leg that never left its network. Money is always still there. */
+/** The sentence for a skipped leg. Only not_confirmed may have left its network. */
 export function skipReason(code: SkipCode, network: string, amount: number): string {
   switch (code) {
     case 'too_small': return `${usd(amount)} on ${network} is too small to settle after fees.`
     case 'network_slow': return `${network} isn't responding right now. Your ${usd(amount)} is still on ${network}.`
     case 'balance_changed': return `Your ${network} balance changed. It'll be settled next time.`
     case 'signature_expired': return `Approval timed out for ${network}. Settle again to include it.`
-    case 'not_confirmed': return `${network} wasn't confirmed as sent. Its balance is checked again next time.`
+    // It may have left: never promise the money is still there.
+    case 'not_confirmed': return `We couldn't confirm ${network} was sent. If it left, it still arrives on Arc and shows in history. If not, it stays on ${network} for next time.`
+    case 'not_started': return `${network} wasn't started. Your ${usd(amount)} is still on ${network}.`
     case 'rejected':
     default: return `${network} rejected the transfer. No fee was charged.`
   }
@@ -75,6 +77,16 @@ export function skipCodeFor(err: unknown): SkipCode {
   if (/timeout|timed out|network|fetch|failed to fetch|rpc|503|502|504|unavailable|econn/.test(m)) return 'network_slow'
   if (/too small|minimum|at least/.test(m)) return 'too_small'
   return 'rejected'
+}
+
+/**
+ * After Settle all errors: the record's legs still open, and how to close
+ * each. One never started still has its money; one that was sending may have
+ * left, so it is never told "no fee" or "still there".
+ */
+export function openLegsAfterError(legIds: Map<string, string>, state: Map<string, 'sending' | 'done'>): Array<{ chain: string; code: SkipCode }> {
+  return [...legIds.keys()].filter(chain => state.get(chain) !== 'done')
+    .map(chain => ({ chain, code: state.get(chain) === 'sending' ? 'not_confirmed' as const : 'not_started' as const }))
 }
 
 /** A planned leg, or one skipped before signing. */

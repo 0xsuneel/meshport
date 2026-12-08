@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 vi.mock('@/lib/supabase', () => ({ supabase: {} }))
 vi.mock('@/lib/chatService', () => ({ subscribeWithRetry: () => () => {} }))
 
-import { planLegs, skipReason, skipCodeFor, settlementHeadline, settlementCounts, type Settlement, type SettlementLeg } from './settlements'
+import { planLegs, skipReason, skipCodeFor, openLegsAfterError, settlementHeadline, settlementCounts, type Settlement, type SettlementLeg } from './settlements'
 
 const leg = (chain: string, status: SettlementLeg['status'], extra: Partial<SettlementLeg> = {}): SettlementLeg => ({
   id: chain, chain, plannedAmount: 100, amount: 100, status, reasonCode: null, reason: null, burnTxHash: null, claimId: null,
@@ -53,6 +53,29 @@ describe('skipCodeFor (an error before the burn)', () => {
   })
   it('a rejected transfer is never charged', () => {
     expect(skipReason('rejected', 'Polygon', 100)).toBe('Polygon rejected the transfer. No fee was charged.')
+  })
+})
+
+describe('closing a Settle all that errored (review 7 Dec)', () => {
+  const ids = new Map([['Base_Sepolia', 'l1'], ['Polygon_Amoy', 'l2'], ['Avalanche_Fuji', 'l3'], ['Ink_Testnet', 'l4']])
+  it('closes every leg still open, so no 15-minute "already running" lockout', () => {
+    const state = new Map<string, 'sending' | 'done'>([['Polygon_Amoy', 'done'], ['Avalanche_Fuji', 'sending']])
+    expect(openLegsAfterError(ids, state)).toEqual([
+      { chain: 'Base_Sepolia', code: 'not_started' },
+      { chain: 'Avalanche_Fuji', code: 'not_confirmed' },
+      { chain: 'Ink_Testnet', code: 'not_started' },
+    ])
+  })
+  it('nothing to close when every leg reported', () => {
+    expect(openLegsAfterError(ids, new Map([...ids.keys()].map(k => [k, 'done' as const])))).toEqual([])
+  })
+  it('a leg that may have left is never told its money is still there', () => {
+    const r = skipReason('not_confirmed', 'Base', 10)
+    expect(r).not.toMatch(/checked again next time|still on Base\.|no fee/i)
+    expect(r).toMatch(/arrives on Arc/)
+  })
+  it('a leg that never started says its money is still there', () => {
+    expect(skipReason('not_started', 'Ink', 12.5)).toBe("Ink wasn't started. Your $12.50 is still on Ink.")
   })
 })
 
