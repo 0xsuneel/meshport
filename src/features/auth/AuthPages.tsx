@@ -362,8 +362,11 @@ export function LoginPage() {
           <span
             className="w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 mt-0.5 transition-colors"
             style={{
-              background: agreed ? 'var(--brand)' : 'transparent',
-              border: agreed ? 'none' : '1.5px solid var(--border)',
+              // --brand-text is the brand colour tuned for each theme (the
+              // plain brand green was dim on black), and the empty box uses
+              // the muted text colour - the card border was near invisible.
+              background: agreed ? 'var(--brand-text)' : 'transparent',
+              border: agreed ? 'none' : '2px solid rgb(var(--text-muted-rgb))',
             }}
           >
             {agreed && (

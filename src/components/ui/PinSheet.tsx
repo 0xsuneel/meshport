@@ -118,9 +118,12 @@ export function PinSheet(p: PinSheetProps) {
     )
   }
   const body = (
-      <div className="flex flex-col px-6 pt-2 pb-[max(28px,var(--safe-bottom))] overflow-y-auto">
+      // Inline (chat pay's fixed-height sheet): the keypad sits at the bottom
+      // like a phone's own passcode pad - it floated high with an empty band
+      // under it (9 Dec). The header stays at the top.
+      <div className={`flex flex-col px-6 pt-2 pb-[max(28px,var(--safe-bottom))] overflow-y-auto ${p.inline ? 'min-h-full' : ''}`}>
         {p.header}
-        <div className="text-center mb-7">
+        <div className={`text-center mb-7 ${p.inline ? 'mt-auto' : ''}`}>
           <h2 className="text-lg font-bold text-text-primary">{p.title}</h2>
           {(!p.card || p.error) && <p className="text-[13px] mt-1.5 text-text-secondary">{said}</p>}
           {p.card && <SummaryCard {...p.card} />}

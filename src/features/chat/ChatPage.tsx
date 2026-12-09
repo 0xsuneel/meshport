@@ -4452,8 +4452,10 @@ export function ChatConversationPage() {
         error={payError || undefined}
         onComplete={(_, viaBiometric) => { setPayViaBiometric(!!viaBiometric); import('@/lib/perfTrace').then(m => m.payApprovedVia(viaBiometric)).catch(() => {}); executeChatPayment() }}
         header={isDesktop ? undefined : (
-          // Who and how much are on the wallet's own card below - only what
-          // it doesn't show here (a second summary read as the step twice).
+          // Who and how much: the old wallet showed them on its own card
+          // under this header; with the Circle wallet that card is gone and
+          // left a blank band in the fixed-height sheet (9 Dec), so the
+          // summary lives here now.
           <div className="relative text-center mb-3">
             <button onClick={() => setPayStep('form')} aria-label="Back to amount"
               className="absolute left-0 top-0 -ml-2 -mt-1 p-2 rounded-full text-text-secondary hover:bg-[rgb(var(--text-primary-rgb)/0.10)]">
@@ -4465,6 +4467,13 @@ export function ChatConversationPage() {
                 payEstimatedFee > 0 ? `Fee ~${formatAmount(payEstimatedFee, 4)} USDC` : 'No network fee',
                 payNote ? `“${payNote}”` : null].filter(Boolean).join(' · ')}
             </p>
+            <p className="mt-5 text-[30px] leading-none font-bold text-text-primary tabular-nums">
+              {formatAmount(parseFloat(payAmount) || 0, chatPayTokenDecimals(payToken))} <span className="text-[17px] font-semibold text-text-secondary">{payToken}</span>
+            </p>
+            <div className="mt-2.5 flex items-center justify-center gap-2 min-w-0 px-6">
+              <Avatar name={otherUser?.display_name || recipientClean} src={otherUser?.avatar_url ?? null} size="xs" className="flex-shrink-0" />
+              <span className="text-[13px] text-text-secondary truncate">To {recipientClean}.arc</span>
+            </div>
           </div>
         )}
         amountLabel={`${formatAmount(parseFloat(payAmount) || 0, chatPayTokenDecimals(payToken))} ${payToken}`}
