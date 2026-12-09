@@ -254,7 +254,7 @@ function AccountKindPicker({ onChoose }: { onChoose: (k: AccountKind) => void })
             {option('personal', <UserIcon className="w-7 h-7" />, 'Personal', 'For you and your friends', ['Send', 'Receive', 'Swap'])}
             {option('business', <Store className="w-7 h-7" />, 'Business', 'Everything in Personal, plus get paid by customers', ['QR payments', 'Staff', 'Reports'])}
           </div>
-          <p className="text-xs text-text-secondary text-center mt-4">New or returning - both start here.</p>
+          <p className="text-xs text-text-secondary text-center mt-4">Already have an account? Choose its type to sign in.</p>
         </motion.div>
       </div>
       <div className="relative flex items-center justify-center gap-2 pt-6">
