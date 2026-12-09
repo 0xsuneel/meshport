@@ -659,6 +659,11 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
   const [claimElapsedSeconds, setClaimElapsedSeconds] = useState<string | null>(null)
   useEffect(() => {
     if (confirmPhase !== 'done') return
+    // Measured once, the moment it's done. This effect also re-runs on every
+    // later status update while the receipt is open, and each re-run used to
+    // re-measure up to "now" - a 42 s Bring read "Completed in 144 seconds"
+    // (9 Dec).
+    if (claimElapsedSeconds) return
     if (claimStartRef.current) {
       setClaimElapsedSeconds((((performance.now() - claimStartRef.current)) / 1000).toFixed(2))
       return
@@ -667,7 +672,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
     const start = c?.createdAt ? Date.parse(c.createdAt) : NaN
     const end = c?.completedAt ? Date.parse(c.completedAt) : NaN
     if (end > start) setClaimElapsedSeconds(((end - start) / 1000).toFixed(2))
-  }, [confirmPhase, claimRecords, claimsByStatus])
+  }, [confirmPhase, claimRecords, claimsByStatus, claimElapsedSeconds])
 
   // Traveling checkmark: flash position -> hero card's own checkmark spot
   // (same manual getBoundingClientRect + transform technique SwapPage/
@@ -1349,6 +1354,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
     setConfirmPhase('processing')
     setStep('confirm')
     claimStartRef.current = performance.now()
+    setClaimElapsedSeconds(null)
     setClaimFees({})
 
     const setChain = (chainId: string, stage: ChainProgress['stage'], msg: string, pct: number, extra?: Partial<ChainProgress>) =>
