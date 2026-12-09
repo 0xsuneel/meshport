@@ -12,7 +12,7 @@
 // REPLACED: its nonce went to a transaction to a different address.
 
 import { keccak256, parseGwei } from 'viem'
-import { externalWalletOf, type WalletAccount } from '@/wallet'
+import type { WalletAccount } from '@/wallet'
 import { arcRpcJson } from './arc'
 import { ARC_CHAIN_INLINE } from './arcService'
 import { ARC } from '@/blockchain/chains'
@@ -106,9 +106,6 @@ export async function cancelStuckPayments(
   onStep?: (text: string) => void,
 ): Promise<Record<number, CancelOutcome>> {
   if (!s.stuck.length) return {}
-  // An external wallet won't sign a transaction for a chosen nonce here:
-  // its own app clears its queue (MetaMask: Speed up / Cancel).
-  if (externalWalletOf(account)) throw new Error('Open your wallet app to speed up or cancel these payments.')
   const self = account.address
   const last = Math.max(...s.stuck.map(p => p.nonce))
   let gas = 30_000n

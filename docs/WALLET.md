@@ -1,99 +1,94 @@
 # Wallet
 
-MeshPort has no built-in wallet. The wallet frame (`wallet.meshport.xyz`,
-`wallet-frame/`) and every create / import flow (recovery phrase or private
-key), backup, reveal and wallet-side confirm page were removed on 8 Dec 2026.
+People sign in with **Google**. Their wallet is a Circle **user-controlled
+wallet**: the key is split between the person's device and Circle (2-of-2
+MPC), so neither MeshPort nor Circle can sign with it alone, and MeshPort
+never holds any part of it. There is no recovery phrase: signing in with the
+same Google account on a new device brings the same wallet back.
 
-People sign in with **Connect wallet**: the wallet they already use, through
-Reown AppKit (WalletConnect's kit). One menu covers:
+(Before 9 Dec 2026 people connected MetaMask / OKX / WalletConnect wallets
+through Reown AppKit; before 8 Dec MeshPort had a built-in wallet frame. Both
+are gone. A device still signed in with either is signed out at start.)
 
-- browser-extension wallets found through EIP-6963 (MetaMask, OKX, Rabby,
-  Coinbase, Phantom's EVM wallet…), shown as "Installed";
-- phone wallets through WalletConnect: a QR code on a computer, a deep link
-  into the wallet app on a phone;
-- the full WalletConnect list (500+ wallets), searchable. MetaMask, OKX,
-  Trust and Coinbase are pinned at the top (`FEATURED_WALLET_IDS`).
+## One wallet, every EVM chain
 
-Smart-contract wallets are not supported: sign-in (`prove-wallet`,
-`bind-session`) checks ordinary wallet signatures, so AppKit's built-in
-Coinbase button (Base Account, a smart wallet) is turned off
-(`enableCoinbase: false`). The Coinbase Wallet app and extension still
-connect through WalletConnect / EIP-6963.
+Each person gets one EOA of Circle's type **`EVM-TESTNET`**: the same address
+on Arc and every other EVM testnet. Circle signs a raw transaction for it
+(`POST /user/sign/transaction`), and MeshPort sends the signed bytes itself -
+exactly as it did with keys it held, so every send path (Pay, relay, swap and
+bridge through Circle App Kit, rewards, refunds, CCTP) is unchanged.
+MeshPort's relayer wallet is the same type and has signed on Arc this way
+since November (`api/_lib/relayerSigner.ts`).
 
-## Setup
+If Circle refuses to start a new user on `EVM-TESTNET`, the server starts them
+on `ARC-TESTNET` and then adds the `EVM-TESTNET` wallet (same address).
 
-`VITE_REOWN_PROJECT_ID` - a free project id from https://dashboard.reown.com.
-Add every domain the app runs on (meshport.xyz, preview domains, localhost)
-to the project's allowlist. It is public by design. Without it the sign-in
-screen says wallet connect isn't set up.
+## One confirmation
 
-The CSP (`vercel.json`) allows WalletConnect's font host
-(`fonts.reown.com`) and its Verify iframe (`verify.walletconnect.org` /
-`.com`); its API, relay and RPC hosts are covered by `connect-src https: wss:`.
+Every money move asks once, in MeshPort: the passcode (or Face ID /
+fingerprint). Behind that one confirmation the wallet may sign several times -
+a swap's approve and swap, a settlement across chains - without any further
+screen, because:
 
-## How a connected wallet signs
+- Google sign-in has no Circle PIN;
+- Circle's confirmation screens are **turned off** in the Circle console
+  (Configurator → Wallet Security Settings → Confirmation UIs). If they are
+  left on, everything still works, but Circle shows its own screen for each
+  signature.
 
-`src/wallet/external.ts` turns the wallet's EIP-1193 provider into the app's
-`WalletAccount`:
+Circle's docs say that with its screens off the app must get the user's
+consent itself. MeshPort does: no payment, swap, settlement or refund signs
+without the passcode step, and the Terms say so.
 
-| The app asks | The wallet does |
-|---|---|
-| `signMessage` (sign-in, account proof, chat key) | `personal_sign` |
-| `signTypedData` (gasless USDC transfers, permits, Gateway) | switches to the domain's chain, then `eth_signTypedData_v4` |
-| send a transaction | switches to the chain (adding it if unknown), then `eth_sendTransaction`; the wallet picks nonce and fees and returns the hash |
-| `signTransaction` | refused - MetaMask and most wallets won't hand back a signed transaction |
-
-So every send path asks the account first:
-
-- Pay, bulk pay, P2P escrow, Arc transfers: `relaySendTimed` in
-  `src/lib/arcService.ts` uses `walletSendOf(account)`, then waits for the
-  receipt on Arc;
-- viem clients (rewards claim, merchant refunds, CCTP self-mint):
-  `walletClientFor(account, chain, transport)`;
-- Circle App Kit (swap, bridge, Gateway): the ethers signer's
-  `sendTransaction` in `src/wallet/account.ts` hands it to the wallet;
-- cancelling stuck payments needs a chosen nonce, which a wallet won't take:
-  the app tells the person to use their wallet's own Speed up / Cancel.
+Before any signature is used, `src/wallet/circle.ts` checks it: a signed
+transaction must be exactly the one asked for and signed by this wallet; a
+message or typed-data signature must recover to this wallet.
 
 ## The pieces
 
-| File | What |
+| File | What it does |
 |---|---|
-| `src/wallet/external.ts` | EIP-1193 wallet → `WalletAccount`, chain switching, `walletClientFor` |
-| `src/wallet/walletConnect.ts` | AppKit: chains, the menu, connect / reconnect / disconnect (lazy-loaded) |
-| `src/wallet/connected.ts` | Plugs the wallet into the seams below; chat key; sign-out |
-| `src/features/auth/AuthPages.tsx` | Connect wallet button, `signInWithConnectedWallet` |
-| `src/components/layout/WalletReconnectBanner.tsx` | "Your wallet isn't connected - Reconnect" |
+| `api/_lib/circleUser.ts` (`/api/circle-wallet`) | Holds `CIRCLE_API_KEY`. Device token, session refresh, wallet set-up, and the challenges for sign-transaction / sign-message / sign-typed-data. Every call carries the user's own `userToken`; it only *creates* challenges - the browser must run them with the `encryptionKey`, which never reaches the server. Same-site only, rate limited. |
+| `src/wallet/circle.ts` | The Circle Web SDK (loaded only when needed), Google sign-in, wallet set-up, the `WalletAccount`, session renewal. |
+| `src/wallet/circleSession.ts` | The session saved on this device (`meshport_circle_v1`). |
+| `src/wallet/circleWallet.ts` | Plugs the wallet into the app at start: reopening after a reload (`setWalletOpener`), the chat key (`setChatIdentitySource`), sign-out. |
+| `src/features/auth/AuthPages.tsx` | **Continue with Google** on the sign-in screen, and `/auth/google`, where Google sends the person back. |
+| `src/components/layout/WalletReconnectBanner.tsx` | "Sign in with Google again" when the session on this device has ended. |
+| `src/wallet/shims/*` | Small stand-ins for the SDK's Firebase (Apple sign-in only) and `jsonwebtoken` (decode only). |
 
-After connecting, sign-in continues as before: passcode, then username. An
-address that already has a MeshPort account is recognised at the username
-step.
+The Circle session lasts 14 days and is renewed after 7 with its refresh
+token. If it ends anyway, the next signature fails with "sign in with Google
+again" and the bar at the top offers it; the person comes back to where they
+were.
 
-## Seams
+## Setup
 
-| What | Where | Set by |
-|------|-------|--------|
-| EVM signer | `src/wallet/account.ts` | `useAuthStore.getState().setWallet(address, account, 'external')` |
-| Reopening after a reload | `src/lib/restoreWallet.ts` | `setWalletOpener` - AppKit reconnects the same wallet without a prompt |
-| Chat encryption identity | `src/lib/chatCrypto.ts` | `setChatIdentitySource` |
-| Solana wallet | `src/wallet/solana.ts` | `setSolanaWallet` - not connected yet, so Solana features stay hidden |
+1. **Google Cloud** → Google Auth Platform → Clients → a *Web application*
+   client. Authorized redirect URI: `https://meshport.xyz/auth/google` (and
+   `http://localhost:5173/auth/google` for development). Publish the app
+   (Audience → Publish) so any Google account can sign in.
+2. **Circle console** → Wallets → User Controlled → Configurator:
+   - Authentication Methods → Social Logins → Google: the client id above.
+   - Wallet Security Settings → **Confirmation UIs: off**.
+   - Copy the **App ID**.
+3. **Vercel** env: `VITE_CIRCLE_APP_ID`, `VITE_GOOGLE_CLIENT_ID` (both public).
+   `CIRCLE_API_KEY` is already set (the relayer uses it).
 
-### Chat key
+The CSP (`vercel.json`) allows Circle's frame (`https://pw-auth.circle.com`);
+its API calls are covered by `connect-src https:`.
 
-The wallet keeps its key, so the chat key is derived from a signature over a
-fixed message (`chatKeyMessage`): asked for once per device, kept in
-localStorage (`meshport_chatkey_v1_<address>`), forgotten at sign-out.
-Standard wallets sign deterministically, so the same wallet gives the same
-chat key on every device. A wallet that doesn't (some smart-contract or MPC
-wallets) gets a new chat key per device, and contacts see the
-"key changed" notice.
+## Chat key
 
-## Other
+The chat key comes from the wallet signing a fixed message once per device
+(`circleWallet.ts`), kept on the device. Circle's MPC signatures may not
+repeat exactly, so a second device can end up with a different chat key;
+chat then publishes the newer key, and messages sealed for the older one stay
+readable only where that key is.
 
-`walletSource` in the auth store is `'external' | null`. A device that still
-holds an older wallet kind (`privy`, `create`, `import-seed`,
-`import-privkey`) is signed out at start (`src/main.tsx`, KNOWN_SOURCES).
+## Seams (unchanged)
 
-The app passcode (`src/lib/security.ts`) only locks the app and confirms
-payments in the app's own keypad (`PinSheet`); the wallet then asks for its
-own approval.
+- `useAuthStore().setWallet(address, account, 'circle')` - the signer.
+- `setWalletOpener` (`lib/restoreWallet.ts`) - reopen after a reload.
+- `setChatIdentitySource` (`lib/chatCrypto.ts`) - the chat key.
+- `WalletAccount` (`src/wallet/account.ts`) - a viem `LocalAccount`, also an
+  ethers signer for Circle App Kit (`toEthersSigner`).

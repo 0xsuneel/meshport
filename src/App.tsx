@@ -74,6 +74,7 @@ const TermsPrivacyPage      = lazyRetry(() => import('./features/profile/TermsPr
 const HelpSupportPage       = lazyRetry(() => import('./features/profile/HelpSupportPage').then(m => ({ default: m.HelpSupportPage })), 'HelpSupportPage')
 const SwapPage              = lazyRetry(() => import('./features/swap/SwapPage').then(m => ({ default: m.SwapPage })), 'SwapPage')
 const LoginPage             = lazyRetry(() => import('./features/auth/AuthPages').then(m => ({ default: m.LoginPage })), 'LoginPage')
+const GoogleReturnPage      = lazyRetry(() => import('./features/auth/AuthPages').then(m => ({ default: m.GoogleReturnPage })), 'GoogleReturnPage')
 const ClaimUsernamePage     = lazyRetry(() => import('./features/auth/AuthPages').then(m => ({ default: m.ClaimUsernamePage })), 'ClaimUsernamePage')
 const PasscodeSetupPage     = lazyRetry(() => import('./features/auth/PasscodeSetup').then(m => ({ default: m.PasscodeSetupPage })), 'PasscodeSetupPage')
 const PasscodeLockPage      = lazyRetry(() => import('./features/auth/PasscodeSetup').then(m => ({ default: m.PasscodeLockPage })), 'PasscodeLockPage')
@@ -417,6 +418,9 @@ const router = createBrowserRouter([
   // Wrapped in AuthShell so the whole login/register flow stays phone-width
   // and centered on desktop instead of stretching full browser width.
   { path: '/auth',                element: <AuthShell><RequireNoAuth><LoginPage /></RequireNoAuth></AuthShell> },
+  // Google sends the person back here (Circle wallet sign-in): no guard - it
+  // serves a new sign-in and an account signing in again alike.
+  { path: '/auth/google',         element: <AuthShell><GoogleReturnPage /></AuthShell> },
   { path: '/auth/passcode',       element: <AuthShell><RequireNoPasscode><PasscodeSetupPage /></RequireNoPasscode></AuthShell> },
   { path: '/auth/enable-biometric', element: <AuthShell><RequireUnlocked><EnableBiometricPage /></RequireUnlocked></AuthShell> },
   { path: '/auth/lock',           element: <AuthShell><PasscodeLockPage /></AuthShell> },

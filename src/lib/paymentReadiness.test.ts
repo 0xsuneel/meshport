@@ -27,7 +27,7 @@ const B = '0x2222222222222222222222222222222222222222'
 const flush = () => new Promise(r => setTimeout(r, 0))
 
 beforeEach(() => {
-  setAuth({ walletAddress: A, walletSource: 'external', signer: null, isLocked: false })
+  setAuth({ walletAddress: A, walletSource: 'circle', signer: null, isLocked: false })
   openWallet.mockClear()
   // Default: the wallet provider opens the wallet.
   restore.impl = async () => { setAuth({ signer: { address: A } }); return true }

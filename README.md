@@ -22,8 +22,8 @@ Self-custodial USDC payments and private chat, on Arc and 20+ chains.</p>
 ## What's inside
 
 ### 🔐 MeshPort Wallet
-Bring your own wallet: sign in with MetaMask, OKX, Trust, Coinbase or any
-WalletConnect wallet (Reown AppKit). MeshPort never holds your key; the app is
+Sign in with Google: your wallet is a Circle user-controlled wallet (key split
+between your device and Circle, 2-of-2 MPC). MeshPort never holds it; the app is
 locked behind a 6-digit passcode (with optional fingerprint / Face ID unlock).
 → [How the wallet plugs in](docs/WALLET.md)
 

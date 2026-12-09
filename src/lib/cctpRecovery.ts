@@ -10,8 +10,8 @@
 //   UB:   reuses lib/ubFundRecovery.ts (initiateRemoveFund / removeFund) -
 //         that logic is unchanged; this file only lists its pending rows.
 
-import { createPublicClient, http, type Hex } from 'viem'
-import { walletClientFor, type WalletAccount } from '@/wallet'
+import { createPublicClient, createWalletClient, http, type Hex } from 'viem'
+import type { WalletAccount } from '@/wallet'
 import { supabase } from './supabase'
 import { describeFunctionsError } from './describeFunctionsError'
 import { EXTERNAL_CHAINS } from '@/blockchain/chains'
@@ -227,10 +227,8 @@ export async function selfMintTransfer(id: string, signer: WalletAccount): Promi
     account, address: d.messageTransmitter, abi: RECEIVE_MESSAGE_ABI,
     functionName: 'receiveMessage', args: [d.message, d.attestation],
   })
-  // An external wallet (MetaMask, OKX…) sends it itself, after switching to this chain.
-  const walletClient = walletClientFor(account, chain as any, http(cfg.rpcs[0]))
-  const { account: _signer, ...call } = request as any
-  const hash = await walletClient.writeContract({ ...call, account: walletClient.account } as any)
+  const walletClient = createWalletClient({ account, chain: chain as any, transport: http(cfg.rpcs[0]) })
+  const hash = await walletClient.writeContract(request as any)
   const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 120_000 })
   if (receipt.status !== 'success') throw new Error('Mint transaction reverted')
 

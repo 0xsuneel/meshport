@@ -1,8 +1,8 @@
 /**
  * Opening the wallet - handed to the wallet provider.
  *
- * The app never holds a wallet key. The connected wallet (wallet/connected.ts:
- * MetaMask, OKX, WalletConnect…) registers an opener with setWalletOpener; it
+ * The app never holds a wallet key. The Circle wallet (wallet/circleWallet.ts,
+ * opened with Google) registers an opener with setWalletOpener; it
  * returns the signer for an address (a WalletAccount) or null. openWallet
  * puts that signer in the auth store. With no provider registered there is
  * nothing to open, and screens that need a signature say so
@@ -23,7 +23,7 @@ export function setWalletOpener(fn: WalletOpener | null): void { opener = fn }
 
 /** What to tell someone whose wallet didn't open. */
 export function walletUnavailableMessage(): string {
-    return "Your wallet isn't connected. Tap Reconnect at the top of the screen, then try again."
+    return "Your wallet isn't open. Tap Sign in at the top of the screen to sign in with Google again, then try again."
 }
 
 // One attempt at a time: several screens ask on mount.

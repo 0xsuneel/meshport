@@ -73,6 +73,11 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
       // Polyfill Node.js built-ins for browser — needed by ethers/viem/Circle SDK
       buffer: 'buffer',
+      // The Circle Web SDK's Apple sign-in (Firebase) and JWT library are
+      // swapped for small stand-ins: MeshPort signs in with Google only.
+      'firebase/app': path.resolve(__dirname, './src/wallet/shims/firebase-app.ts'),
+      'firebase/auth': path.resolve(__dirname, './src/wallet/shims/firebase-auth.ts'),
+      jsonwebtoken: path.resolve(__dirname, './src/wallet/shims/jsonwebtoken.ts'),
     },
   },
   define: {

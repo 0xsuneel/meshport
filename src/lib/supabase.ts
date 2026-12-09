@@ -218,8 +218,7 @@ export function syncAuthUidToProfile(userId: string, signer?: import('@/wallet')
       const { data: owns, error: ownsErr } = await supabase.rpc('session_owns_user', { p_user_id: userId })
       if (!ownsErr && owns === true) { _linkedKey = linkKey; return true }
 
-      // Sign in with the wallet (19 Nov 2026), like importing it into
-      // MetaMask: the wallet signs one short message (the key never
+      // Sign in with the wallet (19 Nov 2026): the wallet signs one short message (the key never
       // leaves it), the server checks the signature and returns a one-time
       // sign-in for the account's one identity - the same on every device.
       const walletUid = await walletSignIn(signer)

@@ -1,25 +1,25 @@
-// src/wallet/connected.ts
+// src/wallet/circleWallet.ts
 //
-// The connected wallet (MetaMask, OKX, any WalletConnect wallet) plugged
-// into the app's seams (docs/WALLET.md):
-//   - reopening it after a reload (setWalletOpener)
+// The Circle wallet (Google sign-in, circle.ts) plugged into the app's seams
+// (docs/WALLET.md):
+//   - reopening it after a reload (setWalletOpener) from the session saved
+//     on this device
 //   - the chat encryption identity (setChatIdentitySource)
-//   - noticing when the wallet switches to another account, or disconnects
+//   - sign-out
 //
-// Small on purpose: the wallet kit itself (walletConnect.ts) is imported
-// only when a wallet has to be opened.
+// Small on purpose: the Circle SDK (circle.ts) loads only when a wallet has
+// to be opened.
 
 import { setWalletOpener } from '@/lib/restoreWallet'
 import type { ChatIdentity } from '@/lib/chatCrypto'
 import type { WalletAccount } from './account'
 
-export const EXTERNAL_SOURCE = 'external' as const
+export const CIRCLE_SOURCE = 'circle' as const
 
 // ── Chat identity ───────────────────────────────────────────────────────────
 // The wallet keeps its key, so the chat key comes from a signature over a
-// fixed message: the same wallet signs it the same way on every device
-// (standard wallets sign deterministically), so the same chat key comes back
-// wherever you sign in. It is asked for once per device and kept here.
+// fixed message, made once per device and kept here. (Signed silently: it
+// moves no money.)
 const CHAT_KEY_PREFIX = 'meshport_chatkey_v1_'
 
 export function chatKeyMessage(address: string): string {
@@ -84,54 +84,22 @@ async function chatIdentity(walletAddress: string): Promise<ChatIdentity | null>
   return { pub: x25519.getPublicKey(seed), ops: localChatOps(seed) }
 }
 
-// ── Opening after a reload; watching the wallet ─────────────────────────────
-let unwatch: (() => void) | null = null
-
-async function watch(address: string) {
-  unwatch?.(); unwatch = null
-  const { watchWalletAccount } = await import('./walletConnect')
-  unwatch = await watchWalletAccount(async next => {
-    const { useAuthStore } = await import('@/store')
-    const s = useAuthStore.getState()
-    if (s.walletSource !== EXTERNAL_SOURCE || s.walletAddress?.toLowerCase() !== address.toLowerCase()) return
-    // Another account (or none) in the wallet: this account can't sign until
-    // its own address is back. Payment screens then say so.
-    if (next?.toLowerCase() !== address.toLowerCase()) {
-      s.setWallet(address, null)
-      const { useUIStore } = await import('@/store')
-      useUIStore.getState().setWalletRecoveryNeeded(true)
-    }
-    else {
-      const { reconnectWallet } = await import('./walletConnect')
-      const account = await reconnectWallet(address, 3000)
-      if (account) useAuthStore.getState().setWallet(address, account)
-    }
-  })
-}
-
-/** After connecting in the sign-in screen. */
-export function noteWalletConnected(address: string) {
-  void watch(address).catch(() => {})
-}
-
-/** Plug the connected wallet into the app. Called once at start. */
-export function installConnectedWallet() {
+// ── Opening after a reload; sign-out ───────────────────────────────────────
+/** Plug the Circle wallet into the app. Called once at start. */
+export function installCircleWallet() {
   setWalletOpener(async address => {
     const { useAuthStore } = await import('@/store')
-    if (useAuthStore.getState().walletSource !== EXTERNAL_SOURCE) return null
-    const { reconnectWallet } = await import('./walletConnect')
-    const account = await reconnectWallet(address)
-    if (account) void watch(address).catch(() => {})
-    return account
+    if (useAuthStore.getState().walletSource !== CIRCLE_SOURCE) return null
+    const { openCircleWallet } = await import('./circle')
+    return openCircleWallet(address)
   })
   // chatCrypto stays out of the first download; it asks for the identity only once loaded.
   void import('@/lib/chatCrypto').then(m => m.setChatIdentitySource(chatIdentity)).catch(() => {})
 }
 
-/** Sign-out: disconnect the wallet and forget this device's chat key. */
-export async function disconnectConnectedWallet() {
-  unwatch?.(); unwatch = null
+/** Sign-out: forget the Circle session and this device's chat key. */
+export async function signOutCircleWallet() {
   forgetChatKeys()
-  const { disconnectWallet } = await import('./walletConnect')
-  await disconnectWallet()
+  const { clearCircleSession } = await import('./circleSession')
+  clearCircleSession()
 }

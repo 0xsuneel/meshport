@@ -13,7 +13,7 @@ const { useAuthStore } = await import('./index')
 describe('lock()', () => {
   it('shows the lock screen without closing the wallet', async () => {
     const signer = { address: '0x1111111111111111111111111111111111111111' } as never
-    useAuthStore.setState({ isAuthenticated: true, walletAddress: '0x1111111111111111111111111111111111111111', walletSource: 'external', signer, isLocked: false })
+    useAuthStore.setState({ isAuthenticated: true, walletAddress: '0x1111111111111111111111111111111111111111', walletSource: 'circle', signer, isLocked: false })
     useAuthStore.getState().lock()
     expect(useAuthStore.getState().isLocked).toBe(true)
     expect(useAuthStore.getState().signer).toBe(signer)

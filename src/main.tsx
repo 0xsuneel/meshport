@@ -56,7 +56,7 @@ try {
 import './store/themeStore'
 import { useAuthStore } from './store'
 import { startWalletReadiness } from './lib/walletReadiness'
-import { installConnectedWallet } from './wallet/connected'
+import { installCircleWallet } from './wallet/circleWallet'
 import { clearPasscodeLockout } from './lib/security'
 import { awayPastAutoLock } from './lib/autoLock'
 import { installGlassHeaders } from './lib/glassHeaders'
@@ -86,7 +86,7 @@ clearLegacyData()
   // A wallet kind this version no longer has (the removed built-in wallet,
   // saved on this device by an older version): sign out cleanly, so the next
   // sign-in sets up the wallet this version uses.
-  const KNOWN_SOURCES = new Set<string>(['external'])
+  const KNOWN_SOURCES = new Set<string>(['circle'])
   const savedSource = useAuthStore.getState().walletSource as string | null
   if (savedSource && !KNOWN_SOURCES.has(savedSource)) useAuthStore.getState().logout()
   // The removed wallet frame checked the passcode itself and left only a
@@ -99,8 +99,8 @@ clearLegacyData()
   const auth = useAuthStore.getState()
   if ((!hadSession || awayTooLong) && auth.isAuthenticated && auth.passcodeLockEnabled && !auth.isLocked) auth.lock()
   if (useAuthStore.getState().isLocked) void import('./lib/perfTrace').then(m => m.noteStartedLocked()).catch(() => {})
-  // The connected wallet (MetaMask, OKX, WalletConnect) reopens through these seams.
-  installConnectedWallet()
+  // The Circle wallet (Google sign-in) reopens through these seams.
+  installCircleWallet()
   // Wallet readiness (lib/walletReadiness): tracking starts before the first
   // render, so the first Arc answer and the first open are both seen.
   startWalletReadiness()

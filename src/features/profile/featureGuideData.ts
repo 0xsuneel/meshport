@@ -24,10 +24,10 @@ export const SECTIONS: Section[] = [
     features: [
       {
         id: 'sign-in', title: 'Sign in', image: 'auth',
-        summary: 'Sign in with the wallet you already use.',
+        summary: 'Sign in with Google - your wallet is made for you.',
         steps: [
           'Tick the box to accept the Terms and Privacy Policy.',
-          'Tap Connect wallet and pick your wallet - MetaMask, OKX, Trust, Coinbase or any WalletConnect wallet - then approve in it.',
+          'Tap Continue with Google and pick your Google account. The first time, Circle makes your wallet - no recovery phrase to write down.',
           'Pick a .arc username and set a 6-digit passcode. That’s it.',
         ],
       },

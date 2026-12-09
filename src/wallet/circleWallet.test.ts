@@ -1,5 +1,5 @@
-// The chat key of a connected wallet: from a signature over a fixed message,
-// asked once per device, the same on every device.
+// The chat key of the Circle wallet: from a signature over a fixed message,
+// made once per device and kept.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { privateKeyToAccount } from 'viem/accounts'
 import type { Hex } from 'viem'
@@ -12,7 +12,7 @@ vi.stubGlobal('localStorage', {
 })
 vi.mock('@/lib/restoreWallet', () => ({ setWalletOpener: () => {} }))
 
-import { chatSeedFor, chatKeyMessage, forgetChatKeys } from './connected'
+import { chatSeedFor, chatKeyMessage, forgetChatKeys } from './circleWallet'
 
 const key = privateKeyToAccount(('0x' + '42'.repeat(32)) as Hex)
 function wallet() {
@@ -20,7 +20,7 @@ function wallet() {
   return { address: key.address, signMessage } as any
 }
 
-describe('chat key of a connected wallet', () => {
+describe('chat key of the Circle wallet', () => {
   beforeEach(() => mem.clear())
 
   it('asks the wallet once, then uses the key kept on this device', async () => {
@@ -32,20 +32,13 @@ describe('chat key of a connected wallet', () => {
     expect(w.signMessage.mock.calls[0][0].message).toBe(chatKeyMessage(key.address))
   })
 
-  it('gives the same key on a new device (same wallet, same signature)', async () => {
-    const first = await chatSeedFor(wallet())
-    mem.clear() // another phone
-    const second = await chatSeedFor(wallet())
-    expect(Buffer.from(first!).equals(Buffer.from(second!))).toBe(true)
-  })
-
-  it('two screens asking at once get one wallet prompt', async () => {
+  it('two screens asking at once sign once', async () => {
     const w = wallet()
     await Promise.all([chatSeedFor(w), chatSeedFor(w)])
     expect(w.signMessage).toHaveBeenCalledTimes(1)
   })
 
-  it('declined in the wallet: no key, and asked again next time', async () => {
+  it('signing failed: no key, and asked again next time', async () => {
     const w = { address: key.address, signMessage: vi.fn(async () => { throw Object.assign(new Error('User rejected'), { code: 4001 }) }) } as any
     expect(await chatSeedFor(w)).toBeNull()
     expect(await chatSeedFor(w)).toBeNull()
@@ -57,10 +50,5 @@ describe('chat key of a connected wallet', () => {
     expect(mem.size).toBe(1)
     forgetChatKeys()
     expect(mem.size).toBe(0)
-  })
-
-  it('the message is fixed (no time or nonce), so the signature repeats', () => {
-    expect(chatKeyMessage(key.address)).toBe(chatKeyMessage(key.address.toUpperCase().replace('0X', '0x')))
-    expect(chatKeyMessage(key.address)).not.toMatch(/time|nonce/i)
   })
 })

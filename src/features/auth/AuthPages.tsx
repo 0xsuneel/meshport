@@ -4,7 +4,7 @@ import { useAutoFocus } from '@/hooks/useAutoFocus'
 import { useNavigate, Navigate } from 'react-router-dom'
 import {
   CheckCircle, AlertCircle, AlertTriangle, XCircle, AtSign, Loader2,
-  Store, User as UserIcon, ChevronRight, Wallet,
+  Store, User as UserIcon, ChevronRight,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/Button'
@@ -22,8 +22,8 @@ import { AccountRuleNotice } from './AccountRuleNotice'
 import { refreshMerchant } from '@/lib/merchant'
 import type { User } from '@/types'
 import type { WalletAccount } from '@/wallet'
-import { EXTERNAL_SOURCE, noteWalletConnected } from '@/wallet/connected'
-import { isWalletConnectConfigured } from '@/wallet/walletConnect'
+import { CIRCLE_SOURCE } from '@/wallet/circleWallet'
+import { isCircleConfigured, isGoogleReturn } from '@/wallet/circleSession'
 import { clearPasscodeLockout } from '@/lib/security'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -33,12 +33,12 @@ function makeUser(id: string, extra?: Partial<User>): User {
 }
 
 /**
- * A wallet just connected in the sign-in screen: make it this device's
- * account. The passcode and username steps follow (the guards in App.tsx);
+ * A wallet just opened in the sign-in screen (Google → Circle): make it this
+ * device's account. The passcode and username steps follow (the guards in App.tsx);
  * an address that already has a MeshPort account is recognised at the
  * username step (ClaimUsernamePage).
  */
-export async function signInWithConnectedWallet(address: string, account: WalletAccount): Promise<void> {
+export async function signInWithWallet(address: string, account: WalletAccount): Promise<void> {
   const s = useAuthStore.getState()
   if (!s.isAuthenticated || !s.user) {
     // A fresh sign-in sets its own passcode: one left on this device by an
@@ -51,8 +51,86 @@ export async function signInWithConnectedWallet(address: string, account: Wallet
   }
   // The anonymous session must exist before the username step reads or writes.
   try { await ensureAnonSession() } catch { /* retried by the next write */ }
-  useAuthStore.getState().setWallet(address, account, EXTERNAL_SOURCE)
-  noteWalletConnected(address)
+  useAuthStore.getState().setWallet(address, account, CIRCLE_SOURCE)
+}
+
+// Where to go after Google sends the person back (same tab: sessionStorage).
+const GOOGLE_NEXT_KEY = 'meshport:google-next'
+
+/** Off to Google. `next` is where an already signed-in account returns to. */
+export async function continueWithGoogle(next?: string): Promise<void> {
+  try { if (next) sessionStorage.setItem(GOOGLE_NEXT_KEY, next); else sessionStorage.removeItem(GOOGLE_NEXT_KEY) } catch { /* private mode */ }
+  const { startGoogleLogin } = await import('@/wallet/circle')
+  await startGoogleLogin()
+}
+
+function GoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/>
+      <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
+      <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/>
+    </svg>
+  )
+}
+
+/**
+ * /auth/google - where Google sends the person back. Finishes the Circle
+ * sign-in, then: a new sign-in goes on to the passcode and username steps;
+ * an account that was already signed in gets its wallet back.
+ */
+export function GoogleReturnPage() {
+  const navigate = useNavigate()
+  const [error, setError] = useState<string | null>(null)
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    if (!isGoogleReturn()) { setError('This sign-in didn’t come back from Google. Try again.'); return }
+    void (async () => {
+      try {
+        const { finishGoogleLogin } = await import('@/wallet/circle')
+        const { address, account } = await finishGoogleLogin()
+        let next: string | null = null
+        try { next = sessionStorage.getItem(GOOGLE_NEXT_KEY); sessionStorage.removeItem(GOOGLE_NEXT_KEY) } catch { /* */ }
+        const s = useAuthStore.getState()
+        if (s.isAuthenticated && s.walletAddress) {
+          if (s.walletAddress.toLowerCase() !== address.toLowerCase()) {
+            const { clearCircleSession } = await import('@/wallet/circleSession')
+            clearCircleSession()
+            setError('That Google account has a different wallet. Sign in with the Google account you used for this MeshPort account.')
+            return
+          }
+          s.setWallet(s.walletAddress, account, CIRCLE_SOURCE)
+          useUIStore.getState().setWalletRecoveryNeeded(false)
+          navigate(next && next.startsWith('/') && !next.startsWith('//') ? next : '/', { replace: true })
+          return
+        }
+        await signInWithWallet(address, account)
+        navigate('/auth/passcode?next=username', { replace: true })
+      } catch (e) {
+        setError(e instanceof Error && e.message ? e.message : 'Google sign-in didn’t finish - try again.')
+      }
+    })()
+  }, [navigate])
+
+  return (
+    <div className="flex flex-col h-full items-center justify-center bg-bg px-6 text-center gap-4">
+      <MeshPortLogo className="w-14 h-14" />
+      {error ? (
+        <>
+          <p role="alert" className="text-sm text-error max-w-xs">{error}</p>
+          <Button onClick={() => navigate(useAuthStore.getState().isAuthenticated ? '/' : '/auth', { replace: true })}>Back</Button>
+        </>
+      ) : (
+        <>
+          <Loader2 className="w-6 h-6 animate-spin text-brand-text" />
+          <p className="text-sm text-text-secondary">Setting up your wallet…</p>
+        </>
+      )}
+    </div>
+  )
 }
 
 /**
@@ -184,19 +262,16 @@ export function LoginPage() {
 
   const [connecting, setConnecting] = useState(false)
   const [connectError, setConnectError] = useState<string | null>(null)
-  const canConnect = isWalletConnectConfigured()
+  const canConnect = isCircleConfigured()
   const connect = async () => {
     if (!agreed || connecting) return
     setConnecting(true); setConnectError(null)
     try {
-      const { connectWallet } = await import('@/wallet/walletConnect')
-      const got = await connectWallet()
-      if (!got) return // closed without connecting
-      await signInWithConnectedWallet(got.address, got.account)
-      navigate('/auth/passcode?next=username', { replace: true })
+      await continueWithGoogle() // the page goes to Google; GoogleReturnPage takes over
     } catch (e) {
-      setConnectError(e instanceof Error && e.message ? e.message : 'Couldn’t connect your wallet - try again.')
-    } finally { setConnecting(false) }
+      setConnectError(e instanceof Error && e.message ? e.message : 'Couldn’t start Google sign-in - try again.')
+      setConnecting(false)
+    }
   }
 
   if (choosing || !kind) return <AccountKindPicker mode={mode} onChoose={choose} onSwitchMode={switchMode} />
@@ -262,18 +337,16 @@ export function LoginPage() {
         </motion.button>
 
         <div className="w-full space-y-3">
-          {/* Connect wallet (Reown AppKit): MetaMask, OKX, Trust, Coinbase,
-              Rabby and any WalletConnect wallet - an extension on a
-              computer, the wallet app on a phone. */}
+          {/* Google sign-in → a Circle wallet (user-controlled, 2-of-2 MPC). */}
           <Button fullWidth disabled={!agreed || connecting || !canConnect} onClick={connect}>
-            {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wallet className="w-4 h-4" />}
-            {connecting ? 'Waiting for your wallet…' : 'Connect wallet'}
+            {connecting ? <Loader2 className="w-4 h-4 animate-spin" /> : <GoogleMark />}
+            {connecting ? 'Opening Google…' : 'Continue with Google'}
           </Button>
           <p className="text-xs text-text-secondary text-center leading-relaxed">
-            MetaMask, OKX, Trust, Coinbase, Rabby and 500+ other wallets. Your wallet keeps your keys - MeshPort never sees them.
+            Your wallet is made for you by Circle and opens with your Google account. Its key is split between your device and Circle - MeshPort never holds it.
           </p>
           {!canConnect && (
-            <p role="alert" className="text-xs text-error text-center">Wallet connect isn’t set up on this site yet.</p>
+            <p role="alert" className="text-xs text-error text-center">Google sign-in isn’t set up on this site yet.</p>
           )}
           {connectError && <p role="alert" className="text-xs text-error text-center">{connectError}</p>}
           <div className="flex items-center justify-center gap-2 pt-2">

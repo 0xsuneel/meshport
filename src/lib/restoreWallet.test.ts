@@ -8,7 +8,7 @@ const B = '0x2222222222222222222222222222222222222222'
 const auth = {
   walletAddress: A as string | null,
   signer: null as unknown,
-  walletSource: 'external' as string | null,
+  walletSource: 'circle' as string | null,
   isAuthenticated: true,
   isLocked: false,
   setWallet: vi.fn((a: string, s: unknown) => { setAuth({ walletAddress: a, signer: s }) }),
@@ -62,7 +62,7 @@ describe('openWallet', () => {
     expect(auth.setWallet).not.toHaveBeenCalled()
   })
 
-  it('points the person at Reconnect', () => {
-    expect(walletUnavailableMessage()).toMatch(/Reconnect/)
+  it('points the person at signing in with Google again', () => {
+    expect(walletUnavailableMessage()).toMatch(/Google/)
   })
 })

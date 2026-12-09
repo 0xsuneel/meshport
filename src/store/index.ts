@@ -84,8 +84,8 @@ function addSeenId(addr: string | null, id: string) {
   } catch {}
 }
 
-/** Which wallet holds the key. Only connected wallets exist now (Connect wallet). */
-export type WalletSource = 'external'
+/** Which wallet holds the key: the Circle user-controlled wallet (Google sign-in). */
+export type WalletSource = 'circle'
 
 // ─── Auth Store ────────────────────────────────────────────────────────────────
 interface AuthStore {
@@ -95,7 +95,7 @@ interface AuthStore {
   lastActivityAt: number
   walletAddress: string | null
   /**
-   * The connected wallet's signer, handed over by the wallet provider
+   * The wallet's signer, handed over by the wallet provider
    * (src/wallet). null until a provider connects one. The app never holds a key.
    */
   signer: WalletAccount | null
@@ -211,8 +211,8 @@ export const useAuthStore = create<AuthStore>()(
           } catch { /* storage blocked */ }
         }
         import('@/lib/chatCrypto').then(({ clearChatSessionSeeds }) => clearChatSessionSeeds()).catch(() => {})
-        // A connected wallet (MetaMask, OKX, WalletConnect) is disconnected too.
-        if (get().walletSource === 'external') import('@/wallet/connected').then(m => m.disconnectConnectedWallet()).catch(() => {})
+        // The Circle session on this device goes too (synchronously, like the caches below).
+        try { localStorage.removeItem('meshport_circle_v1'); localStorage.removeItem('meshport_circle_device_v1') } catch { /* storage blocked */ }
         // The activity, rewards and chat-list caches go too. Done here, synchronously: a lazy
         // import could still be loading when the page navigates away.
         try {

@@ -25,8 +25,8 @@
  */
 
 import type { ActionIconName } from '@/components/ui/ActionIcon'
-import { createPublicClient, type Chain } from 'viem'
-import { walletClientFor, type WalletAccount } from '@/wallet'
+import { createPublicClient, createWalletClient, type Chain } from 'viem'
+import type { WalletAccount } from '@/wallet'
 import { ARC_CHAIN_INLINE as ARC_CHAIN } from '@/blockchain/chains'
 import { supabase } from './supabase'
 import { trimTrailingZeros } from './utils'
@@ -307,8 +307,7 @@ export async function claimPointsAsUSDC(params: {
   // 4. Execute on-chain claim using exact Arc docs pattern
   // Arc docs: walletClient WITHOUT chain - chain passed inline to sendTransaction
   const account = signer
-  // An external wallet (MetaMask, OKX…) sends it itself, on Arc.
-  const walletClient = walletClientFor(account, ARC_CHAIN as unknown as Chain, arcTransport())
+  const walletClient = createWalletClient({ account, chain: ARC_CHAIN as unknown as Chain, transport: arcTransport() })
   // 250ms: Arc confirms in under a second; viem's 4s default polling made
   // every claim wait ~4s for its receipt.
   const publicClient = createPublicClient({

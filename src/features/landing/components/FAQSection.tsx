@@ -11,11 +11,11 @@ const FAQS = [
   },
   {
     q: 'How is my wallet secured?',
-    a: 'Your key stays in your own wallet app (MetaMask, OKX, Trust, Coinbase or any WalletConnect wallet). MeshPort stores none of your secrets - no private key, no seed phrase. Every payment is approved in your wallet, and the app itself is locked by your passcode.',
+    a: 'Your wallet is a Circle user-controlled wallet: its key is split between your device and Circle, so no one can sign with one half alone - and MeshPort holds neither. You open it with your Google account, and every payment is confirmed once with your MeshPort passcode (or Face ID / fingerprint).',
   },
   {
     q: 'What if I lose my phone?',
-    a: 'Restore your wallet in your wallet app with its recovery phrase, then tap Connect wallet in MeshPort - your account, username and history come back.',
+    a: 'Sign in with the same Google account on your new phone - your wallet, username and history come back. Keep your Google account secure: it is how you get your wallet back.',
   },
   {
     q: 'Are my chats private?',

@@ -119,7 +119,7 @@ function TermsContent() {
 
       <Block title="4. Your wallet is yours">
         <p>Every MeshPort wallet is <span className="text-text-primary">self-custodial</span>. MeshPort never receives or stores your wallet’s private key - not in plain form, not encrypted. MeshPort cannot move, freeze, recover or reverse funds in your wallet.</p>
-        <p>You sign in by connecting a wallet you already use (for example MetaMask, OKX, Trust or Coinbase, through WalletConnect). Your wallet app keeps the key and asks you to approve each payment. To get your wallet back on a new device, restore it in that wallet app with its own recovery phrase, then connect it again - MeshPort cannot do this for you.</p>
+        <p>You sign in with your Google account. Your wallet is a user-controlled wallet from Circle Internet Financial: its key is split between your device and Circle (multi-party computation), so neither MeshPort nor Circle can sign with it alone. Each payment is confirmed once in MeshPort with your passcode (or Face ID / fingerprint); Circle’s own confirmation screens are not shown. To get your wallet back on a new device, sign in with the same Google account. If you lose access to that Google account, MeshPort cannot recover the wallet for you.</p>
         <p>You’re responsible for your passcode, your sign-in, and the devices you use MeshPort on.</p>
       </Block>
 

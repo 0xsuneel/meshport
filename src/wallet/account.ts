@@ -1,8 +1,8 @@
 // src/wallet/account.ts
 //
 // The wallet as the rest of the app sees it: an address plus "please sign".
-// Which wallet holds the key is not decided here: a connected wallet
-// (external.ts) or any viem LocalAccount passed through asWalletAccount.
+// Which wallet holds the key is not decided here: the Circle wallet
+// (circle.ts) or any viem LocalAccount passed through asWalletAccount.
 //
 //   WalletAccount      a viem LocalAccount - pass it anywhere viem takes an
 //                      account (createWalletClient, writeContract, …)
@@ -11,7 +11,6 @@
 
 import { toAccount } from 'viem/accounts'
 import type { Hex, LocalAccount, TransactionSerializable } from 'viem'
-import { externalWalletOf } from './external'
 
 export type WalletAccount = LocalAccount<'custom'> & { readonly meshportWallet: true }
 
@@ -127,32 +126,6 @@ function ethersSignerClass(): Promise<any> {
           : t.type === 1 ? { ...base, type: 'eip2930', gasPrice: t.gasPrice ?? undefined, accessList }
           : { ...base, type: 'legacy', gasPrice: t.gasPrice ?? undefined }
         return this.account.signTransaction(viemTx)
-      }
-
-      // An external wallet (MetaMask, OKX…) sends the transaction itself; the
-      // SDK only reads the hash (adapter-ethers-v6 executeTransaction).
-      async sendTransaction(tx: any): Promise<any> {
-        const ext = externalWalletOf(this.account)
-        if (!ext) return super.sendTransaction(tx)
-        const req: any = copyRequest(tx)
-        const to = req.to ? await resolveAddress(req.to, this.provider) : null
-        if (!to) throw new Error('This wallet can’t deploy contracts from MeshPort')
-        let chainId = req.chainId != null ? Number(req.chainId) : NaN
-        if (!Number.isFinite(chainId) && this.provider) chainId = Number((await this.provider.getNetwork()).chainId)
-        if (!Number.isFinite(chainId)) throw new Error('No chain for this transaction')
-        let gas: bigint | undefined = req.gasLimit != null ? BigInt(req.gasLimit) : undefined
-        if (gas == null && this.provider) {
-          try { gas = BigInt(await this.provider.estimateGas({ ...req, from: this.account.address })) * 12n / 10n } catch { /* the wallet estimates */ }
-        }
-        const hash = await ext.send({
-          chainId, to: to as Hex, data: (req.data ?? undefined) as Hex | undefined,
-          value: req.value != null ? BigInt(req.value) : undefined, gas,
-        })
-        const provider = this.provider
-        return {
-          hash, from: this.account.address, to, chainId: BigInt(chainId),
-          wait: (confirms?: number, timeout?: number) => provider ? provider.waitForTransaction(hash, confirms, timeout) : Promise.resolve(null),
-        }
       }
 
       async signMessage(message: string | Uint8Array): Promise<string> {

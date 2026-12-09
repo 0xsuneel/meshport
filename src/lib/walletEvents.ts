@@ -4,7 +4,7 @@
 // the same way move_timings saves a Transfer / Bring / Swap: one row per
 // event, queryable by wallet, kind and time.
 //
-//   wallet_kind  the wallet provider (walletSource, e.g. external)
+//   wallet_kind  the wallet provider (walletSource, e.g. circle)
 //
 //   event        startup        page load → wallet can sign (steps: shell, auth, provider, discovered, signer, rpc, actionReady)
 //                open           opening the wallet (unlock / restore): ms, ok, error

@@ -4,7 +4,7 @@ import { Reveal } from './Reveal'
 const POINTS = [
   { title: 'Your wallet, not ours', desc: 'MeshPort never holds your wallet key and can’t move your funds.' },
   { title: 'Locked by your passcode', desc: 'Every payment asks for your passcode (or Face ID / fingerprint once you turn it on).' },
-  { title: 'Bring your own wallet', desc: 'Sign in with MetaMask, OKX, Trust, Coinbase or any WalletConnect wallet. It asks you to approve every payment.' },
+  { title: 'Sign in with Google', desc: 'Your wallet is made for you by Circle. Its key is split between your device and Circle - no seed phrase to lose.' },
   { title: 'Nothing to hand over', desc: 'MeshPort stores no private keys, no recovery passwords and no seed phrases.' },
 ]
 

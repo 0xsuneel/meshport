@@ -111,22 +111,4 @@ describe('relaySend (send through the server)', () => {
     expect(r.state).toBe('pending')
     expect(marked).toEqual([HASH])
   })
-
-  it('a connected wallet (MetaMask, OKX…) sends it itself: no raw signing, no relay, the wallet\'s hash is recorded', async () => {
-    const WALLET_HASH = ('0x' + 'cd'.repeat(32)) as `0x${string}`
-    const sent: any[] = []
-    const wallet = {
-      address: signer.address,
-      signTransaction: async () => { throw new Error('must not sign raw') },
-      externalWallet: { send: async (tx: any) => { sent.push(tx); return WALLET_HASH } },
-    } as any
-    const r = await sendUSDC({ signer: wallet, to: '0x2222222222222222222222222222222222222222', amount: 1, idempotencyKey: 'ext-1' })
-    expect(r.txHash).toBe(WALLET_HASH)
-    expect(r.state).toBe('success')
-    expect(sent).toHaveLength(1)
-    expect(sent[0].chainId).toBe(5042002)
-    expect(marked).toEqual([WALLET_HASH])
-    expect(calls).not.toContain('meshport_sendRawTransactionAndWait')
-    expect(calls).not.toContain('eth_sendRawTransaction')
-  })
 })

@@ -1,0 +1,300 @@
+// src/wallet/circle.ts
+//
+// Circle user-controlled wallet, signed in with Google. Loaded only when a
+// wallet has to be opened or a sign-in finished (the Circle SDK is ~50 kB).
+//
+// HOW SIGNING WORKS
+//   The key is split between the user's device and Circle (2-of-2 MPC);
+//   neither MeshPort nor Circle can sign alone. For each signature MeshPort's
+//   server asks Circle for a "challenge" (api/_lib/circleUser.ts), and this
+//   browser completes it with the user's session (userToken +
+//   encryptionKey, which only this device holds).
+//
+// ONE CONFIRMATION
+//   Circle's own confirmation screens are turned off in the Circle console
+//   (Configurator → Wallet Security Settings → Confirmation UIs), and Google
+//   sign-in has no Circle PIN. So a challenge completes without any Circle
+//   screen, and the person confirms each payment once: MeshPort's own
+//   passcode or biometric step, which every money move already asks for.
+//   A swap's approve + swap, or a settlement across several chains, signs
+//   several times behind that single confirmation. (If the console setting
+//   is left on, Circle shows its screen for each signature - it still works.)
+//
+// SAFETY CHECKS
+//   Each signature is checked here before use: a signed transaction must be
+//   exactly the one asked for, signed by this wallet; a message or typed-data
+//   signature must recover to this wallet. Anything else is refused.
+
+import {
+  getTypesForEIP712Domain, parseTransaction, recoverMessageAddress, recoverTransactionAddress,
+  recoverTypedDataAddress, serializeTypedData, stringToHex, toHex, type Hex,
+} from 'viem'
+import { toAccount } from 'viem/accounts'
+import type { W3SSdk } from '@circle-fin/w3s-pw-web-sdk'
+import type { WalletAccount } from './account'
+import {
+  loadCircleSession, saveCircleSession, loadDeviceLogin, saveDeviceLogin, sessionExpired,
+  RENEW_AFTER_MS, type CircleSession, type CircleDeviceLogin,
+} from './circleSession'
+
+const WALLET_CHAIN = 'EVM-TESTNET'
+const API = '/api/circle-wallet'
+
+export class CircleSessionExpiredError extends Error {
+  constructor() { super('Your Google sign-in has ended. Sign in with Google again to pay and sign.'); this.name = 'CircleSessionExpiredError' }
+}
+
+// ── Server calls ────────────────────────────────────────────────────────────
+async function api<T = any>(body: Record<string, unknown>): Promise<T> {
+  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const j: any = await r.json().catch(() => ({}))
+  if (!r.ok) {
+    if (j?.code === 155104 || r.status === 401) throw new CircleSessionExpiredError()
+    throw new Error(j?.error || `Couldn’t reach Circle (${r.status}) - try again.`)
+  }
+  return j as T
+}
+
+// ── The SDK (one per page) ──────────────────────────────────────────────────
+type LoginResult = { userToken: string; encryptionKey: string; refreshToken?: string }
+let loginWaiter: { resolve: (r: LoginResult) => void; reject: (e: Error) => void } | null = null
+let sdkPromise: Promise<W3SSdk> | null = null
+
+/** Where Google sends the person back (register it as a redirect URI in Google Cloud). */
+export function googleRedirectUri(): string {
+  return `${location.origin}/auth/google`
+}
+
+function sdkConfigs(login: CircleDeviceLogin | null) {
+  return {
+    appSettings: { appId: String(import.meta.env.VITE_CIRCLE_APP_ID || '') },
+    loginConfigs: {
+      deviceToken: login?.deviceToken ?? '',
+      deviceEncryptionKey: login?.deviceEncryptionKey ?? '',
+      google: { clientId: String(import.meta.env.VITE_GOOGLE_CLIENT_ID || ''), redirectUri: googleRedirectUri(), selectAccountPrompt: true },
+    },
+  }
+}
+
+function onLoginComplete(error: any, result: any) {
+  const w = loginWaiter
+  loginWaiter = null
+  if (!w) return
+  if (error || !result?.userToken || !result?.encryptionKey) w.reject(new Error(error?.message || 'Google sign-in didn’t finish - try again.'))
+  else w.resolve({ userToken: result.userToken, encryptionKey: result.encryptionKey, refreshToken: result.refreshToken })
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(message)), ms)
+    p.then(v => { clearTimeout(t); resolve(v) }, e => { clearTimeout(t); reject(e) })
+  })
+}
+
+function sdk(): Promise<W3SSdk> {
+  sdkPromise ??= (async () => {
+    const { W3SSdk } = await import('@circle-fin/w3s-pw-web-sdk')
+    const s = new W3SSdk(sdkConfigs(loadDeviceLogin()) as any, onLoginComplete)
+    // Opens the SDK's session with Circle; challenges fail silently without it.
+    await withTimeout(s.getDeviceId(), 20_000, 'Couldn’t reach Circle - check your connection and try again.')
+    return s
+  })().catch(e => { sdkPromise = null; throw e })
+  return sdkPromise
+}
+
+// Challenges run one at a time: the SDK reports to one callback.
+let queue: Promise<unknown> = Promise.resolve()
+function runChallenge(auth: { userToken: string; encryptionKey: string }, challengeId: string): Promise<any> {
+  const run = queue.catch(() => {}).then(async () => {
+    const s = await sdk()
+    s.setAuthentication({ userToken: auth.userToken, encryptionKey: auth.encryptionKey })
+    return new Promise<any>((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('Circle didn’t answer in time - try again.')), 120_000)
+      s.execute(challengeId, (error: any, result: any) => {
+        clearTimeout(t)
+        if (error) {
+          if (error.code === 155104) reject(new CircleSessionExpiredError())
+          else reject(new Error(error.message || 'Circle couldn’t sign - try again.'))
+        } else resolve(result)
+      })
+    })
+  })
+  queue = run.catch(() => {})
+  return run
+}
+
+// ── Google sign-in ──────────────────────────────────────────────────────────
+/** Sends the person to Google. The page leaves; finishGoogleLogin runs when it comes back. */
+export async function startGoogleLogin(): Promise<void> {
+  const s = await sdk()
+  const deviceId = await s.getDeviceId()
+  const { deviceToken, deviceEncryptionKey } = await api<{ deviceToken: string; deviceEncryptionKey: string }>({ action: 'device-token', deviceId })
+  const login: CircleDeviceLogin = { deviceId, deviceToken, deviceEncryptionKey, startedAt: Date.now() }
+  saveDeviceLogin(login)
+  s.updateConfigs(sdkConfigs(login) as any, onLoginComplete)
+  await s.performLogin('Google' as any)
+}
+
+interface CircleWallet { id: string; address: string; blockchain: string }
+
+/** The wallet this account signs with: created on the first sign-in. */
+async function setUpWallet(auth: { userToken: string; encryptionKey: string }): Promise<{ address: string; walletId: string }> {
+  for (let round = 0; round < 3; round++) {
+    const r = await api<{ wallets: CircleWallet[]; challengeId?: string | null }>({ action: 'setup', userToken: auth.userToken })
+    const ready = r.wallets.find(w => w.blockchain === WALLET_CHAIN)
+    if (ready) return { address: ready.address.toLowerCase(), walletId: ready.id }
+    if (r.challengeId) await runChallenge(auth, r.challengeId)
+    // Circle creates the wallet a moment after the challenge.
+    for (let i = 0; i < 15; i++) {
+      await new Promise(res => setTimeout(res, 1500))
+      const { wallets } = await api<{ wallets: CircleWallet[] }>({ action: 'wallets', userToken: auth.userToken })
+      const w = wallets.find(x => x.blockchain === WALLET_CHAIN)
+      if (w) return { address: w.address.toLowerCase(), walletId: w.id }
+      if (wallets.length > 0) break // another chain first: setup adds this one
+    }
+  }
+  throw new Error('Circle didn’t finish creating your wallet - try signing in again.')
+}
+
+/**
+ * Finishes the Google sign-in on the page Google sent the person back to:
+ * the Circle session, the wallet (created the first time), saved on this device.
+ */
+export async function finishGoogleLogin(): Promise<{ address: string; account: WalletAccount }> {
+  const login = loadDeviceLogin()
+  if (!login) throw new Error('This sign-in has expired - tap Continue with Google again.')
+  const result = new Promise<LoginResult>((resolve, reject) => { loginWaiter = { resolve, reject } })
+  await sdk() // reads Google's answer from the address bar and checks it with Circle
+  const r = await withTimeout(result, 45_000, 'Google sign-in didn’t finish - try again.')
+  saveDeviceLogin(null)
+  const wallet = await setUpWallet(r)
+  const session: CircleSession = {
+    deviceId: login.deviceId, userToken: r.userToken, encryptionKey: r.encryptionKey,
+    refreshToken: r.refreshToken ?? null, issuedAt: Date.now(), ...wallet,
+  }
+  saveCircleSession(session)
+  return { address: session.address, account: circleAccount(session.address) }
+}
+
+// ── The session, kept fresh ─────────────────────────────────────────────────
+let renewing: Promise<CircleSession> | null = null
+async function freshSession(address: string): Promise<CircleSession> {
+  const s = loadCircleSession()
+  if (!s || s.address !== address.toLowerCase()) throw new CircleSessionExpiredError()
+  if (sessionExpired(s)) throw new CircleSessionExpiredError()
+  if (Date.now() - s.issuedAt < RENEW_AFTER_MS || !s.refreshToken) return s
+  renewing ??= api<{ userToken: string; encryptionKey: string | null; refreshToken: string }>(
+    { action: 'refresh', userToken: s.userToken, refreshToken: s.refreshToken, deviceId: s.deviceId },
+  ).then(r => {
+    const next: CircleSession = { ...s, userToken: r.userToken, encryptionKey: r.encryptionKey || s.encryptionKey, refreshToken: r.refreshToken, issuedAt: Date.now() }
+    saveCircleSession(next)
+    return next
+  }).catch(() => s) // still valid for now; renewal is tried again next time
+    .finally(() => { renewing = null })
+  return renewing
+}
+
+async function sign(address: string, action: string, payload: Record<string, unknown>): Promise<any> {
+  try {
+    const s = await freshSession(address)
+    const { challengeId } = await api<{ challengeId: string | null }>({ action, userToken: s.userToken, walletId: s.walletId, ...payload })
+    if (!challengeId) throw new Error('Circle didn’t start the signature - try again.')
+    return await runChallenge(s, challengeId)
+  } catch (e) {
+    // The Google sign-in ended: the bar at the top offers signing in again.
+    if (e instanceof CircleSessionExpiredError) void noteSessionEnded(address)
+    throw e
+  }
+}
+
+async function noteSessionEnded(address: string) {
+  try {
+    const { useAuthStore, useUIStore } = await import('@/store')
+    const s = useAuthStore.getState()
+    if (s.walletAddress?.toLowerCase() !== address.toLowerCase()) return
+    s.setWallet(s.walletAddress, null)
+    useUIStore.getState().setWalletRecoveryNeeded(true)
+  } catch { /* store not loaded */ }
+}
+
+// ── Transactions in Circle's shape ──────────────────────────────────────────
+/** The JSON transaction Circle signs (EIP-1559 fees; a legacy gasPrice is sent as both). */
+export function circleTxObject(tx: any): Record<string, unknown> {
+  const maxFee = tx.maxFeePerGas ?? tx.gasPrice
+  const tip = tx.maxPriorityFeePerGas ?? tx.gasPrice ?? maxFee
+  if (tx.chainId == null || tx.nonce == null || tx.gas == null || maxFee == null) throw new Error('This transaction is missing its chain, nonce, gas or fee')
+  return {
+    nonce: Number(tx.nonce),
+    ...(tx.to ? { to: tx.to } : {}),
+    value: BigInt(tx.value ?? 0n).toString(),
+    data: tx.data ?? '0x',
+    gas: BigInt(tx.gas).toString(),
+    maxFeePerGas: BigInt(maxFee).toString(),
+    maxPriorityFeePerGas: BigInt(tip).toString(),
+    chainId: Number(tx.chainId),
+  }
+}
+
+/** The signed transaction is exactly what was asked for, signed by `address` - or throws. */
+export async function checkSigned(signed: Hex, asked: Record<string, any>, address: string): Promise<void> {
+  const p: any = parseTransaction(signed)
+  const from = (await recoverTransactionAddress({ serializedTransaction: signed as any })).toLowerCase()
+  const same = (a: unknown, b: unknown) => String(a ?? '').toLowerCase() === String(b ?? '').toLowerCase()
+  const ok = from === address.toLowerCase()
+    && Number(p.chainId) === Number(asked.chainId)
+    && Number(p.nonce) === Number(asked.nonce)
+    && same(p.to, asked.to)
+    && BigInt(p.value ?? 0n) === BigInt(asked.value)
+    && same(p.data ?? '0x', asked.data ?? '0x')
+    && BigInt(p.gas) === BigInt(asked.gas)
+    && BigInt(p.maxFeePerGas ?? p.gasPrice) === BigInt(asked.maxFeePerGas)
+  if (!ok) throw new Error('Circle returned a transaction that doesn’t match - nothing was sent.')
+}
+
+const jsonSafe = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? x.toString() : x))
+
+/** The Circle wallet at `address` as the app's WalletAccount. */
+export function circleAccount(address: string): WalletAccount {
+  const addr = address.toLowerCase() as Hex
+  const account = toAccount({
+    address: addr,
+    async signMessage({ message }) {
+      const hex: Hex = typeof message === 'string' ? stringToHex(message)
+        : typeof message.raw === 'string' ? message.raw : toHex(message.raw)
+      const r = await sign(addr, 'sign-message', { message: hex })
+      const signature = r?.data?.signature as Hex | undefined
+      if (!signature) throw new Error('Circle returned no signature')
+      const by = await recoverMessageAddress({ message: { raw: hex }, signature })
+      if (by.toLowerCase() !== addr) throw new Error('Circle signed with a different wallet - refused.')
+      return signature
+    },
+    async signTypedData(td: any) {
+      const { EIP712Domain: _drop, ...types } = td.types ?? {}
+      const full = { domain: td.domain ?? {}, message: td.message, primaryType: td.primaryType, types: { EIP712Domain: getTypesForEIP712Domain({ domain: td.domain ?? {} }), ...types } }
+      const r = await sign(addr, 'sign-typed-data', { data: serializeTypedData(full as any) })
+      const signature = r?.data?.signature as Hex | undefined
+      if (!signature) throw new Error('Circle returned no signature')
+      const by = await recoverTypedDataAddress({ ...td, signature } as any)
+      if (by.toLowerCase() !== addr) throw new Error('Circle signed with a different wallet - refused.')
+      return signature
+    },
+    async signTransaction(tx: any) {
+      const asked = circleTxObject(tx)
+      const r = await sign(addr, 'sign-transaction', { transaction: jsonSafe(asked) })
+      const signed = String(r?.data?.signedTransaction ?? '') as Hex
+      if (!/^0x[0-9a-fA-F]+$/.test(signed)) throw new Error('Circle returned no signed transaction')
+      await checkSigned(signed, asked, addr)
+      return signed
+    },
+  })
+  return Object.assign(account, { meshportWallet: true as const, circleWallet: true as const }) as WalletAccount
+}
+
+/** This device's saved Circle wallet for `address`, or null (sign in with Google again). */
+export function openCircleWallet(address: string): WalletAccount | null {
+  const s = loadCircleSession()
+  if (!s || s.address !== address.toLowerCase() || sessionExpired(s)) return null
+  return circleAccount(s.address)
+}
+
+export const __test = { setUpWallet, runChallenge, freshSession }
