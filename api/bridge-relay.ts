@@ -855,6 +855,7 @@ const SPEND_CALLS = new Set(['depositWithAuthorization', 'depositWithPermit', 't
 // landed in (1 = the next block). Durations and block numbers only - no
 // addresses or amounts.
 const instanceStartedAt = Date.now()
+let bringsServed = 0
 let relayCallsServed = 0
 interface RelayTiming {
   fn: string; chain: string; cold: boolean
@@ -2029,6 +2030,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // ── Relay ────────────────────────────────────────────────────────────
     const RELAY_STARTED_AT = Date.now()
+    // Where a slow Bring's time went on this side (lib/relayTiming in the app).
+    const bringCold = bringsServed++ === 0
     const { chain: chainKey, bridge: b, authorization: a } = (req.body ?? {}) as any
     const router = routers()[chainKey]
     if (!CHAINS[chainKey] || !router) return res.status(400).json({ error: 'Gasless bridging is not available for this chain' })
@@ -2099,10 +2102,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const authArgs = { from: a.from, value, validAfter: BigInt(a.validAfter), validBefore: BigInt(a.validBefore), v, r: sig.r, s: sig.s }
 
     // Simulate first: a bad signature or changed parameter never costs gas.
+    const checksDoneAt = Date.now()
     const { request } = await pub.simulateContract({
       account: wallet.account, address: router, abi: ROUTER_ABI, functionName: 'bridgeWithAuthorization', args: [bridgeArgs, authArgs],
     }).catch((e: any) => { throw Object.assign(new Error(e?.shortMessage || 'Transfer would fail'), { status: 400 }) })
+    const simulatedAt = Date.now()
     const txHash = await wallet.writeContract({ ...request, ...(await relayFees(pub, pub.chain.id)) })
+    const sentAt = Date.now()
+    const bringTiming = (outcome: string) => ({
+      fn: 'bring', cold: bringCold, outcome, checksMs: checksDoneAt - RELAY_STARTED_AT, simulateMs: simulatedAt - checksDoneAt,
+      sendMs: sentAt - simulatedAt, receiptMs: Date.now() - sentAt, totalMs: Date.now() - RELAY_STARTED_AT,
+    })
     // Hookless: mint on Arc once Circle attests, after this response (the
     // function's 60 s limit; the app follows up if it runs out).
     const startMint = () => { if (relayerMints) waitUntil(mintOnArcAfterBurn(chainKey, txHash, RELAY_STARTED_AT + 55_000).catch(e => console.error('[bridge-relay] arc mint failed', e?.shortMessage || e?.message || e))) }
@@ -2115,13 +2125,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Wait briefly for the burn; if it's slow, it's submitted (not failed) - tracking takes over.
     try {
       const receipt = await pub.waitForTransactionReceipt({ hash: txHash, timeout: 40_000 })
-      if (receipt.status !== 'success') return res.status(502).json({ error: 'Transaction reverted', txHash })
+      if (receipt.status !== 'success') return res.status(502).json({ error: 'Transaction reverted', txHash, timing: bringTiming('reverted') })
       startMint()
       fileClaim()
-      return res.status(200).json({ txHash, mint: relayerMints ? 'relayer' : 'circle' })
+      return res.status(200).json({ txHash, mint: relayerMints ? 'relayer' : 'circle', timing: bringTiming('mined') })
     } catch {
       startMint()
-      return res.status(200).json({ txHash, pending: true, mint: relayerMints ? 'relayer' : 'circle' })
+      return res.status(200).json({ txHash, pending: true, mint: relayerMints ? 'relayer' : 'circle', timing: bringTiming('pending') })
     }
   } catch (e: any) {
     console.error('[bridge-relay]', e?.message || e)

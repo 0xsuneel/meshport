@@ -211,8 +211,12 @@ export async function bringFundsGasless(p: {
   // relayer (21 Nov) and came back as an unreadable error.
   if (total < MIN_BRING_UNITS) throw new Error(`The minimum to bring is ${Number(MIN_BRING_UNITS) / 1e6} USDC - nothing was sent.`)
 
+  // Where a slow Bring's time went (lib/relayTiming, "[perf relay] bring …"):
+  // the fee check and the signature as `wait`, then the relay request.
+  const startedAt = performance.now()
   p.onStatus?.('Getting fee…')
   const { quote, fee, maxFee, hookData } = await fetchCheckedQuote(p.chainId, total)
+  const quotedAt = performance.now()
 
   const account = p.signer
   if (account.address.toLowerCase() !== p.walletAddress.toLowerCase()) throw new Error('Wallet key does not match this account')
@@ -242,17 +246,24 @@ export async function bringFundsGasless(p: {
   })
 
   p.onStatus?.('Submitting…')
+  const signedAt = performance.now()
   const { authApiHeaders } = await import('@/lib/supabase')
+  const headers = await authApiHeaders()
+  const headersAt = performance.now()
   const rr = await fetch('/api/bridge-relay', {
     method: 'POST',
-    headers: await authApiHeaders(),
+    headers,
     body: JSON.stringify({
       action: 'relay', chain: p.chainId,
       bridge: { ...params, fee: params.fee.toString(), maxFee: params.maxFee.toString() },
       authorization: { from: account.address, value: value.toString(), validAfter: '0', validBefore: validBefore.toString(), signature },
     }),
   })
-  const out = await rr.json().catch(() => null) as { txHash?: Hex; error?: string; pending?: boolean } | null
+  const out = await rr.json().catch(() => null) as { txHash?: Hex; error?: string; pending?: boolean; timing?: import('./relayTiming').RelayServerTiming } | null
+  void import('./relayTiming').then(m => m.reportRelayTiming(
+    `bring (quote ${((quotedAt - startedAt) / 1000).toFixed(2)}, sign ${((signedAt - quotedAt) / 1000).toFixed(2)})`, p.chainId,
+    { waitMs: signedAt - startedAt, requestMs: performance.now() - headersAt, headersMs: headersAt - signedAt, server: out?.timing ?? null, ok: rr.ok && !!out?.txHash },
+  )).catch(() => {})
   if (!rr.ok || !out?.txHash) { recentQuotes.clear(); throw new Error(out?.error || 'Relayer did not accept the transfer') }
   // The relayer gave up waiting for the receipt (slow chain) - wait for it
   // here, so "Burned" is only shown once the burn has really confirmed.
