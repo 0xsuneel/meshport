@@ -109,6 +109,9 @@ export function GoogleReturnPage() {
           return
         }
         await signInWithWallet(address, account)
+        // A returning account: link it and load its chats, activity and
+        // rewards while the passcode is being chosen, so Home opens full.
+        void import('@/lib/warmSignIn').then(m => m.warmReturningSignIn(address, account)).catch(() => {})
         navigate('/auth/passcode?next=username', { replace: true })
       } catch (e) {
         setError(e instanceof Error && e.message ? e.message : 'Google sign-in didn’t finish - try again.')
@@ -450,6 +453,9 @@ export function ClaimUsernamePage() {
     if (!walletAddress || !existing.username) return
     setUser(mergeExistingWalletProfile(user, walletAddress, existing))
     setUsername(existing.username)
+    // Chats ready as Home opens (the session was linked during the passcode
+    // step - lib/warmSignIn).
+    void import('@/lib/supabase').then(m => m.fetchConversations(existing.id)).catch(() => {})
     clearAuthIntent()
     navigate(getAndClearReturnTo() || '/', { replace: true })
   }
