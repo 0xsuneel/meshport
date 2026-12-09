@@ -79,8 +79,9 @@ registerRoute(new NavigationRoute(async (options) => {
 }, {
   // Server routes (incl. the pay links' preview pages, served by /api/og-pay,
   // and the /status page, served by /api/health)
-  // and files that aren't app pages always go to the network.
-  denylist: [/^\/api\//, /^\/status\/?$/, /^\/pay(link)?\//, /^\/auth\/v1\//, /\/[^/?]+\.(?!html$)[a-z0-9]+$/i],
+  // the plain /privacy page (public/privacy.html) and files that aren’t app
+  // pages always go to the network.
+  denylist: [/^\/privacy\/?$/, /^\/api\//, /^\/status\/?$/, /^\/pay(link)?\//, /^\/auth\/v1\//, /\/[^/?]+\.(?!html$)[a-z0-9]+$/i],
 }))
 
 // Stored files (scripts, styles, icons) - after the page route, see above.

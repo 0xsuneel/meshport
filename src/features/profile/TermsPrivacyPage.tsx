@@ -87,7 +87,7 @@ export function TermsPrivacyPage() {
 
         {tab === 'terms' ? <TermsContent /> : <PrivacyContent />}
 
-        <p className="text-xs text-text-secondary text-center pt-2">Last updated: 14 November 2026 (draft)</p>
+        <p className="text-xs text-text-secondary text-center pt-2">Last updated: 9 December 2026 (draft)</p>
       </div>
     </div>
   )
@@ -157,22 +157,28 @@ function TermsContent() {
   )
 }
 
-function PrivacyContent() {
+export function PrivacyContent() {
   return (
     <div className="space-y-4">
       <Block title="1. The short version">
-        <p>MeshPort doesn’t collect personal data. No email, no phone number, no real name, no ID documents, no location, no contacts from your phone - and no trackers or ads.</p>
-        <p>What we keep is what a payments app needs to work: your <span className="text-text-primary">.arc username</span> and <span className="text-text-primary">public wallet address</span>, a <span className="text-text-primary">profile photo</span> and display name only if you add them, and your <span className="text-text-primary">payment history</span>. Your wallet key and your chats never reach us in a form we can use.</p>
+        <p>MeshPort keeps what a payments app needs to work: your <span className="text-text-primary">.arc username</span> and <span className="text-text-primary">public wallet address</span>, a <span className="text-text-primary">profile photo</span> and display name only if you add them, and your <span className="text-text-primary">payment history</span>. Your wallet key and your chats never reach us in a form we can use.</p>
+        <p>You sign in with Google. MeshPort does not store your Google email address, name or Google profile picture on its servers (see section 2). There are no advertising or analytics trackers in MeshPort, and we don’t sell data.</p>
       </Block>
-
-      <Block title="2. What we keep">
+      <Block title="2. Google sign-in and your Google data">
+        <p><span className="text-text-primary">What Google shares.</span> When you choose Continue with Google, you’re asked to share your Google account’s basic profile (name and profile picture), your email address and a Google account ID (the openid, profile and email permissions). Nothing else - no Gmail, Drive, contacts or calendar.</p>
+        <p><span className="text-text-primary">How it’s used.</span> Only to sign you in and to open your wallet. Google sends a signed sign-in token back to your browser; the MeshPort app passes it straight to Circle Internet Financial, which checks it and links your Circle wallet to your Google account so you get the same wallet each time you sign in. MeshPort’s servers never receive or store the token, your email address, your name or your Google picture.</p>
+        <p><span className="text-text-primary">Sharing.</span> Your Google data is shared only with Circle, for the purpose above. It is never sold, never used for advertising, and never used to train AI models. Circle handles it under its own privacy policy (circle.com/legal/privacy-policy).</p>
+        <p><span className="text-text-primary">Removing access.</span> You can remove MeshPort’s access at any time in your Google Account (myaccount.google.com → Security → Third-party apps), and ask us to delete your MeshPort account through Help & Support.</p>
+        <p>MeshPort’s use of information received from Google APIs follows the <span className="text-text-primary">Google API Services User Data Policy</span>, including the Limited Use requirements.</p>
+      </Block>
+      <Block title="3. What we keep">
         <p><span className="text-text-primary">Your profile</span> - your .arc username, your public wallet address, and a display name and profile photo if you choose to add them. Others see these when they pay or chat with you.</p>
         <p><span className="text-text-primary">Your payment history</span> - payments, requests, bills, swaps, cross-chain transfers, claims, rewards and P2P trades you make in MeshPort, so the app can show your Activity, Insights and receipts and send the notifications you turn on. The same payments are public on the blockchain anyway.</p>
         <p><span className="text-text-primary">Payment cards in chat</span> - when you pay someone you chat with, the card (amount, token, transaction) is kept so it shows on both phones. It’s the same information that’s public on the blockchain.</p>
-        <p><span className="text-text-primary">Your chat key’s public half</span> - with your wallet’s signature over it, so others can check a message really comes from you (see section 4).</p>
+        <p><span className="text-text-primary">Your chat key’s public half</span> - with your wallet’s signature over it, so others can check a message really comes from you (see section 5).</p>
       </Block>
 
-      <Block title="3. Only if you use these features">
+      <Block title="4. Only if you use these features">
         <p><span className="text-text-primary">Business account</span> - the business name and type you apply with, an optional contact, your stores (and a tax number if you add one), saved items and the bills and payments of your business.</p>
         <p><span className="text-text-primary">P2P trading and Cash out</span> - the payout method you add (for example a UPI ID or bank account), shown only to the person you’re trading with so they can pay you.</p>
         <p><span className="text-text-primary">Help & Support</span> - what you write in a support ticket.</p>
@@ -180,51 +186,52 @@ function PrivacyContent() {
         <p><span className="text-text-primary">Error reports</span> - when something breaks, the error, the screen and your browser type, so we can fix it. No location, no IP address and no message content.</p>
       </Block>
 
-      <Block title="4. How your messages are encrypted">
+      <Block title="5. How your messages are encrypted">
         <p>Messages, photos and files are <span className="text-text-primary">end-to-end encrypted</span> on your phone before they’re sent. Each one gets its own new 256-bit key and is locked with AES-256-GCM; that key is then locked for just the two of you with a shared secret (X25519) that only your two phones can work out. MeshPort relays the locked message but has no key to open it.</p>
         <p>Your chat key comes from your wallet and is signed by it. The app only uses a contact’s key if their wallet’s signature checks out, and it warns you if a contact’s key ever changes - so nobody, including MeshPort, can quietly swap in their own key.</p>
         <p>A message is deleted from our servers as soon as the other person’s phone has it, or after 30 days if it’s never delivered. Chats are not backed up: they live on your phone, so a new device or a reinstall starts without old messages (payment cards still show).</p>
         <p>What we can see: who you chat with and when - not what you say.</p>
       </Block>
 
-      <Block title="5. What we never collect">
+      <Block title="6. What we never collect">
         <p>Your <span className="text-text-primary">wallet’s private key</span> - it is never sent to us, in any form.</p>
         <p>Your <span className="text-text-primary">passcode</span> - only a scrambled check of it stays on your device.</p>
         <p>Your <span className="text-text-primary">face or fingerprint</span> - Face ID / fingerprint unlock is handled by your phone; MeshPort only gets a yes from it, never your biometrics.</p>
         <p>The <span className="text-text-primary">contents of your chats</span>, photos and files.</p>
-        <p>Your <span className="text-text-primary">email, phone number, real name, ID documents, location or phone contacts</span> - MeshPort never asks for them.</p>
+        <p>Your <span className="text-text-primary">phone number, ID documents, location or phone contacts</span> - MeshPort never asks for them. Your Google email address and name are shared with Circle for sign-in only (section 2); MeshPort doesn’t store them.</p>
         <p>There are no advertising or analytics trackers in MeshPort, and we don’t sell or rent data to anyone.</p>
       </Block>
 
-      <Block title="6. Who else handles data">
+      <Block title="7. Who else handles data">
         <p><span className="text-text-primary">Supabase</span> - our database. It stores the profile, payment history and locked messages described above.</p>
         <p><span className="text-text-primary">Vercel</span> - hosts the app and builds payment-link previews (the name, photo and amount on a link you share).</p>
-        <p><span className="text-text-primary">Circle and blockchain networks</span> - Arc, Circle’s Gateway and CCTP, and public blockchain nodes process your transactions. Like for any blockchain app, nodes see the requests your device sends.</p>
+        <p><span className="text-text-primary">Circle</span> - provides your wallet: it verifies your Google sign-in (section 2) and holds its share of your wallet key. Arc, Circle’s Gateway and CCTP, and public blockchain nodes process your transactions; like for any blockchain app, nodes see the requests your device sends.</p>
+        <p><span className="text-text-primary">Google</span> - handles the sign-in itself.</p>
         <p>Our hosting providers keep short-lived technical logs (such as IP addresses) to deliver the service; we don’t copy them into our database. We may disclose information if the law requires it.</p>
       </Block>
 
-      <Block title="7. Blockchain data is public">
+      <Block title="8. Blockchain data is public">
         <p>Wallet addresses, amounts and transaction times on Arc and other blockchains are visible to anyone, permanently. Because your .arc username points to your address, people you pay can connect the two.</p>
       </Block>
 
-      <Block title="8. Keeping and deleting data">
+      <Block title="9. Keeping and deleting data">
         <p>We keep your profile and payment history while your account is active and as long as needed afterwards for legal obligations or disputes. You can ask to delete your account through Help & Support. Records already on the blockchain can’t be deleted by anyone.</p>
       </Block>
 
-      <Block title="9. Your choices">
+      <Block title="10. Your choices">
         <p>Add, change or remove your display name and photo in Edit Profile; manage your passcode and Face ID / fingerprint unlock in Security; turn notifications on or off in your device settings; and contact us to see or delete your data.</p>
       </Block>
 
-      <Block title="10. Children">
+      <Block title="11. Children">
         <p>MeshPort isn’t meant for children, and we don’t knowingly hold data about anyone under the age of digital consent where they live.</p>
       </Block>
 
-      <Block title="11. Changes">
+      <Block title="12. Changes">
         <p>We’ll update this policy as MeshPort changes and show the new date at the bottom.</p>
       </Block>
 
-      <Block title="12. Contact">
-        <p>Privacy questions can be sent through Help & Support in the app.</p>
+      <Block title="13. Contact">
+        <p>Privacy questions can be sent through Help & Support in the app, or to @meshport_xyz on X (x.com/meshport_xyz).</p>
       </Block>
     </div>
   )

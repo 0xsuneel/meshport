@@ -60,6 +60,10 @@
       "destination": "/api/og-pay?username=:username"
     },
     {
+      "source": "/privacy",
+      "destination": "/privacy.html"
+    },
+    {
       "source": "/((?!assets/).*)",
       "destination": "/index.html"
     }

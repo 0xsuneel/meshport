@@ -17,7 +17,8 @@
     "contract:deploy:router": "node contracts/deploy-router-all.cjs",
     "treasury:fund": "node contracts/fund-treasury.cjs",
     "treasury:balance": "node contracts/check-treasury.cjs",
-    "install:win": "npm install --ignore-scripts"
+    "install:win": "npm install --ignore-scripts",
+    "privacy:page": "vite-node scripts/build-privacy-page.tsx > public/privacy.html"
   },
   "dependencies": {
     "@circle-fin/adapter-ethers-v6": "1.13.3",
