@@ -12,7 +12,8 @@ const typeName = (k: AccountKind) => (k === 'business' ? 'business' : 'personal'
 const TypeName = (k: AccountKind) => (k === 'business' ? 'Business' : 'Personal')
 
 /** Copy for each blocked case - exported for tests and screenshots. */
-export function accountRuleCopy(d: Blocked, via: 'wallet' | 'login'): { title: string; text: string; action: string | null } {
+export function accountRuleCopy(d: Blocked, via: 'wallet' | 'login' | 'google'): { title: string; text: string; action: string | null } {
+  if (via === 'google') return googleCopy(d)
   switch (d.kind) {
     case 'mismatch':
       return {
@@ -37,9 +38,33 @@ export function accountRuleCopy(d: Blocked, via: 'wallet' | 'login'): { title: s
   }
 }
 
+/** Google sign-in (a Circle wallet): the same rules, in Sign in words. */
+function googleCopy(d: Blocked): { title: string; text: string; action: string | null } {
+  switch (d.kind) {
+    case 'mismatch':
+      return {
+        title: `This is a ${typeName(d.existing)} account`,
+        text: `This Google account belongs to a ${typeName(d.existing)} account, so it can’t sign in as ${d.existing === 'business' ? 'Personal' : 'Business'}. Go back and choose ${TypeName(d.existing)} account to sign in with it.`,
+        action: null,
+      }
+    case 'already_exists':
+      return {
+        title: `You already have a ${typeName(d.existing)} account`,
+        text: `This Google account already has a MeshPort ${typeName(d.existing)} account, so a new account can’t be made with it. Sign in instead.`,
+        action: `Sign in as ${TypeName(d.existing)}`,
+      }
+    case 'no_account':
+      return {
+        title: 'No MeshPort account yet',
+        text: 'This Google account doesn’t have a MeshPort account yet. Create one with it - same Google account, same wallet.',
+        action: 'Create account',
+      }
+  }
+}
+
 export function AccountRuleNotice({ decision, via, busy, onContinue, onBack, backLabel }: {
   decision: Blocked
-  via: 'wallet' | 'login'
+  via: 'wallet' | 'login' | 'google'
   busy?: boolean
   onContinue: () => void
   onBack: () => void
@@ -69,7 +94,7 @@ export function AccountRuleNotice({ decision, via, busy, onContinue, onBack, bac
           <button type="button" onClick={onBack} disabled={busy}
             className={copy.action ? 'w-full py-3 text-sm font-semibold text-text-secondary'
               : 'w-full py-3.5 rounded-2xl bg-brand text-white font-bold shadow-elevation-2 active:scale-[0.98] transition-transform border border-black/10'}>
-            {backLabel ?? (via === 'wallet' ? 'Use a different wallet' : 'Use a different login')}
+            {backLabel ?? (via === 'wallet' ? 'Use a different wallet' : via === 'google' ? 'Back' : 'Use a different login')}
           </button>
         </div>
       </motion.div>

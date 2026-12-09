@@ -65,3 +65,28 @@ describe('wrong account type notice', () => {
     expect(accountRuleCopy({ kind: 'no_account' }, 'wallet').action).toBe('Create account with this wallet')
   })
 })
+
+describe('Google sign-in notices', () => {
+  it('a business Google account picked as Personal is refused, with no way in as Personal', async () => {
+    const { accountRuleCopy } = await import('@/features/auth/AccountRuleNotice')
+    const c = accountRuleCopy({ kind: 'mismatch', existing: 'business' }, 'google')
+    expect(c.action).toBeNull()
+    expect(c.text).toContain('belongs to a business account')
+    expect(c.text).toContain('can’t sign in as Personal')
+  })
+  it('Sign in with no account offers Create account; Create with an account offers Sign in', async () => {
+    const { accountRuleCopy } = await import('@/features/auth/AccountRuleNotice')
+    expect(accountRuleCopy({ kind: 'no_account' }, 'google').action).toBe('Create account')
+    expect(accountRuleCopy({ kind: 'already_exists', existing: 'business' }, 'google').action).toBe('Sign in as Business')
+  })
+})
+
+describe('one way in (Google, then the picked type)', () => {
+  it('no account → claim a username; same type → straight in; other type → refused', async () => {
+    const { decideSignIn } = await import('./accountRules')
+    expect(decideSignIn('personal', 'none')).toEqual({ kind: 'allow' })
+    expect(decideSignIn('business', 'business')).toEqual({ kind: 'allow' })
+    expect(decideSignIn('personal', 'business')).toEqual({ kind: 'mismatch', existing: 'business' })
+    expect(decideSignIn('business', 'personal')).toEqual({ kind: 'mismatch', existing: 'personal' })
+  })
+})

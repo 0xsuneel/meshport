@@ -52,3 +52,14 @@ export function foundAccountOf(user: { username?: string | null; account_type?: 
   if (!user || !user.username) return 'none'
   return user.account_type === 'business' ? 'business' : 'personal'
 }
+
+/**
+ * One way in (no separate Create account / Sign in): Google, then the type
+ * picked on the first screen. No account yet → make one (claim a username);
+ * an account of that type → straight in; the other type → refused.
+ */
+export function decideSignIn(chosen: AccountKind | null, found: FoundAccount): AccessDecision {
+  if (found === 'none') return { kind: 'allow' }
+  if (chosen && chosen !== found) return { kind: 'mismatch', existing: found }
+  return { kind: 'allow' }
+}

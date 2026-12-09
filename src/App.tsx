@@ -3,6 +3,8 @@ import { useState, useEffect, Suspense } from 'react'
 import { useIsStandalone } from './hooks/useIsStandalone'
 import { createBrowserRouter, RouterProvider, Navigate, useLocation, useParams } from 'react-router-dom'
 import { useBusinessTab, useAccountKind, useMerchant } from './lib/merchant'
+import { decideSignIn, foundAccountOf } from './lib/accountRules'
+import { getChosenKind } from './lib/onchainNames'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useAuthStore, useUIStore } from './store'
 import { markSplashDone } from './lib/splash'
@@ -242,7 +244,12 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
       import('@/lib/supabase').then(({ getUserByWalletAddress }) => {
         getUserByWalletAddress(walletAddress, { fresh: true }).then(profile => {
           if (!live) return
-          if (profile) {
+          // A wallet's first sign-in on this device goes in only through its
+          // own account type: the username step shows why when it doesn't
+          // (lib/accountRules.ts).
+          const firstTime = !useAuthStore.getState().username
+          const allowed = !firstTime || decideSignIn(getChosenKind(), foundAccountOf(profile)).kind === 'allow'
+          if (profile && allowed) {
             if (profile.username) setUsername(profile.username)
             // Always update user with fresh DB data - avatar, displayName etc
             const current = useAuthStore.getState().user

@@ -157,12 +157,13 @@ export function ProfilePage() {
       <MenuItem icon={<Shield className="w-5 h-5" />} label="Security" color="bg-brand/20 text-brand-text" onClick={() => navigate('/security')} />
       <MenuItem icon={<Palette className="w-5 h-5" />} label="Appearance" color="bg-brand/20 text-brand-text" onClick={() => navigate('/appearance')} />
       <CountryMenuItem />
-      {/* Business verification - and personal accounts can apply to become a business. */}
-      {merchant.loaded && (
+      {/* Business verification - business accounts only. A personal account
+          isn't offered a business account here (an account's type is fixed;
+          a business signs up as Business). */}
+      {merchant.loaded && !(merchant.accountType === 'personal' && merchant.status === 'none') && (
         <MenuItem icon={<Store className="w-5 h-5" />}
           label={merchant.status === 'approved' ? 'Business account'
             : merchant.status === 'pending' ? 'Business verification · In review'
-            : merchant.status === 'none' && merchant.accountType === 'personal' ? 'Get a business account'
             : 'Business verification'}
           color={merchant.status === 'approved' ? 'bg-success/20 text-success' : 'bg-warning/20 text-warning'}
           onClick={() => navigate('/merchant')} />

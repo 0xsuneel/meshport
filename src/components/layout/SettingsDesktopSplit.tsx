@@ -76,9 +76,9 @@ export function SettingsDesktopSplit() {
         <Item icon={<User size={17} />} label="Profile" path="/profile" active={is('/profile') || is('/edit-profile')} onClick={go} />
         <Item icon={<Shield size={17} />} label="Security" path="/security" active={is('/security')} onClick={go} />
         <Item icon={<Palette size={17} />} label="Appearance" path="/appearance" active={is('/appearance')} onClick={go} />
-        {merchant.loaded && (
-          <Item icon={<Store size={17} />} label={merchant.status === 'approved' ? 'Business account'
-            : merchant.status === 'none' && merchant.accountType === 'personal' ? 'Get a business account' : 'Business verification'} path="/merchant" active={is('/merchant')} onClick={go} />
+        {/* Business accounts only - see ProfilePage. */}
+        {merchant.loaded && !(merchant.accountType === 'personal' && merchant.status === 'none') && (
+          <Item icon={<Store size={17} />} label={merchant.status === 'approved' ? 'Business account' : 'Business verification'} path="/merchant" active={is('/merchant')} onClick={go} />
         )}
 
         <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', margin: '14px 10px 4px' }}>Support</p>

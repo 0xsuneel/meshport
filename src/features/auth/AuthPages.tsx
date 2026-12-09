@@ -15,9 +15,9 @@ import {
 } from '@/lib/supabase'
 import { LoadingDots } from '@/components/ui/LoadingDots'
 import {
-  getSignupKind, getChosenKind, getAuthMode, setAuthIntent, clearAuthIntent, registerNameOnchain, type AccountKind,
+  getSignupKind, getChosenKind, setAuthIntent, clearAuthIntent, registerNameOnchain, type AccountKind,
 } from '@/lib/onchainNames'
-import type { AuthMode } from '@/lib/accountRules'
+import { decideSignIn, foundAccountOf, type AuthMode, type AccessDecision } from '@/lib/accountRules'
 import { AccountRuleNotice } from './AccountRuleNotice'
 import { refreshMerchant } from '@/lib/merchant'
 import type { User } from '@/types'
@@ -198,18 +198,14 @@ function getAndClearReturnTo(): string | null {
 }
 
 
-// ─── Entry: Create account / Log in + account type ──────────────────────────
-// The very first choice, for BOTH paths. A business account claims a store
-// username (sharmachai.arc) and its merchant application is sent at the same
-// time; both kinds are registered on-chain (MeshPortNames). An account's type
-// is fixed, so logging in asks for it too and refuses the other type (see
-// src/lib/accountRules.ts).
-function AccountKindPicker({ mode, onChoose, onSwitchMode }: {
-  mode: AuthMode
-  onChoose: (k: AccountKind) => void
-  onSwitchMode: () => void
-}) {
-  const login = mode === 'login'
+// ─── Entry: the account type ────────────────────────────────────────────────
+// One way in: Personal or Business, then Google. A new Google account claims a
+// username; one with an account of that type goes straight in. A business
+// account claims a store username (sharmachai.arc) and its merchant
+// application is sent at the same time; both kinds are registered on-chain
+// (MeshPortNames). An account's type is fixed, so signing in asks for it too
+// and refuses the other type after Google (see src/lib/accountRules.ts).
+function AccountKindPicker({ onChoose }: { onChoose: (k: AccountKind) => void }) {
   const option = (k: AccountKind, icon: React.ReactNode, title: string, text: string) => (
     <button type="button" onClick={() => onChoose(k)}
       className="w-full flex items-center gap-4 text-left p-4 rounded-2xl bg-surface border border-border active:scale-[0.98] transition-transform hover:border-brand">
@@ -223,28 +219,18 @@ function AccountKindPicker({ mode, onChoose, onSwitchMode }: {
   )
   return (
     // Scrolls when it can't fit (iPhone SE 1st gen / small Androids with the
-    // browser bars showing): the "I already have an account" link used to sit
-    // below the bottom edge there with nothing to scroll, so a returning user
-    // couldn't reach sign-in. Short screens also get tighter spacing.
+    // browser bars showing). Short screens also get tighter spacing.
     <div className="flex flex-col h-full overflow-y-auto overscroll-contain bg-bg px-6 pt-16 short:pt-8 pb-[max(var(--safe-bottom),2rem)] short:pb-[max(var(--safe-bottom),1.5rem)]">
       <div className="flex-1 flex flex-col max-w-sm mx-auto w-full" style={{ justifyContent: 'safe center' }}>
         <div className="text-center mb-10 short:mb-6">
           <MeshPortLogo className="w-20 h-20 mx-auto mb-5 short:w-16 short:h-16 short:mb-3" />
-          <h1 className="text-3xl font-bold text-text-primary">{login ? 'Welcome back' : 'MeshPort'}</h1>
-          <p className="text-text-secondary mt-2">{login ? 'Which account are you logging in to?' : 'How will you use MeshPort?'}</p>
+          <h1 className="text-3xl font-bold text-text-primary">MeshPort</h1>
+          <p className="text-text-secondary mt-2">How will you use MeshPort?</p>
         </div>
         <div className="space-y-3">
-          {login ? <>
-            {option('personal', <UserIcon className="w-6 h-6" />, 'Personal account', 'Log in to your personal MeshPort account')}
-            {option('business', <Store className="w-6 h-6" />, 'Business account', 'Log in to your business MeshPort account')}
-          </> : <>
-            {option('personal', <UserIcon className="w-6 h-6" />, 'Personal', 'Send, receive and swap USDC with friends')}
-            {option('business', <Store className="w-6 h-6" />, 'Business', 'Everything in Personal, plus accept payments from customers')}
-          </>}
+          {option('personal', <UserIcon className="w-6 h-6" />, 'Personal', 'Send, receive and swap USDC with friends')}
+          {option('business', <Store className="w-6 h-6" />, 'Business', 'Everything in Personal, plus accept payments from customers')}
         </div>
-        <button type="button" onClick={onSwitchMode} className="mt-8 short:mt-5 min-h-[44px] text-sm font-semibold text-brand-text text-center">
-          {login ? 'New to MeshPort? Create an account' : 'I already have an account'}
-        </button>
       </div>
     </div>
   )
@@ -254,11 +240,10 @@ export function LoginPage() {
   const navigate = useNavigate()
   const [agreed, setAgreed] = useState(false)
   // First screen: Create account or Log in, and Personal or Business.
-  const [mode, setMode] = useState<AuthMode>(() => getAuthMode())
   const [kind, setKind] = useState<AccountKind | null>(() => getChosenKind())
   const [choosing, setChoosing] = useState(() => getChosenKind() === null)
-  const choose = (k: AccountKind) => { setAuthIntent(mode, k); setKind(k); setChoosing(false) }
-  const switchMode = () => { const m: AuthMode = mode === 'login' ? 'create' : 'login'; setAuthIntent(m, null); setMode(m); setKind(null) }
+  // Always 'create': a new Google account makes its account; an existing one goes in.
+  const choose = (k: AccountKind) => { setAuthIntent('create', k); setKind(k); setChoosing(false) }
 
   const [connecting, setConnecting] = useState(false)
   const [connectError, setConnectError] = useState<string | null>(null)
@@ -274,8 +259,7 @@ export function LoginPage() {
     }
   }
 
-  if (choosing || !kind) return <AccountKindPicker mode={mode} onChoose={choose} onSwitchMode={switchMode} />
-  const login = mode === 'login'
+  if (choosing || !kind) return <AccountKindPicker onChoose={choose} />
   const isBiz = kind === 'business'
 
 
@@ -288,17 +272,24 @@ export function LoginPage() {
         <div className="text-center mb-8">
           <MeshPortLogo className="w-16 h-16 mx-auto mb-4" />
           <h1 className="text-2xl font-bold text-text-primary">
-            {login ? 'Welcome back' : isBiz ? 'Set up your business' : 'Create your account'}
+            Welcome to MeshPort
           </h1>
           <p className="text-text-secondary mt-2">
-            {login ? `Log in to your ${isBiz ? 'business' : 'personal'} account`
-              : isBiz ? 'Sign in, then claim your store username' : 'Sign in, then claim your username'}
+            Continue with Google. New here? You’ll pick your {isBiz ? 'store ' : ''}username next.
           </p>
-          <button type="button" onClick={() => { setAuthIntent(mode, null); setKind(null); setChoosing(true) }}
-            className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-text px-3 py-1.5 rounded-full bg-brand/10">
-            {isBiz ? <Store className="w-3.5 h-3.5" /> : <UserIcon className="w-3.5 h-3.5" />}
-            {login ? 'Log in' : 'New'} · {isBiz ? 'Business account' : 'Personal account'} · Change
-          </button>
+          <div className="mt-5 w-full max-w-sm flex items-center gap-3 p-3 rounded-2xl bg-surface border border-border text-left">
+            <span className="w-10 h-10 rounded-xl bg-brand/15 text-brand-text flex items-center justify-center flex-shrink-0">
+              {isBiz ? <Store className="w-5 h-5" /> : <UserIcon className="w-5 h-5" />}
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-bold text-text-primary">{isBiz ? 'Business account' : 'Personal account'}</span>
+              <span className="block text-xs text-text-secondary">{isBiz ? 'Accept payments from customers' : 'Send, receive and swap USDC'}</span>
+            </span>
+            <button type="button" onClick={() => { setAuthIntent('create', null); setKind(null); setChoosing(true) }}
+              className="min-h-[40px] px-4 rounded-xl border border-brand text-brand-text text-sm font-bold active:scale-[0.97] transition-transform">
+              Change
+            </button>
+          </div>
         </div>
 
         {/* Terms & Privacy - must be explicitly checked before any sign-up
@@ -383,46 +374,36 @@ export function ClaimUsernamePage() {
   const [statusMsg, setStatusMsg] = useState('')
   const [loading, setLoading] = useState(false)
   const [checking, setChecking] = useState(true)
-  const [noAccount, setNoAccount] = useState(false)
+  const [blocked, setBlocked] = useState<Exclude<AccessDecision, { kind: 'allow' }> | null>(null)
   const logout = useAuthStore(s => s.logout)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Focused without scrolling (the page is still sliding in - see useAutoFocus).
   const handleRef = useRef<HTMLInputElement>(null)
   useAutoFocus(handleRef, !checking)
 
+  // Into the account this wallet already has. Restores the REAL id with the
+  // username (user.id is still the temporary usr_<timestamp> placeholder
+  // here) and the display name and picture, so every later query uses the
+  // right account (see mergeExistingWalletProfile).
+  const enterExisting = (existing: NonNullable<Awaited<ReturnType<typeof getUserByWalletAddress>>>) => {
+    if (!walletAddress || !existing.username) return
+    setUser(mergeExistingWalletProfile(user, walletAddress, existing))
+    setUsername(existing.username)
+    clearAuthIntent()
+    navigate(getAndClearReturnTo() || '/', { replace: true })
+  }
+
   // ── Check if wallet already has a registered profile ──────────────────────
   useEffect(() => {
     if (username) { navigate('/', { replace: true }); return }
     if (!walletAddress) { setChecking(false); return }
     getUserByWalletAddress(walletAddress, { fresh: true }).then(existing => {
-      if (existing?.username) {
-        // Wallet already registered - restore the REAL id along with the
-        // username, not just the username. At this point (before
-        // handleClaim ever runs) user.id is still the temporary
-        // usr_<timestamp> placeholder - setUsername alone only sets the
-        // display username field, never touches id. Without this, someone
-        // re-importing a wallet they'd already registered on another
-        // device (or after clearing local data) would see their correct
-        // username show up, while every subsequent query for their
-        // contacts/conversations/activity/rewards silently used the wrong
-        // id and came back empty - a "successful" login into an account
-        // that looks right but has none of their real data.
-        //
-        // BUG FIX (2026-09-03): this used to stop at id/username/
-        // walletAddress and never carried over display_name/avatar_url,
-        // even though `existing` already has both from the exact same
-        // query. A re-imported wallet
-        // with a previously-set profile picture and display name was
-        // silently reverting to blank/default on every fresh device or
-        // reinstall, even though the real values were one field away.
-        setUser(mergeExistingWalletProfile(user, walletAddress, existing))
-        setUsername(existing.username)
-        clearAuthIntent()
-        navigate(getAndClearReturnTo() || '/', { replace: true })
-      } else {
-        // Only Create account makes a new account - a Log in that got this
-        // far without one (e.g. a typed URL) is stopped here too.
-        if (getAuthMode() === 'login') setNoAccount(true)
+      // An account's type is fixed: a business account never signs in as
+      // personal (or the other way), and Sign in never makes a new account.
+      const decision = decideSignIn(getChosenKind(), foundAccountOf(existing))
+      if (decision.kind === 'allow' && existing?.username) enterExisting(existing)
+      else {
+        if (decision.kind !== 'allow') setBlocked(decision)
         setChecking(false)
       }
     }).catch(() => setChecking(false))
@@ -439,13 +420,22 @@ export function ClaimUsernamePage() {
   // after creating a wallet.
   if (checking) return <LoadingDots />
 
-  if (noAccount) {
+  if (blocked) {
+    // Back to the first screen, signed out (the Google sign-in is forgotten).
     const startOver = (mode: AuthMode) => { logout(); setAuthIntent(mode, null); navigate('/auth', { replace: true }) }
-    // Create the account with the wallet already open here.
-    const createWithThisWallet = () => { setAuthIntent('create', getChosenKind() ?? 'personal'); setNoAccount(false) }
+    const onContinue = async () => {
+      if (blocked.kind === 'no_account') {
+        // Create the account with the wallet already open here.
+        setAuthIntent('create', getChosenKind() ?? 'personal'); setBlocked(null)
+      } else if (blocked.kind === 'already_exists' && walletAddress) {
+        setAuthIntent('login', blocked.existing)
+        const existing = await getUserByWalletAddress(walletAddress, { fresh: true }).catch(() => null)
+        if (existing?.username) enterExisting(existing)
+      }
+    }
     return (
-      <AccountRuleNotice decision={{ kind: 'no_account' }} via="wallet"
-        onContinue={createWithThisWallet} onBack={() => startOver('login')} />
+      <AccountRuleNotice decision={blocked} via="google"
+        onContinue={() => void onContinue()} onBack={() => startOver('create')} />
     )
   }
 
@@ -501,7 +491,7 @@ export function ClaimUsernamePage() {
     if (error) {
       console.error('[Claim] Supabase save error:', error)
       showToastMessage(/already has a MeshPort account/i.test(String(error))
-        ? 'This login already has a MeshPort account. Log in with it instead, or use a different login.'
+        ? 'This Google account already has a MeshPort account. Go back and continue with Google again to open it.'
         : 'Error saving username: ' + error, 'error')
       setLoading(false)
       return
