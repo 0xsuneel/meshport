@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { MeshPortLogo } from '@/components/ui/MeshPortLogo'
-import { BiometricFirst } from '@/components/ui/BiometricFirst'
+import { BiometricFirst, BIOMETRIC_DONE_MS } from '@/components/ui/BiometricFirst'
 import { handBiometricPasscode } from '@/lib/biometricHandoff'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { ArrowLeft, Fingerprint, ScanFace, Sun, Sunset, Moon } from 'lucide-react'
@@ -235,6 +235,7 @@ export function PasscodeLockPage() {
   const [lockoutMs, setLockoutMs] = useState(0)
   const [checking,  setChecking]  = useState(false)
   const [biometricTrying, setBiometricTrying] = useState(false)
+  const [bioDone, setBioDone] = useState(false)
   const [opening,   setOpening]   = useState(false)
 
   // No name yet (profile not loaded / never set): plain "Signed in" and
@@ -320,6 +321,7 @@ export function PasscodeLockPage() {
     } else {
       setChecking(false)
       setBiometricTrying(false) // a fingerprint that recovered a stale passcode: back to the keys
+      setBioDone(false)
       setAttempts(a => a + 1)
       setLockoutMs(getPasscodeLockoutRemainingMs())
       setError(true); setInput('')
@@ -363,6 +365,11 @@ export function PasscodeLockPage() {
       // locked out from a few mistyped passcodes would find biometric
       // unlock "broken" too, even though they just authenticated for real.
       clearPasscodeLockout()
+      // The tick, then on into the app (9 Dec).
+      if (mode === 'bio') {
+        setBioDone(true)
+        await new Promise(res => setTimeout(res, BIOMETRIC_DONE_MS))
+      }
       handleUnlock(pc)
     }
   }
@@ -440,8 +447,8 @@ export function PasscodeLockPage() {
           <>
             {/* Same space as dots + status line + number pad, so "Use
                 passcode" swaps in place without the logo moving. */}
-            <BiometricFirst Icon={BiometricIcon} label={label} verb="Unlock" trying={biometricTrying || autoPending} onTry={tryBiometric}
-              status={opening ? 'Opening wallet…' : undefined}
+            <BiometricFirst Icon={BiometricIcon} label={label} verb="Unlock" trying={biometricTrying || autoPending} done={bioDone} onTry={tryBiometric}
+              status={opening ? 'Opening wallet…' : bioDone ? 'Unlocked' : undefined}
               onUsePasscode={() => { closePrompt(); setAutoPending(false); setMode("pin") }} height={short ? 302 : 352} />
             <button onClick={handleSignOut} className="mt-6 text-text-muted text-sm hover:text-text-secondary transition-colors">
               Sign out

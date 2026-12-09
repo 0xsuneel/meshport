@@ -28,7 +28,7 @@ import { useAuthStore } from '@/store'
 import { hasBiometricRegistered, unlockWithBiometric, biometricLabel, isBiometricSupported, shouldAutoPromptBiometric } from '@/lib/biometric'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { hapticError } from '@/lib/feedback'
-import { BiometricFirst } from './BiometricFirst'
+import { BiometricFirst, BIOMETRIC_DONE_MS } from './BiometricFirst'
 import type { BiometricVerb } from '@/lib/biometricWording'
 
 interface PinKeypadProps {
@@ -83,6 +83,8 @@ export function PinKeypad({
   const completedRef = useRef(false)
   const viaBiometricRef = useRef(false)
   const [biometricTrying, setBiometricTrying] = useState(false)
+  // Accepted scan: the tick shows, then the passcode is filled in.
+  const [bioDone, setBioDone] = useState(false)
   // Desktop users type on a physical keyboard - the tap-grid below is a
   // mobile-only affordance. Same value/onChange/onComplete contract either
   // way, so every caller of this component needs zero changes.
@@ -139,7 +141,7 @@ export function PinKeypad({
   const [autoPending, setAutoPending] = useState(() => mode === 'bio' && typeof document !== 'undefined' && document.visibilityState === 'visible')
   useEffect(() => { if (liveSupported === false) { setMode('pin'); setAutoPending(false) } }, [liveSupported])
   // A wrong passcode (e.g. a stale one from biometrics) → let them type.
-  useEffect(() => { if (error || shake) { setMode('pin'); setBiometricTrying(false); setAutoPending(false) } }, [error, shake])
+  useEffect(() => { if (error || shake) { setMode('pin'); setBiometricTrying(false); setAutoPending(false); setBioDone(false) } }, [error, shake])
   // A screen that clears a fingerprint-filled passcode (without an error)
   // gets the fingerprint button back.
   useEffect(() => { if (!value && viaBiometricRef.current) setBiometricTrying(false) }, [value])
@@ -174,6 +176,11 @@ export function PinKeypad({
     }
     viaBiometricRef.current = true
     onBiometric?.() // optional notification hook for a caller that wants one
+    // The fingerprint view: show the tick first, then go on (9 Dec).
+    if (mode === 'bio' && !isDesktop) {
+      setBioDone(true)
+      await new Promise(res => setTimeout(res, BIOMETRIC_DONE_MS))
+    }
     onChange(r.passcode)
   }
 
@@ -249,7 +256,7 @@ export function PinKeypad({
     return (
       <div className="w-full">
         {/* Same height as dots (46) + number pad (4×56 + 3×10) */}
-        <BiometricFirst Icon={Icon} label={label} verb={bioVerb} trying={biometricTrying || autoPending} onTry={tryBiometric}
+        <BiometricFirst Icon={Icon} label={label} verb={bioVerb} trying={biometricTrying || autoPending} done={bioDone} onTry={tryBiometric}
           onUsePasscode={() => { closePrompt(); setAutoPending(false); setMode('pin') }} height={short ? 254 : 300} />
       </div>
     )
