@@ -17,6 +17,8 @@ import { getBase58Encoder, getBase64EncodedWireTransaction, getSignatureFromTran
 import { checkFeePayerTransaction, coSign, FeePayerError, feePayerKeys, openUsdcAccountTransaction, usdcTokenAccount } from '../server/solana/feePayer'
 import { attestedMessage, burnSignatureOf, reclaimableAccounts, reclaimTransaction } from '../server/solana/reclaim'
 import { allowEverywhere } from './_lib/sharedRateLimit'
+import { fileClaimForBurn } from './_lib/fileClaim'
+import { waitUntil } from '@vercel/functions'
 
 const SOLANA_RPC = 'https://api.devnet.solana.com'
 const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim()
@@ -36,18 +38,18 @@ function getPayer() {
 // A Supabase session alone isn't enough: anyone can mint anonymous sessions.
 // The session must be linked to a MeshPort account (users.auth_uid, set by
 // bind-session with a wallet signature); limits are counted per account.
-async function caller(req: VercelRequest): Promise<{ account: string } | null> {
+async function caller(req: VercelRequest): Promise<{ account: string; wallet: string | null } | null> {
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
   if (!token || !SERVICE_KEY || !SUPABASE_URL) return null
   const r = await fetch(`${SUPABASE_URL}/auth/v1/user`, { headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${token}` } })
   if (!r.ok) return null
   const u = await r.json().catch(() => null) as { id?: string } | null
   if (!u?.id || !/^[0-9a-f-]{36}$/i.test(u.id)) return null
-  const ur = await fetch(`${SUPABASE_URL}/rest/v1/users?auth_uid=eq.${u.id}&select=id&limit=1`, {
+  const ur = await fetch(`${SUPABASE_URL}/rest/v1/users?auth_uid=eq.${u.id}&select=id,wallet_address&limit=1`, {
     headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}` },
   })
-  const rows = ur.ok ? await ur.json().catch(() => []) as Array<{ id?: string }> : []
-  return rows[0]?.id ? { account: String(rows[0].id) } : null
+  const rows = ur.ok ? await ur.json().catch(() => []) as Array<{ id?: string; wallet_address?: string | null }> : []
+  return rows[0]?.id ? { account: String(rows[0].id), wallet: rows[0].wallet_address ? String(rows[0].wallet_address).toLowerCase() : null } : null
 }
 
 // Per warm instance: 10 a minute and 100 an hour per account, 30 a minute per
@@ -248,6 +250,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const s = st?.value?.[0]
       if (s?.err) return send(422, { error: 'The transaction failed on Solana', signature }, ' failed on-chain')
       confirmed = s?.confirmationStatus === 'confirmed' || s?.confirmationStatus === 'finalized'
+    }
+    // A confirmed Bring: its claim is filed from here too, so it's in History
+    // even if the app is closed before it files it (lib/fileClaim; one per burn).
+    if (confirmed && checked.burnUnits > 0n && who.wallet) {
+      waitUntil(fileClaimForBurn(String(req.headers.authorization || ''), who.wallet, 'Solana_Devnet', signature, checked.burnUnits, checked.feeUnits))
     }
     return send(200, { signature, confirmed }, ` usdc=${checked.usdcUnits} opened=${checked.accountsOpened} burn=${checked.burnUnits} fee=${checked.feeUnits}`)
   } catch (e) {

@@ -4,8 +4,7 @@ import { describe, it, expect, vi } from 'vitest'
 
 vi.stubEnv('SUPABASE_URL', 'https://db.example')
 vi.stubEnv('SUPABASE_ANON_KEY', 'anon')
-vi.mock('@vercel/functions', () => ({ waitUntil: () => {} }))
-const { fileClaimForBurn } = await import('../../api/bridge-relay')
+const { fileClaimForBurn } = await import('../../api/_lib/fileClaim')
 
 const WALLET = '0x0BAF9B2C44F377208B3C5F833AFBAB8414D69D5D'
 const TX = '0x25ae174cbe93effc726dc7c3781eb541da3798ea878ad2c280a20e242d800118'
@@ -13,7 +12,7 @@ const TX = '0x25ae174cbe93effc726dc7c3781eb541da3798ea878ad2c280a20e242d800118'
 describe('fileClaimForBurn', () => {
   it('files the claim as the person, with the burned amount and the fee', async () => {
     const f = vi.fn(async () => new Response('{}', { status: 200 }))
-    await fileClaimForBurn('Bearer user-jwt', WALLET, 'Ethereum_Sepolia', TX, 2_000_000n, 50_000n, f as any)
+    await fileClaimForBurn('Bearer user-jwt', WALLET, 'Ethereum_Sepolia', TX, 1_950_000n, 50_000n, f as any)
     expect(f).toHaveBeenCalledTimes(1)
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe('https://db.example/functions/v1/claim-submit')
