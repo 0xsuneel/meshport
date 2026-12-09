@@ -135,11 +135,36 @@ function runChallenge(auth: { userToken: string; encryptionKey: string }, challe
 
 // ── Google sign-in ──────────────────────────────────────────────────────────
 /** Sends the person to Google. The page leaves; finishGoogleLogin runs when it comes back. */
+// Everything Google sign-in needs before it can leave the page: Circle's SDK,
+// this device's id and a device token. Started when the sign-in screen opens
+// (prepareGoogleLogin), so tapping Continue with Google only has to leave -
+// it took several seconds when all of it ran after the tap (9 Dec).
+const PREPARED_FOR_MS = 5 * 60_000
+let prepared: { at: number; p: Promise<CircleDeviceLogin> } | null = null
+function deviceLogin(): Promise<CircleDeviceLogin> {
+  if (prepared && Date.now() - prepared.at < PREPARED_FOR_MS) return prepared.p
+  const p = (async () => {
+    const s = await sdk()
+    const deviceId = await s.getDeviceId()
+    const { deviceToken, deviceEncryptionKey } = await api<{ deviceToken: string; deviceEncryptionKey: string }>({ action: 'device-token', deviceId })
+    return { deviceId, deviceToken, deviceEncryptionKey, startedAt: Date.now() }
+  })()
+  prepared = { at: Date.now(), p }
+  p.catch(() => { if (prepared?.p === p) prepared = null })
+  return p
+}
+
+/** Get Google sign-in ready while the sign-in screen is open. Never throws. */
+export function prepareGoogleLogin(): void {
+  if (loginWaiter || isGoogleReturn()) return
+  void deviceLogin().catch(() => {})
+}
+
 export async function startGoogleLogin(): Promise<void> {
   const s = await sdk()
-  const deviceId = await s.getDeviceId()
-  const { deviceToken, deviceEncryptionKey } = await api<{ deviceToken: string; deviceEncryptionKey: string }>({ action: 'device-token', deviceId })
-  const login: CircleDeviceLogin = { deviceId, deviceToken, deviceEncryptionKey, startedAt: Date.now() }
+  const login: CircleDeviceLogin = { ...(await deviceLogin()), startedAt: Date.now() }
+  // Each prepared login is used once.
+  prepared = null
   saveDeviceLogin(login)
   s.updateConfigs(sdkConfigs(login) as any, onLoginComplete)
   await s.performLogin('Google' as any)

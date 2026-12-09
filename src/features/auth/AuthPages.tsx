@@ -276,8 +276,25 @@ export function LoginPage() {
   const [connecting, setConnecting] = useState(false)
   const [connectError, setConnectError] = useState<string | null>(null)
   const canConnect = isCircleConfigured()
+  // Get Google sign-in ready while this screen is open, so the tap only leaves.
+  useEffect(() => {
+    if (!canConnect) return
+    void import('@/wallet/circle').then(m => m.prepareGoogleLogin()).catch(() => {})
+  }, [canConnect])
+  // Back from Google without picking an account: the browser shows this page
+  // as it was left, still saying "Opening Google…". Make the button usable again.
+  const leftAt = useRef(0)
+  useEffect(() => {
+    const reset = () => { setConnecting(false); void import('@/wallet/circle').then(m => m.prepareGoogleLogin()).catch(() => {}) }
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) reset() }
+    const onVisible = () => { if (document.visibilityState === 'visible' && leftAt.current && Date.now() - leftAt.current > 1500) reset() }
+    window.addEventListener('pageshow', onShow)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { window.removeEventListener('pageshow', onShow); document.removeEventListener('visibilitychange', onVisible) }
+  }, [])
   const connect = async () => {
     if (!agreed || connecting) return
+    leftAt.current = Date.now()
     setConnecting(true); setConnectError(null)
     try {
       await continueWithGoogle() // the page goes to Google; GoogleReturnPage takes over
