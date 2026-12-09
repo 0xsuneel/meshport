@@ -218,7 +218,7 @@ export const SECTIONS: Section[] = [
         id: 'security', title: 'Security', image: 'security', path: '/security',
         summary: 'Passcode and fingerprint unlock.',
         steps: [
-          'App lock turns fingerprint login and Passcode Lock on or off, and changes your 6-digit passcode.',
+          'App lock is always on: MeshPort locks when you reopen it, or after 5 minutes in the background. Here you turn fingerprint login on or off and change your 6-digit passcode.',
           'Lock Now locks the app straight away.',
         ],
       },

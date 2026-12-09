@@ -68,8 +68,6 @@ export function SecurityPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const { showToastMessage } = useUIStore()
-  const passcodeLockEnabled = useAuthStore(s => s.passcodeLockEnabled)
-  const setPasscodeLockEnabled = useAuthStore(s => s.setPasscodeLockEnabled)
   const biometricEnabled = useAuthStore(s => s.biometricEnabled)
   const setBiometricEnabled = useAuthStore(s => s.setBiometricEnabled)
   const walletAddress = useAuthStore(s => s.walletAddress)
@@ -138,18 +136,17 @@ export function SecurityPage() {
       </div>
       <div className="px-4 space-y-5">
         {/* Status */}
-        {/* Says what's really on: with no app lock it isn't "secured" (29 Nov agent test). */}
-        {(() => { const locked = passcodeLockEnabled || biometricEnabled; return (
-        <div className={`rounded-2xl p-4 flex items-center gap-3.5 border ${locked ? 'bg-success/10 border-success/25' : 'bg-warning/10 border-warning/25'}`}>
-          <div className={`w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 ${locked ? 'bg-success/15' : 'bg-warning/15'}`}>
-            <Shield className={`w-6 h-6 ${locked ? 'text-success' : 'text-warning'}`} />
+        {/* The app lock is always on (9 Dec): MeshPort holds money, so it
+            can't be turned off - it locks when reopened or after 5 min away. */}
+        <div className="rounded-2xl p-4 flex items-center gap-3.5 border bg-success/10 border-success/25">
+          <div className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 bg-success/15">
+            <Shield className="w-6 h-6 text-success" />
           </div>
           <div className="min-w-0">
-            <p className="text-[15px] font-bold" style={{ color: locked ? 'var(--success-text)' : 'var(--warning-text)' }}>{locked ? 'Account secured' : 'App lock is off'}</p>
-            <p className="text-xs text-text-secondary mt-0.5">{locked ? 'Your passcode keeps your wallet safe' : 'Turn on Passcode Lock so no one else can open your wallet'}</p>
+            <p className="text-[15px] font-bold" style={{ color: 'var(--success-text)' }}>Account secured</p>
+            <p className="text-xs text-text-secondary mt-0.5">MeshPort locks when you reopen it, or after 5 min in the background</p>
           </div>
         </div>
-        ) })()}
 
         <div>
           <SecSectionLabel>App lock</SecSectionLabel>
@@ -159,9 +156,6 @@ export function SecurityPage() {
               enabled={biometricAdminEnabled && biometricEnabled}
               disabled={!biometricAdminEnabled}
               onToggle={handleToggle} />
-            <ToggleItem icon={<Lock className="w-5 h-5 text-accent-text" />} label="Passcode Lock"
-              description="Locks when reopened, or after 5 min in the background" enabled={passcodeLockEnabled}
-              onToggle={() => { setPasscodeLockEnabled(!passcodeLockEnabled); showToastMessage(`Auto-lock ${!passcodeLockEnabled ? 'enabled' : 'disabled'}`) }} />
             <button onClick={() => navigate('/security/change-passcode')} className="w-full text-left active:opacity-70">
               <SecRow icon={<KeyRound className="w-5 h-5 text-accent-text" />} title="Change Passcode" sub="Update your 6-digit passcode"
                 right={<ChevronRight className="w-4 h-4 text-text-secondary" />} />

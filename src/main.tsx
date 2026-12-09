@@ -99,7 +99,7 @@ clearOldWalletData()
     clearPasscodeLockout()
   }
   const auth = useAuthStore.getState()
-  if ((!hadSession || awayTooLong) && auth.isAuthenticated && auth.passcodeLockEnabled && !auth.isLocked) auth.lock()
+  if ((!hadSession || awayTooLong) && auth.isAuthenticated && !auth.isLocked) auth.lock()
   if (useAuthStore.getState().isLocked) void import('./lib/perfTrace').then(m => m.noteStartedLocked()).catch(() => {})
   // The Circle wallet (Google sign-in) reopens through these seams.
   installCircleWallet()

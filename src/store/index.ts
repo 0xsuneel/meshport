@@ -105,7 +105,6 @@ interface AuthStore {
   backupEmail: string | null
   passcode: string | null
   biometricEnabled: boolean
-  passcodeLockEnabled: boolean
 
   setUser: (user: User) => void
   updateAvatar: (avatarUrl: string | null) => void
@@ -116,7 +115,6 @@ interface AuthStore {
   setBackupEmail: (email: string | null) => void
   setPasscode: (code: string) => void
   setBiometricEnabled: (enabled: boolean) => void
-  setPasscodeLockEnabled: (enabled: boolean) => void
   logout: () => void
   lock: () => void
   unlock: () => void
@@ -162,7 +160,6 @@ export const useAuthStore = create<AuthStore>()(
       backupEmail: null,
       passcode: null,
       biometricEnabled: false,
-      passcodeLockEnabled: true,
 
 
       setUser: (user) => {
@@ -194,7 +191,6 @@ export const useAuthStore = create<AuthStore>()(
       setBackupEmail: (email) => set({ backupEmail: email }),
       setPasscode: (code) => set({ passcode: code }),
       setBiometricEnabled: (enabled) => set({ biometricEnabled: enabled }),
-      setPasscodeLockEnabled: (enabled) => set({ passcodeLockEnabled: enabled }),
 
       logout: () => {
         const currentAddr = get().walletAddress
@@ -330,7 +326,6 @@ export const useAuthStore = create<AuthStore>()(
         backupEmail:        state.backupEmail,
         passcode:            state.passcode,
         biometricEnabled:    state.biometricEnabled,
-        passcodeLockEnabled: state.passcodeLockEnabled,
         isLocked:            state.isLocked,
         lastActivityAt:      state.lastActivityAt,
 

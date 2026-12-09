@@ -788,8 +788,9 @@ export default function App() {
         // Back after more than 5 minutes in the background (lib/autoLock.ts,
         // as payment apps do): the lock screen, before anything else is drawn.
         if (awayPastAutoLock(hiddenAt0, Date.now())) {
-          const { isAuthenticated, passcodeLockEnabled, isLocked, lock } = useAuthStore.getState()
-          if (isAuthenticated && passcodeLockEnabled && !isLocked) {
+          // The app lock can't be turned off (9 Dec): it's a money app.
+          const { isAuthenticated, isLocked, lock } = useAuthStore.getState()
+          if (isAuthenticated && !isLocked) {
             // Hide the app in this same event, before the next frame, so the
             // page underneath never shows before the lock screen does (the
             // lock screen removes this class when it mounts).
