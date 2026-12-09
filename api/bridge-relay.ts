@@ -214,6 +214,28 @@ export const ACCOUNT_LOCKED_ERROR = 'Available after your business is approved'
  * account that can spend is cached, so an approval/revocation is seen on the
  * next relay rather than after the cache TTL.
  */
+/**
+ * Files a gasless Bring's claim (claim-submit) as the signed-in person - their
+ * own sign-in, so the same checks apply as when the app files it. claim-submit
+ * keeps one claim per burn, so the app's own filing afterwards gets the same
+ * one. Best-effort: never throws; the app still files it as before.
+ */
+export async function fileClaimForBurn(authorization: string, wallet: string, chainKey: string, txHash: string, value: bigint, fee: bigint, doFetch: typeof fetch = fetch): Promise<void> {
+  if (!SUPABASE_URL || !/^Bearer\s+\S+/i.test(authorization) || value <= fee) return
+  const anon = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim()
+  try {
+    const r = await doFetch(`${SUPABASE_URL}/functions/v1/claim-submit`, {
+      method: 'POST',
+      headers: { Authorization: authorization, ...(anon ? { apikey: anon } : {}), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ walletAddress: wallet.toLowerCase(), sourceChain: chainKey, amount: Number(value - fee) / 1e6, txHash, meshportFee: Number(fee) / 1e6 }),
+      signal: AbortSignal.timeout(15_000),
+    })
+    if (!r.ok) console.warn('[bridge-relay] claim not filed here (the app files it)', chainKey, txHash, r.status)
+  } catch (e: any) {
+    console.warn('[bridge-relay] claim not filed here (the app files it)', chainKey, txHash, e?.message || e)
+  }
+}
+
 async function sessionInfo(req: VercelRequest): Promise<{ wallet: string; canSpend: boolean | null } | null> {
   const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
   if (!token || !SERVICE_KEY) return null
@@ -2094,7 +2116,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const txHash = await wallet.writeContract({ ...request, ...(await relayFees(pub, pub.chain.id)) })
     // Hookless: mint on Arc once Circle attests, after this response (the
     // function's 60 s limit; the app follows up if it runs out).
-    const startMint = () => { if (relayerMints) waitUntil(mintOnArcAfterBurn(chainKey, txHash, RELAY_STARTED_AT + 55_000).catch(e => console.error('[bridge-relay] arc mint failed', e?.shortMessage || e?.message || e))) }
+    const startMint = () => {
+      if (relayerMints) waitUntil(mintOnArcAfterBurn(chainKey, txHash, RELAY_STARTED_AT + 55_000).catch(e => console.error('[bridge-relay] arc mint failed', e?.shortMessage || e?.message || e)))
+      // The Bring's record too, from here: the app files it once it hears
+      // back, and an app closed or reloaded in between left the money on Arc
+      // with nothing in History (9 Dec). Same claim either way (one per burn).
+      waitUntil(fileClaimForBurn(String(req.headers.authorization || ''), String(a.from), chainKey, txHash, value, fee))
+    }
 
     // Wait briefly for the burn; if it's slow, it's submitted (not failed) - tracking takes over.
     try {
