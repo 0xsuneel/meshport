@@ -11,13 +11,13 @@ export function CircleMark({ className = '' }: { className?: string }) {
 }
 
 /**
- * Circle's mark on a tile the size of the MeshPort logo tile. The tile takes
- * the theme's card colour and border, so it sits right in light and dark.
+ * Circle's mark on a white tile the size of the MeshPort logo tile - white in
+ * both themes, so the two tiles match side by side in dark mode too.
  */
 export function CircleTile({ className = '' }: { className?: string }) {
   return (
-    <span role="img" aria-label="Circle" className={`shadow-elevation-2 inline-flex items-center justify-center bg-surface ${className}`}
-      style={{ borderRadius: '23%', border: '1px solid var(--border)' }}>
+    <span role="img" aria-label="Circle" className={`shadow-elevation-2 inline-flex items-center justify-center bg-white border border-[#DCE5E3] ${className}`}
+      style={{ borderRadius: '23%' }}>
       <CircleMark className="w-[62%] h-[62%]" />
     </span>
   )
