@@ -334,9 +334,13 @@ export async function claimPointsAsUSDC(params: {
       // InvalidSignature if this step is skipped or fails.
       // Identity comes from the session server-side; the server reserves
       // (deducts) the points before signing.
-      const { data: signData, error: signError } = await supabase.functions.invoke(
+      // invokeLinked: a session not linked yet (just signed in again) is
+      // linked and the call retried once - its 401/403 come before any
+      // points are reserved, so the retry is safe (9 Dec).
+      const { invokeLinked } = await import('./supabase')
+      const { data: signData, error: signError } = await invokeLinked(
         'rewards-claim-sign',
-        { body: { points, claimId: claimIdBytes32, source } },
+        { points, claimId: claimIdBytes32, source },
       )
       if (signError || !signData?.signature) {
         const msg = signError?.message ?? 'Signing service unavailable'

@@ -80,6 +80,13 @@ export function PinKeypad({
 }: PinKeypadProps) {
   // Wrong PIN: two short knocks along with the shake / red dots.
   useEffect(() => { if (shake || error) hapticError() }, [shake, error])
+  // Every approval in the app (Pay, Swap, transfers, P2P, rewards, business)
+  // opens this pad: wake the Circle wallet's signing path now, so the
+  // signature after the passcode doesn't start cold. Nothing is signed.
+  useEffect(() => {
+    if (useAuthStore.getState().walletSource !== 'circle') return
+    void import('@/wallet/circle').then(m => m.warmCircleSigning()).catch(() => {})
+  }, [])
   const completedRef = useRef(false)
   const viaBiometricRef = useRef(false)
   const [biometricTrying, setBiometricTrying] = useState(false)

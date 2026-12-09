@@ -362,8 +362,12 @@ function warmCircle() {
  * /api/circle-wallet with a no-op ping) so the payment's signature doesn't
  * start cold. Nothing is signed or sent. Never throws.
  */
+let lastSigningWarm = 0
 export function warmCircleSigning(): void {
   if (loginWaiter || isGoogleReturn()) return
+  // Once per 30 s is plenty (every passcode pad calls this as it opens).
+  if (Date.now() - lastSigningWarm < 30_000) return
+  lastSigningWarm = Date.now()
   void sdk().catch(() => {})
   void api({ action: 'ping' }).catch(() => {})
 }
