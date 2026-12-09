@@ -89,4 +89,10 @@ describe('/api/circle-wallet', () => {
     expect(originAllowed('https://evil.example')).toBe(false)
     expect(originAllowed('https://meshport.xyz.evil.example')).toBe(false)
   })
+  it('ping wakes the function without calling Circle', async () => {
+    const before = (globalThis.fetch as any)?.mock?.calls?.length ?? 0
+    const r = await runCircleAction({ action: 'ping' })
+    expect(r).toEqual({ status: 200, json: { pong: true } })
+    expect((globalThis.fetch as any)?.mock?.calls?.length ?? 0).toBe(before)
+  })
 })

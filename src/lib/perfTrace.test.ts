@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const reports: string[] = []
 vi.mock('./errorReport', () => ({ reportPerf: (l: string) => reports.push(l) }))
 
-import { markStartup, startupTimings, reportPayment, resetPerfTrace, sendStartupReport, noteStartupDetail, payApprovedVia } from './perfTrace'
+import { markStartup, startupTimings, reportPayment, noteSignParts, resetPerfTrace, sendStartupReport, noteStartupDetail, payApprovedVia } from './perfTrace'
 
 const flush = () => new Promise(r => setTimeout(r, 5))
 
@@ -53,6 +53,16 @@ describe('perf trace', () => {
     expect(reports[0]).toMatch(/\(success, via fingerprint\)$/)
     expect(reports[1]).toMatch(/\(success, via pin\)$/)
     expect(reports[2]).toMatch(/\(success\)$/) // not carried over to the next payment
+  })
+
+  it('a payment line splits the signing time, once', async () => {
+    noteSignParts({ session: 2, ask: 800, circle: 3100 })
+    reportPayment({ sign: 3902, broadcast: 900 }, 'success')
+    await flush()
+    reportPayment({ sign: 3000, broadcast: 900 }, 'success')
+    await vi.waitFor(() => expect(reports.length).toBe(2))
+    expect(reports[0]).toContain('sign 3.90 [session 0.00 ask 0.80 circle 3.10], broadcast 0.90')
+    expect(reports[1]).not.toContain('session')
   })
 
   it('a payment line carries stage durations and the outcome only', async () => {

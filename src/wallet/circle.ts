@@ -233,12 +233,20 @@ async function freshSession(address: string): Promise<CircleSession> {
 
 async function sign(address: string, action: string, payload: Record<string, unknown>): Promise<any> {
   try {
+    const t0 = performance.now()
     const s = await freshSession(address)
+    const t1 = performance.now()
     // Open Circle's session while the server asks for the challenge, not after.
     void sdk().catch(() => {})
     const { challengeId } = await api<{ challengeId: string | null }>({ action, userToken: s.userToken, walletId: s.walletId, ...payload })
     if (!challengeId) throw new Error('Circle didn’t start the signature - try again.')
-    return await runChallenge(s, challengeId)
+    const t2 = performance.now()
+    const out = await runChallenge(s, challengeId)
+    // Where a slow signature's time went (lib/perfTrace, the payment's line).
+    if (action === 'sign-transaction') {
+      void import('@/lib/perfTrace').then(m => m.noteSignParts({ session: t1 - t0, ask: t2 - t1, circle: performance.now() - t2 })).catch(() => {})
+    }
+    return out
   } catch (e) {
     // The Google sign-in ended: the bar at the top offers signing in again.
     if (e instanceof CircleSessionExpiredError) void noteSessionEnded(address)
@@ -347,6 +355,17 @@ function warmCircle() {
   if (warmed || loginWaiter || isGoogleReturn()) return
   warmed = true
   setTimeout(() => { void sdk().catch(() => { warmed = false }) }, 1500)
+}
+
+/**
+ * A pay screen opened: wake the signing path (Circle's frame, and our
+ * /api/circle-wallet with a no-op ping) so the payment's signature doesn't
+ * start cold. Nothing is signed or sent. Never throws.
+ */
+export function warmCircleSigning(): void {
+  if (loginWaiter || isGoogleReturn()) return
+  void sdk().catch(() => {})
+  void api({ action: 'ping' }).catch(() => {})
 }
 
 export const __test = { setUpWallet, runChallenge, freshSession }

@@ -74,6 +74,8 @@ export async function runCircleAction(body: any): Promise<{ status: number; json
   const bad = (error: string) => ({ status: 400, json: { error } })
 
   switch (action) {
+    // Wake-up when a pay screen opens: no Circle call, nothing changes.
+    case 'ping': return ok({ pong: true })
     // Before Google: Circle ties the sign-in to this browser.
     case 'device-token': {
       const deviceId = str(body?.deviceId, 200)

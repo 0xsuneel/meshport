@@ -152,6 +152,13 @@ export function payStep(name: string): void {
   payBefore.last = t
 }
 
+// Where the wallet's signing time went (in ms) (Circle: our server asking Circle for
+// the signature, then Circle's own frame signing it), for the payment line.
+let signParts: { at: number; text: string } | null = null
+export function noteSignParts(parts: Record<string, number>): void {
+  signParts = { at: now(), text: Object.entries(parts).map(([k, v]) => `${k} ${s(v)}`).join(' ') }
+}
+
 /** A payment's stages, in seconds: before the send, prepare (preflight), sign, broadcast → hash, confirmation. */
 export function reportPayment(stages: { prepare?: number; sign?: number; broadcast?: number; confirm?: number }, outcome: string): void {
   // Only this payment's own steps (a screen that gave up earlier left old ones).
@@ -160,7 +167,9 @@ export function reportPayment(stages: { prepare?: number; sign?: number; broadca
   // Only this payment's approval (one from a screen given up on is stale).
   const via = payVia && now() - payVia.at < 120_000 ? `, via ${payVia.how}` : ''
   payVia = null
-  void reportPerf(`[perf pay] ${before}prepare ${s(stages.prepare)}, sign ${s(stages.sign)}, broadcast ${s(stages.broadcast)}, confirm ${s(stages.confirm)} (${outcome}${via})`)
+  const parts = signParts && now() - signParts.at < 120_000 ? ` [${signParts.text}]` : ''
+  signParts = null
+  void reportPerf(`[perf pay] ${before}prepare ${s(stages.prepare)}, sign ${s(stages.sign)}${parts}, broadcast ${s(stages.broadcast)}, confirm ${s(stages.confirm)} (${outcome}${via})`)
 }
 
 /** A swap, in seconds: until the swap transaction went out (quote, approval, signing), then until Arc confirmed it. */

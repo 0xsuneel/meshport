@@ -72,6 +72,8 @@ export function preparePayments(): void {
   prepareSigner()
   void import('./arcService').then(m => m.warmArcRpc()).catch(() => {})
   void import('./payIntentService').then(m => { void m.warmPayIntent() }).catch(() => {})
+  // The Circle wallet: wake its signing path too (no signature, nothing sent).
+  if (useAuthStore.getState().walletSource === 'circle') void import('@/wallet/circle').then(m => m.warmCircleSigning()).catch(() => {})
 }
 
 /** preparePayments() once when a payment screen mounts. */
