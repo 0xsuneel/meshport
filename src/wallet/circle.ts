@@ -33,7 +33,7 @@ import { toAccount } from 'viem/accounts'
 import type { W3SSdk } from '@circle-fin/w3s-pw-web-sdk'
 import type { WalletAccount } from './account'
 import {
-  loadCircleSession, saveCircleSession, loadDeviceLogin, saveDeviceLogin, sessionExpired,
+  loadCircleSession, saveCircleSession, loadDeviceLogin, saveDeviceLogin, sessionExpired, isGoogleReturn,
   RENEW_AFTER_MS, type CircleSession, type CircleDeviceLogin,
 } from './circleSession'
 
@@ -209,6 +209,8 @@ async function freshSession(address: string): Promise<CircleSession> {
 async function sign(address: string, action: string, payload: Record<string, unknown>): Promise<any> {
   try {
     const s = await freshSession(address)
+    // Open Circle's session while the server asks for the challenge, not after.
+    void sdk().catch(() => {})
     const { challengeId } = await api<{ challengeId: string | null }>({ action, userToken: s.userToken, walletId: s.walletId, ...payload })
     if (!challengeId) throw new Error('Circle didn’t start the signature - try again.')
     return await runChallenge(s, challengeId)
@@ -306,7 +308,20 @@ export function circleAccount(address: string): WalletAccount {
 export function openCircleWallet(address: string): WalletAccount | null {
   const s = loadCircleSession()
   if (!s || s.address !== address.toLowerCase() || sessionExpired(s)) return null
+  warmCircle()
   return circleAccount(s.address)
+}
+
+/**
+ * Opens Circle's session ahead of the first signature, a moment after the app
+ * loads, so a payment doesn't wait for it. Never on the page Google sends the
+ * person back to: there the SDK's frame is checking the Google answer.
+ */
+let warmed = false
+function warmCircle() {
+  if (warmed || loginWaiter || isGoogleReturn()) return
+  warmed = true
+  setTimeout(() => { void sdk().catch(() => { warmed = false }) }, 1500)
 }
 
 export const __test = { setUpWallet, runChallenge, freshSession }
