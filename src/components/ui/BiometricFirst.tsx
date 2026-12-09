@@ -39,18 +39,18 @@ export function BiometricFirst({ Icon, label, verb, trying, onTry, onUsePasscode
   const busy = trying || done
   return (
     <div style={{ height, width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-      <div className="relative flex items-center justify-center" style={{ width: small ? 124 : 148, height: small ? 124 : 148 }}>
+      <div className="relative flex items-center justify-center" style={{ width: small ? 108 : 124, height: small ? 108 : 124 }}>
         {/* Ripples while the prompt is open; one still ring otherwise. */}
         {/* Accepted: one ring bursts out behind the tick. */}
         {done && !reduce && (
           <motion.span key="burst" aria-hidden className="absolute rounded-full"
-            style={{ inset: small ? 18 : 22, background: 'color-mix(in srgb, var(--brand-text) 30%, transparent)' }}
+            style={{ inset: small ? 19 : 21, background: 'color-mix(in srgb, var(--brand-text) 30%, transparent)' }}
             initial={{ scale: 1, opacity: 0.8 }} animate={{ scale: 1.6, opacity: 0 }}
             transition={{ duration: 0.6, ease: 'easeOut' }} />
         )}
         {done ? null : trying && !reduce ? [0, 1].map(i => (
           <motion.span key={i} aria-hidden className="absolute rounded-full"
-            style={{ inset: small ? 18 : 22, border: '2px solid var(--brand-text)' }}
+            style={{ inset: small ? 19 : 21, border: '2px solid var(--brand-text)' }}
             initial={{ scale: 1, opacity: 0.45 }} animate={{ scale: 1.45, opacity: 0 }}
             transition={{ duration: 1.8, repeat: Infinity, ease: 'easeOut', delay: i * 0.9 }} />
         )) : (
@@ -62,21 +62,21 @@ export function BiometricFirst({ Icon, label, verb, trying, onTry, onUsePasscode
           animate={done && !reduce ? { scale: [1, 1.12, 1] } : { scale: 1 }} transition={{ duration: 0.4, ease: 'easeOut' }}
           className="relative flex items-center justify-center rounded-full active:scale-[0.96] transition-transform"
           style={{
-            width: small ? 88 : 104, height: small ? 88 : 104, cursor: 'pointer', color: '#fff', border: 'none',
+            width: small ? 70 : 82, height: small ? 70 : 82, cursor: 'pointer', color: '#fff', border: 'none',
             background: 'var(--brand-text)',
-            boxShadow: '0 14px 30px -12px color-mix(in srgb, var(--brand-text) 80%, transparent)',
+            boxShadow: '0 12px 24px -12px color-mix(in srgb, var(--brand-text) 80%, transparent)',
           }}>
           <AnimatePresence mode="wait" initial={false}>
             {done ? (
               <motion.svg key="tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round"
-                className={small ? 'w-11 h-11' : 'w-[52px] h-[52px]'} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+                className={small ? 'w-9 h-9' : 'w-10 h-10'} initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
                 transition={{ duration: reduce ? 0 : 0.18 }}>
                 <motion.path d="M5 12.5l4.5 4.5L19 7.5" initial={{ pathLength: reduce ? 1 : 0 }} animate={{ pathLength: 1 }}
                   transition={{ duration: reduce ? 0 : 0.32, delay: reduce ? 0 : 0.08, ease: 'easeOut' }} />
               </motion.svg>
             ) : (
               <motion.span key="icon" className="flex" exit={{ scale: 0.6, opacity: 0 }} transition={{ duration: 0.12 }}>
-                <Icon className={small ? "w-10 h-10" : "w-12 h-12"} />
+                <Icon className={small ? "w-8 h-8" : "w-9 h-9"} />
               </motion.span>
             )}
           </AnimatePresence>

@@ -62,15 +62,32 @@ function remember(code: string | null) {
   try { if (code) localStorage.setItem(KEY, code); else localStorage.removeItem(KEY) } catch { /* private mode */ }
 }
 
-/** The person's chosen country, or null if they haven't chosen one yet. */
+/**
+ * The person's chosen country, or null if the server has none for this
+ * session. Null is only final once the session is linked to the account
+ * (accountSeesCountry): right after signing in again it isn't yet, the
+ * server sees no account, and the saved country looked missing - the
+ * picker came up on every re-login (9 Dec). So null doesn't clear the copy
+ * kept on this device; forgetSavedCountry does, once that's certain.
+ */
 export async function fetchMyCountry(): Promise<string | null> {
   const { data, error } = await supabase.rpc('my_country')
   if (error) throw error
   const row = (Array.isArray(data) ? data[0] : data) as { country?: string | null } | undefined
   const c = isCountryCode(row?.country) ? row!.country! : null
-  remember(c)
+  if (c) remember(c)
   return c
 }
+
+/** Whether this session is linked to the account, so the server can see its country. */
+export async function accountSeesCountry(userId: string | null | undefined): Promise<boolean> {
+  if (!userId || userId.startsWith('usr_')) return false
+  const { data, error } = await supabase.rpc('session_owns_user', { p_user_id: userId })
+  return !error && data === true
+}
+
+/** The account really has no country: drop this device's copy. */
+export function forgetSavedCountry(): void { remember(null) }
 
 export async function saveMyCountry(code: string): Promise<void> {
   if (!isCountryCode(code)) throw new Error('invalid country')

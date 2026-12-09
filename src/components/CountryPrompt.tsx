@@ -7,7 +7,7 @@ import { Check, Search } from 'lucide-react'
 import { useAuthStore, useUIStore } from '@/store'
 import { P2PSheet } from '@/features/p2p/p2pUi'
 import {
-  countryFlag, countryOptions, fetchMyCountry, filterCountries, guessCountry, reportSignInCountry, saveMyCountry, savedCountry,
+  accountSeesCountry, countryFlag, countryOptions, fetchMyCountry, filterCountries, forgetSavedCountry, guessCountry, reportSignInCountry, saveMyCountry, savedCountry,
 } from '@/lib/country'
 
 const OPEN_EVENT = 'mp:open-country'
@@ -25,22 +25,38 @@ export function CountryPrompt() {
   const [q, setQ] = useState('')
   const [saving, setSaving] = useState(false)
 
+  const userId = useAuthStore(s => s.user?.id)
+  // Once this session is linked to the account (AppLayout), check again.
+  const [bound, setBound] = useState(0)
+  useEffect(() => {
+    const on = () => setBound(b => b + 1)
+    window.addEventListener('meshport:session-bound', on)
+    return () => window.removeEventListener('meshport:session-bound', on)
+  }, [])
+
   // Signed in: note where from, and ask once if no country is chosen yet.
   useEffect(() => {
     if (!ready) return
     let cancelled = false
-    void reportSignInCountry()
+    if (bound === 0) void reportSignInCountry()
     fetchMyCountry().then(async c => {
       if (cancelled) return
-      setCurrent(c)
-      if (c || askedThisOpen || window.location.pathname.startsWith('/auth')) return
+      if (c) { setCurrent(c); return }
+      // No country seen: only believe it once the session is linked to the
+      // account - before that the server can't see the saved one. Not linked
+      // yet: wait (this runs again when it is).
+      if (!(await accountSeesCountry(userId))) return
+      if (cancelled) return
+      forgetSavedCountry()
+      setCurrent(null)
+      if (askedThisOpen || window.location.pathname.startsWith('/auth')) return
       askedThisOpen = true
       const guess = await guessCountry()
       if (cancelled) return
       setSuggested(guess); setPicked(guess); setOpen(true)
     }).catch(() => { /* offline: ask another time */ })
     return () => { cancelled = true }
-  }, [ready])
+  }, [ready, userId, bound])
 
   useEffect(() => {
     const onOpen = () => {
