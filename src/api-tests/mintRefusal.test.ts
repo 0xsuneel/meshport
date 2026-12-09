@@ -31,6 +31,12 @@ describe('mintRefusal', () => {
     expect(await mintRefusal('Ethereum_Sepolia', message({ dest: 0, sender: USER, recipient: STRANGER }), USER)).toBeNull()
     expect(await mintRefusal('Ethereum_Sepolia', '0x1234', USER)).not.toBeNull()
   })
+  it("the caller's own money through an earlier MeshPort router (7 Nov) - and never a stranger's", async () => {
+    const OLD_ROUTER = '0x372ae2ad72fcc99cf4ae91712b1da7a709ea65ef'
+    expect(await mintRefusal('Arbitrum_Sepolia', message({ dest: 3, sender: OLD_ROUTER, recipient: USER }), USER)).toBeNull()
+    expect(await mintRefusal('Arbitrum_Sepolia', message({ dest: 3, sender: OLD_ROUTER, recipient: STRANGER }), USER)).toBe('This transfer was not sent through MeshPort')
+    expect(await mintRefusal('Ethereum_Sepolia', message({ dest: 0, sender: STRANGER, recipient: STRANGER }), USER)).toBe('This transfer was not sent through MeshPort')
+  })
 })
 
 describe('serialSends', () => {

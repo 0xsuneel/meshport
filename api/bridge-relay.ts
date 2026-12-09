@@ -558,7 +558,7 @@ export function cctpMessageParts(message: string): { destinationDomain: number; 
  * Null when the relayer may pay the gas to mint `message` for `caller`, else
  * why not. On Arc any attested message (a Bring; Arc gas is ~$0.005). Elsewhere
  * only burns MeshPort is paid for or that are the caller's own: from a
- * MeshPort router or the caller's wallet - not any
+ * MeshPort router or the caller's wallet, or minting to the caller - not any
  * attested message (the relayer's destination gas, ~$0.0006+ on Ethereum).
  */
 export async function mintRefusal(chainKey: string, message: string, caller: string): Promise<string | null> {
@@ -568,6 +568,11 @@ export async function mintRefusal(chainKey: string, message: string, caller: str
   const sender = m.messageSender.toLowerCase()
   const known = new Set([...Object.values(routers()), arcRouter() ?? ''].map(a => a.toLowerCase()).filter(Boolean))
   if (known.has(sender) || sender === caller.toLowerCase()) return null
+  // The caller's own money arriving: a transfer of theirs sent through an
+  // earlier MeshPort router (Arc's was replaced on 7 Nov, leaving two paid,
+  // attested transfers unfinished). Paying the mint for someone else's
+  // recipient stays refused.
+  if (m.mintRecipient.toLowerCase() === caller.toLowerCase()) return null
   return 'This transfer was not sent through MeshPort'
 }
 
