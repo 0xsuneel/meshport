@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { MeshPortLogo } from '@/components/ui/MeshPortLogo'
+import { CircleTile, ProtectedByCircle } from '@/components/ui/CircleLogo'
 import { useAutoFocus } from '@/hooks/useAutoFocus'
 import { useNavigate, Navigate } from 'react-router-dom'
 import {
@@ -116,8 +117,18 @@ export function GoogleReturnPage() {
   }, [navigate])
 
   return (
-    <div className="flex flex-col h-full items-center justify-center bg-bg px-6 text-center gap-4">
-      <MeshPortLogo className="w-14 h-14" />
+    <div className="relative flex flex-col h-full items-center justify-center bg-bg px-6 text-center gap-4">
+      {/* MeshPort and Circle, which makes and protects the wallet. */}
+      <div className="flex items-center gap-3">
+        <MeshPortLogo className="w-14 h-14" />
+        <span className="flex gap-1" aria-hidden="true">
+          {[0, 1, 2].map(i => (
+            <motion.span key={i} className="w-1.5 h-1.5 rounded-full bg-brand"
+              animate={{ opacity: [0.25, 1, 0.25] }} transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.2 }} />
+          ))}
+        </span>
+        <CircleTile className="w-14 h-14" />
+      </div>
       {error ? (
         <>
           <p role="alert" className="text-sm text-error max-w-xs">{error}</p>
@@ -125,10 +136,10 @@ export function GoogleReturnPage() {
         </>
       ) : (
         <>
-          <Loader2 className="w-6 h-6 animate-spin text-brand-text" />
           <p className="text-sm text-text-secondary">Setting up your wallet…</p>
         </>
       )}
+      <ProtectedByCircle className="absolute left-0 right-0 bottom-[max(2rem,env(safe-area-inset-bottom))]" />
     </div>
   )
 }
@@ -393,6 +404,7 @@ export function LoginPage() {
             />
             <span className="text-xs text-text-secondary">Built On Arc Testnet</span>
           </div>
+          <ProtectedByCircle className="pt-1" />
         </div>
       </div>
     </div>
