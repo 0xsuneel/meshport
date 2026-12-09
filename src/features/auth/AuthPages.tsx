@@ -4,7 +4,7 @@ import { useAutoFocus } from '@/hooks/useAutoFocus'
 import { useNavigate, Navigate } from 'react-router-dom'
 import {
   CheckCircle, AlertCircle, AlertTriangle, XCircle, AtSign, Loader2,
-  Store, User as UserIcon, ChevronRight,
+  Store, User as UserIcon, ChevronRight, Zap, ShieldCheck,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/Button'
@@ -206,31 +206,60 @@ function getAndClearReturnTo(): string | null {
 // (MeshPortNames). An account's type is fixed, so signing in asks for it too
 // and refuses the other type after Google (see src/lib/accountRules.ts).
 function AccountKindPicker({ onChoose }: { onChoose: (k: AccountKind) => void }) {
-  const option = (k: AccountKind, icon: React.ReactNode, title: string, text: string) => (
+  const option = (k: AccountKind, icon: React.ReactNode, title: string, text: string, tags: string[]) => (
     <button type="button" onClick={() => onChoose(k)}
-      className="w-full flex items-center gap-4 text-left p-4 rounded-2xl bg-surface border border-border active:scale-[0.98] transition-transform hover:border-brand">
-      <span className="w-12 h-12 rounded-2xl bg-brand/15 text-brand-text flex items-center justify-center flex-shrink-0">{icon}</span>
+      className="group w-full flex items-center gap-4 text-left p-4 rounded-3xl bg-surface border border-border shadow-elevation-1 active:scale-[0.98] transition-[transform,border-color] hover:border-brand">
+      <span className="w-14 h-14 rounded-2xl bg-brand/15 text-brand-text flex items-center justify-center flex-shrink-0">{icon}</span>
       <span className="flex-1 min-w-0">
-        <span className="block text-base font-bold text-text-primary">{title}</span>
-        <span className="block text-sm text-text-secondary mt-0.5">{text}</span>
+        <span className="block text-[17px] font-bold text-text-primary">{title}</span>
+        <span className="block text-[13px] leading-snug text-text-secondary mt-0.5">{text}</span>
+        <span className="flex flex-wrap gap-1.5 mt-2">
+          {tags.map(t => (
+            <span key={t} className="text-[11px] font-semibold text-brand-text bg-brand/10 rounded-full px-2 py-0.5">{t}</span>
+          ))}
+        </span>
       </span>
-      <ChevronRight className="w-5 h-5 text-text-secondary flex-shrink-0" />
+      <span className="w-8 h-8 rounded-full bg-brand/10 text-brand-text flex items-center justify-center flex-shrink-0 transition-transform group-hover:translate-x-0.5">
+        <ChevronRight className="w-4 h-4" />
+      </span>
     </button>
+  )
+  const perk = (icon: React.ReactNode, text: string) => (
+    <span className="flex items-center gap-1.5 text-[12px] font-medium text-text-secondary">
+      <span className="text-brand-text">{icon}</span>{text}
+    </span>
   )
   return (
     // Scrolls when it can't fit (iPhone SE 1st gen / small Androids with the
     // browser bars showing). Short screens also get tighter spacing.
-    <div className="flex flex-col h-full overflow-y-auto overscroll-contain bg-bg px-6 pt-16 short:pt-8 pb-[max(var(--safe-bottom),2rem)] short:pb-[max(var(--safe-bottom),1.5rem)]">
-      <div className="flex-1 flex flex-col max-w-sm mx-auto w-full" style={{ justifyContent: 'safe center' }}>
-        <div className="text-center mb-10 short:mb-6">
-          <MeshPortLogo className="w-20 h-20 mx-auto mb-5 short:w-16 short:h-16 short:mb-3" />
-          <h1 className="text-3xl font-bold text-text-primary">MeshPort</h1>
-          <p className="text-text-secondary mt-2">How will you use MeshPort?</p>
-        </div>
-        <div className="space-y-3">
-          {option('personal', <UserIcon className="w-6 h-6" />, 'Personal', 'Send, receive and swap USDC with friends')}
-          {option('business', <Store className="w-6 h-6" />, 'Business', 'Everything in Personal, plus accept payments from customers')}
-        </div>
+    <div className="relative flex flex-col h-full overflow-y-auto overscroll-contain bg-bg px-6 pt-12 short:pt-6 pb-[max(var(--safe-bottom),1.5rem)]">
+      {/* A soft brand glow behind the logo. */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[420px]"
+        style={{ background: 'radial-gradient(60% 55% at 50% 22%, rgb(var(--brand-rgb) / 0.16), transparent 70%)' }} />
+      <div className="relative flex-1 flex flex-col max-w-sm mx-auto w-full" style={{ justifyContent: 'safe center' }}>
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35 }} className="text-center">
+          <MeshPortLogo className="w-20 h-20 mx-auto mb-5 short:w-16 short:h-16 short:mb-3 drop-shadow-sm" />
+          <h1 className="text-[32px] leading-tight font-extrabold tracking-[-0.5px] text-text-primary">MeshPort</h1>
+          <p className="text-[17px] font-semibold text-text-primary mt-2">Pay and get paid in USDC</p>
+          <p className="text-sm text-text-secondary mt-1">Sign in with Google. No seed phrase to write down.</p>
+          <div className="flex items-center justify-center gap-x-4 gap-y-1 flex-wrap mt-4">
+            {perk(<Zap className="w-3.5 h-3.5" />, 'Fast')}
+            {perk(<ShieldCheck className="w-3.5 h-3.5" />, 'Your keys, secured by Circle')}
+          </div>
+        </motion.div>
+
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.08 }} className="mt-9 short:mt-6">
+          <p className="text-xs font-bold uppercase tracking-[0.08em] text-text-secondary mb-3 px-1">Choose your account</p>
+          <div className="space-y-3">
+            {option('personal', <UserIcon className="w-7 h-7" />, 'Personal', 'For you and your friends', ['Send', 'Receive', 'Swap'])}
+            {option('business', <Store className="w-7 h-7" />, 'Business', 'Everything in Personal, plus get paid by customers', ['QR payments', 'Staff', 'Reports'])}
+          </div>
+          <p className="text-xs text-text-secondary text-center mt-4">New or returning - both start here.</p>
+        </motion.div>
+      </div>
+      <div className="relative flex items-center justify-center gap-2 pt-6">
+        <span className="w-2 h-2 rounded-full bg-success flex-shrink-0" />
+        <span className="text-xs text-text-secondary">Built on Arc Testnet</span>
       </div>
     </div>
   )
