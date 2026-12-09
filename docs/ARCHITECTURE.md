@@ -113,9 +113,9 @@ No other product surface in the codebase (no NFTs, no lending, no card issuance,
 ## Feature Guide (How It Works)
 
 ### Authentication & Onboarding
-1. User chooses "create a wallet" or "import a wallet" (recovery phrase or private key).
-2. The wallet key is generated or imported inside the wallet frame (`src/wallet`) and never leaves the device. The server never receives it.
-3. Every account must set a 6-digit passcode (`PasscodeSetup.tsx`) before reaching the app. The passcode gates the local UI/actions and derives the AES-GCM key that encrypts the private key at rest (`security.ts`). Fingerprint / Face ID unlock is optional (`EnableBiometricPage.tsx`). The app then signs in to the server with a wallet signature (`supabase/functions/wallet-login`).
+1. Sign-in is being rebuilt: the built-in wallet (create / import a recovery phrase or private key, and the wallet frame) was removed on 8 Dec 2026. A wallet provider (Privy is planned) plugs in through the seams in [WALLET.md](WALLET.md); until then the sign-in screen says sign-in is coming soon.
+2. The server never receives a wallet key.
+3. Every account sets a 6-digit app passcode (`PasscodeSetup.tsx`). It locks the app and confirms payments (`security.ts`); it never opens a wallet. Fingerprint / Face ID unlock is optional (`EnableBiometricPage.tsx`). The app signs in to the server with a wallet signature (`supabase/functions/wallet-login`).
 4. The user claims a `.arc` username (`ClaimUsernamePage`, inside `AuthPages.tsx`), which is written to `users.username` in Supabase — usernames are not an on-chain registry.
 
 ### Send (Pay/Send)
@@ -265,11 +265,11 @@ MeshPort provides **two independent, genuinely different mechanisms** for moving
 ## Chat & Pay
 
 - **Supported assets:** USDC, EURC, cirBTC (`ChatPage.cirbtc.test.ts` covers cirBTC specifically).
-- **Encryption:** messages, images and files are end-to-end encrypted. Every message gets its own random key (AES-256-GCM, format `e2e:v2`), and that key is sealed for the two people in the chat using X25519 + HKDF. Each user's chat key pair is **derived from their wallet key inside the wallet frame** (`chatIdentity.ts`, `chatWrap.ts`), so the app never holds the chat private key, and importing the same wallet on a new device gives the same chat identity. The public key is published to `users.chat_public_key` together with a wallet signature over it (`users.chat_key_sig`); a key is used only if that signature recovers to the user's wallet address, and each device remembers contacts' wallet + key and holds messages and Pay until you confirm if either changes. If the other person has no key yet, the message is sealed for the sender only (`e2e:q2`) and re-sealed once their key appears. Full details: [CHAT_ENCRYPTION.md](CHAT_ENCRYPTION.md).
+- **Encryption:** messages, images and files are end-to-end encrypted. Every message gets its own random key (AES-256-GCM, format `e2e:v2`), and that key is sealed for the two people in the chat using X25519 + HKDF. Each user's chat key pair is **supplied by the wallet provider** (`setChatIdentitySource`, `chatWrap.ts`), so the app never holds the chat private key. The public key is published to `users.chat_public_key` together with a wallet signature over it (`users.chat_key_sig`); a key is used only if that signature recovers to the user's wallet address, and each device remembers contacts' wallet + key and holds messages and Pay until you confirm if either changes. If the other person has no key yet, the message is sealed for the sender only (`e2e:q2`) and re-sealed once their key appears. Full details: [CHAT_ENCRYPTION.md](CHAT_ENCRYPTION.md).
 - **Device-only storage, no backup:** text, photos and files are saved on the phone (IndexedDB, one database per account — `src/lib/localChat.ts`). The server is only a relay: a sealed message waits in `messages` until the recipient's phone picks it up (`chat_peek_mail` → saved locally → `chat_ack_mail`), then it is deleted from the server (`src/lib/chatMailbox.ts`). Anything never delivered is dropped after 30 days by the daily `chat-expiry` function. A new phone, reinstall or cleared site data starts with no old messages. Delivered / read receipts and "delete for everyone" travel as small content-free `signal` rows.
 - **Payments in chat:** a payment sent from within a conversation is a distinct message type (`payment_sent` / `payment_received`) carrying `amount`, `currency`, and `transaction_id`, rendered inline with its live status and an explorer link — the chat message *references* the transaction, it is never the source of truth for whether the payment happened (that's still Arc + the ledger/Activity pipeline). Payment cards are the one thing kept in Supabase, so payment history shows on every device.
 - **Privacy controls:** `users.msg_privacy` (`everyone` / `contacts` — messages from people you don't know go to Requests until accepted), `users.stranger_payments` (`allow` / `block`), and per-user blocking (`chat_blocks`; `src/lib/privacy.ts`).
-- **Where it lives:** `src/features/chat/ChatPage.tsx` (conversation UI + payment composer), `src/lib/chatService.ts` (send + realtime), `src/lib/chatMailbox.ts` / `chatDelivery.ts` (pickup and receipts), `src/lib/localChat.ts` (on-device store), `src/lib/chatCrypto.ts` / `chatWrap.ts` (E2E crypto; the private-key steps run in the wallet frame), `api/chat.ts` (server-side conversation create/send/touch, merged into one endpoint to stay under Vercel's function-count limit), `supabase/functions/chat-expiry`.
+- **Where it lives:** `src/features/chat/ChatPage.tsx` (conversation UI + payment composer), `src/lib/chatService.ts` (send + realtime), `src/lib/chatMailbox.ts` / `chatDelivery.ts` (pickup and receipts), `src/lib/localChat.ts` (on-device store), `src/lib/chatCrypto.ts` / `chatWrap.ts` (E2E crypto; the private-key steps run in the wallet provider), `api/chat.ts` (server-side conversation create/send/touch, merged into one endpoint to stay under Vercel's function-count limit), `supabase/functions/chat-expiry`.
 
 ---
 
@@ -558,7 +558,7 @@ DRAFT → REVIEWED → AUTHORIZING → SIGNED → SUBMITTED → CONFIRMING → C
 
 | Flow | Path |
 |---|---|
-| Authentication | Create/import wallet → key stays in the wallet frame → passcode setup → wallet-signature sign-in (`wallet-login`) |
+| Authentication | Wallet provider sign-in (planned, see WALLET.md) → passcode setup → wallet-signature sign-in (`wallet-login`) |
 | Send | Client signs → Arc RPC (`/api/arc-rpc`) → on-chain confirmation → `ActivityService` + ledger pipeline → Realtime push to sender's UI |
 | Receive | External/internal transfer lands on-chain → `deposit-scan-all` / `blockchain-indexer` detects it → ledger event → recipient's Activity row → Realtime push + notification |
 | Multichain Claim | Client → `claim-submit` → `claims` row → `claim-worker` (burn confirm → attestation → mint → arrival confirm) → Realtime updates client |

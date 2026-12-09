@@ -56,10 +56,9 @@ try {
 import './store/themeStore'
 import { useAuthStore } from './store'
 import { startWalletReadiness } from './lib/walletReadiness'
+import { installConnectedWallet } from './wallet/connected'
 import { awayPastAutoLock } from './lib/autoLock'
-import { initSecretClipboard } from './lib/secretClipboard'
 import { installGlassHeaders } from './lib/glassHeaders'
-import { installWalletWarmth } from './lib/walletWarmth'
 import { installViewportDebug } from './lib/viewportDebug'
 
 // Clear all legacy mock/fake data from localStorage on startup
@@ -83,28 +82,20 @@ clearLegacyData()
     awayTooLong = awayPastAutoLock(hiddenAt, Date.now())
     sessionStorage.removeItem('meshport:hidden-at')
   } catch { /* private mode */ }
-  // A wallet kind this version no longer has (a removed provider, saved on
-  // this device by an older version): sign out cleanly, so the next sign-in
-  // sets up the wallet this version uses.
-  const KNOWN_SOURCES = new Set(['create', 'import-seed', 'import-privkey'])
+  // A wallet kind this version no longer has (the removed built-in wallet,
+  // saved on this device by an older version): sign out cleanly, so the next
+  // sign-in sets up the wallet this version uses.
+  const KNOWN_SOURCES = new Set<string>(['external'])
   const savedSource = useAuthStore.getState().walletSource as string | null
   if (savedSource && !KNOWN_SOURCES.has(savedSource)) useAuthStore.getState().logout()
   const auth = useAuthStore.getState()
   if ((!hadSession || awayTooLong) && auth.isAuthenticated && auth.passcodeLockEnabled && !auth.isLocked) auth.lock()
   if (useAuthStore.getState().isLocked) void import('./lib/perfTrace').then(m => m.noteStartedLocked()).catch(() => {})
+  // The connected wallet (MetaMask, OKX, WalletConnect) reopens through these seams.
+  installConnectedWallet()
   // Wallet readiness (lib/walletReadiness): tracking starts before the first
   // render, so the first Arc answer and the first open are both seen.
   startWalletReadiness()
-  // A copied recovery phrase / key still waiting to be cleared from the
-  // clipboard (copied before a reload or restart): clear it on first focus.
-  initSecretClipboard()
-  // The wallet frame: loaded now, so it is ready (or reloading if its first
-  // load failed - wallet/frameClient.ts) by the time the lock screen or the
-  // first payment needs it.
-  // Also on the sign-in screens: Create / Import then answer at once instead
-  // of loading the frame only when tapped (field 7 Nov: 10-18 s on 4G).
-  const onAuthScreen = location.pathname === '/auth' || location.pathname.startsWith('/auth/')
-  if ((auth.isAuthenticated && auth.walletSource) || onAuthScreen) import('./wallet/frameClient').then(m => m.walletReady()).catch(() => {})
   // Start fetching the lock screen now, so the splash goes straight to it.
   if (useAuthStore.getState().isLocked) import('./features/auth/PasscodeSetup').catch(() => {})
   if (auth.isAuthenticated && auth.walletAddress) {
@@ -133,8 +124,6 @@ void import('./lib/swUpdate').then(m => {
 })
 
 installGlassHeaders()
-// The wallet's passcode page, warm from the unlock screen on and while the app is in use.
-installWalletWarmth()
 installViewportDebug()
 // Content fades up when it replaces a loading skeleton (lib/contentReveal).
 startContentReveal()

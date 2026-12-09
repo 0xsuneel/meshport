@@ -187,11 +187,11 @@ This repository's `docs/` folder is unusually thorough and is the authoritative 
 
 ## 10. One account on any device (wallet sign-in)
 
-MeshPort wallets are private-key wallets. The key is stored encrypted in the wallet frame on each device, unlocked by the passcode. It never leaves the frame. A user can import the same wallet on several devices, the way MetaMask works.
+MeshPort never holds a wallet key. The signer comes from a wallet provider (see [docs/WALLET.md](docs/WALLET.md); the built-in wallet frame was removed on 8 Dec 2026).
 
 The server keeps off-chain data: chats, splits, rewards, P2P, business data and the profile. Every access rule identifies the caller by `users.auth_uid = auth.uid()`. Each account has **one** server identity, shared by all its devices:
 
-1. **Sign.** The app signs one short message in the wallet frame. The message contains `MeshPort sign-in`, `Wallet`, a random `Nonce` and `Time`. Only the signature leaves the device.
+1. **Sign.** The app signs one short message with the wallet's signer. The message contains `MeshPort sign-in`, `Wallet`, a random `Nonce` and `Time`. Only the signature leaves the device.
 2. **Check.** `supabase/functions/wallet-login` verifies the message and replies with a one-time sign-in token:
    - The message format must be correct and the time within 5 minutes.
    - The signature must recover that wallet.

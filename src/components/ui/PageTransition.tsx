@@ -50,7 +50,7 @@ const shellOf = (el: HTMLElement) => (el.closest('[data-page-shell]') as HTMLEle
 /** A frozen, non-interactive copy of the page as it looks right now. */
 function takeSnapshot(page: HTMLElement, key: string): Snapshot {
   const node = page.cloneNode(true) as HTMLElement
-  // Wallet frames (recovery phrase, private key, passkey) must not load again in the copy.
+  // Iframes must not load again in the copy.
   replaceClonedFrames(page, node)
   // Avatars / token logos paint at once in the picture instead of blinking out.
   replaceClonedImages(page, node)

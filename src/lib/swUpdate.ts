@@ -45,12 +45,11 @@ const typingRecently = () => Date.now() - lastTypedAt < 8_000
 
 // ── Before there is a wallet ───────────────────────────────────────────────
 // Someone who hasn't made (or brought) a wallet yet has nothing to lose to a
-// reload: the landing page, sign-in / sign-up and the wallet choice. There a
+// reload: the landing page and sign-in / sign-up. There a
 // newer version is switched to at once - even after a tap - so a new user
 // never signs up on the old version and gets "Updating MeshPort…" after
-// registering (field, 12 Nov). From creating / importing a wallet on, the
-// usual rules hold (a switch never lands in the middle of it).
-const BEFORE_WALLET = [/^\/$/, /^\/auth\/?$/, /^\/auth\/wallet-setup\/?$/]
+// registering (field, 12 Nov). From signing in on, the usual rules hold (a switch never lands in the middle of it).
+const BEFORE_WALLET = [/^\/$/, /^\/auth\/?$/]
 export function isBeforeWallet(pathname: string, hasWallet: boolean): boolean {
   return !hasWallet && BEFORE_WALLET.some(r => r.test(pathname))
 }

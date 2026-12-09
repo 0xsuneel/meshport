@@ -5,13 +5,15 @@ server only relays ciphertext: each message or file is deleted from it once
 the other person's phone has it, or after 30 days if never delivered
 (`chat-expiry`). Payment cards are the exception - they stay, so payment
 history shows on every device. Source: `src/lib/chatCrypto.ts`,
-`src/lib/chatWrap.ts`, `wallet-frame/src/main.ts` (`chat:*`).
+`src/lib/chatWrap.ts`.
 
 ## Identity
 
-- Each person has one chat identity: an **X25519** key pair derived from their
-  wallet key, inside the wallet frame. The private key never leaves the frame:
-  the app asks the frame to seal and open each message's own key.
+- Each person has one chat identity: an **X25519** key pair that the wallet
+  provider supplies (`setChatIdentitySource` in `chatCrypto.ts`). The app never
+  holds the private key: it asks the provider to seal and open each message's
+  own key. No provider is connected yet (the built-in wallet was removed on
+  8 Dec 2026), so messages show as waiting until one is.
 - Any device that opens the wallet has the same identity, so new messages
   open there. Old messages don't come back: chats live only on the phone
   (no backup, like WhatsApp without a chat backup).

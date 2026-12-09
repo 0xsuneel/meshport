@@ -31,7 +31,7 @@ const PARALLAX = PUSH_PARALLAX
  *  vanishing the instant the step changes under them. */
 function pictureOf(el: HTMLElement): { node: HTMLElement; floats: HTMLElement[] } {
   const node = el.cloneNode(true) as HTMLElement
-  // Wallet frames (recovery phrase, private key, passkey) must not load again in the copy.
+  // Iframes must not load again in the copy.
   replaceClonedFrames(el, node)
   // A copied <img> (token / chain logo, avatar) is blank for the picture's
   // first frame while it decodes again: drawn into canvases instead.

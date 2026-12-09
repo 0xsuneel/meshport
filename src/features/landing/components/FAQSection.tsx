@@ -7,15 +7,15 @@ import { Reveal } from './Reveal'
 const FAQS = [
   {
     q: 'Is MeshPort self-custodial?',
-    a: 'Yes - every wallet. Whether you create one or import one, the wallet key is generated on your own device and is never sent to MeshPort. MeshPort cannot move your funds.',
+    a: 'Yes. MeshPort never holds your wallet key and cannot move your funds.',
   },
   {
     q: 'How is my wallet secured?',
-    a: 'The key is made on your device and kept there, sealed by your browser and locked by your passcode. MeshPort stores none of your secrets - no private key, no seed phrase.',
+    a: 'Your key stays in your own wallet app (MetaMask, OKX, Trust, Coinbase or any WalletConnect wallet). MeshPort stores none of your secrets - no private key, no seed phrase. Every payment is approved in your wallet, and the app itself is locked by your passcode.',
   },
   {
     q: 'What if I lose my phone?',
-    a: 'Choose Import Existing Wallet on your new device and enter your 12 secret words or private key. Without them the wallet can’t be recovered - not even by MeshPort - so keep them somewhere safe and offline.',
+    a: 'Restore your wallet in your wallet app with its recovery phrase, then tap Connect wallet in MeshPort - your account, username and history come back.',
   },
   {
     q: 'Are my chats private?',
@@ -23,7 +23,7 @@ const FAQS = [
   },
   {
     q: 'What data does MeshPort collect?',
-    a: 'Only what a payments app needs: your .arc username and public wallet address, a display name and profile photo if you add them, and your payment history. MeshPort never asks for your email, phone number, real name, ID or location, never reads your chats or phone contacts, never gets your keys, passcode or biometrics, and has no ad or analytics trackers. Business, P2P and support details are kept only if you use those features.',
+    a: 'Only what a payments app needs: your .arc username and public wallet address, a display name and profile photo if you add them, and your payment history. MeshPort never asks for your email, phone number, real name, ID or location, never reads your chats or phone contacts, never gets your wallet keys, passcode or biometrics, and has no ad or analytics trackers. Business, P2P and support details are kept only if you use those features.',
   },
   {
     q: 'What is Arc?',

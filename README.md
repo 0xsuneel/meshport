@@ -9,7 +9,7 @@ Self-custodial USDC payments and private chat, on Arc and 20+ chains.</p>
 
 <p align="center">
   <a href="https://meshport.xyz">Website</a> ·
-  <a href="docs/SELF_CUSTODY.md">Self-custody</a> ·
+  <a href="docs/WALLET.md">Wallet</a> ·
   <a href="docs/CHAT_ENCRYPTION.md">Encrypted chat</a> ·
   <a href="docs/ARCHITECTURE.md">Architecture</a> ·
   <a href="https://x.com/meshport_xyz">X</a>
@@ -22,11 +22,10 @@ Self-custodial USDC payments and private chat, on Arc and 20+ chains.</p>
 ## What's inside
 
 ### 🔐 MeshPort Wallet
-A self-custodial wallet. Create a new wallet or import one with your recovery
-phrase or private key. The key is generated and kept on your device, locked
-behind a 6-digit passcode (with optional fingerprint / Face ID unlock), and
-never sent to or stored by MeshPort.
-→ [How self-custody works](docs/SELF_CUSTODY.md)
+Bring your own wallet: sign in with MetaMask, OKX, Trust, Coinbase or any
+WalletConnect wallet (Reown AppKit). MeshPort never holds your key; the app is
+locked behind a 6-digit passcode (with optional fingerprint / Face ID unlock).
+→ [How the wallet plugs in](docs/WALLET.md)
 
 ### 💬 Chat & Pay
 Message anyone by their `.arc` username and send money in the same thread.

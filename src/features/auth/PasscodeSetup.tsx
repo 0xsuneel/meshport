@@ -9,7 +9,7 @@ import { ScreenPush } from '@/components/ui/ScreenPush'
 import { ERROR_MOTION } from '@/lib/motion'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuthStore, useUIStore } from '@/store'
-import { hashPasscode, verifyPasscode, getPasscodeLockoutRemainingMs, clearPasscodeLockout, WALLET_UNAVAILABLE } from '@/lib/security'
+import { hashPasscode, verifyPasscode, getPasscodeLockoutRemainingMs, clearPasscodeLockout } from '@/lib/security'
 import { hasBiometricRegistered, unlockWithBiometric, biometricLabel, isBiometricSupported, wasBiometricOfferSkippedRecently, shouldAutoPromptBiometric } from '@/lib/biometric'
 import { afterSplash } from '@/lib/splash'
 import { greetingTime, greetingText } from '@/lib/greeting'
@@ -101,39 +101,18 @@ export function PasscodeSetupPage() {
       setHashing(true)
       const hashed = await hashPasscode(firstRef.current)
       savePcRef.current(hashed)
-      const { stashRawPasscode } = await import('@/lib/restoreWallet')
-      stashRawPasscode(firstRef.current)
       hashingRef.current = false
       setHashing(false)
       showToastRef.current(returningRef.current ? 'Welcome back!' : 'Passcode set!', 'success')
 
       if (returningRef.current) {
         try { sessionStorage.removeItem('mp_returning_signin') } catch { /* none */ }
-        // This flow fires when the account exists but THIS browser has no
-        // local passcode yet (a fresh device, or storage was cleared) -
-        // see App.tsx's comment on the returning=1 route.
-        //
-        // Bug fix: this used to `await restorePrivateKey(...)` BEFORE
-        // deciding where to navigate - a restore that took a while left
-        // the screen waiting, during which the screen just sat there with the
-        // confirm dots already filled and nothing else happening. That's
-        // exactly what read as the keypad "stuck." Navigate immediately
-        // and let the restore happen in the background - same pattern
-        // already used in PasscodeLockPage's handleUnlock.
-        //
-        // No biometric offer here - relogin goes straight into the app.
-        // Biometric can still be turned on any time from Settings.
+        // The account exists but THIS browser had no passcode yet (a fresh
+        // device, or storage was cleared) - see App.tsx's returning=1 route.
         navigateRef.current('/', { replace: true })
-        import('@/lib/restoreWallet').then(({ restorePrivateKey }) => restorePrivateKey(firstRef.current)).catch(() => {})
+        import('@/lib/restoreWallet').then(({ openWallet }) => openWallet()).catch(() => {})
       } else {
-        // New signup (create/import) - go straight to the next step
-        // (create-wallet / import-wallet / wallet-setup). No biometric offer during registration either - it
-        // stays available afterward from Settings, same as relogin above.
-        const next =
-          nextRef.current === 'create' ? '/auth/create-wallet'
-          : nextRef.current === 'import' ? '/auth/import-wallet'
-          : '/auth/wallet-setup'
-        navigateRef.current(next, { replace: true })
+        navigateRef.current(nextRef.current === 'username' ? '/auth/claim-username' : '/', { replace: true })
       }
 
     }, 180)
@@ -161,7 +140,7 @@ export function PasscodeSetupPage() {
     ? (step === 'create' ? 'Set New Passcode'  : 'Confirm New Passcode')
     : (step === 'create' ? 'Create Passcode'   : 'Confirm Passcode')
   const subtitle = step === 'create'
-    ? 'Choose a 6-digit passcode to secure your wallet'
+    ? 'Choose a 6-digit passcode to lock the app'
     : 'Enter your passcode again to confirm'
 
   return (
@@ -258,16 +237,6 @@ export function PasscodeLockPage() {
   const [biometricTrying, setBiometricTrying] = useState(false)
   const [opening,   setOpening]   = useState(false)
 
-  // Get the wallet ready while this screen is up, so it's open the moment
-  // the passcode is accepted - not loaded only then: load the wallet frame
-  // now, and open it with the passcode in handleUnlock.
-  useEffect(() => {
-    const { walletAddress: address, signer } = useAuthStore.getState()
-    if (!address || signer) return
-    import('@/wallet').then(w => w.walletReady()).catch(() => {})
-    import('@/lib/restoreWallet').catch(() => {})
-  }, [])
-
   // No name yet (profile not loaded / never set): plain "Signed in" and
   // "Continue" - the old fallback read "Continue as Welcome back".
   const displayName = user?.displayName || user?.username?.replace('.arc','') || ''
@@ -315,29 +284,14 @@ export function PasscodeLockPage() {
       // stored passcodes, and - unlike this call site - it's gated by the
       // brute-force lockout (see security.ts). A duplicate check here would
       // bypass that lockout entirely for legacy plaintext-format accounts.
-      // The wallet is opened only after this says yes: a passcode sent to the
-      // wallet frame before it would get past this lockout, and a typo would
-      // count against the frame's own attempt limit.
-      try { correct = await verifyPasscode(val, passcode) } catch (e) {
-        // The wallet (which checks this passcode) couldn't be reached - not a
-        // wrong passcode: no try counted, say so.
-        if (e instanceof Error && e.message === WALLET_UNAVAILABLE) {
-          setChecking(false); setBiometricTrying(false); setInput('')
-          useUIStore.getState().showToastMessage("Couldn't reach your wallet - check your connection and try again", 'error')
-          return
-        }
-      }
+      try { correct = await verifyPasscode(val, passcode) } catch { /* counted as wrong */ }
     }
     if (correct) {
-      // Open the app with the wallet open, like MetaMask / Phantom: Send,
-      // Swap and the rest work on the first tap, and the passcode asked
-      // there only confirms the payment. The frame was loaded while this
-      // screen was up, so this is usually short. Capped: a stuck frame
-      // doesn't hold the lock screen - the same attempt carries on in the
-      // background and sets the recovery banner itself if it fails.
-      // Never started twice: a second run would only repeat the same wait.
-      // "Open" means it can sign: wait for real readiness here.
-      const open = import('@/lib/restoreWallet').then(m => m.restorePrivateKey(val))
+      // Open the app with the wallet open: Send, Swap and the rest work on
+      // the first tap. Capped: a slow wallet provider doesn't hold the lock
+      // screen - the same attempt carries on in the background and sets the
+      // recovery banner itself if it fails.
+      const open = import('@/lib/restoreWallet').then(m => m.openWallet())
         .then(async ok => ok && (await import('@/lib/walletReadiness')).untilSignerReady())
         .catch(() => false)
       let failed = false
@@ -354,26 +308,7 @@ export function PasscodeLockPage() {
       // A banner from before the lock is stale - unless the open just failed.
       if (!failed) useUIStore.getState().setWalletRecoveryNeeded(false)
       // Offer biometric setup whenever it isn't already enrolled for this
-      // wallet and hasn't been declined recently - see
-      // wasBiometricOfferSkippedRecently below for the 24h cooldown after
-      // Skip (or a cancelled OS prompt), and hasBiometricRegistered (via
-      // canUseBiometric) for why this stops for good once actually
-      // enabled. That pair already prevents repeat-nagging on its own, so
-      // this no longer also gates on signer being null.
-      //
-      // BUG FIX - it used to also require `!signer`, meant to detect a
-      // genuine fresh login (key actually cleared, e.g. by logout()) vs a
-      // routine re-lock (offline / browser closed) where the key stays in
-      // memory. That worked by accident for import-privkey, whose
-      // restore needs a passcode and so is
-      // still in flight when this runs - but for create/import-seed
-      // wallets, App.tsx's mount-time restore derives the key from the
-      // mnemonic synchronously, no network, and reliably finishes BEFORE
-      // the user is even done typing their unlock passcode. `signer`
-      // was therefore already populated here on every seed-phrase unlock,
-      // permanently and silently skipping the offer for that wallet type
-      // only - never for import-privkey, which is exactly
-      // the asymmetry reported.
+      // wallet and hasn't been declined recently (24h cooldown after Skip).
       const skippedRecently = walletAddress ? wasBiometricOfferSkippedRecently(walletAddress) : false
       // Only offer it where the device can actually do it - otherwise that
       // page showed blank while it checked, then bounced on.
@@ -382,13 +317,6 @@ export function PasscodeLockPage() {
       } else {
         navigate(returnTo, { replace: true })
       }
-      // Then move any older, weaker (100k-iteration) encryption to the
-      // current scheme - runs after the restore so unlocking stays instant.
-      open.then(() => import('@/lib/security'))
-        .then(async ({ upgradeLegacyEncryption }) => {
-          const newHash = await upgradeLegacyEncryption(walletAddress, val, passcode)
-          if (newHash) useAuthStore.getState().setPasscode(newHash)
-        }).catch(() => {})
     } else {
       setChecking(false)
       setBiometricTrying(false) // a fingerprint that recovered a stale passcode: back to the keys

@@ -10,7 +10,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-/** In-memory localStorage - same stub pattern as security.mnemonicEncryption.test.ts. */
+/** In-memory localStorage - a small stub of the browser's storage. */
 function installLocalStorage() {
   const store = new Map<string, string>()
   vi.stubGlobal('localStorage', {

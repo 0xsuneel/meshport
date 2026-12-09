@@ -7,7 +7,7 @@ fees (option A), so nobody needs SOL.
 
 | Account | Solana wallet |
 |---|---|
-| Created / imported | derived in the wallet frame: ed25519 seed = sha256(walletKey ‖ "meshport-solana-key-v1") (`lib/solanaKey.ts`). Same address on every device; restored by the existing recovery phrase / private key |
+| Any | supplied by the wallet provider (`setSolanaWallet` in `src/wallet/solana.ts`). None yet - the built-in wallet that derived it was removed on 8 Dec 2026 - so Solana is hidden until a provider supplies one |
 
 ## Moves
 

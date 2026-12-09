@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { User } from '@/types'
-import { clearSessionPrivateKey } from '@/lib/security'
 import type { WalletAccount } from '@/wallet'
 
 // ─── Storage key helpers ───────────────────────────────────────────────────────
@@ -85,6 +84,9 @@ function addSeenId(addr: string | null, id: string) {
   } catch {}
 }
 
+/** Which wallet holds the key. Only connected wallets exist now (Connect wallet). */
+export type WalletSource = 'external'
+
 // ─── Auth Store ────────────────────────────────────────────────────────────────
 interface AuthStore {
   user: User | null
@@ -93,11 +95,11 @@ interface AuthStore {
   lastActivityAt: number
   walletAddress: string | null
   /**
-   * The open wallet - signs through the wallet frame (src/wallet). null while
-   * locked. The app never holds the key itself; see docs/WALLET_FRAME.md.
+   * The connected wallet's signer, handed over by the wallet provider
+   * (src/wallet). null until a provider connects one. The app never holds a key.
    */
   signer: WalletAccount | null
-  walletSource: 'create' | 'import-seed' | 'import-privkey' | null
+  walletSource: WalletSource | null
   username: string | null
   loginType: 'wallet' | null
   backupEmail: string | null
@@ -108,7 +110,7 @@ interface AuthStore {
   setUser: (user: User) => void
   updateAvatar: (avatarUrl: string | null) => void
   updateDisplayName: (name: string) => void
-  setWallet: (address: string, signer: WalletAccount | null, source?: 'create' | 'import-seed' | 'import-privkey') => void
+  setWallet: (address: string, signer: WalletAccount | null, source?: WalletSource) => void
   setUsername: (username: string) => void
   setLoginType: (type: 'wallet') => void
   setBackupEmail: (email: string | null) => void
@@ -133,10 +135,9 @@ export function migrateAuthStore(persisted: any): any {
   // Clear all avatar cache - DB is source of truth
   delete persisted.persistedAvatarUrl
   delete persisted.persistedAvatars
-  // SECURITY FIX (v5): the raw BIP-39 mnemonic used to be persisted in
-  // plain text right here - see partialize below, and security.ts's
-  // encryptMnemonic/storeEncryptedMnemonic for the full reasoning and
-  // the new, properly-encrypted replacement. This scrubs any
+  // SECURITY FIX (v5): a raw seed phrase used to be persisted in plain
+  // text right here (MeshPort no longer creates or imports wallets from
+  // seed phrases or private keys at all). This scrubs any
   // already-written plaintext copy sitting in an existing user's
   // localStorage from before this fix shipped - persist's `migrate`
   // is the correct, one-time hook for that; a `partialize` change
@@ -177,17 +178,9 @@ export const useAuthStore = create<AuthStore>()(
         set((s) => ({
           walletAddress: address,
           signer,
-          walletSource: source !== undefined ? source : (s.walletSource || 'create'),
+          walletSource: source !== undefined ? source : s.walletSource,
         }))
-        // The key's session copy now lives in the wallet frame (sealed to the
-        // frame's origin), so a plain refresh still reopens without the
-        // passcode - nothing to cache here.
-        //
-        // An open wallet means recovery is no longer needed - no matter which
-        // of the several paths got us here (frame session copy, passcode,
-        // passkey, a fresh create/import). This is the single
-        // choke point every one of those funnels through; see restoreWallet.ts
-        // for why the banner must be cleared here and not only there.
+        // A connected signer means recovery is no longer needed.
         if (signer) {
           useUIStore.getState().setWalletRecoveryNeeded(false)
         }
@@ -213,11 +206,13 @@ export const useAuthStore = create<AuthStore>()(
             const store = st()
             for (let i = store.length - 1; i >= 0; i--) {
               const k = store.key(i)
-              if (k?.startsWith('meshport_chat_seed_')) store.removeItem(k)
+              if (k?.startsWith('meshport_chat_seed_') || k?.startsWith('meshport_chatkey_v1_')) store.removeItem(k)
             }
           } catch { /* storage blocked */ }
         }
         import('@/lib/chatCrypto').then(({ clearChatSessionSeeds }) => clearChatSessionSeeds()).catch(() => {})
+        // A connected wallet (MetaMask, OKX, WalletConnect) is disconnected too.
+        if (get().walletSource === 'external') import('@/wallet/connected').then(m => m.disconnectConnectedWallet()).catch(() => {})
         // The activity, rewards and chat-list caches go too. Done here, synchronously: a lazy
         // import could still be loading when the page navigates away.
         try {
@@ -269,13 +264,6 @@ export const useAuthStore = create<AuthStore>()(
           disablePushNotifications()
         }).catch(() => {})
 
-        // Clear this wallet's session-cached decrypted key (import-privkey) -
-        // logging out should mean the next login for ANY account on this
-        // browser starts from a real passcode prompt, not a leftover cache.
-        clearSessionPrivateKey(currentAddr)
-        // The frame's open key and session copy go too. Passcode copies stay,
-        // exactly as before.
-        import('@/wallet').then(({ forgetWallet }) => forgetWallet(currentAddr ?? undefined)).catch(() => {})
 
         // Clear ALL wallet-specific localStorage keys so next account starts clean
         try {
@@ -314,20 +302,12 @@ export const useAuthStore = create<AuthStore>()(
         }))
       },
       // App lock only: the lock screen covers the app (AuthGuard / the
-      // route guards send every screen to /auth/lock, so nothing - including
-      // background signing in AppLayout - runs behind it), and the wallet
-      // stays open: the signer, the wallet frame's open key and Circle's
-      // warmed session are kept, so after unlocking Pay signs at once instead
-      // of opening and warming the wallet again. Every value-moving signature
-      // still needs the person's passcode / biometric (and, for a frame
-      // wallet, the frame's own approval - lib/walletApproval). What locking
-      // does drop: "this passcode was already verified" (it is checked again
-      // at unlock) and any legacy app-side key copy. Logout, and a reload
-      // (memory gone), still close the wallet for real.
+      // route guards send every screen to /auth/lock, so nothing runs behind
+      // it); the signer is kept. Locking drops "this passcode was already
+      // verified" (it is checked again at unlock).
       lock:   () => {
-        const addr = get().walletAddress
         set({ isLocked: true })
-        import('@/lib/security').then(({ clearSessionPrivateKey, forgetVerifiedPasscodes }) => { clearSessionPrivateKey(addr); forgetVerifiedPasscodes() }).catch(() => {})
+        import('@/lib/security').then(({ forgetVerifiedPasscodes }) => forgetVerifiedPasscodes()).catch(() => {})
       },
       unlock: () => {
         set({ isLocked: false, lastActivityAt: Date.now() })
@@ -609,14 +589,9 @@ type ToastType = 'success' | 'error' | 'info' | 'warning'
 interface UIStore {
   toast: { message: string; type: ToastType } | null
   sendRecipient: string | null
-  // Set by restoreWallet.ts when every automatic recovery path has been
-  // exhausted for the current wallet (no local key, no server-side backup
-  // backup reachable). Drives a persistent, app-wide banner (see
-  // WalletRecoveryBanner.tsx) pointing the user at manually re-entering
-  // their recovery phrase - instead of each of the 13+ call sites of
-  // restorePrivateKey() individually deciding what to do about a failure,
-  // which previously meant most of them just failed silently or showed a
-  // one-off toast with no path forward for the user.
+  // Set by restoreWallet.ts when a non-silent openWallet() fails, so the
+  // wallet provider's UI can offer one place to reconnect instead of each
+  // caller deciding what to do about a failure.
   walletRecoveryNeeded: boolean
   // A full-height bottom sheet is open - the bottom navigation hides
   // underneath it (its space stays reserved, so the page doesn't jump).

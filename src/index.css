@@ -1136,30 +1136,6 @@ html.mp-theme-curtain::view-transition-new(root) { animation: mpThemeCurtain 0.5
   100% { transform: translateY(107%); opacity: 0; }
 }
 
-/* A pressed button while its next step gets ready (lib/pressedButton.ts): the
-   label gives way to three dots, in the label's colour. The button keeps its
-   size and can't be pressed again meanwhile. */
-.mp-btn-wait { position: relative; color: transparent !important; pointer-events: none; }
-.mp-btn-wait > * { visibility: hidden; }
-.mp-btn-wait::after {
-  /* 12px dots (8 → 11 → 12, 17 Nov) - drawn over the button (absolute), so
-     the button keeps its size. */
-  content: ''; position: absolute; left: 50%; top: 50%; width: 49px; height: 12px; margin: -6px 0 0 -24.5px; visibility: visible;
-  --d: var(--mp-wait-color, #fff);
-  background:
-    radial-gradient(circle closest-side, var(--d) 92%, transparent) 0 50% / 12px 12px no-repeat,
-    radial-gradient(circle closest-side, var(--d) 92%, transparent) 50% 50% / 12px 12px no-repeat,
-    radial-gradient(circle closest-side, var(--d) 92%, transparent) 100% 50% / 12px 12px no-repeat;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .mp-btn-wait::after { animation: mpBtnDots 0.9s linear infinite; }
-  @keyframes mpBtnDots {
-    0%, 100% { background-size: 12px 12px, 8px 8px, 8px 8px; opacity: 1; }
-    33% { background-size: 8px 8px, 12px 12px, 8px 8px; }
-    66% { background-size: 8px 8px, 8px 8px, 12px 12px; }
-  }
-}
-
 /* Bottom nav: the selected tab's pill opens out from its centre (Material 3,
    like WhatsApp) instead of sliding over from the last tab. Clipped, not
    scaled, so its rounded ends keep their shape while it opens. */

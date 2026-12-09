@@ -24,20 +24,11 @@ export const SECTIONS: Section[] = [
     features: [
       {
         id: 'sign-in', title: 'Sign in', image: 'auth',
-        summary: 'Create a new wallet or import one you already have.',
+        summary: 'Sign in with the wallet you already use.',
         steps: [
           'Tick the box to accept the Terms and Privacy Policy.',
-          'Create New Wallet gives you 12 secret words; Import Existing Wallet uses yours.',
+          'Tap Connect wallet and pick your wallet - MetaMask, OKX, Trust, Coinbase or any WalletConnect wallet - then approve in it.',
           'Pick a .arc username and set a 6-digit passcode. That’s it.',
-        ],
-      },
-      {
-        id: 'self-custody', title: 'Your wallet is yours', image: 'security', path: '/security',
-        summary: 'Every wallet is self-custodial. The key is made on your phone and never sent to MeshPort.',
-        steps: [
-          'Write down your 12 secret words (or private key) and keep them offline - they bring your wallet back on a new phone.',
-          'On a new device, choose Import Existing Wallet and enter them.',
-          'MeshPort never stores your private key or secret words.',
         ],
       },
     ],
@@ -229,14 +220,6 @@ export const SECTIONS: Section[] = [
         steps: [
           'App lock turns fingerprint login and Passcode Lock on or off, and changes your 6-digit passcode.',
           'Lock Now locks the app straight away.',
-        ],
-      },
-      {
-        id: 'backup', title: 'Backup', image: 'backup', path: '/backup',
-        summary: 'For created or imported wallets: view your secret words or private key.',
-        steps: [
-          'Enter your passcode to reveal them.',
-          'Write them down on paper - never screenshot or share them.',
         ],
       },
       {

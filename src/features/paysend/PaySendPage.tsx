@@ -958,9 +958,9 @@ export function PaySendPage() {
       // Both are independent PBKDF2 (100k-iteration) derives from this same
       // just-typed `pin` -- running them back-to-back (the previous
       // behavior) paid that cost twice in serial on every send that didn't
-      // already have the key warm in memory. restorePrivateKey() has its
+      // already have the key warm in memory. openWallet() has its
       // own single-flight guard (restoreWallet.ts), so runProcessing()'s
-      // own restorePrivateKey() call below simply attaches to this same
+      // own openWallet() call below simply attaches to this same
       // in-flight promise -- no redundant derive, just overlapped instead
       // of sequential. `silent: true` because a wrong PIN legitimately
       // fails this speculative attempt and must not flip on the app-wide
@@ -2057,9 +2057,6 @@ export function PaySendPage() {
           amount: `${tokenSymbolChar(token)}${formatAmount(numAmount, tokenDisplayDecimals(token))}`, unit: token,
         } : undefined}
         bioVerb="Pay"
-        walletConfirm={{ intent: () => recipient
-          ? import('@/lib/walletConfirm').then(m => m.payConfirmIntent(token === 'EURC' || token === 'cirBTC' ? token : 'USDC', recipient.walletAddress, numAmount, orderMemo(token)))
-          : Promise.resolve(null) }}
         anchor={desktopColumnRef.current}
         value={pin}
         onChange={setPin}

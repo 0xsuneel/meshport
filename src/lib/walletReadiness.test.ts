@@ -33,8 +33,8 @@ describe('wallet readiness', () => {
 
   it('a failed open is an error with its reason - and can be tried again', () => {
     setAuth({ isAuthenticated: true, walletAddress: W, walletSource: 'create' })
-    noteRestoring(true); noteRestoring(false, 'wallet frame unavailable')
-    expect(useWalletReadiness.getState()).toMatchObject({ phase: 'error', error: 'wallet frame unavailable' })
+    noteRestoring(true); noteRestoring(false, 'wallet provider unavailable')
+    expect(useWalletReadiness.getState()).toMatchObject({ phase: 'error', error: 'wallet provider unavailable' })
     noteRestoring(true)
     expect(phase()).toBe('initializing')
   })

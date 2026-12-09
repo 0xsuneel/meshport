@@ -1,6 +1,6 @@
 // The most a Pay send may spend on network fees, and the fee cap that keeps
-// a send inside it. Shared by the confirm screen (lib/walletConfirm - the
-// wallet approves "at most PAY_MAX_FEE in fees") and the send (arcService),
+// a send inside it. Shared by the confirm screen (it shows "at most
+// PAY_MAX_FEE in fees") and the send (arcService),
 // so what's signed always fits what was approved.
 //
 // Why the clamp: Arc nodes report very different gas prices for the same

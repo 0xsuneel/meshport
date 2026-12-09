@@ -28,7 +28,6 @@ import { CURRENCY_REGISTRY, getCurrency } from '@/lib/currencyRegistry'
 import { businessCurrency, setBusinessCurrency } from '@/lib/localCurrency'
 import { unlockSigner } from './settlement'
 import { usePasscodeGate } from './passcodeGate'
-import { p2pScope } from '@/lib/walletConfirm'
 import { errorText } from '@/lib/errorText'
 import { appLocale } from '@/lib/appLocale'
 
@@ -147,7 +146,7 @@ export function CashOutScreen({ open, onBack }: { open: boolean; onBack: () => v
         setAmount(''); setPicked(undefined); setTradeId(t.id); load()
       } catch (e) { toast(errorText(e, 'Could not start the cash out'), 'error') }
       setBusy(false)
-    }, p2pScope(value))
+    })
   }
 
   const monthTotal = useMemo(() => {
@@ -332,7 +331,7 @@ function CashOutTradeScreen({ tradeId, accounts, buyerNames, onBack, gate }: {
   const footer = !trade ? undefined
     : stage === 'payment_sent' ? (
       <div className="flex flex-col gap-2">
-        <PrimaryBtn disabled={!!busy} onClick={() => gate.ask('Release dollars', `Only if ${fiat(trade.amountFiat, trade.currency)} is in your account`, () => act('release', () => releaseTrade(trade)), p2pScope(0))}>
+        <PrimaryBtn disabled={!!busy} onClick={() => gate.ask('Release dollars', `Only if ${fiat(trade.amountFiat, trade.currency)} is in your account`, () => act('release', () => releaseTrade(trade)))}>
           {busy === 'release' ? 'Releasing…' : `I got ${fiat(trade.amountFiat, trade.currency)} · Release`}
         </PrimaryBtn>
         <GhostBtn disabled={!!busy} onClick={() => user?.id && act('dispute', () => openDispute(trade, user.id, 'Buyer marked paid but the money did not arrive'))}>Not received? Get help</GhostBtn>

@@ -4,9 +4,9 @@
 //
 // IDENTITY - one per person, on every device.
 //   Each user's chat identity is an X25519 key pair DERIVED from their wallet
-//   private key (deriveMyChatIdentity). Logging in on any device restores the
-//   wallet (from the recovery phrase / private key), and with it the exact same
-//   chat identity, so messages that arrive there open. Old messages do NOT
+//   (deriveMyChatIdentity), supplied by the wallet provider through
+//   setChatIdentitySource. Signing in on any device restores the wallet, and
+//   with it the exact same chat identity, so messages that arrive there open. Old messages do NOT
 //   come back: chat is device-only with no backup (lib/localChat.ts) - the
 //   server deletes each message once the recipient's phone has it, and
 //   undelivered ones after 30 days (chat-expiry). Only payment cards show on
@@ -61,15 +61,12 @@
 //   decrypted (from the same identities), so no history is lost. Text with
 //   no prefix was sent before encryption existed and is shown as is.
 //
-// THE CHAT KEY STAYS IN THE WALLET FRAME (audit 7 Nov M15).
-//   The identity's private key is derived from the wallet key inside the
-//   wallet frame (its own origin) and never leaves it: the app asks the frame
-//   to seal and open each message's own key (wallet/index.ts chatWrap /
-//   chatUnwrap, lib/chatWrap.ts). Nothing chat-secret is kept in the app's
-//   memory or storage, so a script running in the app can't carry the chat
-//   key away. Chats open once the wallet is unlocked (the app asks for the
-//   passcode at start). Copies the app kept before this (session / device
-//   storage) are deleted on load.
+// THE CHAT KEY COMES FROM THE WALLET PROVIDER (setChatIdentitySource).
+//   The app keeps nothing chat-secret in its memory or storage: the provider
+//   hands over the public key and the ops that seal and open each message's
+//   own key (lib/chatWrap.ts). No provider is connected yet (the built-in
+//   wallet was removed), so chats show messages as waiting until one is.
+//   Copies the app kept before (session / device storage) are deleted on load.
 
 import { x25519 } from '@noble/curves/ed25519'
 import { deriveChatSeed } from './chatIdentity'
@@ -108,32 +105,32 @@ function parsePublicKey(value: string | null | undefined): Uint8Array | null {
 
 /**
  * This wallet's chat identity (X25519). Pure: the same wallet key gives the
- * same identity on every device, every time. In the app the identity lives
- * in the wallet frame, which runs this same derivation (lib/chatIdentity.ts)
- * next to the key; this function is for tests.
+ * same identity on every device, every time. For tests (the app gets its
+ * identity from the wallet provider: setChatIdentitySource).
  */
 export function deriveMyChatIdentity(walletPrivateKeyHex: string): { privateKey: Uint8Array; publicKey: Uint8Array } {
   const seed = deriveChatSeed(walletPrivateKeyHex)
   return { privateKey: seed, publicKey: x25519.getPublicKey(seed) }
 }
 
-// ── What needs the private key: in the frame (app) or local (tests) ───────
+// ── What needs the private key: the wallet provider's (app) or local (tests) ──
 /** Seal / open a message's own key, and open old v1 content. */
 export interface ChatOps {
   wrap(rpk: Uint8Array, key: Uint8Array): Promise<{ spk: Uint8Array; iv: Uint8Array; wrapped: Uint8Array }>
   unwrap(h: { spk: Uint8Array; rpk: Uint8Array; iv: Uint8Array; wrapped: Uint8Array }, peer: Uint8Array | null): Promise<Uint8Array | null>
   openV1(peer: Uint8Array, iv: Uint8Array, data: Uint8Array): Promise<Uint8Array>
 }
-interface Identity { pub: Uint8Array; ops: ChatOps }
+export interface ChatIdentity { pub: Uint8Array; ops: ChatOps }
 
-/** Ops backed by the wallet frame - the app's only kind. */
-function frameOps(walletAddress: string): ChatOps {
-  const wallet = () => import('@/wallet')
-  return {
-    wrap: async (rpk, key) => (await wallet()).chatWrap(walletAddress, rpk, key),
-    unwrap: async (h, peer) => (await wallet()).chatUnwrap(walletAddress, h, peer).catch(() => null),
-    openV1: async (peer, iv, data) => (await wallet()).chatOpenV1(walletAddress, peer, iv, data),
-  }
+/**
+ * Where this wallet's chat identity comes from. Set by the wallet provider
+ * when it connects (none yet: the built-in wallet that derived it was
+ * removed); until then chats show messages as waiting.
+ */
+let identitySource: ((walletAddress: string) => Promise<ChatIdentity | null>) | null = null
+export function setChatIdentitySource(source: ((walletAddress: string) => Promise<ChatIdentity | null>) | null): void {
+  identitySource = source
+  _idInFlight.clear()
 }
 
 /** Ops from a seed held here - tests only (exported for them). */
@@ -168,19 +165,19 @@ export function clearChatSessionSeeds() {
 }
 
 /**
- * This wallet's chat identity: its public key from the frame, and ops that
- * use the private key there. null while the wallet is locked.
+ * This wallet's chat identity: its public key and ops that use the private
+ * key (identitySource). null while no wallet is connected.
  */
-const _idInFlight = new Map<string, Promise<Identity | null>>()
-function getMyIdentity(walletAddress: string): Promise<Identity | null> {
+const _idInFlight = new Map<string, Promise<ChatIdentity | null>>()
+function getMyIdentity(walletAddress: string): Promise<ChatIdentity | null> {
   const addr = walletAddress.toLowerCase()
   let p = _idInFlight.get(addr)
   if (!p) {
     p = (async () => {
       const signer = (await import('@/store')).useAuthStore.getState().signer
       if (!signer || signer.address.toLowerCase() !== addr) return null // locked: wait for the unlock
-      const pub = await (await import('@/wallet')).chatPublicKey(walletAddress).catch(() => null)
-      return pub && pub.length === 32 ? { pub, ops: frameOps(walletAddress) } : null
+      const id = identitySource ? await identitySource(walletAddress).catch(() => null) : null
+      return id && id.pub.length === 32 ? id : null
     })()
     _idInFlight.set(addr, p)
     p.finally(() => _idInFlight.delete(addr)).catch(() => {})
@@ -269,7 +266,7 @@ export async function ensureChatKeysReady(walletAddress: string, myUserId: strin
     if (!signer) return
     const { supabase } = await import('@/lib/supabase')
     const { data: current } = await supabase.from('users').select('chat_public_key, chat_key_sig').eq('id', myUserId).maybeSingle()
-    // Already published (this wallet's key, from the frame) with a
+    // Already published (this wallet's key) with a
     // valid wallet signature: nothing to sign. This runs on every start and
     // every unlock.
     const me = await getMyIdentity(walletAddress)
@@ -293,7 +290,7 @@ export interface ChatKeys {
   readonly myPub: Uint8Array
   /** The other person's published key; null if missing/outdated (then new messages can't be sealed for them). */
   readonly otherPub: Uint8Array | null
-  /** What needs my private key (in the wallet frame). */
+  /** What needs my private key (the wallet provider's). */
   readonly ops: ChatOps
   /** Tests only: the legacy v1 key, when built from a local seed. */
   readonly v1?: CryptoKey | null
@@ -394,7 +391,7 @@ async function loadConversationKey(myWalletAddress: string, otherUserId: string,
 
 // ── Per-message key: seal / open ───────────────────────────────────────────
 // The message's own key is made here; sealing it for the two people (X25519
-// with my private key) happens in the wallet frame (keys.ops).
+// with my private key) happens in the wallet provider (keys.ops).
 
 /** Seal `data` under a fresh per-message key; returns the parts as base64, '.'-joined. */
 async function sealV2(keys: ChatKeys, data: BufferSource): Promise<{ header: string; iv: Uint8Array; ct: ArrayBuffer }> {
@@ -438,7 +435,7 @@ async function rewrapHeader(keys: ChatKeys, header: string[]): Promise<string | 
   } finally { raw.fill(0) }
 }
 
-/** Opens old e2e:v1 content: with the test v1 key, else in the wallet frame. */
+/** Opens old e2e:v1 content: with the test v1 key, else through the wallet provider. */
 async function openV1(keys: AnyKey, iv: Uint8Array, data: Uint8Array): Promise<ArrayBuffer> {
   if (!keys) throw new Error('no key')
   if (!isChatKeys(keys)) return crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(iv) }, keys, new Uint8Array(data))
@@ -596,7 +593,7 @@ export async function resealWaitingMessages(walletAddress: string, myUserId: str
       const keys = await getConversationKey(walletAddress, other)
       if (!keys?.otherPub) continue
       for (const r of rows.filter(r => r.conversation_id === c.id)) {
-        // One message that can't be handed over (the wallet frame refused, a
+        // One message that can't be handed over (the wallet refused, a
         // photo key won't open) must not stop the others: it stays waiting
         // and is tried again on the next run.
         try {

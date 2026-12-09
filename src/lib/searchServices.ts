@@ -25,7 +25,6 @@ export const SERVICES: Service[] = [
   { label: 'Profile',         path: '/profile',          keywords: ['profile', 'account', 'settings'] },
   { label: 'Edit profile',    path: '/edit-profile',     keywords: ['edit profile', 'name', 'photo', 'avatar', 'username'] },
   { label: 'Security',        path: '/security',         keywords: ['security', 'passcode', 'fingerprint', 'face id', 'biometric', 'lock'] },
-  { label: 'Backup',          path: '/backup',           keywords: ['backup', 'recovery', 'private key', 'export key'] },
   { label: 'Appearance',      path: '/appearance',       keywords: ['appearance', 'theme', 'dark mode', 'light mode'] },
   { label: 'Help & support',  path: '/help-support',     keywords: ['help', 'support', 'contact us', 'faq'] },
   { label: 'Feature guide',   path: '/feature-guide',    keywords: ['guide', 'how to', 'features', 'tutorial'] },

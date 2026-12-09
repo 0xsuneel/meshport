@@ -12,6 +12,7 @@ const PaymentReceivedWatcher = lazy(() => import('@/features/business/PaymentRec
 import { Toast } from '@/components/ui/Toast'
 import { PushPermissionBanner } from '@/components/ui/PushPermissionBanner'
 import { PageTransition } from '@/components/ui/PageTransition'
+import { WalletReconnectBanner } from './WalletReconnectBanner'
 import { useOnReconnect, isSlowNetwork, whenNetworkOk } from '@/lib/connectivity'
 import { ModeToggle } from '@/components/admin/ModeToggle'
 import { useAuthStore, useP2PTradesCountStore, useUIStore } from '@/store'
@@ -29,7 +30,7 @@ import { whenIdle } from '@/lib/idle'
 
 const noNavRoutes = [
   '/pay-send', '/receive', '/bulk-payout', '/profile', '/notifications',
-  '/security', '/backup', '/edit-profile', '/transaction', '/feature-guide', '/about', '/terms-privacy', '/help-support', '/appearance',
+  '/security', '/edit-profile', '/transaction', '/feature-guide', '/about', '/terms-privacy', '/help-support', '/appearance',
   '/swap', '/insights', '/p2p', '/multichain', '/splits',
 ]
 
@@ -118,7 +119,7 @@ export function AppLayout() {
       const { isAdminUser } = await import('@/lib/adminSupabase')
       if (cancelled || await isAdminUser(u.id)) return
       useAuthStore.getState().logout()
-      useUIStore.getState().showToastMessage('Email sign-in is for the admin panel only. Create or import a wallet instead.', 'error')
+      useUIStore.getState().showToastMessage('Email sign-in is for the admin panel only.', 'error')
       openFromNotification('/auth', { replace: true })
     })().catch(() => {})
     return () => { cancelled = true }
@@ -153,16 +154,6 @@ export function AppLayout() {
     const cancelWait = whenNetworkOk(() => { cancelIdle = whenIdle(preloadScanner, { timeout: 4000 }) })
     return () => { cancelWait(); cancelIdle?.() }
   }, [])
-
-  // The wallet's passcode page is kept warm app-wide (lib/walletWarmth: from
-  // the unlock screen on, and while the app is in use); opening a money
-  // screen also re-warms it (at most every 45 s), so a dropped idle
-  // connection is replaced while the amount is typed, not after Confirm.
-  const moneyScreen = /^\/(pay|swap|multichain|scan|chat|business|p2p|bulk)/.test(location.pathname)
-  useEffect(() => {
-    if (!moneyScreen) return
-    import('@/lib/walletWarmth').then(m => m.warmWalletNow()).catch(() => {})
-  }, [moneyScreen, location.pathname])
 
   // The first tap on each feature used to wait for that page's code to load
   // (and on a fresh install, to download), and the first payment for the
@@ -565,13 +556,9 @@ export function AppLayout() {
   useEffect(() => {
     if (!walletAddress || !signer) return
     const runCheck = () => {
-      // Signs with no PIN step of its own: only right after the person's
-      // passcode (lib/walletApproval), never asking for it - else next time.
-      import('@/lib/walletApproval').then(({ approvalFresh, inBackground }) => {
-        if (!approvalFresh()) return
-        return inBackground(() => import('@/lib/ubFundRecovery').then(({ checkAndCompleteUBRecoveries }) =>
-          checkAndCompleteUBRecoveries({ walletAddress, signer })))
-      }).catch(() => { /* best-effort - will retry on next trigger */ })
+      import('@/lib/ubFundRecovery').then(({ checkAndCompleteUBRecoveries }) =>
+        checkAndCompleteUBRecoveries({ walletAddress, signer }))
+        .catch(() => { /* best-effort - will retry on next trigger */ })
     }
     runCheck()
     const onVisible = () => { if (document.visibilityState === 'visible') runCheck() }
@@ -580,16 +567,11 @@ export function AppLayout() {
   }, [walletAddress, signer])
 
 
-  // ── Restore the wallet right after a reload ───────────────────────────────
-  // The wallet key lives in memory only, so every reload (Android reloads
-  // background tabs often) drops it; until it's back, chat can't unlock
-  // encrypted messages and shows them locked. Restored from this tab's
-  // session copy (silent: if that needs the passcode, the normal unlock
-  // flow asks - no banner from here).
+  // ── Open the wallet right after a reload (through the wallet provider) ────
   useEffect(() => {
     if (!walletAddress || useAuthStore.getState().signer) return
     import('@/lib/restoreWallet')
-      .then(({ restorePrivateKey }) => restorePrivateKey(undefined, { silent: true }))
+      .then(({ openWallet }) => openWallet({ silent: true }))
       .catch(() => {})
   }, [walletAddress])
 
@@ -725,7 +707,7 @@ export function AppLayout() {
 
   // ── DESKTOP (≥1024px): SaaS-dashboard shell - persistent sidebar+header
   // regardless of route (unlike mobile's noNavRoutes, which hides chrome for
-  // full-screen sub-flows). Outlet/PageTransition/WalletRecoveryBanner/Toast/
+  // full-screen sub-flows). Outlet/PageTransition/Toast/
   // ModeToggle are the exact same elements as the mobile branch below, just
   // re-parented into different chrome - no logic duplicated.
   if (isDesktop) {
@@ -756,8 +738,8 @@ export function AppLayout() {
           </div>
         </div>
         <Toast />
+        <WalletReconnectBanner />
         <PushPermissionBanner />
-        <DeviceKeyNotice />
         <LeaveGuardHost />
         <Suspense fallback={null}><PaymentReceivedWatcher /></Suspense>
         <ModeToggle />
@@ -830,8 +812,8 @@ export function AppLayout() {
         </div>
         {navVisible && !navHidden && <BottomNav />}
         <Toast />
+        <WalletReconnectBanner />
         <PushPermissionBanner />
-        <DeviceKeyNotice />
         <LeaveGuardHost />
         <Suspense fallback={null}><PaymentReceivedWatcher /></Suspense>
         <ModeToggle />
@@ -841,41 +823,3 @@ export function AppLayout() {
 }
 
 
-// Shown only when this wallet's saved key is tied to this browser (see
-// security.ts "Device binding") but the browser has lost that tie - its site
-// data was partly cleared. The wallet itself is fine on-chain; it just has
-// to be restored here from the recovery phrase or private key.
-function DeviceKeyNotice() {
-  const walletAddress = useAuthStore(s => s.walletAddress)
-  const walletSource = useAuthStore(s => s.walletSource)
-  const navigate = useNavigate()
-  const [lost, setLost] = useState(false)
-  useEffect(() => {
-    setLost(false)
-    if (!walletAddress) return
-    let cancelled = false
-    // Old app-side copies (before the wallet frame) still get checked until
-    // they're moved; the frame reports its own device-sealed copy.
-    Promise.all([import('@/lib/security'), import('@/wallet')]).then(async ([{ bindWalletToDevice, isDeviceBindingLost }, { walletStatus }]) => {
-      await bindWalletToDevice(walletAddress) // existing backed-up wallets get bound on open
-      const legacyLost = await isDeviceBindingLost(walletAddress)
-      const frameLost = await walletStatus(walletAddress).then(s => s.bindingLost).catch(() => false)
-      if (!cancelled) setLost(legacyLost || frameLost)
-    }).catch(() => {})
-    return () => { cancelled = true }
-  }, [walletAddress, walletSource])
-  if (!lost) return null
-  return (
-    <div role="alert" className="mp-alert" style={{ position: 'fixed', left: 12, right: 12, top: 'calc(var(--safe-top) + 10px)', zIndex: 300, maxWidth: 480, margin: '0 auto',
-      background: 'var(--surface)', border: '1px solid color-mix(in srgb, var(--warning) 45%, var(--border))', borderRadius: 16, padding: '12px 14px', boxShadow: '0 8px 24px rgba(0,0,0,0.25)' }}>
-      <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>Restore your wallet on this device</p>
-      <p style={{ margin: '4px 0 10px', fontSize: 13, color: 'var(--text-secondary)' }}>
-        This browser's saved copy of your wallet can't be opened any more (its site data was partly cleared). Your funds are safe - enter your recovery phrase or private key to use this wallet here again.
-      </p>
-      <button onClick={() => navigate('/auth/import-wallet')}
-        style={{ border: 'none', borderRadius: 12, padding: '9px 14px', fontSize: 13, fontWeight: 700, color: '#fff', background: 'var(--brand)', cursor: 'pointer' }}>
-        Restore wallet
-      </button>
-    </div>
-  )
-}

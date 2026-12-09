@@ -3410,23 +3410,16 @@ export function HomePage() {
   useEffect(() => {
     const run = async () => {
       if (!signer && walletAddress) {
-        const { restorePrivateKey } = await import('@/lib/restoreWallet')
-        await restorePrivateKey().catch(() => {})
+        const { openWallet } = await import('@/lib/restoreWallet')
+        await openWallet().catch(() => {})
       }
-      // A mnemonic_hint backfill for older accounts used to live here,
-      // writing the raw mnemonic to Supabase in PLAINTEXT - a critical
-      // security issue, fixed and then removed entirely along with the
-      // whole server-side backup design. MeshPort no longer stores private
-      // keys or recovery phrases server-side at all, in any form - see
-      // restoreWallet.ts for the current, local-only recovery paths.
     }
     run()
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   }, [walletAddress])
 
   // ── Register the username for the open wallet ────────────────────────────
-  // The signer is opened by address in the wallet frame, which checks the key
-  // matches that address - so no address re-derivation is needed here.
+  // The signer comes from the wallet provider for this address.
   useEffect(() => {
     if (!signer || !username) return
     import('@/lib/usernameRegistry').then(({ registerUsername }) => {

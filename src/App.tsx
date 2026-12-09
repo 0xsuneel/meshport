@@ -64,7 +64,6 @@ const NewsArticlePage       = lazyRetry(() => import('./features/news/NewsArticl
 const ProfilePage           = lazyRetry(() => import('./features/profile/ProfilePage').then(m => ({ default: m.ProfilePage })), 'ProfilePage')
 const SecurityPage          = lazyRetry(() => import('./features/profile/ProfileSubPages').then(m => ({ default: m.SecurityPage })), 'SecurityPage')
 const AppearancePage        = lazyRetry(() => import('./features/profile/ProfileSubPages').then(m => ({ default: m.AppearancePage })), 'AppearancePage')
-const BackupPage            = lazyRetry(() => import('./features/profile/ProfileSubPages').then(m => ({ default: m.BackupPage })), 'BackupPage')
 const ChangePasscodePage    = lazyRetry(() => import('./features/profile/ProfileSubPages').then(m => ({ default: m.ChangePasscodePage })), 'ChangePasscodePage')
 const EditProfilePage       = lazyRetry(() => import('./features/profile/ProfileSubPages').then(m => ({ default: m.EditProfilePage })), 'EditProfilePage')
 const PersonProfilePage     = lazyRetry(() => import('./features/profile/PersonProfilePage').then(m => ({ default: m.PersonProfilePage })), 'PersonProfilePage')
@@ -75,9 +74,6 @@ const TermsPrivacyPage      = lazyRetry(() => import('./features/profile/TermsPr
 const HelpSupportPage       = lazyRetry(() => import('./features/profile/HelpSupportPage').then(m => ({ default: m.HelpSupportPage })), 'HelpSupportPage')
 const SwapPage              = lazyRetry(() => import('./features/swap/SwapPage').then(m => ({ default: m.SwapPage })), 'SwapPage')
 const LoginPage             = lazyRetry(() => import('./features/auth/AuthPages').then(m => ({ default: m.LoginPage })), 'LoginPage')
-const CreateWalletPage      = lazyRetry(() => import('./features/auth/AuthPages').then(m => ({ default: m.CreateWalletPage })), 'CreateWalletPage')
-const ImportWalletPage      = lazyRetry(() => import('./features/auth/AuthPages').then(m => ({ default: m.ImportWalletPage })), 'ImportWalletPage')
-const WalletSetupPage       = lazyRetry(() => import('./features/auth/AuthPages').then(m => ({ default: m.WalletSetupPage })), 'WalletSetupPage')
 const ClaimUsernamePage     = lazyRetry(() => import('./features/auth/AuthPages').then(m => ({ default: m.ClaimUsernamePage })), 'ClaimUsernamePage')
 const PasscodeSetupPage     = lazyRetry(() => import('./features/auth/PasscodeSetup').then(m => ({ default: m.PasscodeSetupPage })), 'PasscodeSetupPage')
 const PasscodeLockPage      = lazyRetry(() => import('./features/auth/PasscodeSetup').then(m => ({ default: m.PasscodeLockPage })), 'PasscodeLockPage')
@@ -94,7 +90,6 @@ import { PayLinkRoute } from './features/pay/PayLinkRoute'
 import { useSettingsStore } from './store/settingsStore'
 import { FeatureGate } from './components/admin/FeatureGate'
 import { RequireUnlockedAccount as Unlocked } from './components/LockedFeature'
-import { WalletApprovalPrompt } from './components/WalletApprovalPrompt'
 import { CountryPrompt } from './components/CountryPrompt'
 
 function LegacyMultichainRedirect({ tab }: { tab: 'transfer' | 'bring' }) {
@@ -283,7 +278,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   if (!isAuthenticated) return <Navigate to="/auth" replace state={{ from: location }} />
   if (isLocked) return <Navigate to="/auth/lock" replace state={{ from: location }} />
   if (!passcode) return <Navigate to="/auth/passcode" replace />
-  if (!walletAddress) return <Navigate to="/auth/wallet-setup" replace />
+  if (!walletAddress) return <Navigate to="/auth" replace />
   // Wait for Supabase check before deciding on claim-username.
   // Shows the same blinking-dots state as the initial splash instead of a
   // blank flash, so the refresh reads as "loading" rather than a glitch.
@@ -341,18 +336,9 @@ function RootGate() {
  *    - passcode set → next step
  *    - not authenticated → /auth
  *
- *  /auth/wallet-setup  →  RequireNoWallet
- *    - fully onboarded → /
- *    - wallet set → /auth/claim-username
- *    - no passcode → /auth/passcode
- *    - not authenticated → /auth
- *
- *  /auth/create-wallet, /auth/import-wallet  →  no route-level guard
- *    (they are multi-step flows; internal guards handle it)
- *
  *  /auth/claim-username  →  RequireNoUsername
  *    - fully onboarded → /
- *    - no wallet → /auth/wallet-setup
+ *    - no wallet → /auth
  *    - no passcode → /auth/passcode
  *    - not authenticated → /auth
  */
@@ -364,14 +350,13 @@ function isFullyOnboarded(s: ReturnType<typeof useAuthStore.getState>) {
 // ── Auth Route Guards ─────────────────────────────────────────────────────────
 // All guards use useAuthStore.getState() - one-time read, NO subscription.
 // This prevents re-renders when store changes mid-flow (e.g. setWallet() during
-// CreateWalletPage would re-trigger a reactive guard and interrupt the flow).
+// a sign-in flow would re-trigger a reactive guard and interrupt the flow).
 
 function RequireNoAuth({ children }: { children: React.ReactNode }) {
   const s = useAuthStore.getState()
   if (isFullyOnboarded(s)) return <Navigate to="/" replace />
   if (s.isAuthenticated && s.passcode && s.walletAddress) return <Navigate to="/auth/claim-username" replace />
-  if (s.isAuthenticated && s.passcode) return <Navigate to="/auth/wallet-setup" replace />
-  if (s.isAuthenticated) return <Navigate to="/auth/passcode" replace />
+  if (s.isAuthenticated && s.walletAddress) return <Navigate to="/auth/passcode" replace />
   return <>{children}</>
 }
 
@@ -401,14 +386,6 @@ function RequireNoPasscode({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
-function RequireNoWallet({ children }: { children: React.ReactNode }) {
-  const s = useAuthStore.getState()
-  if (!s.passcode) return <Navigate to="/auth/passcode" replace />
-  if (isFullyOnboarded(s)) return <Navigate to="/" replace />
-  if (s.walletAddress) return <Navigate to="/auth/claim-username" replace />
-  return <>{children}</>
-}
-
 function RequireUnlocked({ children }: { children: React.ReactNode }) {
   const s = useAuthStore.getState()
   if (s.isAuthenticated && s.isLocked) return <Navigate to="/auth/lock" replace />
@@ -429,7 +406,7 @@ function UnlockFirst({ children }: { children: React.ReactNode }) {
 function RequireNoUsername({ children }: { children: React.ReactNode }) {
   const s = useAuthStore.getState()
   if (!s.passcode) return <Navigate to="/auth/passcode" replace />
-  if (!s.walletAddress) return <Navigate to="/auth/wallet-setup" replace />
+  if (!s.walletAddress) return <Navigate to="/auth" replace />
   if (s.username) return <Navigate to="/" replace />
   return <>{children}</>
 }
@@ -443,9 +420,6 @@ const router = createBrowserRouter([
   { path: '/auth/passcode',       element: <AuthShell><RequireNoPasscode><PasscodeSetupPage /></RequireNoPasscode></AuthShell> },
   { path: '/auth/enable-biometric', element: <AuthShell><RequireUnlocked><EnableBiometricPage /></RequireUnlocked></AuthShell> },
   { path: '/auth/lock',           element: <AuthShell><PasscodeLockPage /></AuthShell> },
-  { path: '/auth/wallet-setup',   element: <AuthShell><RequireNoWallet><WalletSetupPage /></RequireNoWallet></AuthShell> },
-  { path: '/auth/create-wallet',  element: <AuthShell><CreateWalletPage /></AuthShell> },
-  { path: '/auth/import-wallet',  element: <AuthShell><ImportWalletPage /></AuthShell> },
   { path: '/auth/claim-username', element: <AuthShell><RequireNoUsername><ClaimUsernamePage /></RequireNoUsername></AuthShell> },
 
   // ── Public payment page - no auth required ─────────────────────────────────
@@ -544,7 +518,6 @@ const router = createBrowserRouter([
           { path: 'security', element: <SecurityPage /> },
           { path: 'appearance', element: <AppearancePage /> },
           { path: 'security/change-passcode', element: <ChangePasscodePage /> },
-          { path: 'backup', element: <FeatureGate feature="backup_wallet_enabled"><BackupPage /></FeatureGate> },
           { path: 'edit-profile', element: <EditProfilePage /> },
           { path: 'merchant', element: <MerchantApplyPage /> },
         ],
@@ -715,20 +688,15 @@ function SplashRemover() {
 }
 
 export default function App() {
-  // Open the wallet on app load / reload. The key lives in the wallet frame
-  // (src/wallet); its session / device copy reopens it without a prompt, so
-  // ask as soon as a wallet address is known. Mounting the frame here also
-  // warms it up before the first signature is needed.
+  // Open the wallet on app load / reload, through the wallet provider
+  // (lib/restoreWallet), as soon as a wallet address is known.
   // NOTE: Auth store persist is async (createJSONStorage wraps localStorage in Promises),
   // so walletAddress may be null on the first render. We subscribe to the
   // auth store and restore as soon as walletAddress becomes available.
   useEffect(() => {
     const tryRestore = (walletAddress: string | null, signer: unknown) => {
       if (walletAddress && !signer && !useAuthStore.getState().isLocked) {
-        import('./lib/restoreWallet').then(({ restorePrivateKey }) => {
-          restorePrivateKey().then(() => {
-          }).catch(() => {})
-        })
+        import('./lib/restoreWallet').then(({ openWallet }) => openWallet()).catch(() => {})
       }
     }
 
@@ -930,8 +898,6 @@ export default function App() {
         <SplashRemover />
         <OfflineBanner />
         <ArcSlowBanner />
-        {/* Passcode for an action the wallet frame refused without one (lib/walletApproval) */}
-        <WalletApprovalPrompt />
         {/* "Where do you live?" once, and Profile → Country (lib/country) */}
         <CountryPrompt />
       </Suspense>

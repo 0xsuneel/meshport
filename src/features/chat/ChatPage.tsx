@@ -2738,8 +2738,6 @@ export function ChatConversationPage() {
   // amount-entry time as a free warm-up window instead.
   useEffect(() => {
     if (payStep === 'form' || payStep === 'confirm') preparePayments() // + the wallet (lib/paymentReadiness)
-    // The passcode page is moments away: a fresh connection to the wallet now.
-    if (payStep === 'form') void import('@/lib/walletWarmth').then(m => m.warmWalletForPayment()).catch(() => {})
   }, [payStep])
   // Broadcast but not yet confirmed - shown as "submitted", not success.
   const [payPending, setPayPending] = useState(false)
@@ -4449,14 +4447,6 @@ export function ChatConversationPage() {
         // Phone: the header above carries the title.
         title={isDesktop ? 'Authorize Payment' : ''}
         subtitle={isDesktop ? `To ${recipientClean}.arc` : 'Enter your passcode'}
-        walletConfirm={{
-          summary: { label: 'Paying', name: `${recipientClean}.arc`, amount: payAmount, unit: payToken },
-          intent: () => {
-            const to = otherUser?.wallet_address
-            const amount = parseFloat(payAmount)
-            return to ? import('@/lib/walletConfirm').then(m => m.payConfirmIntent(payToken === 'EURC' || payToken === 'cirBTC' ? payToken : 'USDC', to, amount, payToken === 'EURC' || payToken === 'cirBTC' ? null : chatOrderMemo())) : Promise.resolve(null)
-          },
-        }}
         value={payPassEntry}
         onChange={v => setPayPassEntry(v)}
         error={payError || undefined}

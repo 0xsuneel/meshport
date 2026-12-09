@@ -15,7 +15,7 @@ let receipt: () => Promise<{ status: string; blockNumber: bigint }> = async () =
 const sendTransaction = vi.fn(async (_args: unknown) =>
   '0xabc0000000000000000000000000000000000000000000000000000000000000')
 
-// The wallet signer (src/wallet) - signs in the wallet frame in the app;
+// The wallet signer (src/wallet) - the wallet provider's in the app;
 // here the spy records what gets signed.
 const signer = { address: SENDER, signTransaction: async (args: unknown) => { await sendTransaction(args); return '0x02abc0' } } as any
 

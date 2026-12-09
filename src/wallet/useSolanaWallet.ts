@@ -1,31 +1,19 @@
 // src/wallet/useSolanaWallet.ts
 //
 // This account's Solana wallet for screens (docs/SOLANA.md): its address and
-// its USDC balance on Solana devnet. Every wallet has one (the frame-derived
-// key, wallet/solana.ts). { address: null } until the wallet is open, or without one.
+// its USDC balance on Solana devnet. { address: null } while no wallet
+// provider has connected one (wallet/solana.ts).
 
 import { useCallback, useEffect, useState } from 'react'
-import { useAuthStore } from '@/store'
 import { getSolanaUsdcBalance } from '@/lib/solana'
-import { getSolanaAddress, knownSolanaAddress } from './solana'
+import { useSolanaWalletStore } from './solana'
 
 export function useSolanaWallet(): { address: string | null; usdc: string | null; refresh: () => void } {
-  const source = useAuthStore(s => s.walletSource)
-  const evm = useAuthStore(s => s.walletAddress)
-  const unlocked = useAuthStore(s => !!s.signer)
-  const [frameAddress, setFrameAddress] = useState<string | null>(() => knownSolanaAddress())
+  const address = useSolanaWalletStore(s => s.wallet?.address ?? null)
   const [usdc, setUsdc] = useState<string | null>(null)
   const [tick, setTick] = useState(0)
   const refresh = useCallback(() => setTick(t => t + 1), [])
 
-  useEffect(() => {
-    if (!evm || !unlocked) { setFrameAddress(null); return }
-    let cancelled = false
-    getSolanaAddress().then(a => { if (!cancelled) setFrameAddress(a) }).catch(() => { if (!cancelled) setFrameAddress(null) })
-    return () => { cancelled = true }
-  }, [source, evm, unlocked])
-
-  const address = frameAddress
   useEffect(() => {
     if (!address) { setUsdc(null); return }
     let cancelled = false

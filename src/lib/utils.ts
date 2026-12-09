@@ -1,7 +1,6 @@
 import { clsx, type ClassValue } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import {format, isYesterday, differenceInCalendarDays} from 'date-fns'
-import { noteOtherClipboardWrite } from './secretClipboard'
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -118,8 +117,6 @@ function copyTick() { try { navigator.vibrate?.(8) } catch { /* not supported */
 export async function copyToClipboard(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text)
-    // A newer copy replaced a copied recovery phrase: don't wipe it later.
-    noteOtherClipboardWrite()
     copyTick()
     return true
   } catch {
@@ -136,37 +133,6 @@ export async function copyToClipboard(text: string): Promise<boolean> {
       return false
     }
   }
-}
-
-// Same as copyToClipboard, but for genuinely sensitive values only (seed
-// phrase / private key) - schedules an automatic clipboard clear after a
-// short delay. Security-audit finding: every "Copy" button on the seed
-// phrase and private key screens copied the raw secret to the OS clipboard
-// with nothing ever clearing it afterward, so it sat there indefinitely -
-// readable by any other app with clipboard access (clipboard managers,
-// keyboards with clipboard history, etc.) until the user happened to copy
-// something else over it. Every wallet's non-secret copy actions (address,
-// tx hash, payment link, username) are UNCHANGED and still use plain
-// copyToClipboard - only the four seed/private-key copy sites use this.
-//
-// Verifies the clipboard still holds exactly what was copied before
-// clearing it, so this can't clobber something the user deliberately
-// copied afterward (e.g. copied the seed, then immediately copied an
-// address elsewhere before the timer fired).
-export async function copySensitiveToClipboard(text: string, clearAfterMs = 45_000): Promise<boolean> {
-  const ok = await copyToClipboard(text)
-  if (!ok) return false
-  setTimeout(async () => {
-    try {
-      const current = await navigator.clipboard.readText()
-      if (current === text) await navigator.clipboard.writeText('')
-    } catch {
-      // Clipboard read permission denied, or execCommand fallback was used
-      // (which has no read equivalent) - nothing more we can do here
-      // without risking clobbering something unrelated the user copied.
-    }
-  }, clearAfterMs)
-  return true
 }
 
 /**

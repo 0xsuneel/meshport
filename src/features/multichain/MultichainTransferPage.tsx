@@ -8,7 +8,6 @@ import { EASE_OUT, PUSH_OPEN_MS, PUSH_EASE_CSS, DESKTOP_FADE_KEYFRAMES, DESKTOP_
 import { pushLook } from '@/lib/pushLook'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PinSheet } from '@/components/ui/PinSheet'
-import { bridgeScope, tokenBridgeScope } from '@/lib/walletConfirm'
 import { AmountKeypad, sanitizeAmountInput } from '@/components/ui/AmountKeypad'
 import { HubPage, HubPageBack, HUB_PANEL_BOX } from '@/components/multichain/HubPage'
 import { useKeypadLift, KEYPAD_SPRING } from '@/hooks/useKeypadLift'
@@ -1845,16 +1844,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
 
     try {
 
-    // PERF FIX (transaction-speed audit): kick off the local encrypted-key
-    // decrypt (step 4's own "fast path", below) concurrently with
-    // verifyPasscode, instead of strictly after it resolves. Both are
-    // independent PBKDF2 (100k-iteration) derives from this same
-    // just-typed `passEntry` -- running them back-to-back (the previous
-    // behavior) paid that cost twice in serial before the broadcast could
-    // even start. Step 4 reuses this promise instead of decrypting a
-    // second time; falls back to its own inline decrypt unchanged if this
-    // one wasn't applicable (e.g. no encrypted key yet, no passcode set).
-    // The wallet frame does the decrypt (src/wallet); restorePrivateKey is
+    // Start opening the wallet now, alongside verifyPasscode; openWallet is
     // single-flight, so step 4 just awaits this same attempt.
     const hadEarly = !signer && !!storedPasscode && !!senderAddress && !!passEntry
     if (hadEarly) prepareSigner(passEntry)
@@ -1922,7 +1912,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
     // done before its transaction/attestation really is.
 
     try {
-      // ── 4. Open the wallet (PBKDF2 in the wallet frame - happens during broadcasting view) ──
+      // ── 4. Open the wallet (happens during the broadcasting view) ──
       // The readiness check (lib/paymentReadiness): joins the open started
       // with the passcode above, and refuses a signer that isn't this account's.
       const restoreStarted = Date.now()
@@ -4302,7 +4292,6 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
           sheet (back to Review) like any sheet. ── */}
       <PinSheet open={step === 'confirm'} id="mt-pass"
         // The amount, the quoted fees and a little room for them to move.
-        walletConfirm={{ scope: tokenSym === 'USDC' ? bridgeScope(tokenSym, numAmount, feeEstimate.totalFee + 0.5) : tokenBridgeScope(tokenSym, numAmount, feeEstimate.totalFee + 0.5) }}
         onClose={() => { setStep('review'); setPassEntry(''); setPassError('') }}
         title={desktopInput ? 'Authorize Transfer' : 'Confirm transfer'}
         subtitle={desktopInput ? `To ${chain.name}` : `Authorise ${tokenChar}${fmtTok(numAmount)} ${tokenSym} to ${chain.name}`}

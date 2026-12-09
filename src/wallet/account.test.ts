@@ -1,31 +1,22 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts'
 
-// The app-side signer must produce exactly what signing with the key itself
-// would - for viem callers and, through the ethers bridge, for Circle's
-// EthersAdapter. The frame is stood in for by a handler that signs with a
-// real key, as wallet-frame/src/main.ts does.
+// A provider's signer, wrapped as the app's WalletAccount, must produce
+// exactly what signing with the key itself would - for viem callers and,
+// through the ethers bridge, for Circle's EthersAdapter.
 const pk = generatePrivateKey()
 const keyAccount = privateKeyToAccount(pk)
-const seen: Array<{ method: string; params: any }> = []
 
-vi.mock('./frameClient', () => ({
-  callWallet: async (method: string, params: any) => {
-    seen.push({ method, params: structuredClone(params) }) // what postMessage would carry
-    if (method === 'sign:message') return { signature: await keyAccount.signMessage({ message: params.message }) }
-    if (method === 'sign:typed-data') return { signature: await keyAccount.signTypedData(params.typedData) }
-    if (method === 'sign:transaction') return { serialized: await keyAccount.signTransaction(params.transaction) }
-    throw new Error('unexpected ' + method)
-  },
-  WalletFrameError: class extends Error {},
-  walletOrigin: () => 'http://localhost:5174',
-}))
-
-const { walletAccount, toEthersSigner, plainTransaction } = await import('./account')
+const { asWalletAccount, toEthersSigner, isWalletAccount } = await import('./account')
 const { Wallet, Transaction } = await import('ethers')
 
-describe('wallet account (signs through the frame)', () => {
-  const account = walletAccount(keyAccount.address)
+describe('wallet account (a provider signer)', () => {
+  const account = asWalletAccount(keyAccount)
+
+  it('is marked as the app\'s wallet', () => {
+    expect(isWalletAccount(account)).toBe(true)
+    expect(account.address).toBe(keyAccount.address)
+  })
 
   it('signs messages and raw bytes the same as the key would', async () => {
     expect(await account.signMessage({ message: 'MeshPort sign-in' })).toBe(await keyAccount.signMessage({ message: 'MeshPort sign-in' }))
@@ -33,12 +24,9 @@ describe('wallet account (signs through the frame)', () => {
     expect(await account.signMessage({ message: { raw } })).toBe(await keyAccount.signMessage({ message: { raw } }))
   })
 
-  it('posts only plain transaction fields (no account object or functions)', async () => {
-    const tx: any = { type: 'eip1559', chainId: 5042002, nonce: 3, to: keyAccount.address, value: 5n, gas: 21000n,
-      maxFeePerGas: 10n, maxPriorityFeePerGas: 1n, account: keyAccount, chain: { formatters: { x: () => 1 } } }
-    expect(Object.keys(plainTransaction(tx)).sort()).toEqual(['chainId', 'gas', 'maxFeePerGas', 'maxPriorityFeePerGas', 'nonce', 'to', 'type', 'value'])
-    expect(await account.signTransaction(tx)).toBe(await keyAccount.signTransaction(plainTransaction(tx) as any))
-    expect(() => structuredClone(seen[seen.length - 1].params)).not.toThrow()
+  it('signs transactions the same as the key would', async () => {
+    const tx = { type: 'eip1559', chainId: 5042002, nonce: 3, to: keyAccount.address, value: 5n, gas: 21000n, maxFeePerGas: 10n, maxPriorityFeePerGas: 1n } as const
+    expect(await account.signTransaction(tx)).toBe(await keyAccount.signTransaction(tx))
   })
 
   it('as an ethers Signer: signed transactions are byte-identical to ethers Wallet', async () => {

@@ -118,9 +118,9 @@ function TermsContent() {
       </Block>
 
       <Block title="4. Your wallet is yours">
-        <p>Every MeshPort wallet is <span className="text-text-primary">self-custodial</span>. You create a wallet in the app or import your own; either way the wallet’s private key is generated or kept on your own device. MeshPort never receives it and never stores it - not in plain form, not encrypted. MeshPort cannot move, freeze, recover or reverse funds in your wallet.</p>
-        <p>Your 12 secret words or private key are the only way to restore the wallet. Store them offline and never share them. MeshPort has no copy.</p>
-        <p>You’re responsible for your passcode, your secret words or private key, and the devices you use MeshPort on.</p>
+        <p>Every MeshPort wallet is <span className="text-text-primary">self-custodial</span>. MeshPort never receives or stores your wallet’s private key - not in plain form, not encrypted. MeshPort cannot move, freeze, recover or reverse funds in your wallet.</p>
+        <p>You sign in by connecting a wallet you already use (for example MetaMask, OKX, Trust or Coinbase, through WalletConnect). Your wallet app keeps the key and asks you to approve each payment. To get your wallet back on a new device, restore it in that wallet app with its own recovery phrase, then connect it again - MeshPort cannot do this for you.</p>
+        <p>You’re responsible for your passcode, your sign-in, and the devices you use MeshPort on.</p>
       </Block>
 
       <Block title="5. Payments are final">
@@ -188,7 +188,7 @@ function PrivacyContent() {
       </Block>
 
       <Block title="5. What we never collect">
-        <p>Your <span className="text-text-primary">private key or 12 secret words</span> - your wallet key is made on your device and never sent to us, in any form.</p>
+        <p>Your <span className="text-text-primary">wallet’s private key</span> - it is never sent to us, in any form.</p>
         <p>Your <span className="text-text-primary">passcode</span> - only a scrambled check of it stays on your device.</p>
         <p>Your <span className="text-text-primary">face or fingerprint</span> - Face ID / fingerprint unlock is handled by your phone; MeshPort only gets a yes from it, never your biometrics.</p>
         <p>The <span className="text-text-primary">contents of your chats</span>, photos and files.</p>

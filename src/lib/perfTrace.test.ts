@@ -29,14 +29,14 @@ describe('perf trace', () => {
     expect(reports.length).toBe(1)
   })
 
-  it('the startup line carries when the first RPC was sent, the frame load, and non-time facts', async () => {
-    markStartup('frameLoaded', 400); markStartup('rpcSent', 1500); markStartup('rpc', 1700); markStartup('signer', 900)
+  it('the startup line carries when the first RPC was sent, the provider, and non-time facts', async () => {
+    markStartup('provider', 400); markStartup('rpcSent', 1500); markStartup('rpc', 1700); markStartup('signer', 900)
     noteStartupDetail('direct', 'timeout:4000ms'); noteStartupDetail('direct', 'ok:80ms')
-    noteStartupDetail('frameReloads', '1:timeout'); noteStartupDetail('frameReloads', '2:timeout', true)
+    noteStartupDetail('reloads', '1:timeout'); noteStartupDetail('reloads', '2:timeout', true)
     await flush()
-    expect(reports[0]).toContain('frameLoaded 0.40')
+    expect(reports[0]).toContain('provider 0.40')
     expect(reports[0]).toContain('rpcSent 1.50, rpc 1.70')
-    expect(reports[0]).toContain('[direct=timeout:4000ms frameReloads=2:timeout]')
+    expect(reports[0]).toContain('[direct=timeout:4000ms reloads=2:timeout]')
   })
 
   it('a payment line says how it was approved: typed passcode or fingerprint, once', async () => {

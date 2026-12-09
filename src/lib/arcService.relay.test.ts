@@ -12,7 +12,7 @@ let direct: (body: any) => any = () => ({ result: HASH })
 let receipt: () => Promise<any> = async () => ({ status: 'success', blockNumber: 7n })
 const calls: string[] = []
 
-// The wallet signer (src/wallet); in the app it signs in the wallet frame.
+// The wallet signer (src/wallet); in the app it is the wallet provider's.
 const signer = { address: '0x1111111111111111111111111111111111111111', signTransaction: async () => SIGNED } as any
 vi.mock('./arc', async () => {
   const actual = await vi.importActual<typeof import('./arc')>('./arc')
@@ -110,5 +110,23 @@ describe('relaySend (send through the server)', () => {
     const r = await send('k6')
     expect(r.state).toBe('pending')
     expect(marked).toEqual([HASH])
+  })
+
+  it('a connected wallet (MetaMask, OKX…) sends it itself: no raw signing, no relay, the wallet\'s hash is recorded', async () => {
+    const WALLET_HASH = ('0x' + 'cd'.repeat(32)) as `0x${string}`
+    const sent: any[] = []
+    const wallet = {
+      address: signer.address,
+      signTransaction: async () => { throw new Error('must not sign raw') },
+      externalWallet: { send: async (tx: any) => { sent.push(tx); return WALLET_HASH } },
+    } as any
+    const r = await sendUSDC({ signer: wallet, to: '0x2222222222222222222222222222222222222222', amount: 1, idempotencyKey: 'ext-1' })
+    expect(r.txHash).toBe(WALLET_HASH)
+    expect(r.state).toBe('success')
+    expect(sent).toHaveLength(1)
+    expect(sent[0].chainId).toBe(5042002)
+    expect(marked).toEqual([WALLET_HASH])
+    expect(calls).not.toContain('meshport_sendRawTransactionAndWait')
+    expect(calls).not.toContain('eth_sendRawTransaction')
   })
 })

@@ -3,13 +3,13 @@ import { StepList, type StepItem } from '@/components/ui/StepList'
 import { useStaggerIn } from '@/lib/staggerIn'
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
 import { prepareSigner, getReadySigner } from '@/lib/paymentReadiness'
+import { walletUnavailableMessage } from '@/lib/restoreWallet'
 import { quoteAccount } from '@/wallet/account'
 import { timeQuote } from '@/lib/quoteTiming'
 import { startMoveTimer, type MoveTimer } from '@/lib/moveTimings'
 import { TokenMenu } from '@/components/ui/TokenMenu'
 import { HistoryIcon } from '@/components/ui/HistoryRow'
 import { PinSheet } from '@/components/ui/PinSheet'
-import { spendScope } from '@/lib/walletConfirm'
 import { AmountKeypad, sanitizeAmountInput, tokenDecimals } from '@/components/ui/AmountKeypad'
 import { DesktopTwoColumn } from '@/components/layout/DesktopTwoColumn'
 import { AmountField } from '@/components/ui/AmountField'
@@ -1022,19 +1022,15 @@ export function SwapPage() {
     // so "wallet is still loading" showed even in the completely ordinary
     // case where restoration just hadn't finished yet (e.g. this is the
     // first thing tapped right after a fresh page load) or was one call
-    // away from succeeding (a mnemonic-based wallet, or a passcode already
-    // stashed this session - see restoreWallet.ts). One on-demand attempt
-    // here covers both: it's fast and local for create/import-seed wallets
-    // (no network at all - instant), and for import-privkey it
+    // away from succeeding (see restoreWallet.ts). One on-demand attempt
+    // here covers both: it asks the wallet provider to open the wallet and
     // reuses whatever the app has already been trying in the background.
     // Only genuinely falls through to the error message below if this
     // attempt ALSO fails - at which point "still loading" is honest rather
-    // than a message that would never resolve on its own if the real issue
-    // is that the wallet needs the passcode re-entered (see
-    // WalletRecoveryBanner, which now offers exactly that inline).
+    // than a message that would never resolve on its own.
     if (!signer || !walletAddress) {
       if (!(await getReadySigner())) {
-        setError('Your wallet needs to be unlocked - check the banner at the top of the app, or try again in a moment.')
+        setError(walletUnavailableMessage())
         setStep('idle')
         return
       }
@@ -2087,7 +2083,6 @@ export function SwapPage() {
           passcode set, a plain "Confirm Swap" button stands in for the keypad. */}
       <PinSheet
         // The wallet counts the approval and the swap against what's being swapped.
-        walletConfirm={{ scope: spendScope([{ asset: tokenIn.id as 'USDC' | 'EURC' | 'cirBTC', amount: parseFloat(amountIn || '0') }]) }}
         open={showPasscodeSheet}
         onClose={() => { setShowPasscodeSheet(false); setPassEntry(''); setPassError('') }}
         id="sw-pass"

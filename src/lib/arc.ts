@@ -395,25 +395,6 @@ async function rpcPass(body: unknown, timeoutMs: number): Promise<any> {
 // second, separate seed-derivation function around risked exactly the
 // kind of silent mismatch this whole fix was for.
 
-// Wallet keys are made, imported and derived only inside the wallet frame
-// (wallet-frame/src/main.ts, src/wallet): m/44'/60'/0'/0/0 with a real BIP-39
-// checksum, so a MeshPort phrase opens the same account in MetaMask, Rabby,
-// Trust etc. and vice versa (wallet-frame/src/derivation.test.ts pins this).
-
-// ─── Validate mnemonic ────────────────────────────────────────────────────────
-export function validateMnemonic(mnemonic: string): { valid: boolean; invalidWords: string[]; wordCount: number } {
-  const words = mnemonic.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  // Only flag words that are clearly not alphabetic (numbers, symbols, etc.)
-  // We don't reject valid-looking words just because our wordlist is incomplete
-  const invalidWords = words.filter(w => !/^[a-z]+$/.test(w))
-  const validLengths = [12, 15, 18, 21, 24]
-  return {
-    valid: validLengths.includes(words.length) && invalidWords.length === 0,
-    invalidWords,
-    wordCount: words.length,
-  }
-}
-
 // Re-export from arcService
 export { getUSDCBalance, sendUSDC } from './arcService'
 export async function estimateUSDCTransferGas(_p: { from?: string; to?: string; amount?: number }) {

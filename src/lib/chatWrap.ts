@@ -1,11 +1,9 @@
 // src/lib/chatWrap.ts
 //
 // The only chat operations that need the chat identity's PRIVATE key
-// (audit 7 Nov M15). They run inside the wallet frame (wallet-frame/src/
-// main.ts 'chat:*'), next to the wallet key the identity is derived from -
-// the app never holds the chat key, in memory or in its storage. The app's
-// tests use the same functions with a test identity (lib/chatCrypto.ts
-// localChatOps).
+// (audit 7 Nov M15). A wallet provider runs them next to its key; the app
+// never holds the chat key, in memory or in its storage. The app's tests use
+// the same functions with a test identity (lib/chatCrypto.ts localChatOps).
 //
 // A message's own key (32 random bytes, made by the app) is sealed for the
 // two people in the chat with AES-256-GCM under

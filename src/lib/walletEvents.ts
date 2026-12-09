@@ -4,22 +4,20 @@
 // the same way move_timings saves a Transfer / Bring / Swap: one row per
 // event, queryable by wallet, kind and time.
 //
-//   wallet_kind  frame   created / imported private key (signs on the device)
+//   wallet_kind  the wallet provider (walletSource, e.g. external)
 //
 //   event        startup        page load → wallet can sign (steps: shell, auth, provider, discovered, signer, rpc, actionReady)
 //                open           opening the wallet (unlock / restore): ms, ok, error
 //                resume         back from the background → signing again
 //                sign           one signature: detail = signTypedData / signTransaction / signMessage
-//                confirm_open   the passcode sheet's wallet page: ms to load / ready / size / live / usable, moves
 //                nonce          a transaction number from Circle's SDK that the chain could not run, corrected before signing (wallet/account usableNonce)
-//                frame          the wallet frame was recovered: detail = reopened / reloaded and why
 //
 // Never blocks or fails anything: fire-and-forget, dropped when offline or
 // signed out. Only timings and outcomes - never keys, signatures, messages,
 // amounts or passcodes.
 
 export type WalletEvent =
-  | 'startup' | 'open' | 'resume' | 'sign' | 'confirm_open' | 'nonce' | 'frame'
+  | 'startup' | 'open' | 'resume' | 'sign' | 'nonce'
 
 export interface WalletEventInput {
   event: WalletEvent
@@ -54,7 +52,7 @@ export function walletEventRow(p: WalletEventInput & {
 }
 
 const kindOf = (source: string | null | undefined) =>
-  source ? 'frame' : 'unknown'
+  source || 'unknown'
 
 export function logWalletEvent(e: WalletEventInput): void {
   void (async () => {

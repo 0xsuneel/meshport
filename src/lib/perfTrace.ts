@@ -12,9 +12,7 @@ const now = () => (typeof performance !== 'undefined' ? performance.now() : Date
 export type StartupMark =
   | 'shell'          // first screen painted (splash removed)
   | 'auth'           // signed-in session known (persisted store read)
-  | 'provider'       // wallet provider code running (wallet frame mounted)
-  | 'frameLoaded'    // the wallet frame's page finished loading (iframe load event - also fires for an error page)
-  | 'frame'          // wallet frame answered (create / import)
+  | 'provider'       // wallet provider code running
   | 'openStart'      // the first wallet open began (restoreWallet)
   | 'openDone'       // the first wallet open that worked ended
   | 'discovered'     // the wallet is known (marked with signer readiness)
@@ -25,7 +23,7 @@ export type StartupMark =
 
 const startup = new Map<StartupMark, number>()
 // Short facts about this page load that aren't times (e.g. how the first
-// direct Arc read ended, how many times the wallet frame was reloaded).
+// direct Arc read ended).
 const startupDetail = new Map<string, string>()
 
 function perfMark(name: string): void {
@@ -82,7 +80,7 @@ export function sendStartupReport(): void {
   const t = startupTimings()
   let kind = 'cold'
   try { kind = sessionStorage.getItem('meshport:perf-loaded') ? 'reload' : 'cold'; sessionStorage.setItem('meshport:perf-loaded', '1') } catch { /* private mode */ }
-  const parts = (['shell', 'auth', 'provider', 'frameLoaded', 'frame', 'openStart', 'openDone', 'discovered', 'signer', 'rpcSent', 'rpc', 'actionReady'] as StartupMark[])
+  const parts = (['shell', 'auth', 'provider', 'openStart', 'openDone', 'discovered', 'signer', 'rpcSent', 'rpc', 'actionReady'] as StartupMark[])
     .filter(k => t[k] != null).map(k => `${k} ${s(t[k])}`)
   const facts = [...startupDetail].map(([k, v]) => `${k}=${v}`).join(' ')
   void reportPerf(`[perf startup] ${kind}, since page load (s): ${parts.join(', ') || 'nothing'}${t.actionReady == null ? ' - not ready after 30 s' : ''}${facts ? ` [${facts}]` : ''}`)

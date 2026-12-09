@@ -5,14 +5,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 const KEY = '0x' + '11'.repeat(32)
 const ANON = 'anon-key-abcdefghijklmnop'
 
-type Opts = { blockAgeS?: number; relayerWei?: bigint; supabase?: number; frame?: number; iris?: number; rpcFails?: boolean }
+type Opts = { blockAgeS?: number; relayerWei?: bigint; supabase?: number; iris?: number; rpcFails?: boolean }
 
 function stubNetwork(o: Opts = {}) {
   const now = Math.floor(Date.now() / 1000)
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: any = {}) => {
     const u = String(url)
     if (u.includes('/auth/v1/health')) return new Response('{}', { status: o.supabase ?? 200 })
-    if (u.includes('wallet.meshport.xyz')) return new Response('<html>', { status: o.frame ?? 200 })
     if (u.includes('iris-api')) return new Response('[]', { status: o.iris ?? 200 })
     // Arc JSON-RPC (through arc-rpc's race)
     const body = JSON.parse(init.body)

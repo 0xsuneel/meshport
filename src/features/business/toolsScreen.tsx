@@ -2,7 +2,7 @@
 // taking payments (stores, staff, customers, reports, payouts, cash out,
 // profile and limits, voice alerts, help, activity log). Opened from the home tile and
 // the header's menu button.
-import { ChevronRight, Store, Users, UserRound, BarChart2, Send, Banknote, ShieldCheck, Mic, HelpCircle, History, SendHorizontal, ArrowLeftRight, Globe, Settings, CalendarClock, QrCode, Link2, BookOpen, Clock, ScanLine, Gauge, Lock, Palette, KeyRound, Languages, FileText, Info, LogOut, Star, Gift } from 'lucide-react'
+import { ChevronRight, Store, Users, UserRound, BarChart2, Send, Banknote, ShieldCheck, Mic, HelpCircle, History, SendHorizontal, ArrowLeftRight, Globe, Settings, CalendarClock, QrCode, Link2, BookOpen, Clock, ScanLine, Gauge, Lock, Palette, Languages, FileText, Info, LogOut, Star, Gift } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { BusinessScreen } from './ui'
 
@@ -10,12 +10,12 @@ export type ToolId = 'team' | 'customers' | 'reports' | 'activity' | 'payouts' |
   // Account tab (27 Nov): links out of Business - pay, swap, cross-chain, the app's settings.
   | 'pay' | 'swap' | 'multichain' | 'settings' | 'summaries' | 'counters' | 'links' | 'credit' | 'attendance' | 'checkqr' | 'limits' | 'reviews' | 'offers'
   // App settings (28 Nov).
-  | 'appsettings' | 'security' | 'appearance' | 'backup' | 'language' | 'legal' | 'about' | 'logout' | 'country'
+  | 'appsettings' | 'security' | 'appearance' | 'language' | 'legal' | 'about' | 'logout' | 'country'
 
 const ICONS: Record<ToolId, React.ElementType> = {
   team: Store, reviews: Star, offers: Gift, customers: UserRound, reports: BarChart2, activity: History, payouts: Send, cashout: Banknote, profile: ShieldCheck, voice: Mic, help: HelpCircle,
   pay: SendHorizontal, swap: ArrowLeftRight, multichain: Globe, settings: Settings, summaries: CalendarClock, counters: QrCode, links: Link2, credit: BookOpen, attendance: Clock, checkqr: ScanLine, limits: Gauge,
-  appsettings: Settings, security: Lock, appearance: Palette, backup: KeyRound, language: Languages, legal: FileText, about: Info, logout: LogOut, country: Globe,
+  appsettings: Settings, security: Lock, appearance: Palette, language: Languages, legal: FileText, about: Info, logout: LogOut, country: Globe,
 }
 
 export type ToolRow = { id: ToolId; label: string; hint: string }

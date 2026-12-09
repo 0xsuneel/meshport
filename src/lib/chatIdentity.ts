@@ -1,9 +1,8 @@
 // src/lib/chatIdentity.ts
 //
-// The chat identity seed, derived from the wallet key. Pure and dependency-
-// light on purpose: it runs inside the wallet frame (wallet-frame/), which is
-// the only place the wallet key exists, and the app only ever receives the
-// derived seed - never the key it came from.
+// The chat identity seed, derived from a wallet key. Used by tests
+// (lib/chatCrypto.ts deriveMyChatIdentity); in the app the identity comes
+// from the wallet provider (setChatIdentitySource).
 
 import { sha256 } from '@noble/hashes/sha256'
 

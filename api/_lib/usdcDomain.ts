@@ -42,10 +42,11 @@ export function matchUsdcDomain(
 
 /**
  * Chains whose USDC never set its domain separator (it reads 0x00…00) and so
- * checks EIP-3009 / permit signatures against a zero separator. MeshPort's
- * wallet signs that digest for exactly these tokens (wallet-frame/src/
- * zeroDomain.ts); here the quote accepts the zero separator instead of
- * refusing the chain. Linea Sepolia (5 Dec 2026: a zero-domain signature
+ * checks EIP-3009 / permit signatures against a zero separator. The removed
+ * built-in wallet signed that digest for exactly these tokens; here the quote
+ * accepts the zero separator instead of refusing the chain. (The chain is off
+ * for now - NO_SIGNING_DOMAIN in api/bridge-relay.ts - until a wallet provider
+ * can sign it.) Linea Sepolia (5 Dec 2026: a zero-domain signature
  * passes USDC through MeshPortRouter on the chain, a normal one doesn't).
  */
 export const ZERO_DOMAIN_CHAINS = new Set(['Linea_Sepolia'])

@@ -38,10 +38,10 @@ describe('before there is a wallet (landing, sign-in / sign-up, wallet choice)',
 
 describe('isBeforeWallet', () => {
   it('landing, sign-in / sign-up and the wallet choice, with no wallet', () => {
-    for (const p of ['/', '/auth', '/auth/', '/auth/wallet-setup']) expect(isBeforeWallet(p, false)).toBe(true)
+    for (const p of ['/', '/auth', '/auth/']) expect(isBeforeWallet(p, false)).toBe(true)
   })
   it('not once a wallet is being made or exists', () => {
-    for (const p of ['/auth/create-wallet', '/auth/import-wallet', '/auth/passcode', '/auth/claim-username', '/pay']) expect(isBeforeWallet(p, false)).toBe(false)
+    for (const p of ['/auth/passcode', '/auth/claim-username', '/pay']) expect(isBeforeWallet(p, false)).toBe(false)
     expect(isBeforeWallet('/', true)).toBe(false)
     expect(isBeforeWallet('/auth', true)).toBe(false)
   })

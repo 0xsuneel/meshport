@@ -1,6 +1,6 @@
 // ── Wallet readiness: one answer to "can this wallet sign right now?" ───────
 // Kept apart on purpose - a stored address is not a signer (the key only
-// exists once the wallet frame has opened it), and the app's own lock screen
+// exists once the wallet provider has opened it), and the app's own lock screen
 // is not the wallet's state:
 //
 //   phase         idle               signed out
@@ -114,16 +114,14 @@ export function startWalletReadiness(): void {
   if (typeof window !== 'undefined') window.addEventListener(ARC_RPC_OK_EVENT, noteNetworkReady)
   if (typeof document !== 'undefined') {
     // Back in the foreground / back online with the wallet closed: open it
-    // again through restorePrivateKey, which joins any open already running -
+    // again through openWallet, which joins any open already running -
     // never a second, overlapping one. Also behind the lock screen (an app
-    // lock only - store lock()): what opens without a passcode is ready the
-    // moment it's unlocked; a created / imported wallet still needs the
-    // passcode the lock screen asks for. A wallet that's open is left alone.
+    // lock only - store lock()). A wallet that's open is left alone.
     const reopen = () => {
       const { walletAddress, signer } = useAuthStore.getState()
       if (!walletAddress || signer) return
       if (hadSigner && resumeStartedAt == null) resumeStartedAt = performance.now()
-      void import('./restoreWallet').then(m => m.restorePrivateKey(undefined, { silent: true })).catch(() => {})
+      void import('./restoreWallet').then(m => m.openWallet({ silent: true })).catch(() => {})
     }
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reopen() })
     window.addEventListener('online', reopen)

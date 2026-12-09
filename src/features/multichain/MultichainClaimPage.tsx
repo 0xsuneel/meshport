@@ -24,7 +24,6 @@ import {
   } from 'lucide-react'
 import { ActionIcon } from '@/components/ui/ActionIcon'
 import { PinSheet } from '@/components/ui/PinSheet'
-import { bridgeScope, withSolana } from '@/lib/walletConfirm'
 import { AmountKeypad, sanitizeAmountInput } from '@/components/ui/AmountKeypad'
 import { useKeypadLift, KEYPAD_SPRING } from '@/hooks/useKeypadLift'
 import { TravelingCheckmark } from '@/components/ui/TravelingCheckmark'
@@ -254,7 +253,7 @@ export async function buildClaimAdapter(signer: WalletAccount) {
 // Non-Arc chains go through relayedProviderFor: the Gateway deposit (and
 // any Gateway/CCTP mint) is submitted by MeshPort's relayer, so the wallet
 // needs no gas there. Arc pays its own gas in USDC.
-// Signs through the wallet frame (src/wallet) - same providers as before.
+// Signs with the wallet provider's signer (src/wallet) - same providers as before.
 async function buildAdapter(signer: WalletAccount) {
   const { createWalletAdapter } = await import('@/wallet')
   return createWalletAdapter({
@@ -1703,7 +1702,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
         const { signer: openSigner, walletAddress } = useAuthStore.getState()
         if (!walletAddress) { if (!cancelled) setUbFee(prev => ({ ...prev, loading: false, needsUnlock: true })); return }
         // A quote signs nothing: the address alone until the wallet is open
-        // (it used to wait for the signer - no fee until Privy had opened it).
+        // (it used to wait for the signer - no fee until the wallet had opened).
         const signer = openSigner ?? quoteAccount(walletAddress)
         const { AppKit } = sdkRef.current ?? await loadSdk()
         const kit = new AppKit({ disableErrorReporting: true, disableAnalytics: true } as any)
@@ -2373,7 +2372,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
           {/* Passcode - the app's passcode step (PinSheet), on this same page,
               no navigation: phone = bottom sheet, desktop = the authorize
               dialog in the right-hand panel. */}
-          <PinSheet walletConfirm={{ scope: withSolana(bridgeScope(coin as 'USDC' | 'EURC' | 'cirBTC', selectedTotal, coin === 'cirBTC' ? 0 : 1), !!selectedChain && isSolanaChain(selectedChain.chainId)) }} open={showPasscodeSheet} id="mc-pass"
+          <PinSheet open={showPasscodeSheet} id="mc-pass"
             onClose={() => { setShowPasscodeSheet(false); setPassEntry(''); setPassError('') }}
             title={desktopInput ? 'Authorize Bring' : 'Confirm bring'}
             subtitle={desktopInput ? `From ${selectedChain ? getMeta(selectedChain.chainId).label : 'Multichain'}` : `Bring ${coinChar}${fmtCoin(selectedTotal)} ${coin}`}

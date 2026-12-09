@@ -59,7 +59,7 @@ export function AboutPage() {
           <p className="text-sm text-text-secondary leading-relaxed">
             MeshPort is a payments app for digital dollars. Pick a person, type an amount, confirm - and it
             arrives in about a second, any day, any hour. No wallet addresses to copy, no gas tokens to buy,
-            no exchange to sign up for, and no seed phrase you’re forced to write down.
+            and no exchange to sign up for - just connect the wallet you already use.
           </p>
           <p className="text-sm text-text-secondary leading-relaxed">
             The name says what it does. <span className="text-text-primary font-medium">Mesh</span>: you’re connected

@@ -70,7 +70,6 @@ import { readArcBalanceOrThrow, notifyExternalBalanceChanged } from '@/blockchai
 import { refreshBalancesAfterTx } from '@/lib/balanceRefresh'
 import { useUIStore } from '@/store'
 import { PinSheet } from '@/components/ui/PinSheet'
-import { bridgeScope, refundScope } from '@/lib/walletConfirm'
 import { DesktopHistoryPanel, DesktopHistoryEmpty, DesktopHistorySkeleton } from '@/components/ui/DesktopHistoryPanel'
 import { RequestMaker, ShopQrScreen, ReceiveScreen, RequestsList, CustomersScreen, ReportsScreen, ProfileScreen, ReceiptScreen, HelpScreen } from './screens'
 import {
@@ -1291,8 +1290,6 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         // Desktop: the refund popup (z 200) stays open under it - the passcode opened behind it.
         zIndex={isDesktop ? 210 : undefined}
         // Refund: the amount; settle: the balances moved to Arc.
-        walletConfirm={{ scope: pinShown?.kind === 'refund' ? refundScope(Number(refundAmount) || 0) : bridgeScope('USDC', pinShown?.kind === 'one' ? (chains ?? []).find(c => c.id === pinShown.chainId)?.balance ?? 0
-          : pinShown?.kind === 'settle' && pinShown.retry ? settle.run.filter(r => pinShown.retry!.includes(r.id)).reduce((s, r) => s + r.balance, 0) : settle.total, 1) }}
         subtitle={pinShown?.kind === 'refund' ? `Send ${money(Number(refundAmount) || 0)} back to ${refundShown ? who(refundShown) : 'the customer'}`
           : pinShown?.kind === 'one' ? `Settle ${money((chains ?? []).find(c => c.id === pinShown.chainId)?.balance ?? 0)} from ${chainLabel(pinShown.chainId)} to Arc`
           : `Settle ${money(pinShown?.kind === 'settle' && pinShown.retry ? settle.run.filter(r => pinShown.retry!.includes(r.id)).reduce((s, r) => s + r.balance, 0) : settle.total)} to your Arc balance`}
@@ -1449,7 +1446,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
             if (id === 'language') { toast('MeshPort is in English for now - more languages are coming', 'info'); return }
             if (id === 'logout') { setLogoutAsk(true); return }
             if (id === 'country') { openCountryPicker(); return }
-            const link: Partial<Record<ToolId, string>> = { security: '/security', appearance: '/appearance', backup: '/backup', legal: '/terms-privacy', about: '/about' }
+            const link: Partial<Record<ToolId, string>> = { security: '/security', appearance: '/appearance', legal: '/terms-privacy', about: '/about' }
             const to = link[id]
             if (to) navigate(to)
           }}
@@ -1460,7 +1457,6 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
             ] },
             { title: 'Security', rows: [
               { id: 'security', label: 'App lock & passcode', hint: 'Passcode, fingerprint or face' },
-              { id: 'backup', label: 'Back up wallet', hint: 'Recovery phrase or key - keep it offline' },
             ] },
             { title: 'App', rows: [
               { id: 'appearance', label: 'Appearance', hint: 'Light or dark' },
@@ -1475,7 +1471,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       <ActionSheet open={logoutAsk} onClose={() => setLogoutAsk(false)} id="biz-logout">
         <div className="px-5 pt-2 pb-5 flex flex-col gap-3">
           <p className="text-base font-bold text-text-primary">Log out of MeshPort?</p>
-          <p className="text-sm text-text-secondary">You'll need your wallet backup or sign-in to get back in. Payments still reach your business while you're logged out.</p>
+          <p className="text-sm text-text-secondary">You'll need to sign in again to get back in. Payments still reach your business while you're logged out.</p>
           <div className="grid grid-cols-2 gap-3 mt-1">
             <button type="button" onClick={() => setLogoutAsk(false)} className="min-h-[48px] rounded-2xl border border-border text-sm font-semibold text-text-primary">Cancel</button>
             <button type="button" onClick={() => { setLogoutAsk(false); logout(); navigate('/auth', { replace: true }) }}

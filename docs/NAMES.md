@@ -36,7 +36,7 @@ can't.
 | **Rewards** | `features/rewards` | `rewards-claim-sign`, `multichain-reward` | `user_points`, `point_transactions`, `reward_claims`, `reward_offers`, `user_offers`, `reward_usdc`, `scratch_cards` | – |
 | **Activity** | `features/activity`, `lib/ActivityService` | `activity-consumer`, `api/activity.ts` | `activity` | `app_activity` (has the label the screen shows) |
 | **Updates** (news) | `features/news` | `news-sync` | `news_items` | – |
-| Wallet / passcode | `lib/walletConfirm`, `wallet-frame/` | `wallet-login`, `prove-wallet`, `bind-session` | `wallet_events`, `wallet_vault`, `wallet_ownership_proofs` | – |
+| Wallet / passcode | `src/wallet`, `lib/restoreWallet`, `lib/security` | `wallet-login`, `prove-wallet`, `bind-session` | `wallet_events`, `wallet_vault`, `wallet_ownership_proofs` | – |
 
 ## Activity labels
 

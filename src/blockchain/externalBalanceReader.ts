@@ -189,22 +189,12 @@ export async function readChainUSDCBalance(chainId: string, walletAddress: strin
 async function readSolanaUSDC(walletAddress: string): Promise<number> {
   const key = `${walletAddress.toLowerCase()}:${SOLANA_CHAIN}`
   try {
-    const [{ useAuthStore }, { getSolanaAddress, knownSolanaAddress }] = await Promise.all([import('@/store'), import('@/wallet/solana')])
+    const [{ useAuthStore }, { knownSolanaAddress }] = await Promise.all([import('@/store'), import('@/wallet/solana')])
     const me = useAuthStore.getState().walletAddress
     if (!me || me.toLowerCase() !== walletAddress.toLowerCase()) return 0
+    const owner = knownSolanaAddress()
+    if (!owner) return 0
     countRequest(SOLANA_CHAIN, 'eth_call')
-    // The wallet can take a few seconds to come up after a reload - don't hold the whole scan for it.
-    // Asked only once the wallet is open: asking before made the frame answer
-    // "locked" and the app open the wallet a second time just for this, next
-    // to the start-up open (30 Nov: 16 of these in the field in 14 days).
-    const whenOpen = () => new Promise<void>(resolve => {
-      if (useAuthStore.getState().signer) { resolve(); return }
-      const stop = useAuthStore.subscribe(st => { if (st.signer) { stop(); resolve() } })
-    })
-    const owner = knownSolanaAddress() ?? await Promise.race([
-      whenOpen().then(() => getSolanaAddress()),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Solana wallet not open yet')), 8_000)),
-    ])
     const value = Number(await getSolanaUsdcBalance(owner))
     lastKnown.set(key, value)
     return value

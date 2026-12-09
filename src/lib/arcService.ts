@@ -5,7 +5,7 @@
 import { payFeeCapWithin } from './payFee'
 import { span, reportPayment } from './perfTrace'
 import { createPublicClient, parseUnits, encodeFunctionData, parseGwei, getAddress, isAddress, keccak256 } from 'viem'
-import type { WalletAccount } from '@/wallet'
+import { walletSendOf, type WalletAccount } from '@/wallet'
 import { arcJsonTransport, arcRpcJson, directSendHedge, SEND_HEDGE_MS } from './arc'
 import { ARC, ARC_TOKENS, ARC_CHAIN_INLINE as REGISTRY_ARC_CHAIN_INLINE } from '@/blockchain/chains'
 import { isSlowNetwork } from './connectivity'
@@ -479,6 +479,17 @@ async function relaySendTimed(
 ): Promise<{ txHash: `0x${string}`; state: SendResult['state']; blockNumber?: string }> {
   // Pay passes the fee cap its preflight read (so a prepared Circle signature
   // matches); other sends read it now.
+  // A browser / phone wallet (MetaMask, OKX…) sends the transaction itself:
+  // the app gets the hash back and watches Arc for the receipt.
+  const walletSend = walletSendOf(account)
+  if (walletSend) {
+    const asked = span('pay:sign')
+    const hash = await walletSend({ chainId: ARC.chainId, to: tx.to, data: tx.data, value: tx.value, gas: tx.gas })
+    stages.sign = asked()
+    onSent(hash)
+    const confirm = span('pay:confirm')
+    try { return { txHash: hash, ...(await waitForConfirmation(hash)) } } finally { stages.confirm = confirm() }
+  }
   const maxFeePerGas = tx.maxFeePerGas ?? await sendFeeCap()
   const signed = span('pay:sign')
   const raw = await account.signTransaction(signingTx(tx, maxFeePerGas))

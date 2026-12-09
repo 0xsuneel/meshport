@@ -7,7 +7,7 @@
 // (.mp-settings-pane in index.css), instead of each page picking its own.
 import { motion } from 'framer-motion'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Shield, Palette, Store, Upload, Key, HelpCircle, BookOpen, Info, FileText, User } from 'lucide-react'
+import { Shield, Palette, Store, HelpCircle, BookOpen, Info, FileText, User } from 'lucide-react'
 import { type ReactNode, useRef, useEffect } from 'react'
 import { DESKTOP_FADE_Y, DESKTOP_FADE_TRANSITION } from '@/lib/motion'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -16,7 +16,7 @@ import { useMerchant } from '@/lib/merchant'
 import { Avatar } from '@/components/ui/Avatar'
 
 /** Paths that open inside the Settings split (desktop). */
-export const SETTINGS_PATHS = ['/profile', '/edit-profile', '/security', '/appearance', '/backup', '/merchant', '/help-support', '/feature-guide', '/about', '/terms-privacy']
+export const SETTINGS_PATHS = ['/profile', '/edit-profile', '/security', '/appearance', '/merchant', '/help-support', '/feature-guide', '/about', '/terms-privacy']
 export const isSettingsPath = (path: string) => SETTINGS_PATHS.some(p => path === p || path.startsWith(p + '/'))
 
 function Item({ icon, label, path, active, onClick }: { icon: ReactNode; label: string; path: string; active: boolean; onClick: (p: string) => void }) {
@@ -43,8 +43,6 @@ export function SettingsDesktopSplit() {
   const path = useLocation().pathname.replace(/\/$/, '') || '/'
   const user = useAuthStore(s => s.user)
   const username = useAuthStore(s => s.username)
-  const loginType = useAuthStore(s => s.loginType)
-  const walletSource = useAuthStore(s => s.walletSource)
   const merchant = useMerchant()
   // The pane eases in only when it changes inside this layout - arriving
   // from another page, the page itself already fades in (PageTransition).
@@ -57,7 +55,6 @@ export function SettingsDesktopSplit() {
   const go = (p: string) => { if (p !== path) navigate(p) }
   const name = user?.displayName || username || 'You'
   const handle = `${String(user?.username || username || name).replace(/\.arc$/, '')}.arc`
-  const isWallet = loginType === 'wallet' || loginType === null
   // Every settings page and sub-step (Security → Change Passcode) eases in.
   const pane = path
 
@@ -79,9 +76,6 @@ export function SettingsDesktopSplit() {
         <Item icon={<User size={17} />} label="Profile" path="/profile" active={is('/profile') || is('/edit-profile')} onClick={go} />
         <Item icon={<Shield size={17} />} label="Security" path="/security" active={is('/security')} onClick={go} />
         <Item icon={<Palette size={17} />} label="Appearance" path="/appearance" active={is('/appearance')} onClick={go} />
-        {isWallet && (
-          <Item icon={walletSource === 'import-privkey' ? <Key size={17} /> : <Upload size={17} />} label="Back up wallet" path="/backup" active={is('/backup')} onClick={go} />
-        )}
         {merchant.loaded && (
           <Item icon={<Store size={17} />} label={merchant.status === 'approved' ? 'Business account'
             : merchant.status === 'none' && merchant.accountType === 'personal' ? 'Get a business account' : 'Business verification'} path="/merchant" active={is('/merchant')} onClick={go} />

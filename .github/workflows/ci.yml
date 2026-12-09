@@ -1,5 +1,5 @@
 # Checks every push to main and every pull request: lint, types (app and server),
-# unit tests, and both builds (the app and the wallet frame). Vercel still
+# unit tests and the app build. Vercel still
 # deploys on its own; this only tells you when a push broke something.
 name: CI
 
@@ -38,5 +38,3 @@ jobs:
         run: npm test
       - name: Build app
         run: npm run build
-      - name: Build wallet frame
-        run: npm run build:wallet

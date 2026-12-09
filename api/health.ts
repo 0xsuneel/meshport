@@ -8,7 +8,6 @@
 // Checks, all at once, each with its own time limit:
 //   arc_rpc       critical  Arc answers through the relay's RPC race, and its latest block is recent
 //   supabase      critical  Supabase auth answers (sign-in, data)
-//   wallet_frame  critical  wallet.meshport.xyz loads (no signing without it)
 //   circle_iris   -         Circle's CCTP service answers (Transfer / Bring fees and attestations)
 //   relayer_gas   -         the relayer has gas on Arc (Bring / gasless moves)
 // A failing "-" check makes the status 'degraded' (still 200).
@@ -37,7 +36,7 @@ const GAS_EMPTY = 10n ** 16n        // 0.01 USDC
 type Check = { ok: boolean; ms: number; detail?: string; error?: string }
 type Report = { status: 'ok' | 'degraded' | 'down'; down: string[]; degraded: string[]; checks: Record<string, Check>; checkedAt: string }
 
-const CRITICAL = ['arc_rpc', 'supabase', 'wallet_frame'] as const
+const CRITICAL = ['arc_rpc', 'supabase'] as const
 const OPTIONAL = ['circle_iris', 'relayer_gas'] as const
 
 const env = (k: string) => (process.env[k] || '').trim()
@@ -98,11 +97,6 @@ const checks: Record<string, () => Promise<string | undefined>> = {
     await httpOk(`${url}/auth/v1/health`, { headers: { apikey: key } })
     return undefined
   },
-  async wallet_frame() {
-    const origin = env('VITE_WALLET_ORIGIN') || 'https://wallet.meshport.xyz'
-    await httpOk(new URL('/', origin).toString(), { method: 'GET' })
-    return undefined
-  },
   async circle_iris() {
     const iris = (env('CCTPX_IRIS') || 'https://iris-api-sandbox.circle.com').replace(/\/+$/, '')
     await httpOk(`${iris}/v2/burn/USDC/fees/${ARC_DOMAIN}/${BASE_SEPOLIA_DOMAIN}`)
@@ -145,7 +139,6 @@ export async function getHealth(now = Date.now()): Promise<{ report: Report; cac
 const LABELS: Record<string, { name: string; what: string; critical: boolean }> = {
   arc_rpc:      { name: 'Arc network',          what: 'Balances, Pay and every move on Arc', critical: true },
   supabase:     { name: 'Accounts and data',    what: 'Sign-in, Activity, Chats, Business', critical: true },
-  wallet_frame: { name: 'Wallet',               what: 'Signing payments (wallet.meshport.xyz)', critical: true },
   circle_iris:  { name: 'Circle transfers',     what: 'Transfer and Bring between chains', critical: false },
   relayer_gas:  { name: 'Gasless moves',        what: 'Network fees MeshPort pays for Bring', critical: false },
 }

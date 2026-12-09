@@ -17,8 +17,8 @@
 // merchant-refund then reads the transaction from Arc, checks it against
 // the payment and records it. All refunds of a payment together never go
 // above the payment (checked here, by merchant-refund and in the database).
-import { createPublicClient, createWalletClient, encodeFunctionData, keccak256, toBytes, parseGwei, type Hash, type Hex } from 'viem'
-import type { WalletAccount } from '@/wallet'
+import { createPublicClient, encodeFunctionData, keccak256, toBytes, parseGwei, type Chain, type Hash, type Hex } from 'viem'
+import { walletClientFor, type WalletAccount } from '@/wallet'
 import { supabase } from '@/lib/supabase'
 import { subscribeWithRetry } from '@/lib/chatService'
 import { arcTransport } from '@/lib/arc'
@@ -106,7 +106,8 @@ async function arcFees(publicClient: FeeReader): Promise<{ maxFeePerGas: bigint;
  */
 async function sendArcTx(account: WalletAccount, to: Hex, data: Hex, value = 0n, onLate?: (hash: Hash) => void) {
   const publicClient = createPublicClient({ transport: arcTransport({ retryCount: 3, timeout: 30000 }), pollingInterval: 1000 })
-  const walletClient = createWalletClient({ account, transport: arcTransport() })
+  // An external wallet (MetaMask, OKX…) sends it itself, on Arc.
+  const walletClient = walletClientFor(account, ARC_CHAIN_INLINE as unknown as Chain, arcTransport())
   const [nonce, gas, fees] = await Promise.all([
     publicClient.getTransactionCount({ address: account.address, blockTag: 'pending' }),
     publicClient.estimateGas({ account: account.address, to, data, value }),

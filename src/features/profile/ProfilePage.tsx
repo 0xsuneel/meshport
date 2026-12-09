@@ -3,7 +3,7 @@ import { openCountryPicker } from '@/components/CountryPrompt'
 import { countryName, savedCountry } from '@/lib/country'
 import { useNavigate } from 'react-router-dom'
 import {
-  ArrowLeft, ChevronRight, Shield, Upload, Key,
+  ArrowLeft, ChevronRight, Shield,
   User, HelpCircle, Info, FileText, LogOut, BookOpen, Copy, Check, Share2, Palette, Sun, Moon, Store, X, Globe2,
 } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -23,8 +23,6 @@ export function ProfilePage() {
   const user = useAuthStore(s => s.user)
   const username = useAuthStore(s => s.username)
   const walletAddress = useAuthStore(s => s.walletAddress)
-  const loginType = useAuthStore(s => s.loginType)
-  const walletSource = useAuthStore(s => s.walletSource)
   const logout = useAuthStore(s => s.logout)
   const { showToastMessage } = useUIStore()
   // Same theme store DesktopHeader's own toggle and Appearance settings
@@ -39,7 +37,6 @@ export function ProfilePage() {
 
   if (!user) return null
 
-  const isWallet = loginType === 'wallet' || loginType === null
   const displayUsername = username ? username : (user.username || '').replace(/\.arc$/, '')
   const displayName = user.displayName || (username ? username : (user.username || '').replace(/\.arc$/, '')) || 'MeshPort User'
 
@@ -171,19 +168,6 @@ export function ProfilePage() {
           onClick={() => navigate('/merchant')} />
       )}
 
-      {/*
-        One backup entry for every wallet (8 Nov): "Back up wallet" shows the
-        recovery phrase and the private key side by side. A wallet imported
-        from a private key has no phrase, so it shows the key.
-      */}
-      {isWallet && (
-        <MenuItem
-          icon={walletSource === 'import-privkey' ? <Key className="w-5 h-5" /> : <Upload className="w-5 h-5" />}
-          label="Back up wallet"
-          color="bg-accent/20 text-accent-text"
-          onClick={() => navigate('/backup')}
-        />
-      )}
     </Section>
   )
 
@@ -263,9 +247,7 @@ export function ProfilePage() {
         </div>
         <div className="px-5 pb-6 space-y-4">
           <p className="text-sm text-text-secondary">
-            {walletSource === 'import-privkey'
-              ? "You'll need your private key to sign back in."
-              : "You'll need your recovery phrase (seed phrase) to sign back in."}
+            You'll need to sign in again to use MeshPort on this device.
           </p>
           <div className="flex gap-3">
             <button onClick={() => setShowLogoutConfirm(false)}

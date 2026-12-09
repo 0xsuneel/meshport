@@ -1,79 +1,52 @@
 // src/wallet/solana.ts
 //
-// This account's Solana wallet (docs/SOLANA.md): for created / imported
-// wallets, the Solana key derived from the wallet key inside the wallet frame
-// (lib/solanaKey.ts, 'solana:key' / 'solana:sign') - the app gets an address
-// and signatures, never a key.
+// This account's Solana wallet (docs/SOLANA.md), as a provider hands it over:
+// an address plus "please sign this transaction". No provider supplies one
+// yet (the built-in wallet that derived it was removed), so every Solana
+// feature stays hidden until setSolanaWallet is called.
 
-import { getBase58Decoder, getTransactionDecoder, getTransactionEncoder, type Address, type SignatureBytes, type Transaction } from '@solana/kit'
-import { useAuthStore } from '@/store'
-import { callWallet } from './frameClient'
-import { approvedCall } from './account'
+import { create } from 'zustand'
 
-const hex = (b: Uint8Array) => '0x' + Array.from(b, x => x.toString(16).padStart(2, '0')).join('')
-function unhex(h: string): Uint8Array {
-  const c = h.startsWith('0x') ? h.slice(2) : h
-  const out = new Uint8Array(c.length / 2)
-  for (let i = 0; i < out.length; i++) out[i] = parseInt(c.slice(i * 2, i * 2 + 2), 16)
-  return out
+export interface SolanaWallet {
+  address: string
+  /** Sign a Solana transaction (wire format), keeping other signatures on it. */
+  signTransaction(wire: Uint8Array): Promise<Uint8Array>
 }
 
-type Kind = 'frame' | null
-function kind(): { kind: Kind; evm: string | null } {
-  const s = useAuthStore.getState()
-  if (!s.walletAddress) return { kind: null, evm: s.walletAddress }
-  return { kind: 'frame', evm: s.walletAddress }
+export const useSolanaWalletStore = create<{ wallet: SolanaWallet | null }>(() => ({ wallet: null }))
+
+/** Called by the wallet provider when it connects (or disconnects) a Solana wallet. */
+export function setSolanaWallet(wallet: SolanaWallet | null): void {
+  useSolanaWalletStore.setState({ wallet })
 }
 
-const frameAddresses = new Map<string, string>()
-
-/** Already-known Solana address, without waiting (null when not known yet). */
+/** Already-known Solana address, without waiting (null when there is none). */
 export function knownSolanaAddress(): string | null {
-  const { kind: k, evm } = kind()
-  if (k === 'frame' && evm) return frameAddresses.get(evm.toLowerCase()) ?? null
-  return null
+  return useSolanaWalletStore.getState().wallet?.address ?? null
 }
 
 /** This account's Solana address. */
 export async function getSolanaAddress(): Promise<string> {
-  const { kind: k, evm } = kind()
-  if (k === 'frame' && evm) {
-    const cached = frameAddresses.get(evm.toLowerCase())
-    if (cached) return cached
-    const { publicKey } = await callWallet('solana:key', { address: evm })
-    const addr = getBase58Decoder().decode(unhex(publicKey))
-    frameAddresses.set(evm.toLowerCase(), addr)
-    return addr
-  }
-  throw new Error('This account has no Solana wallet')
+  const w = useSolanaWalletStore.getState().wallet
+  if (!w) throw new Error('This account has no Solana wallet')
+  return w.address
 }
 
-/**
- * Sign a Solana transaction (wire format) as this account's Solana wallet -
- * other signatures already on it (e.g. a CCTP event account) are kept. The
- * fee payer's slot stays empty for /api/solana-fee-payer.
- */
+/** Sign a Solana transaction (wire format) as this account's Solana wallet. */
 export async function signSolanaTransaction(wire: Uint8Array): Promise<Uint8Array> {
-  const { kind: k, evm } = kind()
-  const me = await getSolanaAddress()
-  if (k === 'frame' && evm) {
-    const tx = getTransactionDecoder().decode(wire) as Transaction
-    if (!(me in tx.signatures)) throw new Error('This Solana wallet is not a signer of the transaction')
-    const { signature } = await approvedCall('solana:sign', { address: evm, message: hex(new Uint8Array(tx.messageBytes)) as `0x${string}` })
-    const signed: Transaction = { ...tx, signatures: { ...tx.signatures, [me as Address]: unhex(signature) as SignatureBytes } }
-    return new Uint8Array(getTransactionEncoder().encode(signed))
-  }
-  throw new Error('This account has no Solana wallet')
+  const w = useSolanaWalletStore.getState().wallet
+  if (!w) throw new Error('This account has no Solana wallet')
+  return w.signTransaction(wire)
 }
 
 const published = new Set<string>()
 /**
  * Store this account's Solana address on its users row (users.solana_address),
- * so its payment links and request QRs can offer Solana. Once per session;
- * a missing column (migration not applied yet) is ignored.
+ * so its payment links and request QRs can offer Solana. Once per session.
  */
 export async function publishSolanaAddress(userId: string): Promise<void> {
-  const address = await getSolanaAddress()
+  const address = knownSolanaAddress()
+  if (!address) return
   const key = `${userId}:${address}`
   if (published.has(key)) return
   const { supabase } = await import('@/lib/supabase')

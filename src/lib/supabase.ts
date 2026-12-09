@@ -152,7 +152,7 @@ let _bindInflight: Promise<boolean> | null = null
 /**
  * Wallet sign-in (supabase/functions/wallet-login): signs
  *   MeshPort sign-in / Wallet / Nonce (random) / Time
- * in the wallet frame and trades the signature for a session of the
+ * with the wallet's signer and trades the signature for a session of the
  * account's one server identity. Only the signature leaves the device - never
  * the key or the passcode. Returns the signed-in identity's id, or null.
  */
@@ -219,7 +219,7 @@ export function syncAuthUidToProfile(userId: string, signer?: import('@/wallet')
       if (!ownsErr && owns === true) { _linkedKey = linkKey; return true }
 
       // Sign in with the wallet (19 Nov 2026), like importing it into
-      // MetaMask: the wallet frame signs one short message (the key never
+      // MetaMask: the wallet signs one short message (the key never
       // leaves it), the server checks the signature and returns a one-time
       // sign-in for the account's one identity - the same on every device.
       const walletUid = await walletSignIn(signer)

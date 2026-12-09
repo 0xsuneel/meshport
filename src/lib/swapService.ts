@@ -266,8 +266,8 @@ function buildArcForwardProvider(JsonRpcProvider: any, Transaction: any, run?: S
 }
 
 // Adapter cache, keyed by wallet address. Avoids rebuilding the adapter on
-// every call for the same wallet within this session. It signs through the
-// wallet frame (src/wallet) - no key here.
+// every call for the same wallet within this session. It signs with the
+// wallet provider's signer (src/wallet) - no key here.
 let _adapterCache: { address: string; adapter: any; signer: WalletAccount } | null = null
 async function getAdapter(signer: WalletAccount) {
   const address = signer.address.toLowerCase()

@@ -35,7 +35,6 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { DESKTOP_QUERY } from '@/lib/motion'
 import { BusinessScreen, ScreenLevel, useScreenLevel, PrimaryBtn, GhostBtn, Skeleton, Field, TextInput, ChipSelect } from './ui'
 import { usePasscodeGate } from './passcodeGate'
-import { batchPayScope } from '@/lib/walletConfirm'
 import { unlockSigner } from './settlement'
 import { SearchField } from '@/components/ui/SearchField'
 import { countryFlag } from '@/lib/country'
@@ -345,7 +344,7 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
       }
       setPhase({ kind: 'done', paid: chosen, total, txHash: (outcome as { txHash?: string }).txHash ?? null,
         seconds: Math.max(1, Math.round((Date.now() - startedAt) / 1000)), at: Date.now() })
-    }, batchPayScope(total + fee))
+    })
   }
 
   const setRow = (key: string, patch: Partial<RunRow>) => { setTouched(true); setRows(rs => rs.map(r => r.key === key ? { ...r, ...patch } : r)) }

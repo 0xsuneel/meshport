@@ -13,7 +13,7 @@ const NEVER = [
   'Email, phone number or real name',
   'ID documents or selfies',
   'Your location or phone contacts',
-  'Private keys, secret words or passcode',
+  'Your wallet keys or passcode',
   'Your face or fingerprint',
   'What you say in chats',
   'Ad or analytics trackers',

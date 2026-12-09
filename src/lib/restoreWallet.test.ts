@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-// A create / import wallet: the frame opens it only with the passcode.
+// Opening the wallet goes through the wallet provider's opener.
 type Listener = (s: typeof auth) => void
 const listeners = new Set<Listener>()
+const A = '0x1111111111111111111111111111111111111111'
+const B = '0x2222222222222222222222222222222222222222'
 const auth = {
-  walletAddress: '0x1111111111111111111111111111111111111111' as string | null,
+  walletAddress: A as string | null,
   signer: null as unknown,
-  walletSource: 'create' as string | null,
+  walletSource: 'external' as string | null,
   isAuthenticated: true,
   isLocked: false,
   setWallet: vi.fn((a: string, s: unknown) => { setAuth({ walletAddress: a, signer: s }) }),
@@ -17,136 +19,50 @@ vi.mock('@/store', () => ({
   useAuthStore: { getState: () => auth, subscribe: (l: Listener) => { listeners.add(l); return () => listeners.delete(l) } },
   useUIStore: { getState: () => ui },
 }))
+vi.mock('./walletEvents', () => ({ logWalletEvent: () => {} }))
 
-class FrameError extends Error { constructor(public code: string) { super(code) } }
-const waiting: (() => void)[] = []
-const releaseFrame = () => { waiting.splice(0).forEach(r => r()) }
-// Default frame: answers slowly (still loading) - long enough for a second
-// caller to arrive while the first is running. Tests can swap it.
-const slowFrame = async (_address: string, passcode?: string) => {
-  await new Promise<void>(r => { waiting.push(r) })
-  return passcode === '123456' ? { address: auth.walletAddress } : null
-}
-let frame: (a: string, p?: string) => Promise<unknown> = slowFrame
-const unlockWallet = vi.fn((a: string, p?: string) => frame(a, p))
-vi.mock('@/wallet', () => ({
-  unlockWallet: (a: string, p?: string) => unlockWallet(a, p),
-  openWallet: async (a: string, p?: string) => ({ account: await unlockWallet(a, p) }),
-  migrateLegacyKey: async () => null,
-  WalletFrameError: FrameError,
-}))
+import { openWallet, setWalletOpener, walletUnavailableMessage } from './restoreWallet'
 
-
-import { restorePrivateKey } from './restoreWallet'
-import { useWalletReadiness } from './walletReadiness'
-
-const flush = () => new Promise(r => setTimeout(r, 0))
-
-describe('restorePrivateKey', () => {
+describe('openWallet', () => {
   beforeEach(() => {
-    vi.useRealTimers()
-    frame = slowFrame
-    setAuth({ walletAddress: '0x1111111111111111111111111111111111111111', signer: null, walletSource: 'create', isLocked: false })
-    unlockWallet.mockClear(); auth.setWallet.mockClear(); ui.setWalletRecoveryNeeded.mockClear()
+    setWalletOpener(null)
+    setAuth({ walletAddress: A, signer: null, isLocked: false })
+    auth.setWallet.mockClear(); ui.setWalletRecoveryNeeded.mockClear()
   })
 
-  it('a passcode call that joins a passcode-less attempt still opens the wallet', async () => {
-    const mountRestore = restorePrivateKey(undefined, { silent: true })
-    await flush()
-    const lockScreen = restorePrivateKey('123456')
-    // Let every frame call answer as it comes.
-    for (let i = 0; i < 10 && !auth.signer; i++) { releaseFrame(); await flush() }
-    expect(await mountRestore).toBe(false)
-    expect(await lockScreen).toBe(true)
-    expect(auth.signer).toBeTruthy()
-    expect(unlockWallet).toHaveBeenCalledWith(auth.walletAddress, '123456')
-  })
-
-  it('callers without a passcode share one attempt', async () => {
-    const a = restorePrivateKey()
-    const b = restorePrivateKey()
-    await flush()
-    for (let i = 0; i < 5; i++) { releaseFrame(); await flush() }
-    expect(await a).toBe(false)
-    expect(await b).toBe(false)
-    // one frame call without a passcode (step 2); nothing tried twice
-    expect(unlockWallet).toHaveBeenCalledTimes(1)
-  })
-  it('a caller that joins a silent attempt still shows the banner when it fails', async () => {
-    const silent = restorePrivateKey(undefined, { silent: true })
-    const loud = restorePrivateKey()
-    await flush()
-    for (let i = 0; i < 5; i++) { releaseFrame(); await flush() }
-    expect(await silent).toBe(false)
-    expect(await loud).toBe(false)
+  it('no wallet provider: nothing opens, and the recovery banner shows', async () => {
+    expect(await openWallet()).toBe(false)
+    expect(auth.setWallet).not.toHaveBeenCalled()
     expect(ui.setWalletRecoveryNeeded).toHaveBeenCalledWith(true)
   })
-  it('a caller with no passcode that joins a wrong-passcode attempt shows no banner', async () => {
-    const typo = restorePrivateKey('000000', { silent: true })
-    const mount = restorePrivateKey()
-    await flush()
-    for (let i = 0; i < 5; i++) { releaseFrame(); await flush() }
-    expect(await typo).toBe(false)
-    expect(await mount).toBe(false)
+
+  it('silent: no banner', async () => {
+    expect(await openWallet({ silent: true })).toBe(false)
     expect(ui.setWalletRecoveryNeeded).not.toHaveBeenCalled()
   })
 
-  it('a logout while the wallet is opening: the old wallet is not brought back', async () => {
-    const restore = restorePrivateKey('123456')
-    await flush()
-    setAuth({ walletAddress: null, signer: null }) // logged out meanwhile
-    for (let i = 0; i < 5; i++) { releaseFrame(); await flush() }
-    expect(await restore).toBe(false)
+  it("puts the provider's signer in the store", async () => {
+    const signer = { address: A }
+    setWalletOpener(async () => signer as never)
+    expect(await openWallet()).toBe(true)
+    expect(auth.setWallet).toHaveBeenCalledWith(A, signer)
+  })
+
+  it('callers at the same time share one open', async () => {
+    const opener = vi.fn(async () => ({ address: A }) as never)
+    setWalletOpener(opener)
+    const [a, b] = await Promise.all([openWallet(), openWallet()])
+    expect(a && b).toBe(true)
+    expect(opener).toHaveBeenCalledTimes(1)
+  })
+
+  it('an account switch while opening drops the result', async () => {
+    setWalletOpener(async () => { setAuth({ walletAddress: B, signer: null }); return { address: A } as never })
+    expect(await openWallet({ silent: true })).toBe(false)
     expect(auth.setWallet).not.toHaveBeenCalled()
-    expect(auth.walletAddress).toBeNull()
   })
 
-  it('another account signed in meanwhile: the late result is dropped, a new call opens the new one', async () => {
-    const old = restorePrivateKey('123456')
-    await flush()
-    setAuth({ walletAddress: '0x2222222222222222222222222222222222222222', signer: null })
-    const fresh = restorePrivateKey('123456') // not joined to the old account's attempt
-    for (let i = 0; i < 10; i++) { releaseFrame(); await flush() }
-    expect(await old).toBe(false)
-    expect(await fresh).toBe(true)
-    expect(auth.setWallet).toHaveBeenCalledTimes(1)
-    expect(auth.setWallet.mock.calls[0][0]).toBe('0x2222222222222222222222222222222222222222')
-  })
-
-  it('a wallet frame that timed out is tried again, and the wallet opens', async () => {
-    vi.useFakeTimers()
-    let calls = 0
-    frame = async () => { if (++calls === 1) throw new FrameError('timeout'); return { address: auth.walletAddress } }
-    const restore = restorePrivateKey()
-    await vi.advanceTimersByTimeAsync(1_500)
-    expect(await restore).toBe(true)
-    expect(calls).toBe(2)
-    expect(useWalletReadiness.getState().phase).toBe('signer_ready')
-  })
-
-  it('a frame that never answers: a few bounded tries, then an error phase (retryable)', async () => {
-    vi.useFakeTimers()
-    frame = async () => { throw new FrameError('unavailable') }
-    const restore = restorePrivateKey()
-    await vi.advanceTimersByTimeAsync(10_000)
-    expect(await restore).toBe(false)
-    expect(unlockWallet).toHaveBeenCalledTimes(3)
-    expect(useWalletReadiness.getState().phase).toBe('error')
-    // ...and a later call can still open it (no rejected promise kept).
-    frame = async () => ({ address: auth.walletAddress })
-    expect(await restorePrivateKey()).toBe(true)
-  })
-
-  it('a "wrong passcode" answer is not retried as if the frame were down', async () => {
-    frame = async () => { throw new FrameError('bad-passcode') }
-    expect(await restorePrivateKey()).toBe(false)
-    expect(unlockWallet).toHaveBeenCalledTimes(1)
-  })
-
-  it('no passcode yet: the wallet is locked, not an error - an address alone is never "ready"', async () => {
-    frame = async () => null
-    expect(await restorePrivateKey()).toBe(false)
-    expect(auth.walletAddress).toBeTruthy()
-    expect(useWalletReadiness.getState().phase).toBe('locked')
+  it('points the person at Reconnect', () => {
+    expect(walletUnavailableMessage()).toMatch(/Reconnect/)
   })
 })

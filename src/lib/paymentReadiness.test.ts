@@ -13,9 +13,9 @@ function setAuth(p: Partial<typeof auth>) { Object.assign(auth, p); listeners.fo
 vi.mock('@/store', () => ({ useAuthStore: { getState: () => auth, subscribe: (l: Listener) => { listeners.add(l); return () => listeners.delete(l) } } }))
 vi.mock('./errorReport', () => ({ reportPerf: () => {} }))
 
-const restore = vi.hoisted(() => ({ impl: null as null | ((p?: string, o?: { silent?: boolean }) => Promise<boolean>) }))
-const restorePrivateKey = vi.fn((p?: string, o?: { silent?: boolean }) => restore.impl!(p, o))
-vi.mock('./restoreWallet', () => ({ restorePrivateKey: (p?: string, o?: { silent?: boolean }) => restorePrivateKey(p, o) }))
+const restore = vi.hoisted(() => ({ impl: null as null | ((o?: { silent?: boolean }) => Promise<boolean>) }))
+const openWallet = vi.fn((o?: { silent?: boolean }) => restore.impl!(o))
+vi.mock('./restoreWallet', () => ({ openWallet: (o?: { silent?: boolean }) => openWallet(o) }))
 
 vi.mock('./arcService', () => ({ warmArcRpc: vi.fn() }))
 vi.mock('./payIntentService', () => ({ warmPayIntent: vi.fn(async () => {}) }))
@@ -27,25 +27,26 @@ const B = '0x2222222222222222222222222222222222222222'
 const flush = () => new Promise(r => setTimeout(r, 0))
 
 beforeEach(() => {
-  setAuth({ walletAddress: A, walletSource: 'create', signer: null, isLocked: false })
-  restorePrivateKey.mockClear()
-  // Default: the frame opens the wallet with the right passcode.
-  restore.impl = async p => { if (p === '123456') { setAuth({ signer: { address: A } }); return true } return false }
+  setAuth({ walletAddress: A, walletSource: 'external', signer: null, isLocked: false })
+  openWallet.mockClear()
+  // Default: the wallet provider opens the wallet.
+  restore.impl = async () => { setAuth({ signer: { address: A } }); return true }
 })
 
 describe('getReadySigner', () => {
   it('an open wallet is used as is - no restore', async () => {
     setAuth({ signer: { address: A } })
     expect(await getReadySigner()).toEqual({ address: A })
-    expect(restorePrivateKey).not.toHaveBeenCalled()
+    expect(openWallet).not.toHaveBeenCalled()
   })
 
-  it('a closed wallet is opened with the passcode just typed', async () => {
+  it('a closed wallet is opened through the provider', async () => {
     expect(await getReadySigner('123456')).toEqual({ address: A })
-    expect(restorePrivateKey).toHaveBeenCalledWith('123456', undefined)
+    expect(openWallet).toHaveBeenCalledWith(undefined)
   })
 
-  it('an address alone is not a signer: no passcode, no open → null', async () => {
+  it('an address alone is not a signer: no provider open → null', async () => {
+    restore.impl = async () => false
     expect(await getReadySigner()).toBeNull()
   })
 
@@ -71,9 +72,9 @@ describe('getReadySigner', () => {
 })
 
 describe('prepareSigner', () => {
-  it('starts opening the wallet silently with the passcode - a typo must not raise the recovery banner', async () => {
+  it('starts opening the wallet silently - it must not raise the recovery banner', async () => {
     prepareSigner('123456')
-    await vi.waitFor(() => expect(restorePrivateKey).toHaveBeenCalledWith('123456', { silent: true }))
+    await vi.waitFor(() => expect(openWallet).toHaveBeenCalledWith({ silent: true }))
   })
 
   it('a later getReadySigner joins it (the shared open)', async () => {
@@ -85,13 +86,13 @@ describe('prepareSigner', () => {
   it('keeps preparing behind the lock screen (the app lock does not close the wallet)', async () => {
     setAuth({ isLocked: true })
     prepareSigner('123456')
-    await vi.waitFor(() => expect(restorePrivateKey).toHaveBeenCalled())
+    await vi.waitFor(() => expect(openWallet).toHaveBeenCalled())
   })
 
   it('an open wallet is not opened again', async () => {
     setAuth({ signer: { address: A } })
     prepareSigner()
     await flush(); await flush()
-    expect(restorePrivateKey).not.toHaveBeenCalled()
+    expect(openWallet).not.toHaveBeenCalled()
   })
 })

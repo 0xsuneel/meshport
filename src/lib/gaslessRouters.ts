@@ -8,12 +8,12 @@ import { EXTERNAL_CHAINS } from '@/blockchain/chains'
 
 /**
  * Chains where no gasless signature can verify, so no gasless route is offered (the screen
- * says "not available"). Empty since 5 Dec 2026: Linea Sepolia's USDC (0xFEce44…d9B7) never
- * set its DOMAIN_SEPARATOR, and it checks signatures against that zero separator - the
- * wallet now signs exactly that for it (wallet-frame/src/zeroDomain.ts). The server
- * (api/bridge-relay.ts) keeps the same list.
+ * says "not available"). Linea Sepolia's USDC (0xFEce44…d9B7) never set its
+ * DOMAIN_SEPARATOR and checks signatures against that zero separator. The removed built-in
+ * wallet signed that special digest; a standard wallet signer can't, so the chain is off
+ * again. The server (api/bridge-relay.ts) keeps the same list.
  */
-export const NO_SIGNING_DOMAIN = new Set<string>()
+export const NO_SIGNING_DOMAIN = new Set<string>(['Linea_Sepolia'])
 
 /** VITE_BRIDGE_ROUTERS as { chainId: address }, EVM chains only, unchecksummed. */
 export function routerAddressesRaw(): Record<string, string> {

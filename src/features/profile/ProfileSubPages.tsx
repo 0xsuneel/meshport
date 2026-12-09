@@ -22,7 +22,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { PinKeypad } from '@/components/ui/PinKeypad'
 import {
   ArrowLeft, Shield, Fingerprint, Lock, KeyRound, ChevronRight,
-  Bell, BellOff, CheckCircle, AlertTriangle, Key, FileText,
+  Bell, BellOff, CheckCircle,
   ShoppingCart, Tag, Wallet, Ban, Clock as ClockIcon, Scale, RefreshCw,
   Check, Sun, Moon, Monitor, X, Palette,
   Store,
@@ -39,8 +39,6 @@ import { timeAgo } from '@/lib/utils'
 import { biometricLabel, removeBiometric, type PendingBiometricRegistration } from '@/lib/biometric'
 import { markP2PNotificationRead, markAllP2PNotificationsReadOnServer, P2P_TYPES } from '@/lib/p2pNotifications'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { WalletSecretFrame, phraseFrameHeight } from '@/components/wallet/WalletSecretFrame'
-import { appLocale } from '@/lib/appLocale'
 import { countryFlag, countryName, fetchShowCountry, saveShowCountry, savedCountry } from '@/lib/country'
 
 const BIO_MAX = 140
@@ -372,11 +370,10 @@ export function ChangePasscodePage() {
 
   const startOver = () => { setOldPass(''); setNewPass(''); setConfirmPass('') }
   // The current passcode is checked as soon as it's entered, not after all
-  // 18 digits. A wallet-frame passcode is checked by the frame at save.
+  // 18 digits.
   const checkOld = async (v: string) => {
     if (!storedPasscode) return
-    const { verifyPasscode, FRAME_PASSCODE } = await import('@/lib/security')
-    if (storedPasscode === FRAME_PASSCODE) return
+    const { verifyPasscode } = await import('@/lib/security')
     if (!(await verifyPasscode(v, storedPasscode))) { setError('Current passcode is incorrect'); setOldPass('') }
   }
 
@@ -399,22 +396,9 @@ export function ChangePasscodePage() {
       const { hashPasscode } = await import('@/lib/security')
       const hashed = await hashPasscode(newPass)
 
-      // Keep every local secret that's derived from the passcode in sync
-      // with the NEW passcode - otherwise a self-custodial wallet's
-      // locally-encrypted private key, and any registered biometric
-      // unlock, would silently stay tied to the OLD passcode and start
-      // failing with "wrong passcode" the next time they're used (biometric
-      // unlock, or signing a transaction). Never a separate/new passcode -
-      // both are just re-encrypted copies of this same new value.
-      const { walletAddress, signer, walletSource, biometricEnabled } = useAuthStore.getState()
-      const { setWalletPasscode, keyInWalletFrame } = await import('@/wallet')
-      let inFrame = false
-      if (walletAddress && signer && keyInWalletFrame(walletSource)) {
-        // The wallet frame re-encrypts the key AND the recovery phrase
-        // (opened with the just-verified old passcode) under the new one.
-        await setWalletPasscode(walletAddress, newPass, storedPasscode ? oldPass : newPass)
-        inFrame = true
-      }
+      // Keep a registered biometric unlock in sync with the NEW passcode -
+      // otherwise it would silently stay tied to the OLD one.
+      const { walletAddress, biometricEnabled } = useAuthStore.getState()
       let resealPending: PendingBiometricRegistration | null = null
       if (walletAddress && biometricEnabled) {
         const { updateBiometricPasscode } = await import('@/lib/biometric')
@@ -431,10 +415,7 @@ export function ChangePasscodePage() {
         (await import('@/lib/biometric')).removeBiometric(walletAddress)
       }
 
-      // A frame wallet's passcode is checked by the frame - no hash kept here
-      // (security.ts FRAME_PASSCODE).
-      const { FRAME_PASSCODE } = await import('@/lib/security')
-      setPasscode(inFrame ? FRAME_PASSCODE : hashed)
+      setPasscode(hashed)
       // Show success immediately - local passcode (and its dependents) are already updated
       showToastMessage('Passcode updated successfully', 'success')
       if (resealPending) {
@@ -446,9 +427,8 @@ export function ChangePasscodePage() {
       // The passcode (even hashed) never leaves this device: a 6-digit PIN's
       // hash can be reversed in seconds by anyone who could read it.
     } catch (e) {
-      // The wallet frame's own reasons are worth showing.
       const msg = e instanceof Error ? e.message : ''
-      setError(/^(Current passcode is incorrect|Couldn't reach your wallet|Enter your current passcode)/.test(msg) ? msg : 'Failed to update passcode')
+      setError(/^(Current passcode is incorrect|Enter your current passcode)/.test(msg) ? msg : 'Failed to update passcode')
       startOver()
     } finally {
       setSaving(false)
@@ -468,7 +448,7 @@ export function ChangePasscodePage() {
       <div className="px-4 space-y-3">
         <div className="p-4 bg-brand/10 border border-brand/30 rounded-2xl">
           <p className="text-sm text-text-secondary">
-            Works across all wallet types - generated, imported seed phrase and imported private key.
+            Your passcode locks MeshPort on this device and confirms payments.
           </p>
         </div>
 
@@ -524,267 +504,6 @@ export function ChangePasscodePage() {
     </div>
   )
 }
-
-// ─── Backup - routes based on loginType and walletSource ───────────────────────
-// Route map:
-//   create (generated seed)  → BackupRecoveryPhrasePage  (recovery phrase and
-//   import-seed              → BackupRecoveryPhrasePage   private key, side by side)
-//   import-privkey           → BackupPrivateKeyOnlyPage  (Private Key only - no seed)
-export function BackupPage() {
-  const walletSource = useAuthStore(s => s.walletSource)
-  if (walletSource === 'import-privkey') return <BackupPrivateKeyOnlyPage />
-  return <BackupRecoveryPhrasePage />
-}
-
-// ─── Backup Private Key Only (Import Private Key Users only) ───────────────────
-function BackupPrivateKeyOnlyPage() {
-  const isDesktop = useMediaQuery('(min-width: 980px)')
-  const navigate = useNavigate()
-  const walletAddress = useAuthStore(s => s.walletAddress)
-  const storedPasscode = useAuthStore(s => s.passcode)
-  const [revealed, setRevealed] = useState(false)
-  const [passcode, setPasscode] = useState('')
-  // The passcode that opened it, for the frame's own check (cleared from the pad).
-  const [revealedWith, setRevealedWith] = useState('')
-  const [passcodeError, setPasscodeError] = useState('')
-  const [verifying, setVerifying] = useState(false)
-
-  const handleReveal = async () => {
-    if (passcode.length < 6) { setPasscodeError('Enter your 6-digit passcode'); return }
-    setVerifying(true); setPasscodeError('')
-    try {
-      const { verifyPasscode } = await import('@/lib/security')
-      const correct = !!storedPasscode && await verifyPasscode(passcode, storedPasscode)
-      if (!correct) setPasscodeError('Incorrect passcode. Try again.')
-      else if (await openForReveal(passcode)) { setRevealedWith(passcode); setRevealed(true) }
-      else setPasscodeError('Could not open your wallet. Go to Home to unlock it first, then try again.')
-    } catch (e) {
-      console.error('[Backup] Reveal failed:', e)
-      setPasscodeError('Failed to open your wallet. Try again.')
-    }
-    setPasscode('')
-    setVerifying(false)
-  }
-
-  return (
-    <div className="flex-1 overflow-y-auto pb-6 lg:max-w-[950px] lg:mx-auto">
-      <div className="header-row mp-glass-header sticky top-0 z-20 gap-3 px-5 pt-header pb-header">
-        {!isDesktop && (
-          <button onClick={() => navigate(-1)} className="back-btn" aria-label="Back">
-            <ArrowLeft className="w-5 h-5 text-text-primary" />
-          </button>
-        )}
-        <h1 className="text-xl font-bold text-text-primary">Back up wallet</h1>
-      </div>
-      <div className="px-4 space-y-4">
-        <div className="p-3 bg-warning/10 border border-warning/30 rounded-2xl">
-          <p className="text-sm text-warning">Never share your private key. Anyone with it controls your wallet. Avoid taking a screenshot - write it down instead.</p>
-        </div>
-
-        <Card className="p-5 space-y-4">
-          <h3 className="font-bold text-text-primary">Private Key (Hex Format)</h3>
-
-          {!revealed || !walletAddress ? (
-            <div className="space-y-3">
-              <p className="text-sm text-text-secondary">Enter your passcode to view your private key</p>
-              <PinKeypad
-                value={passcode}
-                onChange={v => { setPasscode(v); setPasscodeError('') }}
-                length={6}
-                error={!!passcodeError}
-                onComplete={() => handleReveal()}
-                // Backup is passcode only: never fingerprint / face (8 Nov).
-                biometricAvailable={false}
-                autoBiometric={false}
-              />
-              {passcodeError && <p role="alert" className="text-xs text-danger text-center">{passcodeError}</p>}
-              {verifying && <p className="text-xs text-text-secondary text-center">Opening…</p>}
-            </div>
-          ) : (
-            <WalletSecretFrame address={walletAddress} what="privateKey" passcode={revealedWith} />
-          )}
-        </Card>
-
-        <Card className="p-4 bg-brand/10 border-brand/30">
-          <p className="text-sm text-text-secondary">This wallet was imported using a private key. The recovery seed phrase is not available.</p>
-        </Card>
-      </div>
-    </div>
-  )
-}
-
-// Opens the wallet in the wallet frame (if it isn't already) after the
-// passcode was verified - the secret itself is then shown by the frame
-// (WalletSecretFrame); this page never holds it.
-async function openForReveal(passcode: string): Promise<boolean> {
-  if (useAuthStore.getState().signer) return true
-  const { stashRawPasscode, clearRawPasscode, restorePrivateKey } = await import('@/lib/restoreWallet')
-  try {
-    stashRawPasscode(passcode)
-    return await restorePrivateKey(passcode)
-  } catch { return false } finally { clearRawPasscode() }
-}
-
-// ─── Backup Recovery Phrase (Self-Custody Users only) ─────────────────────────
-function BackupRecoveryPhrasePage() {
-  const isDesktop = useMediaQuery('(min-width: 980px)')
-  const navigate = useNavigate()
-  const walletAddress = useAuthStore(s => s.walletAddress)
-  const storedPasscode = useAuthStore(s => s.passcode)
-  const { showToastMessage } = useUIStore()
-  const [revealed, setRevealed] = useState(false)
-  const [passcode, setPasscode] = useState('')
-  // The verified passcode, kept only while the backup is shown: the wallet
-  // frame needs it to open the recovery phrase and the private key, and for
-  // the backup check.
-  const [revealPasscode, setRevealPasscode] = useState('')
-  const [passcodeError, setPasscodeError] = useState('')
-  const [, setVerifying] = useState(false)
-
-  // 8 Nov design: two choices side by side - Recovery phrase (picked on
-  // open) and Private key - and only the chosen one shows below, blurred in
-  // the wallet frame until "Tap to view". A choice opened once stays mounted
-  // (hidden) so switching back doesn't reload it.
-  const [show, setShow] = useState<'phrase' | 'key'>('phrase')
-  const [opened, setOpened] = useState<Set<'phrase' | 'key'>>(new Set(['phrase']))
-  const pick = (k: 'phrase' | 'key') => { setShow(k); setOpened(prev => prev.has(k) ? prev : new Set(prev).add(k)) }
-  const [wordCount, setWordCount] = useState(12)
-  useEffect(() => {
-    if (!walletAddress) return
-    import('@/wallet').then(m => m.walletStatus(walletAddress)).then(st => { if (st?.wordCount) setWordCount(st.wordCount) }).catch(() => {})
-  }, [walletAddress])
-
-  // "Check my backup", like Rabby / OKX: the wallet frame asks for 3 words as
-  // taps and tells the app only that it passed; remembered with the date.
-  const [checking, setChecking] = useState(false)
-  const [checked, setChecked] = useState(false)
-  const [checkedAt, setCheckedAt] = useState<Date | null>(null)
-  useEffect(() => {
-    if (!walletAddress) return
-    import('@/lib/security').then(m => setCheckedAt(m.backupCheckedAt(walletAddress))).catch(() => {})
-  }, [walletAddress, checked])
-  const onCheckPassed = async () => {
-    if (!walletAddress) return
-    const { markBackupChecked } = await import('@/lib/security')
-    await markBackupChecked(walletAddress).catch(() => {})
-    setChecked(true)
-    showToastMessage('Backup checked', 'success')
-    setTimeout(() => setChecking(false), 1200) // let the ✓ in the frame show first
-  }
-
-  const handleReveal = async () => {
-    if (passcode.length < 6) { setPasscodeError('Enter your 6-digit passcode'); return }
-    setVerifying(true); setPasscodeError('')
-    try {
-      const { verifyPasscode } = await import('@/lib/security')
-      const correct = !!storedPasscode && await verifyPasscode(passcode, storedPasscode)
-      if (!correct) setPasscodeError('Incorrect passcode. Try again.')
-      else if (await openForReveal(passcode)) { setRevealPasscode(passcode); setShow('phrase'); setOpened(new Set(['phrase'])); setRevealed(true) }
-      else setPasscodeError('Could not open your wallet. Go to Home to unlock it first, then try again.')
-    } catch (e) {
-      console.error('[Backup] Verification failed:', e)
-      setPasscodeError('Verification failed. Please try again.')
-    }
-    setPasscode('')
-    setVerifying(false)
-  }
-  const hide = () => { setRevealed(false); setRevealPasscode(''); setChecking(false) }
-
-  const tile = (on: boolean) => `flex flex-col items-start gap-1 text-left px-3 py-2.5 rounded-2xl border-2 transition-colors ${on ? 'bg-brand/10 border-brand' : 'bg-surface border-border'}`
-  const tileIcon = (on: boolean) => `w-[30px] h-[30px] rounded-[10px] flex items-center justify-center ${on ? 'bg-brand text-white' : 'bg-bg text-brand-text'}`
-
-  return (
-    <div className="flex-1 overflow-y-auto pb-6 lg:max-w-[950px] lg:mx-auto">
-      <div className="header-row mp-glass-header sticky top-0 z-20 gap-3 px-5 pt-header pb-header">
-        {!isDesktop && (
-          <button onClick={() => navigate(-1)} className="back-btn" aria-label="Back">
-            <ArrowLeft className="w-5 h-5 text-text-primary" />
-          </button>
-        )}
-        <h1 className="text-xl font-bold text-text-primary flex-1">Back up wallet</h1>
-        {checkedAt
-          ? <span className="flex items-center gap-1 text-xs font-bold text-success bg-success/15 rounded-full px-2.5 py-1"><CheckCircle className="w-3.5 h-3.5" /> Backed up</span>
-          : <span className="text-xs font-bold text-warning bg-warning/15 rounded-full px-2.5 py-1">Not checked</span>}
-      </div>
-      <div className="px-2.5 space-y-3">
-        <div className="flex items-start gap-2.5 p-3 bg-surface border border-card-border rounded-2xl">
-          {checkedAt
-            ? <CheckCircle className="w-[18px] h-[18px] text-success flex-shrink-0 mt-0.5" />
-            : <AlertTriangle className="w-[18px] h-[18px] text-warning flex-shrink-0 mt-0.5" />}
-          <p className="text-[13px] leading-[1.45] text-text-secondary">
-            {checkedAt ? `Checked on ${checkedAt.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}. ` : ''}
-            Write it down on paper. Anyone with it controls your wallet - never share it or take a screenshot.
-          </p>
-        </div>
-
-        {!revealed ? (
-          <Card className="p-5 space-y-4">
-            <div className="text-center">
-              <h3 className="text-base font-extrabold text-text-primary">Enter your passcode</h3>
-              <p className="text-[13px] text-text-secondary mt-1">to see your recovery phrase and private key</p>
-            </div>
-            <PinKeypad
-              value={passcode}
-              onChange={v => { setPasscode(v); setPasscodeError('') }}
-              length={6}
-              error={!!passcodeError}
-              onComplete={() => handleReveal()}
-              // Backup is passcode only: never fingerprint / face (8 Nov).
-              biometricAvailable={false}
-              autoBiometric={false}
-            />
-            {passcodeError && <p role="alert" className="text-xs text-danger text-center">{passcodeError}</p>}
-          </Card>
-        ) : checking ? (
-          <Card className="p-3 space-y-3">
-            <h3 className="font-bold text-text-primary">Check your backup</h3>
-            {walletAddress && <WalletSecretFrame address={walletAddress} what="verify" passcode={revealPasscode} onVerified={onCheckPassed} />}
-            <button onClick={() => setChecking(false)} className="w-full py-2 text-sm font-semibold text-text-secondary">Show my backup again</button>
-          </Card>
-        ) : (
-          <>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button type="button" onClick={() => pick('phrase')} aria-pressed={show === 'phrase'} className={tile(show === 'phrase')}>
-                <span className={tileIcon(show === 'phrase')}><FileText className="w-[18px] h-[18px]" /></span>
-                <span className="text-sm font-extrabold text-text-primary">Recovery phrase</span>
-                <span className="text-[11.5px] font-semibold text-text-secondary leading-snug">{wordCount} words · whole wallet</span>
-              </button>
-              <button type="button" onClick={() => pick('key')} aria-pressed={show === 'key'} className={tile(show === 'key')}>
-                <span className={tileIcon(show === 'key')}><Key className="w-[18px] h-[18px]" /></span>
-                <span className="text-sm font-extrabold text-text-primary">Private key</span>
-                <span className="text-[11.5px] font-semibold text-text-secondary leading-snug">64 characters · this account</span>
-              </button>
-            </div>
-
-            <Card className="p-2.5 space-y-2">
-              <p className="text-[12.5px] text-text-secondary px-1">
-                {show === 'phrase' ? `Write all ${wordCount} words down, in this order.` : 'Use it to import this account into MetaMask, Rabby or OKX.'}
-              </p>
-              {walletAddress && opened.has('phrase') && (
-                <div className={show === 'phrase' ? '' : 'hidden'}>
-                  <WalletSecretFrame address={walletAddress} what="mnemonic" passcode={revealPasscode} height={phraseFrameHeight(wordCount)} />
-                </div>
-              )}
-              {walletAddress && opened.has('key') && (
-                <div className={show === 'key' ? '' : 'hidden'}>
-                  <WalletSecretFrame address={walletAddress} what="privateKey" passcode={revealPasscode} />
-                </div>
-              )}
-            </Card>
-
-            <div className="space-y-2 pt-1">
-              <Button fullWidth onClick={() => setChecking(true)} variant={checkedAt ? 'secondary' : undefined}>
-                <CheckCircle className="w-4 h-4" /> {checkedAt ? 'Check again' : "I've written it down - check my backup"}
-              </Button>
-              <button onClick={hide} className="w-full py-2.5 text-[13px] font-bold text-text-secondary">Hide</button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  )
-}
-
 
 // ─── Edit Profile ──────────────────────────────────────────────────────────────
 export function EditProfilePage() {

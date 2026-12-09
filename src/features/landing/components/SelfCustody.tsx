@@ -1,12 +1,11 @@
 import { Reveal } from './Reveal'
 
-// How a MeshPort wallet stays yours: created in the app or imported, the key
-// is made (or kept) on your device and MeshPort never receives it.
+// How a MeshPort wallet stays yours: MeshPort never holds the key.
 const POINTS = [
-  { title: 'Made on your device', desc: 'Your wallet key is generated in your browser. Create a wallet or import yours - the key is never sent to MeshPort.' },
+  { title: 'Your wallet, not ours', desc: 'MeshPort never holds your wallet key and can’t move your funds.' },
   { title: 'Locked by your passcode', desc: 'Every payment asks for your passcode (or Face ID / fingerprint once you turn it on).' },
-  { title: 'A backup you keep', desc: 'Your 12 secret words or private key bring the wallet back on a new phone. Keep them offline.' },
-  { title: 'Nothing to hand over', desc: 'MeshPort stores no private keys, no recovery passwords and no seed phrases. It can’t move your funds, and neither can anyone who breaks into it.' },
+  { title: 'Bring your own wallet', desc: 'Sign in with MetaMask, OKX, Trust, Coinbase or any WalletConnect wallet. It asks you to approve every payment.' },
+  { title: 'Nothing to hand over', desc: 'MeshPort stores no private keys, no recovery passwords and no seed phrases.' },
 ]
 
 const CHAT = [
@@ -23,10 +22,10 @@ export function SelfCustody() {
             Your keys. Your money. Your messages.
           </h2>
           <p className="mt-5 text-[18px] leading-relaxed text-text-primary">
-            Every MeshPort wallet is self-custodial. The key is made on your device, locked by your passcode, and never stored by MeshPort.
+            Your wallet stays in your own wallet app. MeshPort never stores your key, and every payment is approved by you.
           </p>
           <p className="mt-6 text-[16px] leading-relaxed text-text-secondary">
-            Create a wallet or import your own; write down your secret words; then restore it on any device with them.
+            Connect the wallet you already use - on your computer or your phone.
           </p>
         </Reveal>
 

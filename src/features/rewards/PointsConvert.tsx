@@ -1,7 +1,6 @@
 // Points → USDC (18 Nov 2026): the balance on a
 // coin, what it's worth, and "Slide to convert to USDC" - the claim runs
-// through the rewards contract (no passcode: the wallet frame signs reward
-// claims freely). Opened from the Points tile; Back closes it.
+// through the rewards contract (no passcode step). Opened from the Points tile; Back closes it.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'

@@ -166,10 +166,10 @@ const isHex = (v: unknown, bytes?: number): v is `0x${string}` =>
   typeof v === 'string' && (bytes ? new RegExp(`^0x[0-9a-fA-F]{${bytes * 2}}$`) : /^0x([0-9a-fA-F]{2})*$/).test(v)
 const isUint = (v: unknown): v is string => typeof v === 'string' && /^\d{1,30}$/.test(v)
 
-// Chains where no gasless signature can verify (none now: Linea Sepolia's zero
-// domain is signed for - _lib/usdcDomain ZERO_DOMAIN_CHAINS).
+// Chains where no gasless signature can verify: Linea Sepolia's USDC checks a
+// zero domain, which a standard wallet signer can't sign.
 // Same list as NO_SIGNING_DOMAIN in src/lib/gaslessRouters.ts.
-const NO_SIGNING_DOMAIN = new Set<string>()
+const NO_SIGNING_DOMAIN = new Set<string>(['Linea_Sepolia'])
 function routers(): Record<string, `0x${string}`> {
   try {
     const parsed = JSON.parse(process.env.BRIDGE_ROUTERS || '{}') as Record<string, string>
