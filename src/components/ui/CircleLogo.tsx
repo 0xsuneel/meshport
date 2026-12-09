@@ -18,13 +18,19 @@ export function CircleTile({ className = '' }: { className?: string }) {
   )
 }
 
-/** "Protected by ◎ Circle" - under sign-in and wallet set-up. */
+/**
+ * "Protected by (mark) circle" - one quiet grey line at the bottom of sign-in
+ * and wallet set-up, like a wallet provider's own footer: small mark, bold
+ * lowercase wordmark (Circle writes its name in lower case).
+ */
 export function ProtectedByCircle({ className = '' }: { className?: string }) {
   return (
-    <p className={`flex items-center justify-center gap-1.5 text-xs text-text-secondary ${className}`}>
-      <span>Protected by</span>
-      <CircleMark className="w-4 h-4 text-text-primary" />
-      <span className="font-semibold text-text-primary tracking-tight">Circle</span>
+    <p className={`flex items-center justify-center gap-2 text-text-muted ${className}`}>
+      <span className="text-[13px]">Protected by</span>
+      <span className="inline-flex items-center gap-1">
+        <CircleMark className="w-[17px] h-[17px]" />
+        <span className="text-[17px] font-bold tracking-tight leading-none">circle</span>
+      </span>
     </p>
   )
 }

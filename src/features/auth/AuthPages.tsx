@@ -404,9 +404,10 @@ export function LoginPage() {
             />
             <span className="text-xs text-text-secondary">Built On Arc Testnet</span>
           </div>
-          <ProtectedByCircle className="pt-1" />
         </div>
       </div>
+      {/* At the very bottom, like a wallet provider's own footer. */}
+      <ProtectedByCircle className="pt-6" />
     </div>
   )
 }
