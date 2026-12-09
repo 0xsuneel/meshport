@@ -19,7 +19,7 @@
 // above the payment (checked here, by merchant-refund and in the database).
 import { createPublicClient, createWalletClient, encodeFunctionData, keccak256, toBytes, parseGwei, type Chain, type Hash, type Hex } from 'viem'
 import type { WalletAccount } from '@/wallet'
-import { supabase } from '@/lib/supabase'
+import { supabase, invokeLinked } from '@/lib/supabase'
 import { subscribeWithRetry } from '@/lib/chatService'
 import { arcTransport } from '@/lib/arc'
 import { ARC_CHAIN_INLINE } from '@/blockchain/chains'
@@ -62,7 +62,7 @@ export function subscribeMyRefunds(onChange: () => void): () => void {
 async function record(target: { paymentId?: string; receiptId?: string }, txHash: string, route: 'contract' | 'chain', reason: string, amount?: number): Promise<MerchantRefund> {
   for (let i = 0; i < 6; i++) {
     // `amount` is what the customer gets; the server checks the transaction sends exactly that.
-    const { data, error } = await supabase.functions.invoke('merchant-refund', { body: { action: 'record', ...target, txHash, route, reason, amount } })
+    const { data, error } = await invokeLinked('merchant-refund', { action: 'record', ...target, txHash, route, reason, amount })
     if (error) throw new Error(await describeFunctionsError(error, 'Could not record the refund'))
     if (data?.refund) return mapRefund(data.refund)
     if (!data?.pending) throw new Error(data?.error || 'Could not record the refund')

@@ -28,7 +28,7 @@ import type { ActionIconName } from '@/components/ui/ActionIcon'
 import { createPublicClient, createWalletClient, type Chain } from 'viem'
 import type { WalletAccount } from '@/wallet'
 import { ARC_CHAIN_INLINE as ARC_CHAIN } from '@/blockchain/chains'
-import { supabase } from './supabase'
+import { supabase, invokeLinked } from './supabase'
 import { trimTrailingZeros } from './utils'
 import { ARC_RPCS, arcTransport, arcRpcJson } from './arc'
 
@@ -207,7 +207,7 @@ export async function getDailyClaimedOnChain(walletAddress: string): Promise<num
  */
 export async function fetchPendingClaim(): Promise<{ points: number; claimId: `0x${string}` } | null> {
   try {
-    const { data } = await supabase.functions.invoke('rewards-claim-sign', { body: { action: 'pending' } })
+    const { data } = await invokeLinked('rewards-claim-sign', { action: 'pending' })
     const p = data?.pending
     return p && Number(p.points) > 0 && /^0x[0-9a-f]{64}$/.test(String(p.claimId)) ? { points: Number(p.points), claimId: p.claimId } : null
   } catch { return null }

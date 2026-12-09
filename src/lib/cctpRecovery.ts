@@ -12,7 +12,7 @@
 
 import { createPublicClient, createWalletClient, http, type Hex } from 'viem'
 import type { WalletAccount } from '@/wallet'
-import { supabase } from './supabase'
+import { supabase, invokeLinked } from './supabase'
 import { describeFunctionsError } from './describeFunctionsError'
 import { EXTERNAL_CHAINS } from '@/blockchain/chains'
 import { ARC_CHAIN_KEY } from './chainExplorers'
@@ -51,7 +51,7 @@ export type CctpDiagnosis = {
 const CHAIN_ALIASES: Record<string, string> = { Polygon_Amoy_Testnet: 'Polygon_Sepolia' }
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('cctp-recovery', { body })
+  const { data, error } = await invokeLinked('cctp-recovery', body)
   if (error) throw new Error(await describeFunctionsError(error, 'Recovery check failed'))
   if (data?.error && !data?.state) throw new Error(data.error)
   return data as T

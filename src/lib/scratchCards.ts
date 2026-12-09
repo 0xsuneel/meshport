@@ -1,4 +1,4 @@
-import { supabase } from './supabase'
+import { supabase, invokeLinked } from './supabase'
 import { MAX_CLAIM_POINTS, MIN_CLAIM_POINTS } from './rewards'
 
 // Scratch cards (18 Nov 2026) - every confirmed Pay payment wins one
@@ -96,7 +96,7 @@ export async function fetchRewardToday(): Promise<RewardToday | null> {
  *  it earns a scratch card and moves the multichain offer. Best effort. */
 export function reportMultichainTransfer(arcTxHash: string): void {
   if (!/^0x[0-9a-fA-F]{64}$/.test(arcTxHash)) return
-  void supabase.functions.invoke('multichain-reward', { body: { txHash: arcTxHash } }).catch(() => {})
+  void invokeLinked('multichain-reward', { txHash: arcTxHash }).catch(() => {})
 }
 
 export async function fetchScratchHistory(limit = 100): Promise<ScratchWin[]> {

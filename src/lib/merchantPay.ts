@@ -15,7 +15,7 @@
 import { ARC_MEMO_CONTRACT, memoTransferData as encodeMemoTransfer, checkoutAddress, checkoutPayData } from './arcMemo'
 export { ARC_MEMO_CONTRACT, orderMemoId } from './arcMemo'
 import { encodeFunctionData, parseUnits, createPublicClient, http, erc20Abi, type Hex } from 'viem'
-import { supabase } from './supabase'
+import { supabase, invokeLinked } from './supabase'
 import { subscribeWithRetry } from './chatService'
 import { describeFunctionsError } from './describeFunctionsError'
 import { ARC_EXPLORER, ARC_CHAIN_KEY } from './chainExplorers'
@@ -84,7 +84,7 @@ export type PaymentView = {
 }
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('merchant-pay', { body })
+  const { data, error } = await invokeLinked('merchant-pay', body)
   if (error) throw new Error(await describeFunctionsError(error, 'Payment service unavailable'))
   if (data?.error) throw new Error(data.error)
   return data as T
