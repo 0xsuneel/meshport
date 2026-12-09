@@ -91,14 +91,24 @@ function withTimeout<T>(p: Promise<T>, ms: number, message: string): Promise<T> 
   })
 }
 
+// The SDK drives one hidden frame: a device-id request started while it checks
+// Google's answer would replace that check, so the two never overlap.
+let basePromise: Promise<W3SSdk> | null = null
+function sdkBase(): Promise<W3SSdk> {
+  basePromise ??= import('@circle-fin/w3s-pw-web-sdk')
+    .then(({ W3SSdk }) => new W3SSdk(sdkConfigs(loadDeviceLogin()) as any, onLoginComplete))
+    .catch(e => { basePromise = null; throw e })
+  return basePromise
+}
+
+/** The SDK with its Circle session open (challenges fail silently without it). */
 function sdk(): Promise<W3SSdk> {
-  sdkPromise ??= (async () => {
-    const { W3SSdk } = await import('@circle-fin/w3s-pw-web-sdk')
-    const s = new W3SSdk(sdkConfigs(loadDeviceLogin()) as any, onLoginComplete)
-    // Opens the SDK's session with Circle; challenges fail silently without it.
-    await withTimeout(s.getDeviceId(), 20_000, 'Couldn’t reach Circle - check your connection and try again.')
-    return s
-  })().catch(e => { sdkPromise = null; throw e })
+  sdkPromise ??= sdkBase()
+    .then(async s => {
+      await withTimeout(s.getDeviceId(), 20_000, 'Couldn’t reach Circle - check your connection and try again.')
+      return s
+    })
+    .catch(e => { sdkPromise = null; throw e })
   return sdkPromise
 }
 
@@ -164,7 +174,9 @@ export async function finishGoogleLogin(): Promise<{ address: string; account: W
   const login = loadDeviceLogin()
   if (!login) throw new Error('This sign-in has expired - tap Continue with Google again.')
   const result = new Promise<LoginResult>((resolve, reject) => { loginWaiter = { resolve, reject } })
-  await sdk() // reads Google's answer from the address bar and checks it with Circle
+  // Making the SDK reads Google's answer from the address bar and checks it with
+  // Circle; nothing else may use the SDK's frame until that check answers.
+  await sdkBase()
   const r = await withTimeout(result, 45_000, 'Google sign-in didn’t finish - try again.')
   saveDeviceLogin(null)
   const wallet = await setUpWallet(r)
