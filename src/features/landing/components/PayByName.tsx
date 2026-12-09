@@ -85,7 +85,7 @@ export function PayByName() {
         Send {value > 0 ? shown : ''} USDC to {to}
         <ArrowRight size={17} />
       </button>
-      <p className="mt-3 text-center text-[13px] text-text-muted">You'll create your wallet first. It takes under a minute.</p>
+      <p className="mt-3 text-center text-[13px] text-text-muted">You'll sign in with Google first. It takes under a minute.</p>
     </div>
   )
 }

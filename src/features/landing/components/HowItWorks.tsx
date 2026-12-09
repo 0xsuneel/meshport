@@ -1,7 +1,7 @@
 import { Reveal } from './Reveal'
 
 const STEPS = [
-  { title: 'Create your wallet', desc: 'Create your MeshPort wallet and protect it with your device.' },
+  { title: 'Sign in with Google', desc: 'Circle makes your wallet for you - no seed phrase to write down. Pick a username and passcode.' },
   { title: 'Fund it', desc: 'Receive USDC directly, or claim supported crosschain funds into your Arc wallet.' },
   { title: 'Pay', desc: 'Send USDC by username, QR, or directly inside chat.' },
   { title: 'Manage', desc: 'Swap, trade P2P, make bulk payments, and track your activity.' },

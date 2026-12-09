@@ -15,7 +15,7 @@ export function FinalCTA() {
             USDC Payments, Made Simple.
           </h2>
           <p className="mx-auto mt-4 max-w-lg text-[18px] leading-relaxed text-white/80">
-            Create your wallet in under a minute and send your first payment on Arc Testnet.
+            Sign in with Google and send your first payment on Arc Testnet in under a minute.
           </p>
           <button
             onClick={() => navigate('/auth')}

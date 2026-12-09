@@ -14,7 +14,7 @@ import App from './App.tsx'
 // Geist, self-hosted (no Google Fonts request on every open).
 import '@fontsource-variable/geist'
 import './index.css'
-import { clearLegacyData } from './lib/clearLegacyData'
+import { clearLegacyData, clearOldWalletData } from './lib/clearLegacyData'
 import { startContentReveal } from './lib/contentReveal'
 import { recoverFromStaleBuild, markBuildHealthy, onVitePreloadError, isChunkLoadError } from './lib/lazyRetry'
 
@@ -64,6 +64,8 @@ import { installViewportDebug } from './lib/viewportDebug'
 
 // Clear all legacy mock/fake data from localStorage on startup
 clearLegacyData()
+// What the removed WalletConnect sign-in left in this browser (once).
+clearOldWalletData()
 
 // Lock on a fresh launch BEFORE the first render (see the long comment on
 // this rule in App.tsx). Doing it in an effect let Home paint first and

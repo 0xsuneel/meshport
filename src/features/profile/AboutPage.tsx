@@ -22,7 +22,7 @@ const PILLARS = [
   },
   {
     icon: KeyRound, title: 'Yours alone',
-    body: 'Every wallet is self-custodial. Create one or import yours - the key stays on your device, locked by your passcode. MeshPort never holds it.',
+    body: 'Every wallet is self-custodial. Sign in with Google and Circle makes your wallet - its key is split between your device and Circle, and every payment needs your passcode. MeshPort never holds it.',
   },
 ]
 
@@ -59,7 +59,7 @@ export function AboutPage() {
           <p className="text-sm text-text-secondary leading-relaxed">
             MeshPort is a payments app for digital dollars. Pick a person, type an amount, confirm - and it
             arrives in about a second, any day, any hour. No wallet addresses to copy, no gas tokens to buy,
-            and no exchange to sign up for - just connect the wallet you already use.
+            and no exchange to sign up for - just sign in with Google.
           </p>
           <p className="text-sm text-text-secondary leading-relaxed">
             The name says what it does. <span className="text-text-primary font-medium">Mesh</span>: you’re connected

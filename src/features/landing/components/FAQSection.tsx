@@ -23,7 +23,7 @@ const FAQS = [
   },
   {
     q: 'What data does MeshPort collect?',
-    a: 'Only what a payments app needs: your .arc username and public wallet address, a display name and profile photo if you add them, and your payment history. MeshPort never asks for your email, phone number, real name, ID or location, never reads your chats or phone contacts, never gets your wallet keys, passcode or biometrics, and has no ad or analytics trackers. Business, P2P and support details are kept only if you use those features.',
+    a: 'Only what a payments app needs: your .arc username and public wallet address, a display name and profile photo if you add them, and your payment history. MeshPort never asks for your phone number, ID or location and doesn’t store your Google email or name (Google shares them with Circle only to sign you in), never reads your chats or phone contacts, never gets your wallet key, passcode or biometrics, and has no ad or analytics trackers. Business, P2P and support details are kept only if you use those features.',
   },
   {
     q: 'What is Arc?',
@@ -59,7 +59,7 @@ const FAQS = [
   },
   {
     q: 'How is my account secured?',
-    a: 'A 6-digit passcode protects the app and every payment, with optional Face ID / fingerprint unlock backed by your device’s platform authenticator. Your wallet key itself never leaves your device.',
+    a: 'A 6-digit passcode protects the app and every payment, with optional Face ID / fingerprint unlock backed by your device’s platform authenticator. Your wallet key is split between your device and Circle, so no one - not MeshPort, not Circle - can sign with it alone.',
   },
 ]
 

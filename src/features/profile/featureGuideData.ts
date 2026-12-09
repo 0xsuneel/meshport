@@ -211,7 +211,7 @@ export const SECTIONS: Section[] = [
         steps: [
           'Edit Profile changes your photo and display name.',
           'Share sends your profile; Copy copies your wallet address.',
-          'Settings, backup, appearance and help are all listed here.',
+          'Settings, appearance and help are all listed here.',
         ],
       },
       {

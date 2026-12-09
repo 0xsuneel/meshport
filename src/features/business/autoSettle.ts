@@ -1,5 +1,5 @@
-// Business → Auto-settle reminder. Moving money needs the wallet key, which
-// never leaves the phone, so MeshPort can't settle on its own while the app
+// Business → Auto-settle reminder. Moving money needs a signature from the
+// owner's Circle wallet (key split between the phone and Circle), so MeshPort can't settle on its own while the app
 // is closed. Instead the merchant picks a schedule (every 6 hours, or daily
 // at a time); when it is due and USDC is waiting on other chains, Business
 // asks "Time to settle $X" (and a phone notification, when allowed).

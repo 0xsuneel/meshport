@@ -1,6 +1,6 @@
 // SettingsDesktopSplit.tsx
 // Pathless layout route around Settings (/profile) and its pages (Security,
-// Appearance, Backup, Merchant, Help, Feature Guide, About,
+// Appearance, Merchant, Help, Feature Guide, About,
 // Terms) - the same idea as ChatDesktopSplit. Phones: renders <Outlet/> only,
 // exactly as before. Desktop: a Settings menu column stays on the left and
 // the chosen page opens beside it, every page in the same left-aligned width
