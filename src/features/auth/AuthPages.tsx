@@ -4,7 +4,7 @@ import { useAutoFocus } from '@/hooks/useAutoFocus'
 import { useNavigate, Navigate } from 'react-router-dom'
 import {
   CheckCircle, AlertCircle, AlertTriangle, XCircle, AtSign, Loader2,
-  Store, User as UserIcon, ChevronRight, Zap, ShieldCheck,
+  Store, User as UserIcon, ChevronRight, ShieldCheck,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/Button'
@@ -243,7 +243,6 @@ function AccountKindPicker({ onChoose }: { onChoose: (k: AccountKind) => void })
           <p className="text-[17px] font-semibold text-text-primary mt-2">Pay and get paid in USDC</p>
           <p className="text-sm text-text-secondary mt-1">Sign in with Google. No seed phrase to write down.</p>
           <div className="flex items-center justify-center gap-x-4 gap-y-1 flex-wrap mt-4">
-            {perk(<Zap className="w-3.5 h-3.5" />, 'Fast')}
             {perk(<ShieldCheck className="w-3.5 h-3.5" />, 'Your keys, secured by Circle')}
           </div>
         </motion.div>
@@ -251,10 +250,10 @@ function AccountKindPicker({ onChoose }: { onChoose: (k: AccountKind) => void })
         <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.08 }} className="mt-9 short:mt-6">
           <p className="text-xs font-bold uppercase tracking-[0.08em] text-text-secondary mb-3 px-1">Choose your account</p>
           <div className="space-y-3">
-            {option('personal', <UserIcon className="w-7 h-7" />, 'Personal', 'For you and your friends', ['Send', 'Receive', 'Swap'])}
-            {option('business', <Store className="w-7 h-7" />, 'Business', 'Everything in Personal, plus get paid by customers', ['QR payments', 'Staff', 'Reports'])}
+            {option('personal', <UserIcon className="w-7 h-7" />, 'Personal', 'For you and your friends', ['Pay', 'Receive', 'Swap'])}
+            {option('business', <Store className="w-7 h-7" />, 'Business', 'Everything in Personal, plus get paid by customers', ['Get paid', 'Staff', 'Reports'])}
           </div>
-          <p className="text-xs text-text-secondary text-center mt-4">Already have an account? Choose its type to sign in.</p>
+          <p className="text-xs text-text-secondary text-center mt-4">New? Pick a type to sign up.<br />Have an account? Pick its type to sign in.</p>
         </motion.div>
       </div>
       <div className="relative flex items-center justify-center gap-2 pt-6">
