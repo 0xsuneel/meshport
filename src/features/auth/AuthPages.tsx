@@ -24,6 +24,7 @@ import type { User } from '@/types'
 import type { WalletAccount } from '@/wallet'
 import { EXTERNAL_SOURCE, noteWalletConnected } from '@/wallet/connected'
 import { isWalletConnectConfigured } from '@/wallet/walletConnect'
+import { clearPasscodeLockout } from '@/lib/security'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -40,6 +41,11 @@ function makeUser(id: string, extra?: Partial<User>): User {
 export async function signInWithConnectedWallet(address: string, account: WalletAccount): Promise<void> {
   const s = useAuthStore.getState()
   if (!s.isAuthenticated || !s.user) {
+    // A fresh sign-in sets its own passcode: one left on this device by an
+    // earlier account (or the removed wallet's 'frame:v1' marker) would
+    // skip that step and then never match.
+    useAuthStore.setState({ passcode: null, isLocked: false, biometricEnabled: false })
+    clearPasscodeLockout()
     s.setLoginType('wallet')
     s.setUser(makeUser('usr_' + Date.now()))
   }

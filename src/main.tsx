@@ -57,6 +57,7 @@ import './store/themeStore'
 import { useAuthStore } from './store'
 import { startWalletReadiness } from './lib/walletReadiness'
 import { installConnectedWallet } from './wallet/connected'
+import { clearPasscodeLockout } from './lib/security'
 import { awayPastAutoLock } from './lib/autoLock'
 import { installGlassHeaders } from './lib/glassHeaders'
 import { installViewportDebug } from './lib/viewportDebug'
@@ -88,6 +89,13 @@ clearLegacyData()
   const KNOWN_SOURCES = new Set<string>(['external'])
   const savedSource = useAuthStore.getState().walletSource as string | null
   if (savedSource && !KNOWN_SOURCES.has(savedSource)) useAuthStore.getState().logout()
+  // The removed wallet frame checked the passcode itself and left only a
+  // marker here ('frame:v1'). Nothing can check that any more - every entry
+  // was "wrong" - so drop it: the person sets a new passcode.
+  if (useAuthStore.getState().passcode?.startsWith('frame:')) {
+    useAuthStore.setState({ passcode: null, isLocked: false, biometricEnabled: false })
+    clearPasscodeLockout()
+  }
   const auth = useAuthStore.getState()
   if ((!hadSession || awayTooLong) && auth.isAuthenticated && auth.passcodeLockEnabled && !auth.isLocked) auth.lock()
   if (useAuthStore.getState().isLocked) void import('./lib/perfTrace').then(m => m.noteStartedLocked()).catch(() => {})
