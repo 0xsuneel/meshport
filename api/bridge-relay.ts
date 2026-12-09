@@ -58,6 +58,7 @@ import { relayerAccount, relayerAddress, keyRelayerAccount, relayerMode } from '
 import { CROSS_CHAIN_FEE, ARC_OUT_FEE, usdRule, meshportFee, feeAcceptable, arcWeiToUsdcUnits } from '../src/lib/feePolicy'
 import { waitUntil } from '@vercel/functions'
 import { fileClaimForBurn } from './_lib/fileClaim'
+import { recordTokenBring } from './_lib/recordTokenBring'
 import { hedgedTransport } from './_lib/hedgedTransport'
 import { matchUsdcDomain, isZeroSeparator, ZERO_DOMAIN_CHAINS } from './_lib/usdcDomain'
 import { allowEverywhere } from './_lib/sharedRateLimit'
@@ -1657,6 +1658,7 @@ async function tokenQuote(req: VercelRequest, res: VercelResponse) {
 }
 
 async function tokenRelay(req: VercelRequest, res: VercelResponse) {
+  const TOKEN_RELAY_STARTED = Date.now()
   const { chain: chainKey, symbol, bridge: b, authorization: a, permit: p } = (req.body ?? {}) as any
   const router = routers()[chainKey]
   if (!CHAINS[chainKey] || !router) return res.status(400).json({ error: 'Gasless bringing is not available for this chain' })
@@ -1751,6 +1753,14 @@ async function tokenRelay(req: VercelRequest, res: VercelResponse) {
     account: wallet.account, address: router, abi: TOKEN_ROUTER_ABI, ...call, value: q.nativeFee,
   } as any).catch((e: any) => { throw Object.assign(new Error(e?.shortMessage || 'Transfer would fail'), { status: 400 }) })
   const txHash = await wallet.writeContract({ ...request, ...(await relayFees(pub, pub.chain.id)) })
+  // Its History line from here too (lib/recordTokenBring): once confirmed on
+  // this chain, then completed when Circle delivers it on Arc - so a Bring is
+  // in History even if the app is closed before it writes the line (9 Dec).
+  waitUntil(recordTokenBring(
+    { authorization: String(req.headers.authorization || ''), wallet: String(auth.from), chainKey, domain: c.domain, symbol, decimals: t.decimals, txHash, receiveUnits: value - fee, feeUnits: fee },
+    () => pub.waitForTransactionReceipt({ hash: txHash, timeout: 40_000 }).then(r => r.status === 'success', () => false),
+    TOKEN_RELAY_STARTED + 55_000,
+  ))
   // Answer as soon as it is sent. Waiting here for the source chain's receipt
   // (up to 40 s on Ethereum) held the phone's request open that long, and a
   // phone that dropped it saw "Failed to fetch" for a transfer that was sent
