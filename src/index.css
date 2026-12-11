@@ -194,13 +194,6 @@
   --hero-btn: #0F2A27;  --hero-btn-ink: #D5EEE9;  --hero-btn-line: #1A3E3A;  --hero-pay: #1E9488;
   /* Home's top band (27 Nov): brand teal fading into the page, ending behind the balance card. */
   --home-band-top: #0E4F49;  --home-band-sub: #9FE3D2;  --home-chip: #E8F5F2;  --home-pill: rgba(0,0,0,0.22);
-  /* Home, soft style (11 Dec 2026): deep teal fading into the page, the
-     balance straight on it, the sections on a sheet with a rounded top. */
-  --home-soft: linear-gradient(180deg, #0E4F49 0%, #0B3A36 40%, #082522 70%, var(--surface) 100%);
-  --home-soft-top: #0E4F49;  --home-soft-name: #FFFFFF;  --home-soft-sub: #9FE3D2;  --home-soft-pill: rgba(0,0,0,0.22);  --home-soft-ring: rgba(255,255,255,0.85);
-  --home-soft-ink: #FFFFFF;  --home-soft-ink-2: #B4B4B4;  --home-soft-cents: #9FE3D2;  --home-soft-up: #4FD1B9;
-  --home-soft-glass: rgba(255,255,255,0.10);  --home-soft-glass-line: rgba(255,255,255,0.14);
-  --home-soft-dot-on: #24A193;  --home-soft-dot-idle: rgba(255,255,255,0.25);  --home-soft-card: #1B1B1B;
   /* Brand teal only; the fade starts and ends gently (eased), so no edge shows where it begins. */
   --home-band: linear-gradient(180deg, rgba(14,79,73,1) 0%, rgba(14,79,73,1) 34%, rgba(14,79,73,0.962) 42.2%, rgba(14,79,73,0.854) 50.5%, rgba(14,79,73,0.691) 58.8%, rgba(14,79,73,0.500) 67.0%, rgba(14,79,73,0.309) 75.2%, rgba(14,79,73,0.146) 83.5%, rgba(14,79,73,0.038) 91.8%, rgba(14,79,73,0.000) 100.0%);
   --shadow-1: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
@@ -285,13 +278,6 @@
   --hero-btn: #0F2A27;  --hero-btn-ink: #D5EEE9;  --hero-btn-line: #1A3E3A;  --hero-pay: #1E9488;
   /* Home's top band (27 Nov): brand teal fading into the page, ending behind the balance card. */
   --home-band-top: #0E4F49;  --home-band-sub: #9FE3D2;  --home-chip: #E8F5F2;  --home-pill: rgba(0,0,0,0.22);
-  /* Home, soft style (11 Dec 2026): deep teal fading into the page, the
-     balance straight on it, the sections on a sheet with a rounded top. */
-  --home-soft: linear-gradient(180deg, #0E4F49 0%, #0B3A36 40%, #082522 70%, var(--surface) 100%);
-  --home-soft-top: #0E4F49;  --home-soft-name: #FFFFFF;  --home-soft-sub: #9FE3D2;  --home-soft-pill: rgba(0,0,0,0.22);  --home-soft-ring: rgba(255,255,255,0.85);
-  --home-soft-ink: #FFFFFF;  --home-soft-ink-2: #B4B4B4;  --home-soft-cents: #9FE3D2;  --home-soft-up: #4FD1B9;
-  --home-soft-glass: rgba(255,255,255,0.10);  --home-soft-glass-line: rgba(255,255,255,0.14);
-  --home-soft-dot-on: #24A193;  --home-soft-dot-idle: rgba(255,255,255,0.25);  --home-soft-card: #1B1B1B;
   /* Brand teal only; the fade starts and ends gently (eased), so no edge shows where it begins. */
   --home-band: linear-gradient(180deg, rgba(14,79,73,1) 0%, rgba(14,79,73,1) 34%, rgba(14,79,73,0.962) 42.2%, rgba(14,79,73,0.854) 50.5%, rgba(14,79,73,0.691) 58.8%, rgba(14,79,73,0.500) 67.0%, rgba(14,79,73,0.309) 75.2%, rgba(14,79,73,0.146) 83.5%, rgba(14,79,73,0.038) 91.8%, rgba(14,79,73,0.000) 100.0%);
   --shadow-1: 0 1px 3px rgba(0,0,0,0.35), 0 1px 2px rgba(0,0,0,0.24);
@@ -382,13 +368,6 @@
   --hero-btn: #EEF5F3;  --hero-btn-ink: #0F4F49;  --hero-btn-line: #D9E8E4;  --hero-pay: #12665F;
   /* Home's top band (27 Nov): brand teal fading into the page, ending behind the balance card. */
   --home-band-top: #12665F;  --home-band-sub: #D2EFE8;  --home-chip: #FFFFFF;  --home-pill: rgba(0,0,0,0.18);
-  /* Home, soft style (11 Dec 2026): pale mint fading into the page, the
-     balance straight on it, the sections on a sheet with a rounded top. */
-  --home-soft: linear-gradient(180deg, #BFE3D9 0%, #D2EFE8 40%, #E1EFE9 70%, var(--surface) 100%);
-  --home-soft-top: #BFE3D9;  --home-soft-name: #1B1D1F;  --home-soft-sub: #36605A;  --home-soft-pill: #12665F;  --home-soft-ring: #FFFFFF;
-  --home-soft-ink: #1B1D1F;  --home-soft-ink-2: #45494D;  --home-soft-cents: #36605A;  --home-soft-up: #256B3D;
-  --home-soft-glass: rgba(255,255,255,0.55);  --home-soft-glass-line: rgba(255,255,255,0.8);
-  --home-soft-dot-on: #12665F;  --home-soft-dot-idle: rgba(15,61,57,0.2);  --home-soft-card: #F5F4F0;
   /* Brand teal only; the fade starts and ends gently (eased), so no edge shows where it begins. */
   --home-band: linear-gradient(180deg, rgba(18,102,95,1) 0%, rgba(18,102,95,1) 34%, rgba(18,102,95,0.962) 42.2%, rgba(18,102,95,0.854) 50.5%, rgba(18,102,95,0.691) 58.8%, rgba(18,102,95,0.500) 67.0%, rgba(18,102,95,0.309) 75.2%, rgba(18,102,95,0.146) 83.5%, rgba(18,102,95,0.038) 91.8%, rgba(18,102,95,0.000) 100.0%);
   --shadow-1: 0 1px 3px rgba(16,24,32,0.06), 0 1px 2px rgba(16,24,32,0.04);

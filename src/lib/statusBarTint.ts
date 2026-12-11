@@ -54,10 +54,7 @@ function routeTint(): string | null {
   if (window.matchMedia('(min-width: 980px)').matches) return null
   if (BLACK_PATHS.has(shownPath)) return '#000000'
   if (!TEAL_PATHS.has(shownPath)) return null
-  const dark = document.documentElement.getAttribute('data-theme') === 'dark'
-  // Home's soft style (11 Dec 2026): pale mint in light, deep teal in dark.
-  if (shownPath === '/') return dark ? '#0e4f49' : '#bfe3d9'
-  return dark ? '#0e4f49' : '#12665f'
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? '#0e4f49' : '#12665f'
 }
 /** The page now on screen is `path`: the bar takes its colour at once. */
 export function showPathNow(path: string) {
