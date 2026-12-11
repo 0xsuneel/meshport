@@ -1678,14 +1678,14 @@ const softGlass: CSSProperties = { background: 'var(--home-soft-glass)', border:
 function SoftEye({ hidden }: { hidden: boolean }) {
   const st = 'var(--home-soft-ink)'
   return hidden ? (
-    <svg width="17" height="14" viewBox="0 0 22 18" fill="none" aria-hidden>
+    <svg width="15" height="12.5" viewBox="0 0 22 18" fill="none" aria-hidden>
       <path d="M2 2l18 14" stroke={st} strokeWidth="1.8" strokeLinecap="round"/>
       <path d="M6.5 5.5A9.7 9.7 0 011 9c2 3.5 5.5 6 10 6a9.5 9.5 0 005.5-1.8" stroke={st} strokeWidth="1.8" strokeLinecap="round"/>
       <path d="M9 3.5A10 10 0 0121 9a10.3 10.3 0 01-2.5 3.5" stroke={st} strokeWidth="1.8" strokeLinecap="round"/>
       <circle cx="11" cy="9" r="3" stroke={st} strokeWidth="1.8"/>
     </svg>
   ) : (
-    <svg width="17" height="12" viewBox="0 0 22 16" fill="none" aria-hidden>
+    <svg width="15" height="11" viewBox="0 0 22 16" fill="none" aria-hidden>
       <ellipse cx="11" cy="8" rx="10" ry="7" stroke={st} strokeWidth="1.8"/>
       <circle cx="11" cy="8" r="3" stroke={st} strokeWidth="1.8"/>
     </svg>
@@ -1696,18 +1696,19 @@ function SoftEye({ hidden }: { hidden: boolean }) {
 function SoftHeroLabel({ label, onFlip, flipLabel, balanceHidden, onToggleHidden }: {
   label: string; onFlip?: () => void; flipLabel?: string; balanceHidden: boolean; onToggleHidden: () => void
 }) {
-  const text: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 32, fontSize: 14, fontWeight: 550, color: 'var(--home-soft-ink)' }
+  // Sizes as before the soft style (11 Dec 2026): 13px label, 24px eye button.
+  const text: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 24, fontSize: 13, fontWeight: 600, color: 'var(--home-soft-ink)' }
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
       {onFlip ? (
         <button type="button" onClick={onFlip} aria-label={flipLabel} className="mp-hit"
-          style={{ ...text, padding: 0, border: 'none', background: 'none', cursor: 'pointer', font: 'inherit', fontSize: 14, fontWeight: 550 }}>
+          style={{ ...text, padding: 0, border: 'none', background: 'none', cursor: 'pointer', font: 'inherit', fontSize: 13, fontWeight: 600 }}>
           {label}
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
         </button>
       ) : <span style={text}>{label}</span>}
       <button type="button" onClick={onToggleHidden} aria-label={balanceHidden ? 'Show balance' : 'Hide balance'} className="mp-press"
-        style={{ ...softGlass, width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 }}>
+        style={{ width: 24, height: 24, borderRadius: '50%', border: 'none', background: 'transparent', display: 'grid', placeItems: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 }}>
         <SoftEye hidden={balanceHidden} />
       </button>
     </div>
@@ -1717,7 +1718,8 @@ function SoftHeroLabel({ label, onFlip, flipLabel, balanceHidden, onToggleHidden
 /** Big balance text: whole part large, cents smaller in the soft cents colour; shrinks for long amounts. */
 function softAmountSize(whole: string): number {
   const digits = whole.replace(/[^0-9]/g, '').length
-  return digits >= 9 ? 30 : digits >= 8 ? 34 : digits >= 7 ? 40 : digits >= 6 ? 44 : 50
+  // The same sizes as before the soft style: 40px, smaller for long amounts.
+  return digits >= 9 ? 24 : digits >= 8 ? 28 : digits >= 7 ? 32 : digits >= 6 ? 36 : 40
 }
 
 function SoftBalanceView({
@@ -1739,8 +1741,8 @@ function SoftBalanceView({
   const flat = !trend || Math.abs(change) < 0.005
   const staleLabel = useStaleBalanceLabel(walletAddress)
   const fade = useFirstShowFade()
-  const pill: CSSProperties = { ...softGlass, display: 'inline-flex', alignItems: 'center', gap: 5, height: 28, padding: '0 11px', borderRadius: 14,
-    fontSize: 12.5, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
+  const pill: CSSProperties = { ...softGlass, display: 'inline-flex', alignItems: 'center', gap: 5, height: 26, padding: '0 10px', borderRadius: 13,
+    fontSize: 11.5, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
   return (
     <div>
       <SoftHeroLabel label="Total Balance" onFlip={onFlip} flipLabel="Showing Total Balance. Switch to Multichain Hub"
@@ -1750,28 +1752,28 @@ function SoftBalanceView({
           // fmt() gives "4,938.79", or "1,420" for a whole number (no dangling ".").
           const [whole, cents] = fmt(displayedBalance).split('.')
           return (
-            <div style={{ marginTop: 4, fontSize: `min(${softAmountSize(whole)}px, 12.5vw)`, fontWeight: 700, letterSpacing: '-0.045em', lineHeight: 1.05, color: 'var(--home-soft-ink)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-              {balanceHidden ? '$••••••' : <>${whole}{cents ? <span style={{ fontSize: '0.52em', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--home-soft-cents)' }}>.{cents}</span> : null}</>}
+            <div style={{ marginTop: 4, fontSize: `min(${softAmountSize(whole)}px, 10vw)`, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.05, color: 'var(--home-soft-ink)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+              {balanceHidden ? '$••••••' : <>${whole}{cents ? <span style={{ fontSize: '0.5em', fontWeight: 600, letterSpacing: '-0.01em', color: 'var(--home-soft-cents)' }}>.{cents}</span> : null}</>}
             </div>
           )
         }}
       </AnimatedBalanceText>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 10, minHeight: 28 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12, minHeight: 26 }}>
         {/* Always there: the 7-day change, how old the balance is when it's
             out of date, dots when hidden, or a loading bar of the same size. */}
         {trend || staleLabel || balanceHidden ? (
-          <span className={fade} style={{ ...pill, fontWeight: 650, color: 'var(--home-soft-up)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          <span className={fade} style={{ ...pill, gap: 4, fontWeight: 600, color: 'var(--home-soft-up)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {balanceHidden ? '•••• · 7d' : staleLabel ? staleLabel
               : flat ? 'No change · 7d' : <>{change > 0 ? '↗' : '↘'} {change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')} · 7d</>}
           </span>
         ) : (
-          <span aria-label="Loading the 7-day change" className="mp-skel" style={{ display: 'inline-block', width: 104, height: 28, borderRadius: 14, flexShrink: 0 }} />
+          <span aria-label="Loading the 7-day change" className="mp-skel" style={{ display: 'inline-block', width: 104, height: 26, borderRadius: 13, flexShrink: 0 }} />
         )}
         <button type="button" aria-label="Copy wallet address" className="mp-press mp-hit mp-hit-sm"
           onClick={() => { copyText(walletAddress || ''); showToastMessage('Address copied', 'success') }}
-          style={{ ...pill, cursor: 'pointer', flexShrink: 0, font: 'inherit', fontSize: 12.5, fontWeight: 600, color: 'var(--home-soft-ink)' }}>
+          style={{ ...pill, cursor: 'pointer', flexShrink: 0, font: 'inherit', fontSize: 11.5, fontWeight: 600, color: 'var(--home-soft-ink)' }}>
           {shortAddr}
-          <Copy size={12} style={{ opacity: 0.8, flexShrink: 0 }} />
+          <Copy size={11} style={{ opacity: 0.8, flexShrink: 0 }} />
         </button>
       </div>
     </div>
@@ -1797,41 +1799,54 @@ function SoftHubView({
   const show = total > 0 && !balanceHidden
   const arcPct = show ? Math.round((arcAvailable / total) * 100) : 0
   const OTHER = '#E8A33D'
-  const [whole, cents] = fmt(total).split('.')
-  const stat = (label: ReactNode, dot: string, n: number) => (
-    <div style={{ minWidth: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 550, color: 'var(--home-soft-ink-2)', whiteSpace: 'nowrap', overflow: 'hidden' }}>
-        <span aria-hidden style={{ width: 7, height: 7, borderRadius: '50%', background: dot, flexShrink: 0 }} />{label}
+  // Sizes as before the soft style (asked for, 11 Dec 2026): "Across all
+  // networks" and the total small on one line, the bar, then the two figures
+  // large (28.8px, smaller for long amounts and narrow phones).
+  const statFontSize = (n: number) => {
+    const digitCount = Math.trunc(Math.abs(n)).toString().length
+    return digitCount >= 9 ? 13.5 : digitCount >= 8 ? 15.3 : digitCount >= 7 ? 18 : digitCount >= 6 ? 20.7 : digitCount >= 5 ? 24.3 : 28.8
+  }
+  const fitStat = (n: number) => `min(${statFontSize(n)}px, calc((50vw - 52px) / ${(('$' + fmt(n)).length * 0.62).toFixed(2)}))`
+  const ellipsisLine: CSSProperties = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
+  const stat = (label: ReactNode, dot: string, n: number, right: boolean) => {
+    const [w, dec] = fmt(n).split('.')
+    return (
+      <div style={{ flex: 1, minWidth: 0, textAlign: right ? 'right' : 'left' }}>
+        <div style={{ fontSize: 10.8, fontWeight: 600, letterSpacing: '0.3px', lineHeight: '13px', marginBottom: 2, color: 'var(--home-soft-ink-2)', ...ellipsisLine }}>
+          <span aria-hidden style={{ color: dot }}>● </span>{label}
+        </div>
+        <div style={{ fontSize: fitStat(n), fontWeight: 800, letterSpacing: '-0.8px', lineHeight: 1.05, color: 'var(--home-soft-ink)', fontVariantNumeric: 'tabular-nums', ...ellipsisLine }}>
+          {balanceHidden ? '••••' : <>${w}{dec ? <span style={{ fontSize: '0.68em', fontWeight: 700, letterSpacing: 0, color: 'var(--home-soft-cents)' }}>.{dec}</span> : null}</>}
+        </div>
       </div>
-      <div style={{ marginTop: 2, fontSize: 19, fontWeight: 700, letterSpacing: '-0.3px', color: 'var(--home-soft-ink)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-        {balanceHidden ? '••••' : '$' + fmt(n)}
-      </div>
-    </div>
-  )
+    )
+  }
   return (
     <div>
       <SoftHeroLabel label={hub('Multichain Hub')} onFlip={onFlip} flipLabel="Showing Multichain Hub. Switch to Total Balance"
         balanceHidden={balanceHidden} onToggleHidden={onToggleHidden} />
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4, minWidth: 0 }}>
-        <span style={{ fontSize: `min(${softAmountSize(whole)}px, 12.5vw)`, fontWeight: 700, letterSpacing: '-0.045em', lineHeight: 1.05, color: 'var(--home-soft-ink)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-          {balanceHidden ? '$••••' : <>${whole}{cents ? <span style={{ fontSize: '0.52em', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--home-soft-cents)' }}>.{cents}</span> : null}</>}
-        </span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 13, color: 'var(--home-soft-ink-2)', whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden' }}>
-          {checking && <ChainScanSpinner chain={scanChain} />}
-          {checking ? 'Checking networks…' : 'Across all networks'}
-        </span>
+      <div style={{ margin: '8px 0 6px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, fontSize: 11.5, lineHeight: '15px', color: 'var(--home-soft-ink-2)' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+            {checking && <ChainScanSpinner chain={scanChain} />}
+            {checking ? 'Checking networks…' : 'Across all networks'}
+          </span>
+          <b style={{ fontSize: 12.5, color: 'var(--home-soft-ink)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+            {balanceHidden ? '••••' : checking ? 'Checking…' : '$' + fmt(total)}
+          </b>
+        </div>
+        {/* Where the money is: one bar split between Arc (ready to use) and the other networks (to bring). */}
+        <div aria-hidden style={{ display: 'flex', gap: 3, height: 6, marginTop: 6 }}>
+          {show ? <>
+            {arcAvailable > 0 && <span style={{ flex: arcAvailable, borderRadius: 3, background: 'var(--home-soft-dot-on)' }} />}
+            {claimAvailable > 0 && <span style={{ flex: claimAvailable, borderRadius: 3, background: OTHER }} />}
+          </> : <span style={{ flex: 1, borderRadius: 3, background: 'var(--home-soft-dot-idle)' }} />}
+        </div>
+        <span className="sr-only">{show ? `${arcPct}% on Arc, ${100 - arcPct}% on other networks` : ''}</span>
       </div>
-      {/* Where the money is: one bar split between Arc (ready to use) and the other networks (to bring). */}
-      <div aria-hidden style={{ display: 'flex', gap: 3, height: 6, marginTop: 12, borderRadius: 3, overflow: 'hidden' }}>
-        {show ? <>
-          {arcAvailable > 0 && <span style={{ flex: arcAvailable, background: 'var(--home-soft-dot-on)' }} />}
-          {claimAvailable > 0 && <span style={{ flex: claimAvailable, background: OTHER }} />}
-        </> : <span style={{ flex: 1, background: 'var(--home-soft-dot-idle)' }} />}
-      </div>
-      <span className="sr-only">{show ? `${arcPct}% on Arc, ${100 - arcPct}% on other networks` : ''}</span>
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12, marginTop: 10 }}>
-        {stat('Available To Transfer', 'var(--home-soft-dot-on)', arcAvailable)}
-        {stat(isMerchantHero ? 'On Other Chains' : 'Available To Bring', OTHER, claimAvailable)}
+      <div style={{ display: 'flex', gap: 9 }}>
+        {stat('Available To Transfer', 'var(--home-soft-dot-on)', arcAvailable, false)}
+        {stat(isMerchantHero ? 'On Other Chains' : 'Available To Bring', OTHER, claimAvailable, true)}
       </div>
     </div>
   )
@@ -1842,31 +1857,32 @@ function SoftHubView({
 function HomeSheet({ on, children }: { on: boolean; children: ReactNode }) {
   if (!on) return <>{children}</>
   return (
-    <div style={{ position: 'relative', zIndex: 2, margin: '8px -20px 0', padding: '26px 20px 16px', background: 'var(--surface)',
-      borderRadius: '28px 28px 0 0', display: 'flex', flexDirection: 'column', gap: 24 }}>
+    <div style={{ position: 'relative', zIndex: 2, margin: '0 -20px', padding: '20px 20px 16px', background: 'var(--surface)',
+      borderRadius: '28px 28px 0 0', display: 'flex', flexDirection: 'column', gap: 18 }}>
       {children}
     </div>
   )
 }
 
 // Phone Home's asset box: icon + name, the value, the coin amount; taps to the coin's page.
-// Soft style (11 Dec 2026): a soft grey box on Home's sheet, no border or shadow.
+// Soft style (11 Dec 2026): a soft grey box on Home's sheet, no border or shadow;
+// the sizes are the ones it had before (asked for, 11 Dec).
 function AssetBox({ icon, fallbackColor, fallbackChar, name, value, amount, hidden, onClick }: {
   icon: string; fallbackColor: string; fallbackChar: string; name: string; value: string; amount: string; hidden: boolean; onClick: () => void
 }) {
   const [ok, setOk] = useState(true)
   return (
     <button type="button" onClick={onClick} className="mp-press" aria-label={`${name}: ${hidden ? 'hidden' : value}`}
-      style={{ minWidth: 0, textAlign: 'left', padding: '14px 11px 13px', borderRadius: 20, border: 'none', background: 'var(--home-soft-card)',
+      style={{ minWidth: 0, textAlign: 'left', padding: '9px 10px', borderRadius: 18, border: 'none', background: 'var(--home-soft-card)',
         cursor: 'pointer', font: 'inherit', color: 'var(--text-primary)' }}>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         {ok
-          ? <img src={icon} alt="" width={26} height={26} decoding="async" onError={() => setOk(false)} style={{ borderRadius: '50%', flexShrink: 0 }} />
-          : <span style={{ width: 26, height: 26, borderRadius: '50%', background: fallbackColor, color: '#fff', display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 800, flexShrink: 0 }}>{fallbackChar}</span>}
-        <span style={{ fontSize: 12.5, fontWeight: 650, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
+          ? <img src={icon} alt="" width={22} height={22} decoding="async" onError={() => setOk(false)} style={{ borderRadius: '50%', flexShrink: 0 }} />
+          : <span style={{ width: 22, height: 22, borderRadius: '50%', background: fallbackColor, color: '#fff', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 800, flexShrink: 0 }}>{fallbackChar}</span>}
+        <span style={{ fontSize: 11.25, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
       </span>
-      <span style={{ display: 'block', marginTop: 12, fontSize: 16, fontWeight: 700, letterSpacing: '-0.3px', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}>{hidden ? '••••' : value}</span>
-      <span style={{ display: 'block', marginTop: 2, fontSize: 11, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}>{hidden ? '••••' : amount}</span>
+      <span style={{ display: 'block', marginTop: 5, fontSize: 14.5, fontWeight: 750, letterSpacing: '-0.3px', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}>{hidden ? '••••' : value}</span>
+      <span style={{ display: 'block', fontSize: 10, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}>{hidden ? '••••' : amount}</span>
     </button>
   )
 }
@@ -2631,14 +2647,15 @@ export function HomePage() {
   const heroButtons = (items: ReadonlyArray<{ label: string; path: string; icon: 'pay' | 'receive' | 'swap' | 'hub' | 'recover'; accent: boolean }>) => (
     // Soft style (11 Dec 2026): round pills straight on Home's gradient, the
     // main one filled brand teal, the others see-through; the app's own icons, no box.
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 8, marginTop: 20 }}>
+    // Sizes as before the soft style: 44px tall, three equal widths.
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, marginTop: 12, padding: '0 6px' }}>
       {items.map(a => (
         <button key={a.label} type="button" onClick={() => navigate(a.path, a.path.endsWith('tab=recovery') ? { state: { tab: 'recovery' } } : undefined)} className="mp-press"
           style={{
             // Large phone text: the label wraps under the icon and the button
             // grows, instead of being cut ("Receiv") - 29 Nov agent test.
-            position: 'relative', display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', columnGap: 'min(7px, 1.6vw)', rowGap: 2, minHeight: 52, borderRadius: 999,
-            cursor: 'pointer', font: 'inherit', fontSize: 'min(14.5px, 3.7vw)', fontWeight: 600, lineHeight: 1.15, overflow: 'hidden', padding: '4px 6px', textAlign: 'center', overflowWrap: 'anywhere', boxSizing: 'border-box',
+            position: 'relative', display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', columnGap: 'min(7px, 1.6vw)', rowGap: 2, minHeight: 44, borderRadius: 999,
+            cursor: 'pointer', font: 'inherit', fontSize: 'min(14px, 3.6vw)', fontWeight: 650, lineHeight: 1.15, overflow: 'hidden', padding: '4px 4px', textAlign: 'center', overflowWrap: 'anywhere', boxSizing: 'border-box',
             ...(a.accent
               ? { background: 'var(--brand)', color: '#fff', border: 'none' }
               : { background: 'var(--home-soft-glass)', border: '1px solid var(--home-soft-glass-line)', color: 'var(--home-soft-ink)' }),
@@ -4023,7 +4040,7 @@ export function HomePage() {
           // gradient, no card, the buttons under it. Personal: swipe (or tap
           // "Total Balance ▾" or a dot) for the Multichain Hub and its buttons.
           // Business accounts: the balance alone.
-          <div style={{ position: 'relative', zIndex: 3, marginTop: 10 }}>
+          <div style={{ position: 'relative', zIndex: 3, marginTop: 6 }}>
             {businessAccount ? (
               <>
               <SoftBalanceView
