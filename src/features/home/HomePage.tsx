@@ -1606,263 +1606,6 @@ function AllOrdersPopup({ popups, onOpenOrder, onDismissOrder, onClose }: {
   )
 }
 
-// ── Multichain Hub hero card - second slide of the mobile hero carousel ────
-// Mirrors the Balance hero card's sizing exactly (same parent gives both
-// cards the same width, height:'100%' + the flex row's default align-items:
-// stretch matches this card's height to the Balance card's height too) so
-// the swipe feels like one continuous pill, not two differently-sized
-// cards. Available To Transfer reads the same Arc/USDC `balance`
-// MultichainPage's Transfer card uses; Available To Claim reads the same
-// `unifiedBalance` (readExternalBalances scan) the small Multichain Hub row
-// further down this page already shows - no new data fetching, both
-// numbers are already live on this page.
-//
-// BUG FIX: the action labels ("Transfer from Arc to Across Chains") were
-// wrapping into 3-4 lines on a narrow column instead of the intended 2,
-// which made this card's natural content height taller than the Balance
-// card's - and since the carousel row stretches both slides to the taller
-// one, that left a visible dead-space gap under the (shorter) Balance
-// card. Fixed two ways: every size in this card was shrunk to a much more
-// compact scale that comfortably fits the same footprint as the Balance
-// card, AND each action line now has `whiteSpace:'nowrap'` with an
-// ellipsis fallback - so a line can never silently wrap to a 3rd line and
-// blow the card's height out again, even on an unusually narrow screen.
-// Card outline: all four edges straight; only the corners curve, with a
-// smooth (iOS-style) 20px corner. Drawn as a path in the box's own pixel
-// size so the corners stay round at any card width.
-const CARD_CORNER = 20
-function cardPath(W: number, H: number, r = CARD_CORNER): string {
-  r = Math.min(r, W / 2, H / 2)
-  const k = r * 0.45
-  return `M ${r},0 L ${W - r},0 C ${W - k},0 ${W},${k} ${W},${r} L ${W},${H - r} C ${W},${H - k} ${W - k},${H} ${W - r},${H}`
-    + ` L ${r},${H} C ${k},${H} 0,${H - k} 0,${H - r} L 0,${r} C 0,${k} ${k},0 ${r},0 Z`
-}
-const FALLBACK_CARD_PATH = cardPath(100, 100, 6)
-
-// Shared shell for the Balance and Multichain Hub hero cards: measures
-// its own rendered size via ResizeObserver and recomputes the bowed
-// path from that, so the shape stays correct at whatever width the
-// hero carousel gives it (rather than being baked in for one fixed
-// pixel size).
-//
-// IMPORTANT: the shape+shadow layer (this SVG, which carries `filter:
-// drop-shadow`) is kept on a SEPARATE element from the glass sheen
-// (which carries `clip-path`) and from the text content (no clip-path
-// at all). Putting clip-path and filter on the SAME element broke in
-// Chrome - it miscalculates the filter's bounding box against a path
-// that has negative/out-of-box coordinates (which is what makes the
-// edges bow outward) and tears a visible gap right at the corners.
-// That was cutting into the "Available Balance" label and leaving a
-// notch on the Hub card before this was split apart.
-function BowedShapeCard({
-  children, background, cardRef, fill, flat,
-}: { children: ReactNode; background: string; cardRef?: RefObject<HTMLDivElement>; fill?: boolean
-  /** Drawn straight on the Home teal hero panel: no card shape of its own. */
-  flat?: boolean }) {
-  const wrapRef = useRef<HTMLDivElement>(null)
-  const [size, setSize] = useState<{ w: number; h: number } | null>(null)
-  // Re-measure after EVERY commit, before paint. The old version measured only
-  // once, at mount - and on a Home remount the hero carousel is still 0px wide
-  // at that moment (its own width is measured in the same pass), so the card
-  // kept the generic fallback outline until an async ResizeObserver callback
-  // landed AFTER the first paint: visible as the card edge popping bigger and
-  // then snapping to its real shape. Same-size results bail out (no re-render).
-  const measureNow = (el: HTMLElement) => {
-    const w = el.offsetWidth, h = el.offsetHeight
-    if (w > 0 && h > 0) setSize(prev => (prev && prev.w === w && prev.h === h ? prev : { w, h }))
-  }
-  // A flat card draws no shape, so it needs no size: measuring it anyway
-  // re-rendered the hero after every commit, and at some widths two sizes
-  // kept alternating until React stopped with "Maximum update depth
-  // exceeded" (Home crashed to the error screen after a resize/rotate).
-  useLayoutEffect(() => {
-    if (!flat && wrapRef.current) measureNow(wrapRef.current)
-  })
-  useLayoutEffect(() => {
-    const el = wrapRef.current
-    if (!el || flat) return
-    const ro = new ResizeObserver(() => measureNow(el))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [flat])
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
-  const path = useMemo(() => (size ? cardPath(size.w, size.h) : ''), [size?.w, size?.h])
-  // iOS Safari can briefly report a zero-sized SVG during a reload/layout
-  // restore. Keep a normalized fallback path mounted so the card background
-  // is visible immediately; once ResizeObserver has the real dimensions the
-  // exact responsive path replaces it without changing the card's content.
-  const fallbackPath = FALLBACK_CARD_PATH
-
-  return (
-    <div
-      ref={(node) => { wrapRef.current = node; if (cardRef) (cardRef as MutableRefObject<HTMLDivElement | null>).current = node }}
-      style={{ position: 'relative', width: '100%', height: fill ? '100%' : undefined }}
-    >
-      {/* Always keep the card shape mounted. This prevents iOS Safari from
-          flashing an empty/transparent card while ResizeObserver is settling
-          after a reload or bfcache restore. */}
-      {!flat && (
-        <svg viewBox={size ? `0 0 ${size.w} ${size.h}` : '0 0 100 100'} preserveAspectRatio="none"
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block', overflow: 'visible' }}>
-          {/* Flat fill: the shape alone gives the card its depth - no shading, no shadow. */}
-          <path d={path || fallbackPath} fill={background} />
-        </svg>
-      )}
-      <div style={{ position: 'relative', zIndex: 1, padding: flat ? '0 16px' : '16px 26px 16px', boxSizing: 'border-box',
-        ...(fill ? { height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' } : null) }}>
-        {children}
-      </div>
-    </div>
-  )
-}
-
-/** Hub card: "Across all networks $X" and a bar split Arc (teal) / other networks (amber). */
-function HubSplit({ arc, other, hidden, checking, fmt }: {
-  arc: number; other: number; hidden: boolean; checking: boolean; fmt: (n: number, symbol?: string) => string
-}) {
-  const total = arc + other
-  const show = total > 0 && !hidden
-  const arcPct = show ? Math.round((arc / total) * 100) : 0
-  const OTHER = '#e8a33d'
-  return (
-    <div style={{ margin: '8px 0 6px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, fontSize: 11.5, lineHeight: '15px', color: 'var(--text-secondary)' }}>
-        <span>Across all networks</span>
-        <b style={{ fontSize: 12.5, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-          {hidden ? '••••' : checking ? 'Checking…' : '$' + fmt(total)}
-        </b>
-      </div>
-      <div aria-hidden style={{ display: 'flex', gap: 3, height: 6, marginTop: 6 }}>
-        {show ? <>
-          {arc > 0 && <span style={{ flex: arc, borderRadius: 3, background: 'var(--hero-pay)' }} />}
-          {other > 0 && <span style={{ flex: other, borderRadius: 3, background: OTHER }} />}
-        </> : <span style={{ flex: 1, borderRadius: 3, background: 'color-mix(in srgb, var(--text-primary) 10%, transparent)' }} />}
-      </div>
-      {/* The bar's colours are the dots on the two figures under it. */}
-      <span className="sr-only">{show ? `${arcPct}% on Arc, ${100 - arcPct}% on other networks` : ''}</span>
-    </div>
-  )
-}
-
-function MultichainHubCard({
-  arcAvailable, claimAvailable, claimLoading, scanChain = null, balanceHidden, onToggleHidden, fmt,
-}: {
-  arcAvailable: number
-  claimAvailable: number
-  claimLoading?: boolean
-  scanChain?: string | null
-  balanceHidden: boolean
-  onToggleHidden: () => void
-  fmt: (n: number, symbol?: string) => string
-  navigate: NavigateFunction
-}) {
-  const isMerchantHero = useMerchant().isMerchant
-  const hub = useHubLabel()
-  // Auto-shrink each stat figure independently by its own whole-digit count -
-  // same tiering approach as the Balance hero card's amountFontSize, just
-  // starting from this card's own 21px base (scaled down 20% from the
-  // previous 26px per explicit request - see the 20%-across-the-board note
-  // below) and stepping down a tier earlier (5 digits already), since each
-  // figure only has half the card's width to live in (two side-by-side
-  // columns) rather than the full card.
-  const statFontSize = (n: number) => {
-    const digitCount = Math.trunc(Math.abs(n)).toString().length
-    return digitCount >= 9 ? 13.5 : digitCount >= 8 ? 15.3 : digitCount >= 7 ? 18 : digitCount >= 6 ? 20.7 : digitCount >= 5 ? 24.3 : 28.8
-  }
-  // Whole part large, cents smaller + lighter (same treatment as the balance card).
-  const renderStat = (n: number, _size: number | string) => {
-    const [whole, dec] = fmt(n).split('.')
-    return (
-      <>
-        {whole}
-        {dec ? <span style={{ fontSize: '0.68em', fontWeight: 700, opacity: 0.75, letterSpacing: 0 }}>.{dec}</span> : null}
-      </>
-    )
-  }
-  // Money is never cut off: on narrow phones (320px) the figure also shrinks
-  // to fit its half of the card (≈ 50vw - 52px; ~0.62em per character).
-  const fitStat = (n: number) => `min(${statFontSize(n)}px, calc((50vw - 52px) / ${(('$' + fmt(n)).length * 0.62).toFixed(2)}))`
-  const transferFontSize = fitStat(arcAvailable)
-  const claimFontSize = fitStat(claimAvailable)
-  // Safety net kept regardless of card size - a line can never silently
-  // wrap into a 3rd/4th line and inflate the card's height; it just
-  // truncates with "…" if it doesn't fit.
-  const ellipsisLine: CSSProperties = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
-  // Every size below (padding, fonts, icons, gaps) is exactly 20% smaller
-  // than the previous pass - the outer card's own footprint is NOT
-  // touched (it's still governed entirely by the parent slide's width +
-  // heroCardHeight, unchanged) - only what's INSIDE it got smaller, so
-  // it fits within the same fixed height without clipping the actions row.
-  return (
-    <BowedShapeCard background="var(--glass-fill)" fill flat>
-      {/* Header - label + eye toggle on the left, circular accent badge
-          on the right (replaces the old centered title + translucent
-          globe badge, per the approved reference layout). */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, letterSpacing: '0.1px', color: 'var(--text-secondary)' }}>
-          {hub('Multichain Hub')}
-          <button onClick={onToggleHidden} aria-label="Toggle balance visibility" className="mp-hit"
-            style={{ width: 24, height: 24, borderRadius: '50%', background: 'transparent', border: 'none',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>
-            {balanceHidden ? (
-              <svg width="17" height="14" viewBox="0 0 22 18" fill="none">
-                <path d="M2 2l18 14" stroke="var(--text-secondary)" strokeWidth="1.9" strokeLinecap="round"/>
-                <path d="M6.5 5.5A9.7 9.7 0 011 9c2 3.5 5.5 6 10 6a9.5 9.5 0 005.5-1.8" stroke="var(--text-secondary)" strokeWidth="1.9" strokeLinecap="round"/>
-                <path d="M9 3.5A10 10 0 0121 9a10.3 10.3 0 01-2.5 3.5" stroke="var(--text-secondary)" strokeWidth="1.9" strokeLinecap="round"/>
-                <circle cx="11" cy="9" r="3" stroke="var(--text-secondary)" strokeWidth="1.9"/>
-              </svg>
-            ) : (
-              <svg width="17" height="12" viewBox="0 0 22 16" fill="none">
-                <ellipse cx="11" cy="8" rx="10" ry="7" stroke="var(--text-secondary)" strokeWidth="1.9"/>
-                <circle cx="11" cy="8" r="3" stroke="var(--text-secondary)" strokeWidth="1.9"/>
-              </svg>
-            )}
-          </button>
-        </span>
-        <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--accent)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <ActionIcon name="hub" size={14} />
-        </span>
-      </div>
-
-      {/* Where the money is (2 Dec 2026): the total across every network and
-          one bar split between Arc (ready to use) and the other networks (to
-          bring). Compact, so it fills the card's empty middle without making
-          it taller than the balance card beside it. */}
-      <HubSplit arc={arcAvailable} other={claimAvailable} hidden={balanceHidden} checking={!!claimLoading && claimAvailable === 0} fmt={fmt} />
-
-      {/* Stat row - Available To Transfer / Available To Bring, sitting
-          directly on the card (no separate white pill), each figure
-          still shrinking independently via statFontSize() above. */}
-      <div style={{ display: 'flex', gap: 9 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 10.8, color: 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.3px', marginBottom: 2, lineHeight: '13px', ...ellipsisLine }}><span aria-hidden style={{ color: 'var(--hero-pay)' }}>● </span>Available To Transfer</div>
-          <div style={{ fontSize: transferFontSize, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.8px', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', ...ellipsisLine }}>
-            {balanceHidden ? '••••' : <>${renderStat(arcAvailable, transferFontSize)}</>}
-          </div>
-        </div>
-        <div style={{ flex: 1, minWidth: 0, textAlign: 'right' }}>
-          <div style={{ fontSize: 10.8, color: 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.3px', marginBottom: 2, lineHeight: '13px', ...ellipsisLine,
-            ...(claimLoading ? { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 5, overflow: 'visible' } : null) }}>
-            {claimLoading && <span style={{ margin: '-2px 0', display: 'flex' }}><ChainScanSpinner chain={scanChain} /></span>}
-            <span style={claimLoading ? { minWidth: 0, ...ellipsisLine } : undefined}><span aria-hidden style={{ color: '#e8a33d' }}>● </span>{isMerchantHero ? 'On Other Chains' : 'Available To Bring'}</span>
-          </div>
-          <div style={{ fontSize: claimFontSize, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.8px', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', ...ellipsisLine }}>
-            {balanceHidden ? '••••' : <>${renderStat(claimAvailable, claimFontSize)}</>}
-          </div>
-        </div>
-      </div>
-
-
-    </BowedShapeCard>
-  )
-}
-
-// ── Available Balance hero card - extracted so it can be rendered in
-// whichever of the carousel's 3 slots (left ghost / center / right ghost)
-// currently needs it, without duplicating this JSX three times inline. See
-// the hero carousel render below for how the 3 slots work. `cardRef` is
-// optional - only the instance used for height measurement passes one.
 // ── Animated balance text - isolates the count-up animation's re-renders ───
 // The count-up animation used to live as state directly on HomePage itself
 // (`useState` + a Framer `animate(...)` calling `setDisplayedBalance` on
@@ -1925,133 +1668,205 @@ function AnimatedBalanceText({ target, children }: { target: number; children: (
 }
 
 /** The MeshPort mark alone (no tile): the logo's lines and rings in the current colour. */
-function MeshMark() {
-  return (
-    <svg viewBox="30 36 140 140" width="100%" height="100%" overflow="visible" style={{ display: 'block' }}>
-      <g stroke="currentColor" strokeWidth="10" strokeLinecap="round"><line x1="100" y1="100" x2="62" y2="64"/><line x1="100" y1="100" x2="146" y2="58"/><line x1="100" y1="100" x2="150" y2="118"/><line x1="100" y1="100" x2="108" y2="152"/><line x1="100" y1="100" x2="54" y2="142"/></g>
-      <g fill="var(--glass-fill)" stroke="currentColor" strokeWidth="10"><circle cx="62" cy="64" r="12"/><circle cx="146" cy="58" r="13"/><circle cx="150" cy="118" r="9"/><circle cx="108" cy="152" r="8"/><circle cx="54" cy="142" r="16"/><circle cx="100" cy="100" r="22"/></g>
+// ── Phone Home, soft style (11 Dec 2026) ───────────────────────────────────
+// The balance sits straight on the mint (light) / deep teal (dark) gradient at
+// the top of Home, with no card: "Total Balance ▾" (tap: the Multichain Hub)
+// and the eye on one line, the balance large, then the 7-day change and the
+// wallet address as two see-through pills. Colours: --home-soft-* (index.css).
+const softGlass: CSSProperties = { background: 'var(--home-soft-glass)', border: '1px solid var(--home-soft-glass-line)', boxSizing: 'border-box' }
+
+function SoftEye({ hidden }: { hidden: boolean }) {
+  const st = 'var(--home-soft-ink)'
+  return hidden ? (
+    <svg width="17" height="14" viewBox="0 0 22 18" fill="none" aria-hidden>
+      <path d="M2 2l18 14" stroke={st} strokeWidth="1.8" strokeLinecap="round"/>
+      <path d="M6.5 5.5A9.7 9.7 0 011 9c2 3.5 5.5 6 10 6a9.5 9.5 0 005.5-1.8" stroke={st} strokeWidth="1.8" strokeLinecap="round"/>
+      <path d="M9 3.5A10 10 0 0121 9a10.3 10.3 0 01-2.5 3.5" stroke={st} strokeWidth="1.8" strokeLinecap="round"/>
+      <circle cx="11" cy="9" r="3" stroke={st} strokeWidth="1.8"/>
+    </svg>
+  ) : (
+    <svg width="17" height="12" viewBox="0 0 22 16" fill="none" aria-hidden>
+      <ellipse cx="11" cy="8" rx="10" ry="7" stroke={st} strokeWidth="1.8"/>
+      <circle cx="11" cy="8" r="3" stroke={st} strokeWidth="1.8"/>
     </svg>
   )
 }
 
-function AvailableBalanceCard({
-  portfolioTotal, balanceHidden, onToggleHidden, walletAddress, shortAddr, showToastMessage, fmt, cardRef, trend,
+/** "Total Balance ▾" / "Multichain Hub ▾" (tap: the other one) and the eye. */
+function SoftHeroLabel({ label, onFlip, flipLabel, balanceHidden, onToggleHidden }: {
+  label: string; onFlip?: () => void; flipLabel?: string; balanceHidden: boolean; onToggleHidden: () => void
+}) {
+  const text: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 6, minHeight: 32, fontSize: 14, fontWeight: 550, color: 'var(--home-soft-ink)' }
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+      {onFlip ? (
+        <button type="button" onClick={onFlip} aria-label={flipLabel} className="mp-hit"
+          style={{ ...text, padding: 0, border: 'none', background: 'none', cursor: 'pointer', font: 'inherit', fontSize: 14, fontWeight: 550 }}>
+          {label}
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/></svg>
+        </button>
+      ) : <span style={text}>{label}</span>}
+      <button type="button" onClick={onToggleHidden} aria-label={balanceHidden ? 'Show balance' : 'Hide balance'} className="mp-press"
+        style={{ ...softGlass, width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', cursor: 'pointer', padding: 0, flexShrink: 0 }}>
+        <SoftEye hidden={balanceHidden} />
+      </button>
+    </div>
+  )
+}
+
+/** Big balance text: whole part large, cents smaller in the soft cents colour; shrinks for long amounts. */
+function softAmountSize(whole: string): number {
+  const digits = whole.replace(/[^0-9]/g, '').length
+  return digits >= 9 ? 30 : digits >= 8 ? 34 : digits >= 7 ? 40 : digits >= 6 ? 44 : 50
+}
+
+function SoftBalanceView({
+  portfolioTotal, balanceHidden, onToggleHidden, walletAddress, shortAddr, showToastMessage, fmt, trend, onFlip,
 }: {
-  /** The 7-day change on the balance's own line ("+$63.17 · 7d"), for the compact Home card. */
-  inlineTrend?: boolean
   portfolioTotal: number
   balanceHidden: boolean
   onToggleHidden: () => void
   walletAddress: string | null
   shortAddr: string
   showToastMessage: (msg: string, kind: 'success' | 'error') => void
-  navigate: NavigateFunction
   fmt: (n: number, symbol?: string) => string
-  cardRef?: RefObject<HTMLDivElement>
   /** End-of-day balances, oldest first (the 7-day change). */
   trend?: BalanceTrend | null
+  /** Personal accounts: the label flips to the Multichain Hub. */
+  onFlip?: () => void
 }) {
-  // "Total balance" + eye on the left, the wallet address as a small copy
-  // pill on the right; then the balance with its cents dimmed and the 7-day
-  // change. The pager dots sit at the bottom right.
   const change = trend?.change ?? 0
   const flat = !trend || Math.abs(change) < 0.005
   const staleLabel = useStaleBalanceLabel(walletAddress)
-  const eyeStroke = 'var(--text-secondary)'
   const fade = useFirstShowFade()
+  const pill: CSSProperties = { ...softGlass, display: 'inline-flex', alignItems: 'center', gap: 5, height: 28, padding: '0 11px', borderRadius: 14,
+    fontSize: 12.5, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }
   return (
-    <BowedShapeCard background="var(--glass-fill)" cardRef={cardRef} flat>
-      {/* Home balance card (2 Dec 2026): the MeshPort mark floating at top
-          right; "Total balance" + eye; the balance large with its cents
-          smaller and grey; then the 7-day change as a chip and the wallet
-          address with copy. Pay / Receive / Swap sit under the card. */}
-      <div style={{ position: 'relative', padding: '6px 2px 4px' }}>
-        <span aria-hidden style={{ position: 'absolute', right: 6, top: 2, width: 50, height: 50, transform: 'rotate(-12deg)', color: 'var(--hero-pay)', pointerEvents: 'none' }}>
-          <MeshMark />
-        </span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', paddingRight: 64 }}>
-          Total Balance
-          <button onClick={onToggleHidden} aria-label="Toggle balance visibility" className="mp-hit"
-            style={{ width: 24, height: 24, borderRadius: '50%', background: 'transparent', border: 'none',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>
-            {balanceHidden ? (
-              <svg width="15" height="12.5" viewBox="0 0 22 18" fill="none">
-                <path d="M2 2l18 14" stroke={eyeStroke} strokeWidth="1.9" strokeLinecap="round"/>
-                <path d="M6.5 5.5A9.7 9.7 0 011 9c2 3.5 5.5 6 10 6a9.5 9.5 0 005.5-1.8" stroke={eyeStroke} strokeWidth="1.9" strokeLinecap="round"/>
-                <path d="M9 3.5A10 10 0 0121 9a10.3 10.3 0 01-2.5 3.5" stroke={eyeStroke} strokeWidth="1.9" strokeLinecap="round"/>
-                <circle cx="11" cy="9" r="3" stroke={eyeStroke} strokeWidth="1.9"/>
-              </svg>
-            ) : (
-              <svg width="15" height="11" viewBox="0 0 22 16" fill="none">
-                <ellipse cx="11" cy="8" rx="10" ry="7" stroke={eyeStroke} strokeWidth="1.9"/>
-                <circle cx="11" cy="8" r="3" stroke={eyeStroke} strokeWidth="1.9"/>
-              </svg>
-            )}
-          </button>
-        </div>
-
-        <AnimatedBalanceText target={portfolioTotal}>
-          {(displayedBalance) => {
-            // fmt() gives "4,938.79", or "1,420" for a whole number (no
-            // decimal part - so no dangling "." is drawn). Large amounts
-            // shrink so they stay inside the card (and clear of the mark).
-            const [whole, cents] = fmt(displayedBalance).split('.')
-            const digits = whole.replace(/[^0-9]/g, '').length
-            const size = digits >= 9 ? 24 : digits >= 8 ? 28 : digits >= 7 ? 32 : digits >= 6 ? 36 : 40
-            return (
-              <div style={{ marginTop: 4, paddingRight: 56, fontSize: `min(${size}px, 10vw)`, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.05, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-                {balanceHidden ? '$••••••' : <>${whole}{cents ? <span style={{ fontSize: '0.5em', fontWeight: 600, letterSpacing: '-0.01em', color: 'var(--text-secondary)' }}>.{cents}</span> : null}</>}
-              </div>
-            )
-          }}
-        </AnimatedBalanceText>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12, minHeight: 26 }}>
-          {/* The 7-day change (or how old the balance is, offline). */}
-          {/* Always there: the 7-day change, how old the balance is when it's
-              out of date, dots when hidden - and a loading bar of the same
-              size until the change is known (it used to vanish meanwhile). */}
-          {trend || staleLabel || balanceHidden ? (
-            <span className={fade} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 26, padding: '0 10px', borderRadius: 13, fontSize: 11.5, fontWeight: 600,
-              fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
-              // One colour whether up, down or flat: the sign and arrow say which.
-              background: 'color-mix(in srgb, var(--hero-pay) 92%, black)', color: '#c4f7d2' }}>
-              {balanceHidden ? '•••• · 7d' : staleLabel ? staleLabel
-                : flat ? 'No change · 7d' : <>{change > 0 ? '↗' : '↘'} {change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')} · 7d</>}
-            </span>
-          ) : (
-            <span aria-label="Loading the 7-day change" className="mp-skel" style={{ display: 'inline-block', width: 104, height: 26, borderRadius: 13, flexShrink: 0 }} />
-          )}
-          <button type="button" aria-label="Copy wallet address" className="mp-press mp-hit mp-hit-sm"
-            onClick={() => { copyText(walletAddress || ''); showToastMessage('Address copied', 'success') }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 26, padding: '0 10px', borderRadius: 13, border: 'none', cursor: 'pointer', flexShrink: 0,
-              background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)', color: 'var(--text-primary)', fontSize: 11.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-            {shortAddr}
-            <Copy size={11} style={{ opacity: 0.8, flexShrink: 0 }} />
-          </button>
-        </div>
+    <div>
+      <SoftHeroLabel label="Total Balance" onFlip={onFlip} flipLabel="Showing Total Balance. Switch to Multichain Hub"
+        balanceHidden={balanceHidden} onToggleHidden={onToggleHidden} />
+      <AnimatedBalanceText target={portfolioTotal}>
+        {(displayedBalance) => {
+          // fmt() gives "4,938.79", or "1,420" for a whole number (no dangling ".").
+          const [whole, cents] = fmt(displayedBalance).split('.')
+          return (
+            <div style={{ marginTop: 4, fontSize: `min(${softAmountSize(whole)}px, 12.5vw)`, fontWeight: 700, letterSpacing: '-0.045em', lineHeight: 1.05, color: 'var(--home-soft-ink)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+              {balanceHidden ? '$••••••' : <>${whole}{cents ? <span style={{ fontSize: '0.52em', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--home-soft-cents)' }}>.{cents}</span> : null}</>}
+            </div>
+          )
+        }}
+      </AnimatedBalanceText>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 10, minHeight: 28 }}>
+        {/* Always there: the 7-day change, how old the balance is when it's
+            out of date, dots when hidden, or a loading bar of the same size. */}
+        {trend || staleLabel || balanceHidden ? (
+          <span className={fade} style={{ ...pill, fontWeight: 650, color: 'var(--home-soft-up)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {balanceHidden ? '•••• · 7d' : staleLabel ? staleLabel
+              : flat ? 'No change · 7d' : <>{change > 0 ? '↗' : '↘'} {change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')} · 7d</>}
+          </span>
+        ) : (
+          <span aria-label="Loading the 7-day change" className="mp-skel" style={{ display: 'inline-block', width: 104, height: 28, borderRadius: 14, flexShrink: 0 }} />
+        )}
+        <button type="button" aria-label="Copy wallet address" className="mp-press mp-hit mp-hit-sm"
+          onClick={() => { copyText(walletAddress || ''); showToastMessage('Address copied', 'success') }}
+          style={{ ...pill, cursor: 'pointer', flexShrink: 0, font: 'inherit', fontSize: 12.5, fontWeight: 600, color: 'var(--home-soft-ink)' }}>
+          {shortAddr}
+          <Copy size={12} style={{ opacity: 0.8, flexShrink: 0 }} />
+        </button>
       </div>
-    </BowedShapeCard>
+    </div>
+  )
+}
+
+function SoftHubView({
+  arcAvailable, claimAvailable, claimLoading, scanChain = null, balanceHidden, onToggleHidden, fmt, onFlip,
+}: {
+  arcAvailable: number
+  claimAvailable: number
+  claimLoading?: boolean
+  scanChain?: string | null
+  balanceHidden: boolean
+  onToggleHidden: () => void
+  fmt: (n: number, symbol?: string) => string
+  onFlip: () => void
+}) {
+  const isMerchantHero = useMerchant().isMerchant
+  const hub = useHubLabel()
+  const total = arcAvailable + claimAvailable
+  const checking = !!claimLoading && claimAvailable === 0
+  const show = total > 0 && !balanceHidden
+  const arcPct = show ? Math.round((arcAvailable / total) * 100) : 0
+  const OTHER = '#E8A33D'
+  const [whole, cents] = fmt(total).split('.')
+  const stat = (label: ReactNode, dot: string, n: number) => (
+    <div style={{ minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 550, color: 'var(--home-soft-ink-2)', whiteSpace: 'nowrap', overflow: 'hidden' }}>
+        <span aria-hidden style={{ width: 7, height: 7, borderRadius: '50%', background: dot, flexShrink: 0 }} />{label}
+      </div>
+      <div style={{ marginTop: 2, fontSize: 19, fontWeight: 700, letterSpacing: '-0.3px', color: 'var(--home-soft-ink)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        {balanceHidden ? '••••' : '$' + fmt(n)}
+      </div>
+    </div>
+  )
+  return (
+    <div>
+      <SoftHeroLabel label={hub('Multichain Hub')} onFlip={onFlip} flipLabel="Showing Multichain Hub. Switch to Total Balance"
+        balanceHidden={balanceHidden} onToggleHidden={onToggleHidden} />
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4, minWidth: 0 }}>
+        <span style={{ fontSize: `min(${softAmountSize(whole)}px, 12.5vw)`, fontWeight: 700, letterSpacing: '-0.045em', lineHeight: 1.05, color: 'var(--home-soft-ink)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+          {balanceHidden ? '$••••' : <>${whole}{cents ? <span style={{ fontSize: '0.52em', fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--home-soft-cents)' }}>.{cents}</span> : null}</>}
+        </span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 13, color: 'var(--home-soft-ink-2)', whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden' }}>
+          {checking && <ChainScanSpinner chain={scanChain} />}
+          {checking ? 'Checking networks…' : 'Across all networks'}
+        </span>
+      </div>
+      {/* Where the money is: one bar split between Arc (ready to use) and the other networks (to bring). */}
+      <div aria-hidden style={{ display: 'flex', gap: 3, height: 6, marginTop: 12, borderRadius: 3, overflow: 'hidden' }}>
+        {show ? <>
+          {arcAvailable > 0 && <span style={{ flex: arcAvailable, background: 'var(--home-soft-dot-on)' }} />}
+          {claimAvailable > 0 && <span style={{ flex: claimAvailable, background: OTHER }} />}
+        </> : <span style={{ flex: 1, background: 'var(--home-soft-dot-idle)' }} />}
+      </div>
+      <span className="sr-only">{show ? `${arcPct}% on Arc, ${100 - arcPct}% on other networks` : ''}</span>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12, marginTop: 10 }}>
+        {stat('Available To Transfer', 'var(--home-soft-dot-on)', arcAvailable)}
+        {stat(isMerchantHero ? 'On Other Chains' : 'Available To Bring', OTHER, claimAvailable)}
+      </div>
+    </div>
+  )
+}
+
+/** Phone Home (soft style): the sheet with a rounded top that holds every
+ *  section under the balance. Off (desktop): its children as they were. */
+function HomeSheet({ on, children }: { on: boolean; children: ReactNode }) {
+  if (!on) return <>{children}</>
+  return (
+    <div style={{ position: 'relative', zIndex: 2, margin: '8px -20px 0', padding: '26px 20px 16px', background: 'var(--surface)',
+      borderRadius: '28px 28px 0 0', display: 'flex', flexDirection: 'column', gap: 24 }}>
+      {children}
+    </div>
   )
 }
 
 // Phone Home's asset box: icon + name, the value, the coin amount; taps to the coin's page.
+// Soft style (11 Dec 2026): a soft grey box on Home's sheet, no border or shadow.
 function AssetBox({ icon, fallbackColor, fallbackChar, name, value, amount, hidden, onClick }: {
   icon: string; fallbackColor: string; fallbackChar: string; name: string; value: string; amount: string; hidden: boolean; onClick: () => void
 }) {
   const [ok, setOk] = useState(true)
   return (
     <button type="button" onClick={onClick} className="mp-press" aria-label={`${name}: ${hidden ? 'hidden' : value}`}
-      style={{ minWidth: 0, textAlign: 'left', padding: '9px 10px', borderRadius: 18, border: '1px solid var(--card-border)', background: 'var(--glass-fill)',
-        boxShadow: 'var(--glass-card)', cursor: 'pointer', font: 'inherit', color: 'var(--text-primary)' }}>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      style={{ minWidth: 0, textAlign: 'left', padding: '14px 11px 13px', borderRadius: 20, border: 'none', background: 'var(--home-soft-card)',
+        cursor: 'pointer', font: 'inherit', color: 'var(--text-primary)' }}>
+      <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
         {ok
-          ? <img src={icon} alt="" width={22} height={22} decoding="async" onError={() => setOk(false)} style={{ borderRadius: '50%', flexShrink: 0 }} />
-          : <span style={{ width: 22, height: 22, borderRadius: '50%', background: fallbackColor, color: '#fff', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 800, flexShrink: 0 }}>{fallbackChar}</span>}
-        <span style={{ fontSize: 11.25, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
+          ? <img src={icon} alt="" width={26} height={26} decoding="async" onError={() => setOk(false)} style={{ borderRadius: '50%', flexShrink: 0 }} />
+          : <span style={{ width: 26, height: 26, borderRadius: '50%', background: fallbackColor, color: '#fff', display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 800, flexShrink: 0 }}>{fallbackChar}</span>}
+        <span style={{ fontSize: 12.5, fontWeight: 650, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
       </span>
-      <span style={{ display: 'block', marginTop: 5, fontSize: 14.5, fontWeight: 750, letterSpacing: '-0.3px', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}>{hidden ? '••••' : value}</span>
-      <span style={{ display: 'block', fontSize: 10, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}>{hidden ? '••••' : amount}</span>
+      <span style={{ display: 'block', marginTop: 12, fontSize: 16, fontWeight: 700, letterSpacing: '-0.3px', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}>{hidden ? '••••' : value}</span>
+      <span style={{ display: 'block', marginTop: 2, fontSize: 11, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}>{hidden ? '••••' : amount}</span>
     </button>
   )
 }
@@ -2806,38 +2621,27 @@ export function HomePage() {
   // Personal hero rail: which card is on screen (for the pager dots).
   const heroRailRef = useRef<HTMLDivElement>(null)
   const [heroIdx, setHeroIdx] = useState(0)
+  const scrollHeroTo = (i: number) => { const r = heroRailRef.current; if (r) r.scrollTo({ left: i * r.clientWidth, behavior: 'smooth' }) }
   const onHeroRailScroll = () => {
     const r = heroRailRef.current
     if (!r || !r.clientWidth) return
     const i = r.scrollLeft > r.clientWidth / 2 ? 1 : 0
     setHeroIdx(prev => (prev === i ? prev : i))
   }
-  const heroCardStyle: React.CSSProperties = {
-    // 27 Nov: the same card as the rest of Home (no brand teal) - dark grey or white with the theme.
-    // No shadow (2 Dec 2026): with one it looked like it floated over the band.
-    padding: '12px 0 14px', background: 'var(--glass-fill)', border: '1px solid var(--card-border)', borderRadius: 20,
-    overflow: 'hidden', minWidth: 0,
-    display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxSizing: 'border-box',
-    // Brand-tinted text inside the card (deep teal / pale mint, not black / white).
-    ['--text-primary' as string]: 'var(--hero-ink)', ['--text-secondary' as string]: 'var(--hero-ink-2)', ['--success-text' as string]: 'var(--hero-up)',
-  }
   const heroButtons = (items: ReadonlyArray<{ label: string; path: string; icon: 'pay' | 'receive' | 'swap' | 'hub' | 'recover'; accent: boolean }>) => (
-    // Under the card (2 Dec 2026): pill buttons with the asset cards' border;
-    // the main one filled teal; the app's own icons.
-    // Inset a little so the round ends sit inside the card's line above.
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, marginTop: 12, padding: '0 6px' }}>
+    // Soft style (11 Dec 2026): round pills straight on Home's gradient, the
+    // main one filled brand teal, the others see-through; the app's own icons, no box.
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr)', gap: 8, marginTop: 20 }}>
       {items.map(a => (
         <button key={a.label} type="button" onClick={() => navigate(a.path, a.path.endsWith('tab=recovery') ? { state: { tab: 'recovery' } } : undefined)} className="mp-press"
           style={{
             // Large phone text: the label wraps under the icon and the button
             // grows, instead of being cut ("Receiv") - 29 Nov agent test.
-            position: 'relative', display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', columnGap: 'min(7px, 1.6vw)', rowGap: 2, minHeight: 44, borderRadius: 999,
-            cursor: 'pointer', font: 'inherit', fontSize: 'min(14px, 3.6vw)', fontWeight: 650, lineHeight: 1.15, overflow: 'hidden', padding: '4px 4px', textAlign: 'center', overflowWrap: 'anywhere',
-            // The same height as the Quick Actions bar; framed like the asset cards.
-            // The app's own border colour on all three.
-            border: '1px solid var(--border)', boxShadow: 'var(--glass-card)',
-            background: a.accent ? 'var(--hero-pay)' : 'var(--glass-fill)',
-            color: a.accent ? '#fff' : 'var(--text-primary)',
+            position: 'relative', display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', columnGap: 'min(7px, 1.6vw)', rowGap: 2, minHeight: 52, borderRadius: 999,
+            cursor: 'pointer', font: 'inherit', fontSize: 'min(14.5px, 3.7vw)', fontWeight: 600, lineHeight: 1.15, overflow: 'hidden', padding: '4px 6px', textAlign: 'center', overflowWrap: 'anywhere', boxSizing: 'border-box',
+            ...(a.accent
+              ? { background: 'var(--brand)', color: '#fff', border: 'none' }
+              : { background: 'var(--home-soft-glass)', border: '1px solid var(--home-soft-glass-line)', color: 'var(--home-soft-ink)' }),
             opacity: accountLock.locked && isLockedPath(a.path) ? 0.45 : 1,
           }}>
           <ActionIcon name={a.icon} size={17} color="currentColor" />{a.label}
@@ -3917,7 +3721,7 @@ export function HomePage() {
 
   return (
     <div ref={scrollContainerRef} style={{
-      flex: 1, overflowY: 'auto', overflowX: 'hidden', background: 'var(--glass-wash), var(--bg)', backgroundAttachment: 'local',
+      flex: 1, overflowY: 'auto', overflowX: 'hidden', background: isDesktop ? 'var(--glass-wash), var(--bg)' : 'var(--surface)', backgroundAttachment: 'local',
       // Phone: the page runs under the frosted bottom nav, so its end clears it.
       paddingBottom: isDesktop ? undefined : 'var(--nav-space)',
       // Desktop: sized to exactly fill the viewport at 100% browser zoom (see
@@ -3931,7 +3735,9 @@ export function HomePage() {
       {/* Phone: the brand-teal band at the top of Home (27 Nov, C2) - from the
           status bar down behind the balance card, fading out before its bottom edge. It
           scrolls away with the page; the header stays teal glass. */}
-      {!isDesktop && <div aria-hidden style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 'calc(var(--safe-top) + 235px)', background: 'var(--home-band)', pointerEvents: 'none' }} />}
+      {/* Soft style (11 Dec 2026): pale mint (light) / deep teal (dark) fading
+          into the sheet's colour, behind the header and the balance. */}
+      {!isDesktop && <div aria-hidden style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 'calc(var(--safe-top) + 520px)', background: 'var(--home-soft)', pointerEvents: 'none' }} />}
 
       {/* ── HEADER - floating card, no border ─────────────────────────────── */}
       {/* Desktop: DesktopHeader already covers profile/search/notifications
@@ -3944,7 +3750,7 @@ export function HomePage() {
         // Frosted like the bottom nav (index.css, "Frosted bars"): the cards
         // that scroll under it turn into a soft blur of colour.
         // Phone: teal glass on the band, so the white greeting stays readable when scrolled.
-        ['--frost-tint' as string]: onBand ? 'var(--home-band-top)' : 'var(--bg)',
+        ['--frost-tint' as string]: onBand ? 'var(--home-soft-top)' : 'var(--bg)',
         paddingTop: 'calc(var(--safe-top) + var(--home-header-gap, 14px))',
         paddingBottom: 4, paddingLeft: 20, paddingRight: 20,
         boxSizing: 'border-box',
@@ -3967,7 +3773,7 @@ export function HomePage() {
                   search, bell and the profile avatar on the right. */}
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 22, fontWeight: 700, color: onBand ? '#fff' : 'var(--text-primary)', letterSpacing: '-0.5px', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Hi, {displayName.trim().split(/\s+/)[0]}</div>
+                  <div style={{ fontSize: 22, fontWeight: 700, color: onBand ? 'var(--home-soft-name)' : 'var(--text-primary)', letterSpacing: '-0.5px', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Hi, {displayName.trim().split(/\s+/)[0]}</div>
                   <button className="mp-hit" aria-label="Copy username"
                     onClick={async (e) => {
                       e.stopPropagation()
@@ -3977,17 +3783,17 @@ export function HomePage() {
                       setTimeout(() => setHandleCopied(false), 1500)
                     }}
                     style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 3, background: 'none', border: 'none', padding: 0, cursor: 'pointer', maxWidth: '100%', minWidth: 0 }}>
-                    <span style={{ fontSize: 13, fontWeight: 500, color: onBand ? 'var(--home-band-sub)' : 'var(--brand-text)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{arcHandle}</span>
+                    <span style={{ fontSize: 13, fontWeight: 500, color: onBand ? 'var(--home-soft-sub)' : 'var(--brand-text)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{arcHandle}</span>
                     {handleCopied
                       ? <Check data-tick className="w-3 h-3 text-success flex-shrink-0" />
-                      : <Copy className={onBand ? 'w-3 h-3 flex-shrink-0' : 'w-3 h-3 text-link flex-shrink-0'} style={onBand ? { color: 'var(--home-band-sub)' } : undefined} />}
+                      : <Copy className={onBand ? 'w-3 h-3 flex-shrink-0' : 'w-3 h-3 text-link flex-shrink-0'} style={onBand ? { color: 'var(--home-soft-sub)' } : undefined} />}
                   </button>
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
                 {/* Search + bell: one pill on the band, two circles elsewhere. */}
                 <div style={onBand
-                  ? { display: 'flex', alignItems: 'center', gap: 2, height: 38, padding: '0 3px', borderRadius: 19, background: 'var(--home-pill)' }
+                  ? { display: 'flex', alignItems: 'center', gap: 2, height: 38, padding: '0 3px', borderRadius: 19, background: 'var(--home-soft-pill)' }
                   : { display: 'flex', alignItems: 'center', gap: 8 }}>
                 {/* Search */}
                 <button onClick={() => setSearchOpen(true)} aria-label="Search" className="mp-press"
@@ -4014,7 +3820,7 @@ export function HomePage() {
                 {/* Same size as search and the bell, with the brand ring the
                     Chats header puts around your picture. */}
                 <div {...pressable(() => navigate('/profile'), 'Open profile')} className="mp-press"
-                  style={{ cursor: 'pointer', flexShrink: 0, width: 38, height: 38, borderRadius: '50%', padding: 2, background: onBand ? 'var(--header-subtext)' : 'var(--brand)', boxSizing: 'border-box' }}>
+                  style={{ cursor: 'pointer', flexShrink: 0, width: 38, height: 38, borderRadius: '50%', padding: 2, background: onBand ? 'var(--home-soft-ring)' : 'var(--brand)', boxSizing: 'border-box' }}>
                   <div style={{ width: '100%', height: '100%', borderRadius: '50%', overflow: 'hidden', boxSizing: 'border-box',
                     background: 'var(--brand)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 700 }}>
                     {user?.avatar
@@ -4213,66 +4019,62 @@ export function HomePage() {
             )}
           </div>
         ) : (
-          // Mobile hero (27 Nov): the balance card takes ~90% of the width and
-          // the Multichain Hub card peeks in on the right - a native swipe
-          // (scroll snap) between them, no pager dots. Each card carries its own
-          // buttons: Pay / Receive / Swap, and the Hub's Transfer / Bring /
-          // Recovery. Business accounts: the balance card alone, full width.
-          <div style={{ position: 'relative', zIndex: 3, marginTop: 6 }}>
+          // Mobile hero, soft style (11 Dec 2026): the balance straight on the
+          // gradient, no card, the buttons under it. Personal: swipe (or tap
+          // "Total Balance ▾" or a dot) for the Multichain Hub and its buttons.
+          // Business accounts: the balance alone.
+          <div style={{ position: 'relative', zIndex: 3, marginTop: 10 }}>
             {businessAccount ? (
               <>
-              <div style={heroCardStyle}>
-                <AvailableBalanceCard
-                  portfolioTotal={portfolioTotal} balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden}
-                  walletAddress={walletAddress} shortAddr={shortAddr} showToastMessage={showToastMessage} navigate={navigate} fmt={fmt}
-                  trend={mobileBalanceTrend} inlineTrend
-                />
-              </div>
+              <SoftBalanceView
+                portfolioTotal={portfolioTotal} balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden}
+                walletAddress={walletAddress} shortAddr={shortAddr} showToastMessage={showToastMessage} fmt={fmt}
+                trend={mobileBalanceTrend}
+              />
               {heroButtons(PAY_BUTTONS)}
               </>
             ) : (
-              // Personal (27 Nov): full-width cards, the same size as a business
-              // account's balance card; swipe (or tap a dot) for the Multichain Hub.
               <>
               <div ref={heroRailRef} className="no-scrollbar" aria-label="Balance and Multichain Hub" onScroll={onHeroRailScroll} style={{
                 display: 'flex', gap: 20, overflowX: 'auto', overflowY: 'hidden', scrollSnapType: 'x mandatory', overscrollBehaviorX: 'contain',
                 margin: '0 -20px', padding: '0 20px', scrollPaddingInline: 20, WebkitOverflowScrolling: 'touch',
               }}>
-                <div style={{ ...heroCardStyle, flex: '0 0 100%', scrollSnapAlign: 'start', scrollSnapStop: 'always' }}>
-                  <AvailableBalanceCard
+                <div style={{ flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start', scrollSnapStop: 'always' }}>
+                  <SoftBalanceView
                     portfolioTotal={portfolioTotal} balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden}
-                    walletAddress={walletAddress} shortAddr={shortAddr} showToastMessage={showToastMessage} navigate={navigate} fmt={fmt}
-                    trend={mobileBalanceTrend} inlineTrend
+                    walletAddress={walletAddress} shortAddr={shortAddr} showToastMessage={showToastMessage} fmt={fmt}
+                    trend={mobileBalanceTrend} onFlip={() => scrollHeroTo(1)}
                   />
                 </div>
-                <div style={{ ...heroCardStyle, flex: '0 0 100%', scrollSnapAlign: 'start', scrollSnapStop: 'always' }}>
-                  {/* Same content as before; it fills the card so its figures sit
-                      level with the balance card's beside it. */}
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                    <MultichainHubCard
-                      arcAvailable={balance} claimAvailable={unifiedBalance ?? 0} claimLoading={unifiedLoading} scanChain={scanChain}
-                      balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden} fmt={fmt} navigate={navigate}
-                    />
-                  </div>
+                <div style={{ flex: '0 0 100%', minWidth: 0, scrollSnapAlign: 'start', scrollSnapStop: 'always' }}>
+                  <SoftHubView
+                    arcAvailable={balance} claimAvailable={unifiedBalance ?? 0} claimLoading={unifiedLoading} scanChain={scanChain}
+                    balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden} fmt={fmt} onFlip={() => scrollHeroTo(0)}
+                  />
                 </div>
               </div>
-              {/* Pager dots: the white pill slides to the card on screen. */}
-              <div role="tablist" aria-label="Hero cards" style={{ display: 'flex', justifyContent: 'center', gap: 6, marginTop: 10 }}>
+              {/* The buttons of the view on screen: Pay / Receive / Swap, or the Hub's. */}
+              {heroButtons(heroIdx === 1 ? HUB_BUTTONS : PAY_BUTTONS)}
+              {/* Pager dots: the pill slides to the view on screen. */}
+              <div role="tablist" aria-label="Balance views" style={{ display: 'flex', justifyContent: 'center', marginTop: 6 }}>
                 {[0, 1].map(i => (
-                  <button key={i} type="button" role="tab" className="mp-hit" aria-selected={heroIdx === i} aria-label={i === 0 ? 'Balance card' : 'Multichain Hub card'}
-                    onClick={() => { const r = heroRailRef.current; if (r) r.scrollTo({ left: i * (r.clientWidth), behavior: 'smooth' }) }}
-                    style={{ width: heroIdx === i ? 18 : 6, height: 6, padding: 0, border: 'none', borderRadius: 3, cursor: 'pointer',
-                      background: heroIdx === i ? 'var(--hero-pay)' : 'color-mix(in srgb, var(--text-primary) 22%, transparent)',
+                  <button key={i} type="button" role="tab" aria-selected={heroIdx === i} aria-label={i === 0 ? 'Total Balance' : 'Multichain Hub'}
+                    onClick={() => scrollHeroTo(i)}
+                    style={{ width: 26, height: 24, padding: 0, border: 'none', background: 'none', cursor: 'pointer', display: 'grid', placeItems: 'center' }}>
+                    <span style={{ display: 'block', width: heroIdx === i ? 18 : 6, height: 6, borderRadius: 3,
+                      background: heroIdx === i ? 'var(--home-soft-dot-on)' : 'var(--home-soft-dot-idle)',
                       transition: 'width .2s var(--ease-out), background .2s' }} />
+                  </button>
                 ))}
               </div>
-              {/* The buttons of the card on screen: Pay / Receive / Swap, or the Hub's. */}
-              {heroButtons(heroIdx === 1 ? HUB_BUTTONS : PAY_BUTTONS)}
               </>
             )}
           </div>
         )}
 
+        {/* Phone, soft style (11 Dec 2026): everything under the balance sits on
+            one sheet with a rounded top, over the gradient. Desktop: unchanged. */}
+        <HomeSheet on={!isDesktop}>
         {/* Business accounts not approved yet: the approval notice, under the action panel. */}
         {!isDesktop && businessAccount && <BusinessApprovalBanner />}
 
@@ -4405,7 +4207,7 @@ export function HomePage() {
               <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.3px' }}>Recent activity</span>
               <button type="button" onClick={() => navigate('/activity')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13.5, fontWeight: 500, color: 'var(--brand-text)' }}>View all ›</button>
             </div>
-            <div style={{ background: 'var(--glass-fill)', borderRadius: 22, border: '1px solid var(--card-border)', overflow: 'hidden', boxShadow: 'var(--glass-card)', padding: '2px 0' }}>
+            <div style={{ background: 'var(--home-soft-card)', borderRadius: 22, overflow: 'hidden', padding: '2px 0' }}>
               {!homeActivityLoaded ? (
                 <div role="status" aria-busy="true" aria-label="Loading recent activity">
                   {[0, 1, 2].map(i => (
@@ -4440,6 +4242,7 @@ export function HomePage() {
         {!isDesktop && !accountLock.locked && <MyQrCard walletAddress={walletAddress} username={username} scrollContainerRef={scrollContainerRef} />}
         {/* ── Biometric row - mobile: right below the QR card. ─────────────── */}
         {!isDesktop && <BiometricFooterRow isDesktop={false} />}
+        </HomeSheet>
         </div>
         {/* ── COLUMN 2 - Quick Actions + Recent Activity. Desktop only, a
              flex item inside the columns-1+2 wrapper above (stretches to
