@@ -240,6 +240,20 @@ export function HomeTabs({ navigate, actions }: { navigate: NavigateFunction; ac
   )
 }
 
+/** Phone, soft style (11 Dec 2026): Recent paid, above Quick Actions and Updates.
+    The same row as Pay again (last four people you paid, View all on the right),
+    on the soft card with no border or shadow. */
+export function RecentPaidCard({ navigate }: { navigate: NavigateFunction }) {
+  return (
+    <section aria-label="Recent paid">
+      <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.3px', color: 'var(--text-primary)', marginBottom: 10 }}>Recent paid</div>
+      <div style={{ background: 'var(--home-soft-card)', borderRadius: 20, padding: '12px 6px' }}>
+        <PayAgainRow navigate={navigate} />
+      </div>
+    </section>
+  )
+}
+
 /** Pay again: a heading (like Assets), then a card - the last four people you paid, View all on the right. */
 export function PayAgainCard({ navigate }: { navigate: NavigateFunction }) {
   return (

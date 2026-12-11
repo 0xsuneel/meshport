@@ -35,7 +35,7 @@ import { filterServices } from '@/lib/searchServices'
 import { useAccountLock, isLockedPath } from '@/lib/accountLock'
 import { LockBadge } from '@/components/LockedFeature'
 import { RecentNewsRow } from './RecentNewsRow'
-import { HomeTabs, TabAction } from './HomeTabs'
+import { HomeTabs, RecentPaidCard, TabAction } from './HomeTabs'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { BALANCES_STALE_EVENT, msSinceLastTx, pendingTxBalance, isLaggingRead } from '@/lib/balanceRefresh'
 import { onReconnect, isSlowNetwork, noteRequestTime, whenNetworkOk } from '@/lib/connectivity'
@@ -4072,16 +4072,16 @@ export function HomePage() {
               </div>
               {/* The buttons of the view on screen: Pay / Receive / Swap, or the Hub's. */}
               {heroButtons(heroIdx === 1 ? HUB_BUTTONS : PAY_BUTTONS)}
-              {/* Pager dots: the pill slides to the view on screen. */}
-              <div role="tablist" aria-label="Balance views" style={{ display: 'flex', justifyContent: 'center', marginTop: 6 }}>
+              {/* Pager dots: just the two dots under the buttons, no padded boxes
+                  around them (11 Dec 2026). The pill slides to the view on screen;
+                  mp-hit keeps a finger-sized tap area without taking up room. */}
+              <div role="tablist" aria-label="Balance views" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 10 }}>
                 {[0, 1].map(i => (
                   <button key={i} type="button" role="tab" aria-selected={heroIdx === i} aria-label={i === 0 ? 'Total Balance' : 'Multichain Hub'}
-                    onClick={() => scrollHeroTo(i)}
-                    style={{ width: 26, height: 24, padding: 0, border: 'none', background: 'none', cursor: 'pointer', display: 'grid', placeItems: 'center' }}>
-                    <span style={{ display: 'block', width: heroIdx === i ? 18 : 6, height: 6, borderRadius: 3,
+                    onClick={() => scrollHeroTo(i)} className="mp-hit mp-hit-sm"
+                    style={{ display: 'block', width: heroIdx === i ? 18 : 6, height: 6, borderRadius: 3, padding: 0, border: 'none', cursor: 'pointer',
                       background: heroIdx === i ? 'var(--home-soft-dot-on)' : 'var(--home-soft-dot-idle)',
                       transition: 'width .2s var(--ease-out), background .2s' }} />
-                  </button>
                 ))}
               </div>
               </>
@@ -4117,6 +4117,8 @@ export function HomePage() {
           </>
         ) : (
           <>
+            {/* Recent paid (11 Dec 2026): the people you paid last, above Quick Actions and Updates. */}
+            <RecentPaidCard navigate={navigate} />
             <HomeTabs navigate={navigate} actions={
               <>
                 {homeTileIds.map((id, i) => {
