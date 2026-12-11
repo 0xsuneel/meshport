@@ -1168,19 +1168,31 @@ const RECEIVE_MESSAGE_ABI = [{
  * After a hookless Bring burn: wait for Circle's attestation, then mint on
  * Arc from the relayer. Runs after the response (waitUntil), within the
  * function's time limit; if it runs out, the app's own follow-up
- * (finishCctpMintViaRelayer) or Recover finishes it - the mint is open to anyone.
+ * (finishCctpMintViaRelayer), the claim worker or Recover finishes it - the
+ * mint is open to anyone.
+ *
+ * The clock is checked before every step, not only at the top of the poll:
+ * a last Iris poll (5 s timeout) started just before the deadline, followed
+ * by the simulate and the send, ran past Vercel's 60 s limit (4 timeouts,
+ * last 9 Dec 2026). Polling now stops MINT_SEND_MARGIN_MS before the
+ * deadline, each poll's timeout is cut to the time left, and the mint is
+ * only sent while that margin remains.
  */
+const MINT_SEND_MARGIN_MS = 10_000
 export async function mintOnArcAfterBurn(chainKey: string, burnTx: string, deadlineMs: number): Promise<string | null> {
   const started = Date.now()
   const domain = CHAINS[chainKey]?.domain
   if (domain === undefined) return null
+  const pollUntil = deadlineMs - MINT_SEND_MARGIN_MS
   let msg: any = null
-  while (Date.now() < deadlineMs) {
+  while (Date.now() < pollUntil) {
+    const left = pollUntil - Date.now()
     try {
-      const r = await fetch(`${IRIS}/v2/messages/${domain}?transactionHash=${burnTx}`, { signal: AbortSignal.timeout(5_000) })
+      const r = await fetch(`${IRIS}/v2/messages/${domain}?transactionHash=${burnTx}`, { signal: AbortSignal.timeout(Math.max(1_000, Math.min(5_000, left))) })
       msg = r.ok ? (await r.json())?.messages?.[0] : null
     } catch { msg = null }
     if (msg?.status === 'complete' && msg.message && msg.attestation && msg.attestation !== 'PENDING') break
+    if (pollUntil - Date.now() <= 1_500) break
     await new Promise(res => setTimeout(res, 1_500))
   }
   if (!(msg?.status === 'complete' && msg.message && msg.attestation && msg.attestation !== 'PENDING')) {
@@ -1188,6 +1200,10 @@ export async function mintOnArcAfterBurn(chainKey: string, burnTx: string, deadl
     return null
   }
   const attestedAt = Date.now()
+  if (attestedAt > pollUntil + 2_000) {
+    console.warn('[bridge-relay] arc mint: attested too close to the time limit - left to the claim worker', chainKey, burnTx, `${attestedAt - started}ms`)
+    return null
+  }
   const cl = await callClients('Arc_Testnet')
   if (!cl?.wallet) return null
   const { encodeFunctionData } = await import('viem')
@@ -1212,7 +1228,7 @@ export async function mintOnArcAfterBurn(chainKey: string, burnTx: string, deadl
       return txHash
     } catch (e: any) {
       const text = String(e?.shortMessage || e?.details || e?.message || e)
-      if (attempt >= 4 || Date.now() > deadlineMs || isOutOfGasError(text)) throw e
+      if (attempt >= 4 || Date.now() > deadlineMs - MINT_SEND_MARGIN_MS || isOutOfGasError(text)) throw e
       console.warn('[bridge-relay] arc mint retry', chainKey, burnTx, attempt, text.slice(0, 120))
       await new Promise(res => setTimeout(res, 400 + Math.floor(Math.random() * 900) * attempt))
       try { await cl.pub.call({ account: cl.wallet.account, to: MESSAGE_TRANSMITTER_V2 as `0x${string}`, data }) }

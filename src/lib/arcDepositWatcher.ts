@@ -281,8 +281,14 @@ export interface ArcDepositWatcher {
 const RECONNECT_BACKOFF_MS = [1_000, 2_000, 5_000, 10_000, 15_000] as const
 /** Catch-up query chunk size - small because the filter is scoped to one wallet. */
 const CATCHUP_CHUNK_BLOCKS = 2_000
-/** Ceiling on a single catch-up span. Beyond this the server pipeline owns recovery. */
-const CATCHUP_MAX_SPAN_BLOCKS = 100_000
+/**
+ * Ceiling on a single catch-up span. Beyond this the server pipeline owns recovery.
+ * Was 100,000 (50 chunks x 3 streams = 150 eth_getLogs per wake). Those scans
+ * were every Arc "too many requests" error in the week to 11 Dec 2026 (291,
+ * 42 users): the keyed dRPC/Alchemy plans refuse wide log ranges, so the
+ * proxy sends log scans to the free public nodes. 10,000 is 15 calls.
+ */
+const CATCHUP_MAX_SPAN_BLOCKS = 10_000
 const SEEN_LOG_MAX = 500
 /** Heartbeat cadence - only ticks while the tab is visible. */
 const HEARTBEAT_MS = 30_000
