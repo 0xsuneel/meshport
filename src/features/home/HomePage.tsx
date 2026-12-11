@@ -1857,7 +1857,10 @@ function SoftHubView({
 function HomeSheet({ on, children }: { on: boolean; children: ReactNode }) {
   if (!on) return <>{children}</>
   return (
-    <div style={{ position: 'relative', zIndex: 2, margin: '0 -20px', padding: '20px 20px 16px', background: 'var(--surface)',
+    // marginTop -8: the page's 18px gap left a band of empty green under the
+    // card dots; this brings the sheet up to 10px below them, the same as the
+    // space between the buttons and the dots (asked for, 12 Dec 2026).
+    <div style={{ position: 'relative', zIndex: 2, margin: '-8px -20px 0', padding: '20px 20px 16px', background: 'var(--surface)',
       borderRadius: '28px 28px 0 0', display: 'flex', flexDirection: 'column', gap: 18 }}>
       {children}
     </div>
