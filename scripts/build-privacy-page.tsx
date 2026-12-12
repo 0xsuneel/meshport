@@ -38,7 +38,7 @@ const html = `<!DOCTYPE html>
 <body>
 <main>
 <header><img src="/favicon.svg" alt="" /><h1>MeshPort Privacy Policy</h1></header>
-<p class="lead">Last updated 9 December 2026. Also in the app: Settings → Terms &amp; Privacy. <a href="/terms">Terms of Service</a> · <a href="/">Open MeshPort</a></p>
+<p class="lead">Last updated 12 December 2026. Also in the app: Settings → Terms &amp; Privacy. <a href="/terms">Terms of Service</a> · <a href="/">Open MeshPort</a></p>
 <!-- privacy-content:start -->${body}<!-- privacy-content:end -->
 <footer>MeshPort · meshport.xyz</footer>
 </main>

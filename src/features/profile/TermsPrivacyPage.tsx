@@ -87,7 +87,7 @@ export function TermsPrivacyPage() {
 
         {tab === 'terms' ? <TermsContent /> : <PrivacyContent />}
 
-        <p className="text-xs text-text-secondary text-center pt-2">Last updated: 9 December 2026 (draft)</p>
+        <p className="text-xs text-text-secondary text-center pt-2">Last updated: 12 December 2026 (draft)</p>
       </div>
     </div>
   )
@@ -175,6 +175,7 @@ export function PrivacyContent() {
         <p><span className="text-text-primary">Your profile</span> - your .arc username, your public wallet address, and a display name and profile photo if you choose to add them. Others see these when they pay or chat with you.</p>
         <p><span className="text-text-primary">Your payment history</span> - payments, requests, bills, swaps, cross-chain transfers, claims, rewards and P2P trades you make in MeshPort, so the app can show your Activity, Insights and receipts and send the notifications you turn on. The same payments are public on the blockchain anyway.</p>
         <p><span className="text-text-primary">Payment cards in chat</span> - when you pay someone you chat with, the card (amount, token, transaction) is kept so it shows on both phones. It’s the same information that’s public on the blockchain.</p>
+        <p><span className="text-text-primary">A device check for rewards</span> - while you’re signed in, the app makes an ID from your browser’s settings (FingerprintJS) and sends it once a day. We keep only a scrambled copy, for 90 days after we last see it, and use it for one thing: accounts on the same device share one weekly limit on USDC prizes, so rewards can’t be collected with several accounts. It isn’t used for ads or analytics, isn’t shared, and never blocks a payment or a sign-in.</p>
         <p><span className="text-text-primary">Your chat key’s public half</span> - with your wallet’s signature over it, so others can check a message really comes from you (see section 5).</p>
       </Block>
 

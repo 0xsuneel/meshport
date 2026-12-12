@@ -201,7 +201,12 @@ export function AppLayout() {
   const bindKey = useAuthStore(s => s.signer)
   useEffect(() => {
     if (!userId || !bindKey) return
-    syncAuthUidToProfile(userId, bindKey)
+    // Once the session is linked: the rewards device check (lib/visitorId),
+    // at most once a day, while the app is idle.
+    let cancelIdleNote: (() => void) | undefined
+    void syncAuthUidToProfile(userId, bindKey).then(ok => {
+      if (ok) cancelIdleNote = whenIdle(() => { void import('@/lib/visitorId').then(m => m.noteDevice(userId)).catch(() => {}) })
+    })
     const onVisible = () => { if (document.visibilityState === 'visible') syncAuthUidToProfile(userId, bindKey) }
     document.addEventListener('visibilitychange', onVisible)
     // The login session can be replaced while the app is open (a failed token
@@ -220,7 +225,7 @@ export function AppLayout() {
       })
       sub = data?.subscription
     }).catch(() => {})
-    return () => { document.removeEventListener('visibilitychange', onVisible); sub?.unsubscribe() }
+    return () => { document.removeEventListener('visibilitychange', onVisible); sub?.unsubscribe(); cancelIdleNote?.() }
   }, [userId, bindKey])
 
   // ── Phase 4 shadow observation - DELIBERATELY INERT ────────────────────────
