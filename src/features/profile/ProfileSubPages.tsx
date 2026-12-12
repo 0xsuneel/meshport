@@ -403,7 +403,7 @@ export function ChangePasscodePage() {
         // Cancelled, or refused for want of a fresh tap (Safari, after the
         // hashing above): one tap on the next screen finishes it.
         if (r.status === 'needs-confirm') resealPending = r.pending
-        else if (r.status === 'failed') showToastMessage('Fingerprint / Face unlock was turned off - turn it on again in Settings', 'info')
+        else if (r.status === 'failed') showToastMessage(`${biometricLabel()} unlock was turned off - turn it on again in Settings`, 'info')
       } else if (walletAddress) {
         // Setting off: a leftover record would still hold the OLD passcode.
         (await import('@/lib/biometric')).removeBiometric(walletAddress)

@@ -839,8 +839,12 @@ export default function App() {
       }
     }
     enforce()
-    const unsub = useSettingsStore.subscribe(enforce)
-    return unsub
+    // Also when the setting itself turns on (12 Dec): the unlock screen's
+    // offer and Home's Enable row could turn it on while the admin switch was
+    // off, and nothing turned it off again until the next settings change.
+    const unsubSettings = useSettingsStore.subscribe(enforce)
+    const unsubAuth = useAuthStore.subscribe((s, prev) => { if (s.biometricEnabled && !prev.biometricEnabled) enforce() })
+    return () => { unsubSettings(); unsubAuth() }
   }, [])
 
   // The signed-in account: the two effects below re-run when it changes.

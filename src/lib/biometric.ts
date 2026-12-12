@@ -1,4 +1,4 @@
-import { markPasscodeVerified, isPasscodeVerifiedThisSession } from './security'
+import { markPasscodeVerified, isPasscodeVerifiedThisSession, clearPasscodeLockout } from './security'
 /**
  * lib/biometric.ts
  *
@@ -133,13 +133,13 @@ function saveRecord(walletAddress: string, credId: string, rec: SecretRecord): b
   }
 }
 
-/** Remember that this record's passcode matches `storedHash`. */
-function setRecordForHash(walletAddress: string, storedHash: string): void {
+/** Remember that this record's passcode matches `storedHash` - only if it is still the record that was scanned. */
+function setRecordForHash(walletAddress: string, storedHash: string, ciphertext: string): void {
   try {
     const raw = localStorage.getItem(SECRET_KEY(walletAddress))
     if (!raw) return
     const rec = JSON.parse(raw) as SecretRecord
-    if (rec.forHash === storedHash) return
+    if (rec.ciphertext !== ciphertext || rec.forHash === storedHash) return
     localStorage.setItem(SECRET_KEY(walletAddress), JSON.stringify({ ...rec, forHash: storedHash }))
   } catch { /* best-effort */ }
 }
@@ -659,6 +659,13 @@ export async function unlockWithBiometric(walletAddress: string, storedHash?: st
     return { ok: false, reason: 'invalidated' }
   }
   resetPromptFailures(walletAddress)
+  // A verified scan recovered the real passcode from a device-bound
+  // credential - not a guess - so the brute-force lockout from earlier
+  // mistyped passcodes must not refuse it. The lock screen did this itself,
+  // but payment approvals (PinKeypad) didn't: after a few typos, a good
+  // fingerprint there was answered "Incorrect passcode" until the lockout
+  // ran out (12 Dec).
+  clearPasscodeLockout()
 
   if (storedHash) {
     if (rec.forHash === storedHash) {
@@ -667,15 +674,28 @@ export async function unlockWithBiometric(walletAddress: string, storedHash?: st
     } else {
       // Not confirmed yet (older record, or the passcode changed): the
       // caller does the full check. Once that passes, remember it so the
-      // next scan is instant.
-      setTimeout(() => {
-        isPasscodeVerifiedThisSession(passcode, storedHash)
-          .then(ok => { if (ok) setRecordForHash(walletAddress, storedHash) })
-          .catch(() => {})
-      }, 4000)
+      // next scan is instant. Looked for a few times: one look 4 s later
+      // missed it whenever the 600,000-round check finished later than that
+      // (slower phones, the tick shown first), and then every scan paid for
+      // the full check again (12 Dec).
+      rememberWhenVerified(walletAddress, passcode, storedHash, rec.ciphertext)
     }
   }
   return { ok: true, passcode }
+}
+
+/** When the caller's full check of a scanned passcode passes: mark the record (see SecretRecord.forHash). */
+const FOR_HASH_LOOKS_MS = [2000, 5000, 10000, 20000, 40000]
+function rememberWhenVerified(walletAddress: string, passcode: string, storedHash: string, ciphertext: string, look = 0): void {
+  if (look >= FOR_HASH_LOOKS_MS.length) return
+  setTimeout(() => {
+    isPasscodeVerifiedThisSession(passcode, storedHash)
+      .then(ok => {
+        if (ok) setRecordForHash(walletAddress, storedHash, ciphertext)
+        else rememberWhenVerified(walletAddress, passcode, storedHash, ciphertext, look + 1)
+      })
+      .catch(() => {})
+  }, FOR_HASH_LOOKS_MS[look] - (look ? FOR_HASH_LOOKS_MS[look - 1] : 0))
 }
 
 /** unlockWithBiometric for callers that only need the passcode or null. */

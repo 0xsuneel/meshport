@@ -40,7 +40,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import { BALANCES_STALE_EVENT, msSinceLastTx, pendingTxBalance, isLaggingRead } from '@/lib/balanceRefresh'
 import { onReconnect, isSlowNetwork, noteRequestTime, whenNetworkOk } from '@/lib/connectivity'
 import { markBalanceRead, useStaleBalanceLabel } from '@/lib/balanceFreshness'
-import { useSettingsStore } from '@/store/settingsStore'
+import { useSettingsStore, useFeatureEnabled } from '@/store/settingsStore'
 import { activitySign, type ActivityRecord } from '@/lib/ActivityService'
 import type { BalanceTrend } from '@/lib/balanceTrend'
 // Reused so the desktop "Recent Activity" panel shows the exact same
@@ -484,6 +484,7 @@ function BiometricFooterRow({ isDesktop }: { isDesktop: boolean }) {
   const walletAddress = useAuthStore(s => s.walletAddress)
   const biometricEnabled = useAuthStore(s => s.biometricEnabled)
   const storedPasscode = useAuthStore(s => s.passcode)
+  const adminEnabled = useFeatureEnabled('biometric_login_enabled', true)
   const label = biometricLabel()
   // Same device check EnableBiometricPage already uses for this icon -
   // biometricLabel() returns 'Face ID' only on iPhone/iPad/iPod, so this
@@ -495,7 +496,8 @@ function BiometricFooterRow({ isDesktop }: { isDesktop: boolean }) {
   const [confirmError, setConfirmError] = useState('')
   const [registering, setRegistering] = useState(false)
 
-  if (!walletAddress) return null
+  // Turned off by an admin: no Enable row (Settings shows "Disabled by admin").
+  if (!walletAddress || !adminEnabled) return null
 
   const openConfirm = () => { setConfirmPass(''); setConfirmError(''); setConfirmSheet(true) }
 

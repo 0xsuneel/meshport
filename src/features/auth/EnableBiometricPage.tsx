@@ -5,6 +5,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { Fingerprint, ScanFace } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useAuthStore, useUIStore } from '@/store'
+import { useFeatureEnabled } from '@/store/settingsStore'
 import {
   isBiometricSupported, registerBiometric, confirmBiometricRegistration, abandonBiometricRegistration, removeBiometric,
   biometricLabel, biometricFailureMessage, recordBiometricOfferSkip, isApplePasskeyDevice,
@@ -43,9 +44,13 @@ export function EnableBiometricPage() {
   // iPhone / iPad / Mac show Apple's "Save a passkey" sheet first (see biometric.ts).
   const apple = isApplePasskeyDevice()
 
+  // Turned off by an admin (Admin Panel → Features → Security): nothing to
+  // offer here either - same as a device that can't do it (12 Dec).
+  const adminEnabled = useFeatureEnabled('biometric_login_enabled', true)
   useEffect(() => {
+    if (!adminEnabled) { setSupported(false); return }
     isBiometricSupported().then(setSupported)
-  }, [])
+  }, [adminEnabled])
 
   // Device genuinely doesn't support it - skip straight through rather
   // than showing a screen for a capability that isn't there. Checked async

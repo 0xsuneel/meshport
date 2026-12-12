@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 const security = vi.hoisted(() => ({
   markPasscodeVerified: vi.fn(async () => {}),
   isPasscodeVerifiedThisSession: vi.fn(async () => false),
+  clearPasscodeLockout: vi.fn(),
 }))
 vi.mock('./security', () => security)
 
@@ -137,6 +138,8 @@ beforeEach(() => {
   store.auth.setBiometricEnabled.mockClear()
   store.ui.showToastMessage.mockClear()
   security.markPasscodeVerified.mockClear()
+  security.clearPasscodeLockout.mockClear()
+  security.isPasscodeVerifiedThisSession.mockReset().mockResolvedValue(false)
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
@@ -351,6 +354,45 @@ describe('unlockWithBiometric', () => {
     storage.setItem(secretKey, JSON.stringify({ ...JSON.parse(storage.getItem(secretKey)!), forHash: 'HASH' }))
     await lib.unlockWithBiometric(WALLET, 'HASH')
     expect(security.markPasscodeVerified).toHaveBeenCalledWith(PASSCODE, 'HASH')
+  })
+
+  it('a verified scan clears the typed-passcode lockout (payment approvals too); a cancel does not', async () => {
+    const lib = await load()
+    await lib.registerBiometric(WALLET, PASSCODE, 'Sunil')
+    auth.getErrors = [new DOMException('x', 'NotAllowedError')]
+    await lib.unlockWithBiometric(WALLET, 'HASH')
+    expect(security.clearPasscodeLockout).not.toHaveBeenCalled()
+    expect((await lib.unlockWithBiometric(WALLET, 'HASH')).ok).toBe(true)
+    expect(security.clearPasscodeLockout).toHaveBeenCalledTimes(1)
+  })
+
+  it('remembers the hash once the full check passes, even when that takes longer than a few seconds', async () => {
+    const lib = await load()
+    await lib.registerBiometric(WALLET, PASSCODE, 'Sunil')
+    vi.useFakeTimers()
+    try {
+      let verified = false
+      security.isPasscodeVerifiedThisSession.mockImplementation(async () => verified)
+      expect((await lib.unlockWithBiometric(WALLET, 'HASH')).ok).toBe(true)
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(JSON.parse(storage.getItem(secretKey)!).forHash).toBeUndefined()
+      verified = true // the slow 600,000-round check finishes after 5 s
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(JSON.parse(storage.getItem(secretKey)!).forHash).toBe('HASH')
+    } finally { vi.useRealTimers() }
+  })
+
+  it('never marks a record re-sealed in the meantime (another passcode)', async () => {
+    const lib = await load()
+    await lib.registerBiometric(WALLET, PASSCODE, 'Sunil')
+    vi.useFakeTimers()
+    try {
+      security.isPasscodeVerifiedThisSession.mockResolvedValue(true)
+      expect((await lib.unlockWithBiometric(WALLET, 'OLD_HASH')).ok).toBe(true)
+      expect((await lib.updateBiometricPasscode(WALLET, '111111')).status).toBe('ok')
+      await vi.advanceTimersByTimeAsync(60000)
+      expect(JSON.parse(storage.getItem(secretKey)!).forHash).toBeUndefined()
+    } finally { vi.useRealTimers() }
   })
 
   it('cancelled prompt → cancelled, record kept; repeated cancels stop the automatic prompt, a success resets it', async () => {

@@ -9,6 +9,7 @@ import { ScreenPush } from '@/components/ui/ScreenPush'
 import { ERROR_MOTION } from '@/lib/motion'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuthStore, useUIStore } from '@/store'
+import { useFeatureEnabled } from '@/store/settingsStore'
 import { hashPasscode, verifyPasscode, getPasscodeLockoutRemainingMs, clearPasscodeLockout } from '@/lib/security'
 import { hasBiometricRegistered, unlockWithBiometric, biometricLabel, isBiometricSupported, wasBiometricOfferSkippedRecently, shouldAutoPromptBiometric } from '@/lib/biometric'
 import { afterSplash } from '@/lib/splash'
@@ -265,6 +266,8 @@ export function PasscodeLockPage() {
 
   const biometricReady = biometricEnabled && !!walletAddress && hasBiometricRegistered(walletAddress)
   const canUseBiometric = biometricReady && liveSupported !== false
+  // Turned off by an admin: no "turn it on" offer after unlocking (12 Dec).
+  const biometricAdminEnabled = useFeatureEnabled('biometric_login_enabled', true)
   // Biometric on → fingerprint / Face ID first; the number pad appears once
   // the scan fails or is cancelled, or on "Use passcode".
   // After several unconfirmed prompts in a row: the pad first (key still there).
@@ -313,7 +316,7 @@ export function PasscodeLockPage() {
       const skippedRecently = walletAddress ? wasBiometricOfferSkippedRecently(walletAddress) : false
       // Only offer it where the device can actually do it - otherwise that
       // page showed blank while it checked, then bounced on.
-      if (!canUseBiometric && !skippedRecently && liveSupported === true) {
+      if (!canUseBiometric && !skippedRecently && liveSupported === true && biometricAdminEnabled) {
         handBiometricPasscode(val); navigate('/auth/enable-biometric', { replace: true, state: { next: returnTo } })
       } else {
         navigate(returnTo, { replace: true })
