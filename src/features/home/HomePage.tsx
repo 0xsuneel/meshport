@@ -35,7 +35,7 @@ import { filterServices } from '@/lib/searchServices'
 import { useAccountLock, isLockedPath } from '@/lib/accountLock'
 import { LockBadge } from '@/components/LockedFeature'
 import { RecentNewsRow } from './RecentNewsRow'
-import { HomeTabs, TabAction } from './HomeTabs'
+import { HomeQuickActions, MoreUpdates, RecentPaidCard, TabAction, useHomeNews } from './HomeTabs'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { BALANCES_STALE_EVENT, msSinceLastTx, pendingTxBalance, isLaggingRead } from '@/lib/balanceRefresh'
 import { onReconnect, isSlowNetwork, noteRequestTime, whenNetworkOk } from '@/lib/connectivity'
@@ -671,9 +671,11 @@ function QuickTile({ def, tone, height, onClick, dim, dot, locked, badge, disabl
 }
 
 // ── More Actions Sheet ────────────────────────────────────────────────────────
-function MoreSheet({ open, onClose, navigate, hasOngoingP2P, homeTiles, onSaveHomeTiles }: {
+function MoreSheet({ open, onClose, navigate, hasOngoingP2P, homeTiles, onSaveHomeTiles, updates }: {
   open: boolean; onClose: () => void; navigate: (p: string) => void; hasOngoingP2P?: boolean
   homeTiles: string[]; onSaveHomeTiles: (ids: string[]) => void
+  /** Phone: the latest updates, at the top of the sheet (moved off Home, 12 Dec 2026). */
+  updates?: ReactNode
 }) {
   const isDesktop = useMediaQuery('(min-width: 980px)')
   // Staff of a business (invited by its owner) get "Staff mode" here.
@@ -746,6 +748,7 @@ function MoreSheet({ open, onClose, navigate, hasOngoingP2P, homeTiles, onSaveHo
           )}
         </span>
       </div>
+      {!editing && !isDesktop && updates}
       {editing && (
         <div style={{ marginTop: 14 }}>
           {sectionTitle('On Home')}
@@ -2797,6 +2800,8 @@ export function HomePage() {
 
   // CHANGE 1: More sheet state
   const [showMore, setShowMore] = useState(false)
+  // Home's latest updates: shown at the top of the More sheet, with a dot on More when one is new.
+  const homeNews = useHomeNews()
   // Home's three quick action tiles - the person's pick (Edit Home), kept on this device.
   const [savedHomeTiles, setSavedHomeTiles] = useState(loadHomeTiles)
   const homeTileIds = homeTilesFor(savedHomeTiles, useBusinessTab())
@@ -4298,7 +4303,9 @@ export function HomePage() {
           </>
         ) : (
           <>
-            <HomeTabs navigate={navigate} actions={
+            {/* 12 Dec 2026 (asked for): Quick Actions on its own (no Updates tab),
+                Recent paid right under it; Updates now opens from More. */}
+            <HomeQuickActions actions={
               <>
                 {homeTileIds.map((id, i) => {
                   const def = tileView(id)
@@ -4308,10 +4315,12 @@ export function HomePage() {
                     onClick={() => { if (def.path === '/scanner') prewarmCamera(); openAction(navigate, def.path) }} />
                 })}
                 {/* An open P2P trade, when P2P isn't one of Home's four: on More. */}
-                <TabAction icon="more" label="More" tone="mint" onClick={() => setShowMore(true)}
-                  dot={ongoingTradesCount > 0 && !homeTileIds.includes('p2p')} />
+                <TabAction icon="more" label="More" ariaLabel={homeNews.hasNew ? 'More, new updates' : 'More'} tone="mint"
+                  onClick={() => { setShowMore(true); homeNews.markSeen() }}
+                  dot={ongoingTradesCount > 0 && !homeTileIds.includes('p2p')} newDot={homeNews.hasNew} />
               </>
             } />
+            <RecentPaidCard navigate={navigate} />
             <FeatureBanner height={92} tile onOpen={path => navigate(path)} />
           </>
         ))}
@@ -4584,7 +4593,9 @@ export function HomePage() {
 
       {/* ── MORE ACTIONS SHEET ───────────────────────────────────────────────── */}
       <MoreSheet open={showMore} onClose={() => setShowMore(false)} navigate={navigate} hasOngoingP2P={ongoingTradesCount > 0}
-        homeTiles={homeTileIds} onSaveHomeTiles={saveHomeTileIds} />
+        homeTiles={homeTileIds} onSaveHomeTiles={saveHomeTileIds}
+        updates={<MoreUpdates items={homeNews.items} loaded={homeNews.loaded} reconnects={homeNews.reconnects}
+          onOpen={path => { setShowMore(false); navigate(path) }} />} />
 
       {/* ── CUSTOMIZE QUICK ACTIONS SHEET ────────────────────────────────────── */}
       <AnimatePresence>
