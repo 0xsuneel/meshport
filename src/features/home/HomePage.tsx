@@ -1833,7 +1833,7 @@ function AvailableBalanceCard({
           with the wallet address and a Copy button. The round buttons sit
           under the card. */}
       <div style={{ position: 'relative', padding: '2px 2px 0' }}>
-        <span aria-hidden style={{ position: 'absolute', right: 4, top: -2, width: 40, height: 40, transform: 'rotate(-12deg)', color: 'var(--hero-pay)', pointerEvents: 'none' }}>
+        <span aria-hidden style={{ position: 'absolute', right: 4, top: -1, width: 34, height: 34, transform: 'rotate(-12deg)', color: 'var(--hero-pay)', pointerEvents: 'none' }}>
           <MeshMark />
         </span>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', paddingRight: 56 }}>
@@ -1865,9 +1865,9 @@ function AvailableBalanceCard({
               // shrink so they stay inside the card.
               const [whole, cents] = fmt(displayedBalance).split('.')
               const digits = whole.replace(/[^0-9]/g, '').length
-              const size = digits >= 9 ? 22 : digits >= 8 ? 25 : digits >= 7 ? 28 : digits >= 6 ? 32 : 36
+              const size = digits >= 9 ? 21 : digits >= 8 ? 23 : digits >= 7 ? 26 : digits >= 6 ? 29 : 32
               return (
-                <span style={{ flexShrink: 0, fontSize: `min(${size}px, 9vw)`, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.05, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
+                <span style={{ flexShrink: 0, fontSize: `min(${size}px, 8vw)`, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.05, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
                   {balanceHidden ? '$••••••' : <>${whole}{cents ? <span style={{ fontSize: '0.5em', fontWeight: 600, letterSpacing: '-0.01em', color: 'rgba(255,255,255,0.6)' }}>.{cents}</span> : null}</>}
                 </span>
               )
@@ -1886,21 +1886,21 @@ function AvailableBalanceCard({
         </div>
 
         {/* The wallet address in a darker panel, with Copy. */}
-        <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
-          padding: '10px 10px 10px 12px', borderRadius: 14, background: 'rgba(0,0,0,0.20)' }}>
+        <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+          padding: '7px 8px 7px 12px', borderRadius: 13, background: 'rgba(0,0,0,0.20)' }}>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 11.5, fontWeight: 500, color: 'rgba(255,255,255,0.7)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ fontSize: 11, lineHeight: '14px', fontWeight: 500, color: 'rgba(255,255,255,0.7)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {handle ? `Arc wallet · ${handle}` : 'Arc wallet'}
             </div>
-            <div style={{ marginTop: 1, fontSize: 15, fontWeight: 700, letterSpacing: '0.2px', color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ marginTop: 1, fontSize: 14, lineHeight: '18px', fontWeight: 700, letterSpacing: '0.2px', color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {shortAddr}
             </div>
           </div>
           <button type="button" aria-label="Copy wallet address" className="mp-press mp-hit mp-hit-sm"
             onClick={() => { copyText(walletAddress || ''); showToastMessage('Address copied', 'success') }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 32, padding: '0 13px', borderRadius: 11, border: 'none', cursor: 'pointer', flexShrink: 0,
-              background: '#C4F7D2', color: '#0B3F3A', font: 'inherit', fontSize: 13.5, fontWeight: 700 }}>
-            <Copy size={13} style={{ flexShrink: 0 }} />
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 28, padding: '0 12px', borderRadius: 10, border: 'none', cursor: 'pointer', flexShrink: 0,
+              background: '#C4F7D2', color: '#0B3F3A', font: 'inherit', fontSize: 13, fontWeight: 700 }}>
+            <Copy size={12} style={{ flexShrink: 0 }} />
             Copy
           </button>
         </div>
@@ -2679,7 +2679,7 @@ export function HomePage() {
     // No shadow (2 Dec 2026): with one it looked like it floated over the band.
     // 13 Dec 2026: solid brand teal, light and dark, with white text (the
     // "Solid teal" preview). Only colours changed; sizes and layout are as before.
-    padding: '14px 0 14px', background: '#12665F', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 24,
+    padding: '11px 0 11px', background: '#12665F', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 24,
     overflow: 'hidden', minWidth: 0,
     display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxSizing: 'border-box',
     boxShadow: 'var(--hero-card-shadow, none)',
