@@ -1887,7 +1887,7 @@ function AvailableBalanceCard({
 
         {/* The wallet address in a darker panel, with Copy. */}
         <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
-          padding: '7px 8px 7px 12px', borderRadius: 13, background: 'rgba(0,0,0,0.20)' }}>
+          padding: '7px 8px 7px 12px', borderRadius: 13, background: 'rgba(255,255,255,0.07)' }}>
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 11, lineHeight: '14px', fontWeight: 500, color: 'rgba(255,255,255,0.7)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {handle ? `Arc wallet · ${handle}` : 'Arc wallet'}
@@ -2677,15 +2677,15 @@ export function HomePage() {
   const heroCardStyle: React.CSSProperties = {
     // 27 Nov: the same card as the rest of Home (no brand teal) - dark grey or white with the theme.
     // No shadow (2 Dec 2026): with one it looked like it floated over the band.
-    // 13 Dec 2026: solid brand teal, light and dark, with white text (the
-    // "Solid teal" preview). Only colours changed; sizes and layout are as before.
-    padding: '11px 0 11px', background: '#12665F', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 24,
+    // 13 Dec 2026: a deep green card (#092A23, the user's pick), light and
+    // dark, with white text.
+    padding: '11px 0 11px', background: '#092A23', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 24,
     overflow: 'hidden', minWidth: 0,
     display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxSizing: 'border-box',
     boxShadow: 'var(--hero-card-shadow, none)',
     // White text on the teal; the parts that were teal (mark, bar, dot) go white.
     ['--text-primary' as string]: '#FFFFFF', ['--text-secondary' as string]: 'rgba(255,255,255,0.74)', ['--success-text' as string]: '#C4F7D2',
-    ['--hero-pay' as string]: '#FFFFFF', ['--glass-fill' as string]: '#12665F',
+    ['--hero-pay' as string]: '#FFFFFF', ['--glass-fill' as string]: '#092A23',
     ['--hero-chip' as string]: 'rgba(255,255,255,0.14)', ['--hero-badge' as string]: 'rgba(255,255,255,0.16)',
     ['--skel-fill' as string]: 'rgba(255,255,255,0.14)', ['--skel-glow' as string]: 'rgba(255,255,255,0.18)',
   }
