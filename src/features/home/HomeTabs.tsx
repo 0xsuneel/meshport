@@ -206,13 +206,13 @@ export function MoreUpdates({ items, loaded, reconnects, onOpen }: {
   )
 }
 
-/** Quick Actions: a heading, then one card with Home's four actions and More. */
-export function HomeQuickActions({ actions }: { actions: ReactNode }) {
+/** Quick Actions: a heading, then one card with Home's actions and More. */
+export function HomeQuickActions({ actions, columns = 5 }: { actions: ReactNode; columns?: number }) {
   return (
     <section aria-label="Quick Actions">
       <div style={headingStyle}>Quick Actions</div>
       <div style={{ ...cardStyle, padding: '12px 6px' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 2 }}>{actions}</div>
+        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: 2 }}>{actions}</div>
       </div>
     </section>
   )

@@ -8,7 +8,7 @@ import { loadAssetSlot, saveAssetSlot } from '@/lib/assetSlot'
 import { handBiometricPasscode } from '@/lib/biometricHandoff'
 import { prewarmCamera } from '@/lib/scannerPrewarm'
 import { isUbChain } from '@/lib/ubChains'
-import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type MutableRefObject, type CSSProperties, type ReactNode} from 'react'
+import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type MutableRefObject, type ReactNode} from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams, type NavigateFunction } from 'react-router-dom'
 import { Copy, Check, Users, Download, Share2, DollarSign, X, Fingerprint, ScanFace } from 'lucide-react'
@@ -25,7 +25,6 @@ import { qrCardFile } from '@/lib/qrCardImage'
 import { useAuthStore, useWalletStore, useNotificationStore, useUIStore, useP2PTradesCountStore } from '@/store'
 import { copyToClipboard, trimTrailingZeros } from '@/lib/utils'
 import { readArcBalanceOrThrow, readExternalBalances, readExternalChainBalance, EXTERNAL_BALANCE_EVENT, EXTERNAL_SCAN_PROGRESS_EVENT } from '@/blockchain/BlockchainManager'
-import { ChainScanSpinner, useScanningChain } from '@/components/ui/ChainScanSpinner'
 import { notifyPaymentReceived, notifyPaymentReceivedFromAddress, notifyBulkPaymentReceived } from '@/lib/notifications'
 import { markP2PNotificationRead } from '@/lib/p2pNotifications'
 import { P2P_ESCROW_CONTRACT_ADDRESS } from '@/lib/p2pEscrowContract'
@@ -593,9 +592,10 @@ const TILE_GROUPS: { title: string; ids: string[] }[] = [
   { title: 'Move money', ids: ['split', 'hub', 'p2p', 'request', 'scan', 'swap'] },
   { title: 'More', ids: ['nearby', 'rewards', 'insights', 'staff', 'help'] },
 ]
-// Home's Quick Actions tab: four of these, then More (27 Nov: was three).
-const HOME_TILE_COUNT = 4
-const DEFAULT_HOME_TILES = ['hub', 'insights', 'p2p', 'split']
+// Home's Quick Actions: three of these, then More (13 Dec 2026: Multichain
+// moved under the balance card, so it's no longer one of Home's tiles).
+const HOME_TILE_COUNT = 3
+const DEFAULT_HOME_TILES = ['insights', 'p2p', 'split']
 const HOME_TILE_TONES: TileTone[] = ['peach', 'mint', 'butter', 'peach'] // Home's row: by position
 const HOME_TILES_KEY = 'mp_home_tiles'
 // Staff mode (/business) opens ON TOP of Home - it slides in from the right
@@ -604,15 +604,16 @@ function openAction(navigate: (to: string, opts?: { state?: unknown }) => void, 
   navigate(path, path === '/business' ? { state: { navForward: true } } : undefined)
 }
 // Staff mode comes and goes with an invite - never one of Home's three.
-const homeTileAllowed = (id: string, business: boolean) => id in TILE_DEFS && id !== 'staff' && !(business && id === 'rewards')
+const homeTileAllowed = (id: string, business: boolean) => id in TILE_DEFS && id !== 'staff' && id !== 'hub' && !(business && id === 'rewards')
 
 function loadHomeTiles(): string[] {
   try {
     const raw = JSON.parse(localStorage.getItem(HOME_TILES_KEY) || 'null')
     // A saved Bulk Pay tile (before 29 Nov) becomes Split, keeping the rest of the row.
     const v = Array.isArray(raw) ? raw.map(id => id === 'bulk' ? 'split' : id) : raw
-    // A three-tile save from before Home had four is kept; homeTilesFor tops it up.
-    if (Array.isArray(v) && v.length >= 3 && v.length <= HOME_TILE_COUNT && new Set(v).size === v.length && v.every(id => typeof id === 'string' && id in TILE_DEFS)) return v
+    // Saves of three or four tiles (before 13 Dec 2026) are kept; homeTilesFor
+    // drops Multichain and keeps the first three of the rest.
+    if (Array.isArray(v) && v.length >= 3 && v.length <= 4 && new Set(v).size === v.length && v.every(id => typeof id === 'string' && id in TILE_DEFS)) return v
   } catch { /* none saved */ }
   return DEFAULT_HOME_TILES
 }
@@ -1721,148 +1722,6 @@ function BowedShapeCard({
   )
 }
 
-/** Hub card: "Across all networks $X" and a bar split Arc (teal) / other networks (amber). */
-function HubSplit({ arc, other, hidden, checking, fmt }: {
-  arc: number; other: number; hidden: boolean; checking: boolean; fmt: (n: number, symbol?: string) => string
-}) {
-  const total = arc + other
-  const show = total > 0 && !hidden
-  const arcPct = show ? Math.round((arc / total) * 100) : 0
-  const OTHER = '#e8a33d'
-  return (
-    <div style={{ margin: '8px 0 6px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, fontSize: 11.5, lineHeight: '15px', color: 'var(--text-secondary)' }}>
-        <span>Across all networks</span>
-        <b style={{ fontSize: 12.5, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-          {hidden ? '••••' : checking ? 'Checking…' : '$' + fmt(total)}
-        </b>
-      </div>
-      <div aria-hidden style={{ display: 'flex', gap: 3, height: 6, marginTop: 6 }}>
-        {show ? <>
-          {arc > 0 && <span style={{ flex: arc, borderRadius: 3, background: 'var(--hero-pay)' }} />}
-          {other > 0 && <span style={{ flex: other, borderRadius: 3, background: OTHER }} />}
-        </> : <span style={{ flex: 1, borderRadius: 3, background: 'color-mix(in srgb, var(--text-primary) 10%, transparent)' }} />}
-      </div>
-      {/* The bar's colours are the dots on the two figures under it. */}
-      <span className="sr-only">{show ? `${arcPct}% on Arc, ${100 - arcPct}% on other networks` : ''}</span>
-    </div>
-  )
-}
-
-function MultichainHubCard({
-  arcAvailable, claimAvailable, claimLoading, scanChain = null, balanceHidden, onToggleHidden, fmt,
-}: {
-  arcAvailable: number
-  claimAvailable: number
-  claimLoading?: boolean
-  scanChain?: string | null
-  balanceHidden: boolean
-  onToggleHidden: () => void
-  fmt: (n: number, symbol?: string) => string
-  navigate: NavigateFunction
-}) {
-  const isMerchantHero = useMerchant().isMerchant
-  const hub = useHubLabel()
-  // Auto-shrink each stat figure independently by its own whole-digit count -
-  // same tiering approach as the Balance hero card's amountFontSize, just
-  // starting from this card's own 21px base (scaled down 20% from the
-  // previous 26px per explicit request - see the 20%-across-the-board note
-  // below) and stepping down a tier earlier (5 digits already), since each
-  // figure only has half the card's width to live in (two side-by-side
-  // columns) rather than the full card.
-  const statFontSize = (n: number) => {
-    const digitCount = Math.trunc(Math.abs(n)).toString().length
-    return digitCount >= 9 ? 13.5 : digitCount >= 8 ? 15.3 : digitCount >= 7 ? 18 : digitCount >= 6 ? 20.7 : digitCount >= 5 ? 24.3 : 28.8
-  }
-  // Whole part large, cents smaller + lighter (same treatment as the balance card).
-  const renderStat = (n: number, _size: number | string) => {
-    const [whole, dec] = fmt(n).split('.')
-    return (
-      <>
-        {whole}
-        {dec ? <span style={{ fontSize: '0.68em', fontWeight: 700, opacity: 0.75, letterSpacing: 0 }}>.{dec}</span> : null}
-      </>
-    )
-  }
-  // Money is never cut off: on narrow phones (320px) the figure also shrinks
-  // to fit its half of the card (≈ 50vw - 52px; ~0.62em per character).
-  const fitStat = (n: number) => `min(${statFontSize(n)}px, calc((50vw - 52px) / ${(('$' + fmt(n)).length * 0.62).toFixed(2)}))`
-  const transferFontSize = fitStat(arcAvailable)
-  const claimFontSize = fitStat(claimAvailable)
-  // Safety net kept regardless of card size - a line can never silently
-  // wrap into a 3rd/4th line and inflate the card's height; it just
-  // truncates with "…" if it doesn't fit.
-  const ellipsisLine: CSSProperties = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
-  // Every size below (padding, fonts, icons, gaps) is exactly 20% smaller
-  // than the previous pass - the outer card's own footprint is NOT
-  // touched (it's still governed entirely by the parent slide's width +
-  // heroCardHeight, unchanged) - only what's INSIDE it got smaller, so
-  // it fits within the same fixed height without clipping the actions row.
-  return (
-    <BowedShapeCard background="var(--glass-fill)" fill flat>
-      {/* Header - label + eye toggle on the left, circular accent badge
-          on the right (replaces the old centered title + translucent
-          globe badge, per the approved reference layout). */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, letterSpacing: '0.1px', color: 'var(--text-secondary)' }}>
-          {hub('Multichain Hub')}
-          <button onClick={onToggleHidden} aria-label="Toggle balance visibility" className="mp-hit"
-            style={{ width: 24, height: 24, borderRadius: '50%', background: 'transparent', border: 'none',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>
-            {balanceHidden ? (
-              <svg width="17" height="14" viewBox="0 0 22 18" fill="none">
-                <path d="M2 2l18 14" stroke="var(--text-secondary)" strokeWidth="1.9" strokeLinecap="round"/>
-                <path d="M6.5 5.5A9.7 9.7 0 011 9c2 3.5 5.5 6 10 6a9.5 9.5 0 005.5-1.8" stroke="var(--text-secondary)" strokeWidth="1.9" strokeLinecap="round"/>
-                <path d="M9 3.5A10 10 0 0121 9a10.3 10.3 0 01-2.5 3.5" stroke="var(--text-secondary)" strokeWidth="1.9" strokeLinecap="round"/>
-                <circle cx="11" cy="9" r="3" stroke="var(--text-secondary)" strokeWidth="1.9"/>
-              </svg>
-            ) : (
-              <svg width="17" height="12" viewBox="0 0 22 16" fill="none">
-                <ellipse cx="11" cy="8" rx="10" ry="7" stroke="var(--text-secondary)" strokeWidth="1.9"/>
-                <circle cx="11" cy="8" r="3" stroke="var(--text-secondary)" strokeWidth="1.9"/>
-              </svg>
-            )}
-          </button>
-        </span>
-        <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--hero-badge, var(--accent))',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <ActionIcon name="hub" size={14} />
-        </span>
-      </div>
-
-      {/* Where the money is (2 Dec 2026): the total across every network and
-          one bar split between Arc (ready to use) and the other networks (to
-          bring). Compact, so it fills the card's empty middle without making
-          it taller than the balance card beside it. */}
-      <HubSplit arc={arcAvailable} other={claimAvailable} hidden={balanceHidden} checking={!!claimLoading && claimAvailable === 0} fmt={fmt} />
-
-      {/* Stat row - Available To Transfer / Available To Bring, sitting
-          directly on the card (no separate white pill), each figure
-          still shrinking independently via statFontSize() above. */}
-      <div style={{ display: 'flex', gap: 9 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 10.8, color: 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.3px', marginBottom: 2, lineHeight: '13px', ...ellipsisLine }}><span aria-hidden style={{ color: 'var(--hero-pay)' }}>● </span>Available To Transfer</div>
-          <div style={{ fontSize: transferFontSize, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.8px', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', ...ellipsisLine }}>
-            {balanceHidden ? '••••' : <>${renderStat(arcAvailable, transferFontSize)}</>}
-          </div>
-        </div>
-        <div style={{ flex: 1, minWidth: 0, textAlign: 'right' }}>
-          <div style={{ fontSize: 10.8, color: 'var(--text-secondary)', fontWeight: 600, letterSpacing: '0.3px', marginBottom: 2, lineHeight: '13px', ...ellipsisLine,
-            ...(claimLoading ? { display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 5, overflow: 'visible' } : null) }}>
-            {claimLoading && <span style={{ margin: '-2px 0', display: 'flex' }}><ChainScanSpinner chain={scanChain} /></span>}
-            <span style={claimLoading ? { minWidth: 0, ...ellipsisLine } : undefined}><span aria-hidden style={{ color: '#e8a33d' }}>● </span>{isMerchantHero ? 'On Other Chains' : 'Available To Bring'}</span>
-          </div>
-          <div style={{ fontSize: claimFontSize, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.8px', lineHeight: 1.05, fontVariantNumeric: 'tabular-nums', ...ellipsisLine }}>
-            {balanceHidden ? '••••' : <>${renderStat(claimAvailable, claimFontSize)}</>}
-          </div>
-        </div>
-      </div>
-
-
-    </BowedShapeCard>
-  )
-}
-
 // ── Available Balance hero card - extracted so it can be rendered in
 // whichever of the carousel's 3 slots (left ghost / center / right ghost)
 // currently needs it, without duplicating this JSX three times inline. See
@@ -1940,8 +1799,10 @@ function MeshMark() {
 }
 
 function AvailableBalanceCard({
-  portfolioTotal, balanceHidden, onToggleHidden, walletAddress, shortAddr, showToastMessage, fmt, cardRef, trend,
+  portfolioTotal, balanceHidden, onToggleHidden, walletAddress, shortAddr, handle, showToastMessage, fmt, cardRef, trend,
 }: {
+  /** The person's .arc name, shown over the address in the card's address panel. */
+  handle?: string
   /** The 7-day change on the balance's own line ("+$63.17 · 7d"), for the compact Home card. */
   inlineTrend?: boolean
   portfolioTotal: number
@@ -1966,18 +1827,19 @@ function AvailableBalanceCard({
   const fade = useFirstShowFade()
   return (
     <BowedShapeCard background="var(--glass-fill)" cardRef={cardRef} flat>
-      {/* Home balance card (2 Dec 2026): the MeshPort mark floating at top
-          right; "Total balance" + eye; the balance large with its cents
-          smaller and grey; then the 7-day change as a chip and the wallet
-          address with copy. Pay / Receive / Swap sit under the card. */}
-      <div style={{ position: 'relative', padding: '6px 2px 4px' }}>
-        <span aria-hidden style={{ position: 'absolute', right: 6, top: 2, width: 50, height: 50, transform: 'rotate(-12deg)', color: 'var(--hero-pay)', pointerEvents: 'none' }}>
+      {/* Home balance card (13 Dec 2026, from the user's reference): the
+          MeshPort mark at top right; "Total Balance" + eye; the balance with
+          its cents dimmed and the 7-day change beside it; then a darker panel
+          with the wallet address and a Copy button. The round buttons sit
+          under the card. */}
+      <div style={{ position: 'relative', padding: '2px 2px 0' }}>
+        <span aria-hidden style={{ position: 'absolute', right: 4, top: -2, width: 40, height: 40, transform: 'rotate(-12deg)', color: 'var(--hero-pay)', pointerEvents: 'none' }}>
           <MeshMark />
         </span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', paddingRight: 64 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', paddingRight: 56 }}>
           Total Balance
           <button onClick={onToggleHidden} aria-label="Toggle balance visibility" className="mp-hit"
-            style={{ width: 24, height: 24, borderRadius: '50%', background: 'transparent', border: 'none',
+            style={{ width: 24, height: 24, margin: '-2px 0', borderRadius: '50%', background: 'transparent', border: 'none',
               display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>
             {balanceHidden ? (
               <svg width="15" height="12.5" viewBox="0 0 22 18" fill="none">
@@ -1995,44 +1857,51 @@ function AvailableBalanceCard({
           </button>
         </div>
 
-        <AnimatedBalanceText target={portfolioTotal}>
-          {(displayedBalance) => {
-            // fmt() gives "4,938.79", or "1,420" for a whole number (no
-            // decimal part - so no dangling "." is drawn). Large amounts
-            // shrink so they stay inside the card (and clear of the mark).
-            const [whole, cents] = fmt(displayedBalance).split('.')
-            const digits = whole.replace(/[^0-9]/g, '').length
-            const size = digits >= 9 ? 24 : digits >= 8 ? 28 : digits >= 7 ? 32 : digits >= 6 ? 36 : 40
-            return (
-              <div style={{ marginTop: 4, paddingRight: 56, fontSize: `min(${size}px, 10vw)`, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.05, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-                {balanceHidden ? '$••••••' : <>${whole}{cents ? <span style={{ fontSize: '0.5em', fontWeight: 600, letterSpacing: '-0.01em', color: 'var(--text-secondary)' }}>.{cents}</span> : null}</>}
-              </div>
-            )
-          }}
-        </AnimatedBalanceText>
-
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12, minHeight: 26 }}>
-          {/* The 7-day change (or how old the balance is, offline). */}
-          {/* Always there: the 7-day change, how old the balance is when it's
-              out of date, dots when hidden - and a loading bar of the same
-              size until the change is known (it used to vanish meanwhile). */}
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 2, paddingRight: 44, minWidth: 0, whiteSpace: 'nowrap' }}>
+          <AnimatedBalanceText target={portfolioTotal}>
+            {(displayedBalance) => {
+              // fmt() gives "4,938.79", or "1,420" for a whole number (no
+              // decimal part - so no dangling "." is drawn). Large amounts
+              // shrink so they stay inside the card.
+              const [whole, cents] = fmt(displayedBalance).split('.')
+              const digits = whole.replace(/[^0-9]/g, '').length
+              const size = digits >= 9 ? 22 : digits >= 8 ? 25 : digits >= 7 ? 28 : digits >= 6 ? 32 : 36
+              return (
+                <span style={{ flexShrink: 0, fontSize: `min(${size}px, 9vw)`, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.05, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
+                  {balanceHidden ? '$••••••' : <>${whole}{cents ? <span style={{ fontSize: '0.5em', fontWeight: 600, letterSpacing: '-0.01em', color: 'rgba(255,255,255,0.6)' }}>.{cents}</span> : null}</>}
+                </span>
+              )
+            }}
+          </AnimatedBalanceText>
+          {/* The 7-day change (or how old the balance is, offline), beside the
+              balance; a small loading bar until it's known. */}
           {trend || staleLabel || balanceHidden ? (
-            <span className={fade} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 26, padding: '0 10px', borderRadius: 13, fontSize: 11.5, fontWeight: 600,
-              fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
-              // One colour whether up, down or flat: the sign and arrow say which.
-              background: 'var(--hero-chip, color-mix(in srgb, var(--hero-pay) 92%, black))', color: '#c4f7d2' }}>
+            <span className={fade} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 12.5, fontWeight: 600, color: '#C4F7D2', fontVariantNumeric: 'tabular-nums' }}>
               {balanceHidden ? '•••• · 7d' : staleLabel ? staleLabel
                 : flat ? 'No change · 7d' : <>{change > 0 ? '↗' : '↘'} {change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')} · 7d</>}
             </span>
           ) : (
-            <span aria-label="Loading the 7-day change" className="mp-skel" style={{ display: 'inline-block', width: 104, height: 26, borderRadius: 13, flexShrink: 0 }} />
+            <span aria-label="Loading the 7-day change" className="mp-skel" style={{ display: 'inline-block', width: 84, height: 14, borderRadius: 7, flexShrink: 0 }} />
           )}
+        </div>
+
+        {/* The wallet address in a darker panel, with Copy. */}
+        <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+          padding: '10px 10px 10px 12px', borderRadius: 14, background: 'rgba(0,0,0,0.20)' }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 11.5, fontWeight: 500, color: 'rgba(255,255,255,0.7)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {handle ? `Arc wallet · ${handle}` : 'Arc wallet'}
+            </div>
+            <div style={{ marginTop: 1, fontSize: 15, fontWeight: 700, letterSpacing: '0.2px', color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {shortAddr}
+            </div>
+          </div>
           <button type="button" aria-label="Copy wallet address" className="mp-press mp-hit mp-hit-sm"
             onClick={() => { copyText(walletAddress || ''); showToastMessage('Address copied', 'success') }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 26, padding: '0 10px', borderRadius: 13, border: 'none', cursor: 'pointer', flexShrink: 0,
-              background: 'var(--hero-chip, color-mix(in srgb, var(--text-primary) 8%, transparent))', color: 'var(--text-primary)', fontSize: 11.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
-            {shortAddr}
-            <Copy size={11} style={{ opacity: 0.8, flexShrink: 0 }} />
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 32, padding: '0 13px', borderRadius: 11, border: 'none', cursor: 'pointer', flexShrink: 0,
+              background: '#C4F7D2', color: '#0B3F3A', font: 'inherit', fontSize: 13.5, fontWeight: 700 }}>
+            <Copy size={13} style={{ flexShrink: 0 }} />
+            Copy
           </button>
         </div>
       </div>
@@ -2062,15 +1931,11 @@ function AssetBox({ icon, fallbackColor, fallbackChar, name, value, amount, hidd
 }
 
 
-const PAY_BUTTONS = [
-  { label: 'Pay',     path: '/pay',     icon: 'pay' as const,     accent: true },
-  { label: 'Receive', path: '/receive', icon: 'receive' as const, accent: false },
-  { label: 'Swap',    path: '/swap',    icon: 'swap' as const,    accent: false },
-]
-const HUB_BUTTONS = [
-  { label: 'Transfer', path: '/multichain?tab=transfer', icon: 'hub' as const,     accent: true },
-  { label: 'Bring',    path: '/multichain?tab=bring',    icon: 'receive' as const, accent: false },
-  { label: 'Recover', path: '/multichain?tab=recovery', icon: 'recover' as const, accent: false },
+const HERO_BUTTONS = [
+  { label: 'Pay',        path: '/pay',        icon: 'pay' as const },
+  { label: 'Receive',    path: '/receive',    icon: 'receive' as const },
+  { label: 'Swap',       path: '/swap',       icon: 'swap' as const },
+  { label: 'Multichain', path: '/multichain', icon: 'hub' as const },
 ]
 
 // ── Feature promo banner ───────────────────────────────────────────────────
@@ -2461,12 +2326,12 @@ export function HomePage() {
   }, [walletAddress])
   const [btcPrice,       setBtcPrice]       = useState(() => lastKnownBtcPrice())
   const [eurcPrice,      setEurcPrice]      = useState(() => lastKnownEurcPrice())
-  const [unifiedBalance, setUnifiedBalance] = useState<number | null>(null)
+  // The all-chains total used to show on Home's Multichain Hub card (removed
+  // 13 Dec 2026); the scan still runs and keeps its state, nothing draws it here.
+  const [, setUnifiedBalance] = useState<number | null>(null)
   // True until the first all-chains scan for this wallet has finished.
-  const [unifiedLoading, setUnifiedLoading] = useState(true)
+  const [, setUnifiedLoading] = useState(true)
   const unifiedLoadingRef = useRef(true)
-  // The chain the first scan is checking right now (its logo sits in the spinner).
-  const scanChain = useScanningChain(walletAddress, unifiedLoading)
   // Desktop Assets table's real 24h % change column - fetched alongside the
   // BTC price below. `null` per-token means "fetched, unavailable from any
   // source" (renders a "-", never a fabricated number); starts `undefined`
@@ -2809,22 +2674,12 @@ export function HomePage() {
   const homeTileIds = homeTilesFor(savedHomeTiles, useBusinessTab())
   const tileView = useTileView()
   const saveHomeTileIds = useCallback((ids: string[]) => { setSavedHomeTiles(ids); saveHomeTiles(ids) }, [])
-  // Mobile hero cards (27 Nov): each card's own buttons - 40px pills.
-  // Personal hero rail: which card is on screen (for the pager dots).
-  const heroRailRef = useRef<HTMLDivElement>(null)
-  const [heroIdx, setHeroIdx] = useState(0)
-  const onHeroRailScroll = () => {
-    const r = heroRailRef.current
-    if (!r || !r.clientWidth) return
-    const i = r.scrollLeft > r.clientWidth / 2 ? 1 : 0
-    setHeroIdx(prev => (prev === i ? prev : i))
-  }
   const heroCardStyle: React.CSSProperties = {
     // 27 Nov: the same card as the rest of Home (no brand teal) - dark grey or white with the theme.
     // No shadow (2 Dec 2026): with one it looked like it floated over the band.
     // 13 Dec 2026: solid brand teal, light and dark, with white text (the
     // "Solid teal" preview). Only colours changed; sizes and layout are as before.
-    padding: '12px 0 14px', background: '#12665F', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 20,
+    padding: '14px 0 14px', background: '#12665F', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 24,
     overflow: 'hidden', minWidth: 0,
     display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxSizing: 'border-box',
     boxShadow: 'var(--hero-card-shadow, none)',
@@ -2834,29 +2689,28 @@ export function HomePage() {
     ['--hero-chip' as string]: 'rgba(255,255,255,0.14)', ['--hero-badge' as string]: 'rgba(255,255,255,0.16)',
     ['--skel-fill' as string]: 'rgba(255,255,255,0.14)', ['--skel-glow' as string]: 'rgba(255,255,255,0.18)',
   }
-  const heroButtons = (items: ReadonlyArray<{ label: string; path: string; icon: 'pay' | 'receive' | 'swap' | 'hub' | 'recover'; accent: boolean }>) => (
-    // Under the card (2 Dec 2026): pill buttons with the asset cards' border;
-    // the main one filled teal; the app's own icons.
-    // Inset a little so the round ends sit inside the card's line above.
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, marginTop: 12, padding: '0 6px' }}>
-      {items.map(a => (
-        <button key={a.label} type="button" onClick={() => navigate(a.path, a.path.endsWith('tab=recovery') ? { state: { tab: 'recovery' } } : undefined)} className="mp-press"
-          style={{
-            // Large phone text: the label wraps under the icon and the button
-            // grows, instead of being cut ("Receiv") - 29 Nov agent test.
-            position: 'relative', display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', columnGap: 'min(7px, 1.6vw)', rowGap: 2, minHeight: 44, borderRadius: 999,
-            cursor: 'pointer', font: 'inherit', fontSize: 'min(14px, 3.6vw)', fontWeight: 650, lineHeight: 1.15, overflow: 'hidden', padding: '4px 4px', textAlign: 'center', overflowWrap: 'anywhere',
-            // The same height as the Quick Actions bar; framed like the asset cards.
-            // The app's own border colour on all three.
-            border: '1px solid var(--border)', boxShadow: 'var(--glass-card)',
-            background: a.accent ? 'var(--hero-pay)' : 'var(--glass-fill)',
-            color: a.accent ? '#fff' : 'var(--text-primary)',
-            opacity: accountLock.locked && isLockedPath(a.path) ? 0.45 : 1,
-          }}>
-          <ActionIcon name={a.icon} size={17} color="currentColor" />{a.label}
-          {accountLock.locked && isLockedPath(a.path) && <LockBadge />}
-        </button>
-      ))}
+  const heroButtons = (items: ReadonlyArray<{ label: string; path: string; icon: 'pay' | 'receive' | 'swap' | 'hub' | 'recover' }>) => (
+    // Under the card (13 Dec 2026, from the user's reference): one panel, each
+    // action a round brand-teal button with its label under it.
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`, marginTop: 10, padding: '14px 6px 12px',
+      background: 'var(--surface)', border: '1px solid var(--card-border)', borderRadius: 24 }}>
+      {items.map(a => {
+        const lockedBtn = accountLock.locked && isLockedPath(a.path)
+        const label = a.icon === 'hub' ? tileView('hub').label.replace(/ Hub$/, '') : a.label
+        return (
+          <button key={a.path} type="button" aria-label={label} onClick={() => navigate(a.path)} className="mp-press"
+            style={{ minWidth: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
+              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, opacity: lockedBtn ? 0.45 : 1 }}>
+            <span style={{ position: 'relative', width: 48, height: 48, borderRadius: '50%', background: '#12665F', display: 'grid', placeItems: 'center' }}>
+              <ActionIcon name={a.icon} size={21} color="#fff" />
+              {lockedBtn && <LockBadge />}
+            </span>
+            {/* Up to two lines at large phone text, then cut. */}
+            <span style={{ maxWidth: '100%', fontSize: 'min(13px, 3.3vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center',
+              overflow: 'hidden', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{label}</span>
+          </button>
+        )
+      })}
     </div>
   )
 
@@ -4226,65 +4080,19 @@ export function HomePage() {
             )}
           </div>
         ) : (
-          // Mobile hero (27 Nov): the balance card takes ~90% of the width and
-          // the Multichain Hub card peeks in on the right - a native swipe
-          // (scroll snap) between them, no pager dots. Each card carries its own
-          // buttons: Pay / Receive / Swap, and the Hub's Transfer / Bring /
-          // Recovery. Business accounts: the balance card alone, full width.
+          // Mobile hero (13 Dec 2026, from the user's reference): one teal balance
+          // card for every account - the Multichain Hub card, its swipe and the
+          // dots are gone - then Pay / Receive / Swap / Multichain as round
+          // buttons in a panel under it.
           <div style={{ position: 'relative', zIndex: 3, marginTop: 6 }}>
-            {businessAccount ? (
-              <>
-              <div style={heroCardStyle}>
-                <AvailableBalanceCard
-                  portfolioTotal={portfolioTotal} balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden}
-                  walletAddress={walletAddress} shortAddr={shortAddr} showToastMessage={showToastMessage} navigate={navigate} fmt={fmt}
-                  trend={mobileBalanceTrend} inlineTrend
-                />
-              </div>
-              {heroButtons(PAY_BUTTONS)}
-              </>
-            ) : (
-              // Personal (27 Nov): full-width cards, the same size as a business
-              // account's balance card; swipe (or tap a dot) for the Multichain Hub.
-              <>
-              <div ref={heroRailRef} className="no-scrollbar" aria-label="Balance and Multichain Hub" onScroll={onHeroRailScroll} style={{
-                display: 'flex', gap: 20, overflowX: 'auto', overflowY: 'hidden', scrollSnapType: 'x mandatory', overscrollBehaviorX: 'contain',
-                // Room for the teal card's light-mode shadow, which the rail would
-                // otherwise cut off; the margins take it back, so nothing moves.
-                margin: '-14px -20px -34px', padding: '14px 20px 34px', scrollPaddingInline: 20, WebkitOverflowScrolling: 'touch',
-              }}>
-                <div style={{ ...heroCardStyle, flex: '0 0 100%', scrollSnapAlign: 'start', scrollSnapStop: 'always' }}>
-                  <AvailableBalanceCard
-                    portfolioTotal={portfolioTotal} balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden}
-                    walletAddress={walletAddress} shortAddr={shortAddr} showToastMessage={showToastMessage} navigate={navigate} fmt={fmt}
-                    trend={mobileBalanceTrend} inlineTrend
-                  />
-                </div>
-                <div style={{ ...heroCardStyle, flex: '0 0 100%', scrollSnapAlign: 'start', scrollSnapStop: 'always' }}>
-                  {/* Same content as before; it fills the card so its figures sit
-                      level with the balance card's beside it. */}
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                    <MultichainHubCard
-                      arcAvailable={balance} claimAvailable={unifiedBalance ?? 0} claimLoading={unifiedLoading} scanChain={scanChain}
-                      balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden} fmt={fmt} navigate={navigate}
-                    />
-                  </div>
-                </div>
-              </div>
-              {/* Pager dots: the white pill slides to the card on screen. */}
-              <div role="tablist" aria-label="Hero cards" style={{ display: 'flex', justifyContent: 'center', gap: 6, marginTop: 10 }}>
-                {[0, 1].map(i => (
-                  <button key={i} type="button" role="tab" className="mp-hit" aria-selected={heroIdx === i} aria-label={i === 0 ? 'Balance card' : 'Multichain Hub card'}
-                    onClick={() => { const r = heroRailRef.current; if (r) r.scrollTo({ left: i * (r.clientWidth), behavior: 'smooth' }) }}
-                    style={{ width: heroIdx === i ? 18 : 6, height: 6, padding: 0, border: 'none', borderRadius: 3, cursor: 'pointer',
-                      background: heroIdx === i ? 'var(--hero-pay)' : 'color-mix(in srgb, var(--text-primary) 22%, transparent)',
-                      transition: 'width .2s var(--ease-out), background .2s' }} />
-                ))}
-              </div>
-              {/* The buttons of the card on screen: Pay / Receive / Swap, or the Hub's. */}
-              {heroButtons(heroIdx === 1 ? HUB_BUTTONS : PAY_BUTTONS)}
-              </>
-            )}
+            <div style={heroCardStyle}>
+              <AvailableBalanceCard
+                portfolioTotal={portfolioTotal} balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden}
+                walletAddress={walletAddress} shortAddr={shortAddr} handle={username ? arcHandle : undefined} showToastMessage={showToastMessage} navigate={navigate} fmt={fmt}
+                trend={mobileBalanceTrend} inlineTrend
+              />
+            </div>
+            {heroButtons(HERO_BUTTONS)}
           </div>
         )}
 
@@ -4315,7 +4123,7 @@ export function HomePage() {
           <>
             {/* 12 Dec 2026 (asked for): Quick Actions on its own (no Updates tab),
                 Recent paid right under it; Updates now opens from More. */}
-            <HomeQuickActions actions={
+            <HomeQuickActions columns={HOME_TILE_COUNT + 1} actions={
               <>
                 {homeTileIds.map((id, i) => {
                   const def = tileView(id)
@@ -4324,7 +4132,7 @@ export function HomePage() {
                     locked={locked} dot={id === 'p2p' && ongoingTradesCount > 0}
                     onClick={() => { if (def.path === '/scanner') prewarmCamera(); openAction(navigate, def.path) }} />
                 })}
-                {/* An open P2P trade, when P2P isn't one of Home's four: on More. */}
+                {/* An open P2P trade, when P2P isn't one of Home's tiles: on More. */}
                 <TabAction icon="more" label="More" ariaLabel={homeNews.hasNew ? 'More, new updates' : 'More'} tone="mint"
                   onClick={() => { setShowMore(true); homeNews.markSeen() }}
                   dot={ongoingTradesCount > 0 && !homeTileIds.includes('p2p')} newDot={homeNews.hasNew} />
