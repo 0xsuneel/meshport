@@ -2679,7 +2679,9 @@ export function HomePage() {
     // No shadow (2 Dec 2026): with one it looked like it floated over the band.
     // 13 Dec 2026: a deep green card (#092A23, the user's pick), light and
     // dark, with white text.
-    padding: '11px 0 11px', background: '#092A23', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 24,
+    // 13 Dec 2026: 5% narrower than the column (centred) and a little taller.
+    width: '95%', marginInline: 'auto',
+    padding: '14px 0 14px', background: '#092A23', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 24,
     overflow: 'hidden', minWidth: 0,
     display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxSizing: 'border-box',
     boxShadow: 'var(--hero-card-shadow, none)',
