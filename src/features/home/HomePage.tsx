@@ -34,7 +34,7 @@ import { filterServices } from '@/lib/searchServices'
 import { useAccountLock, isLockedPath } from '@/lib/accountLock'
 import { LockBadge } from '@/components/LockedFeature'
 import { RecentNewsRow } from './RecentNewsRow'
-import { HomeQuickActions, MoreUpdates, RecentPaidCard, TabAction, useHomeNews } from './HomeTabs'
+import { MoreUpdates, RecentPaidCard, useHomeNews } from './HomeTabs'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { BALANCES_STALE_EVENT, msSinceLastTx, pendingTxBalance, isLaggingRead } from '@/lib/balanceRefresh'
 import { onReconnect, isSlowNetwork, noteRequestTime, whenNetworkOk } from '@/lib/connectivity'
@@ -594,9 +594,10 @@ const TILE_GROUPS: { title: string; ids: string[] }[] = [
 ]
 // Home's Quick Actions: three of these, then More (13 Dec 2026: Multichain
 // moved under the balance card, so it's no longer one of Home's tiles).
-const HOME_TILE_COUNT = 3
-const DEFAULT_HOME_TILES = ['insights', 'p2p', 'split']
-const HOME_TILE_TONES: TileTone[] = ['peach', 'mint', 'butter', 'peach'] // Home's row: by position
+const HOME_TILE_COUNT = 8
+// 13 Dec 2026: Home shows eight tiles in a grid (the user's reference layout).
+const DEFAULT_HOME_TILES = ['insights', 'p2p', 'nearby', 'split', 'request', 'scan', 'rewards', 'help']
+const HOME_TILE_TONES: TileTone[] = ['peach', 'butter', 'mint', 'peach', 'mint', 'butter', 'butter', 'mint'] // Home's grid: by position
 const HOME_TILES_KEY = 'mp_home_tiles'
 // Staff mode (/business) opens ON TOP of Home - it slides in from the right
 // and back out like every other action, not the instant cut of a tab switch.
@@ -613,7 +614,7 @@ function loadHomeTiles(): string[] {
     const v = Array.isArray(raw) ? raw.map(id => id === 'bulk' ? 'split' : id) : raw
     // Saves of three or four tiles (before 13 Dec 2026) are kept; homeTilesFor
     // drops Multichain and keeps the first three of the rest.
-    if (Array.isArray(v) && v.length >= 3 && v.length <= 4 && new Set(v).size === v.length && v.every(id => typeof id === 'string' && id in TILE_DEFS)) return v
+    if (Array.isArray(v) && v.length >= 3 && v.length <= HOME_TILE_COUNT && new Set(v).size === v.length && v.every(id => typeof id === 'string' && id in TILE_DEFS)) return v
   } catch { /* none saved */ }
   return DEFAULT_HOME_TILES
 }
@@ -1788,38 +1789,25 @@ function AnimatedBalanceText({ target, children }: { target: number; children: (
   return <>{children(displayed)}</>
 }
 
-/** The MeshPort mark alone (no tile): the logo's lines and rings in the current colour. */
-function MeshMark() {
-  return (
-    <svg viewBox="30 36 140 140" width="100%" height="100%" overflow="visible" style={{ display: 'block' }}>
-      <g stroke="currentColor" strokeWidth="10" strokeLinecap="round"><line x1="100" y1="100" x2="62" y2="64"/><line x1="100" y1="100" x2="146" y2="58"/><line x1="100" y1="100" x2="150" y2="118"/><line x1="100" y1="100" x2="108" y2="152"/><line x1="100" y1="100" x2="54" y2="142"/></g>
-      <g fill="var(--glass-fill)" stroke="currentColor" strokeWidth="10"><circle cx="62" cy="64" r="12"/><circle cx="146" cy="58" r="13"/><circle cx="150" cy="118" r="9"/><circle cx="108" cy="152" r="8"/><circle cx="54" cy="142" r="16"/><circle cx="100" cy="100" r="22"/></g>
-    </svg>
-  )
-}
-
 function AvailableBalanceCard({
-  portfolioTotal, balanceHidden, onToggleHidden, walletAddress, shortAddr, handle, showToastMessage, fmt, cardRef, trend,
+  portfolioTotal, balanceHidden, onToggleHidden, walletAddress, onReceive, fmt, cardRef, trend,
 }: {
-  /** The person's .arc name, shown over the address in the card's address panel. */
-  handle?: string
   /** The 7-day change on the balance's own line ("+$63.17 · 7d"), for the compact Home card. */
   inlineTrend?: boolean
   portfolioTotal: number
   balanceHidden: boolean
   onToggleHidden: () => void
   walletAddress: string | null
-  shortAddr: string
-  showToastMessage: (msg: string, kind: 'success' | 'error') => void
-  navigate: NavigateFunction
+  /** The bar's Receive button. */
+  onReceive: () => void
   fmt: (n: number, symbol?: string) => string
   cardRef?: RefObject<HTMLDivElement>
   /** End-of-day balances, oldest first (the 7-day change). */
   trend?: BalanceTrend | null
 }) {
-  // "Total balance" + eye on the left, the wallet address as a small copy
-  // pill on the right; then the balance with its cents dimmed and the 7-day
-  // change. The pager dots sit at the bottom right.
+  // Home balance bar (13 Dec 2026, the user's reference layout): wallet icon,
+  // "Total Balance" + eye; the balance with its cents dimmed and the 7-day
+  // change beside it; Receive on the right.
   const change = trend?.change ?? 0
   const flat = !trend || Math.abs(change) < 0.005
   const staleLabel = useStaleBalanceLabel(walletAddress)
@@ -1827,83 +1815,60 @@ function AvailableBalanceCard({
   const fade = useFirstShowFade()
   return (
     <BowedShapeCard background="var(--glass-fill)" cardRef={cardRef} flat>
-      {/* Home balance card (13 Dec 2026, from the user's reference): the
-          MeshPort mark at top right; "Total Balance" + eye; the balance with
-          its cents dimmed and the 7-day change beside it; then a darker panel
-          with the wallet address and a Copy button. The round buttons sit
-          under the card. */}
-      <div style={{ position: 'relative', padding: '2px 2px 0' }}>
-        <span aria-hidden style={{ position: 'absolute', right: 4, top: -1, width: 34, height: 34, transform: 'rotate(-12deg)', color: 'var(--hero-pay)', pointerEvents: 'none' }}>
-          <MeshMark />
-        </span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', paddingRight: 56 }}>
-          Total Balance
-          <button onClick={onToggleHidden} aria-label="Toggle balance visibility" className="mp-hit"
-            style={{ width: 24, height: 24, margin: '-2px 0', borderRadius: '50%', background: 'transparent', border: 'none',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>
-            {balanceHidden ? (
-              <svg width="15" height="12.5" viewBox="0 0 22 18" fill="none">
-                <path d="M2 2l18 14" stroke={eyeStroke} strokeWidth="1.9" strokeLinecap="round"/>
-                <path d="M6.5 5.5A9.7 9.7 0 011 9c2 3.5 5.5 6 10 6a9.5 9.5 0 005.5-1.8" stroke={eyeStroke} strokeWidth="1.9" strokeLinecap="round"/>
-                <path d="M9 3.5A10 10 0 0121 9a10.3 10.3 0 01-2.5 3.5" stroke={eyeStroke} strokeWidth="1.9" strokeLinecap="round"/>
-                <circle cx="11" cy="9" r="3" stroke={eyeStroke} strokeWidth="1.9"/>
-              </svg>
-            ) : (
-              <svg width="15" height="11" viewBox="0 0 22 16" fill="none">
-                <ellipse cx="11" cy="8" rx="10" ry="7" stroke={eyeStroke} strokeWidth="1.9"/>
-                <circle cx="11" cy="8" r="3" stroke={eyeStroke} strokeWidth="1.9"/>
-              </svg>
-            )}
-          </button>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginTop: 2, paddingRight: 44, minWidth: 0, whiteSpace: 'nowrap' }}>
-          <AnimatedBalanceText target={portfolioTotal}>
-            {(displayedBalance) => {
-              // fmt() gives "4,938.79", or "1,420" for a whole number (no
-              // decimal part - so no dangling "." is drawn). Large amounts
-              // shrink so they stay inside the card.
-              const [whole, cents] = fmt(displayedBalance).split('.')
-              const digits = whole.replace(/[^0-9]/g, '').length
-              const size = digits >= 9 ? 21 : digits >= 8 ? 23 : digits >= 7 ? 26 : digits >= 6 ? 29 : 32
-              return (
-                <span style={{ flexShrink: 0, fontSize: `min(${size}px, 8vw)`, fontWeight: 700, letterSpacing: '-0.035em', lineHeight: 1.05, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-                  {balanceHidden ? '$••••••' : <>${whole}{cents ? <span style={{ fontSize: '0.5em', fontWeight: 600, letterSpacing: '-0.01em', color: 'rgba(255,255,255,0.6)' }}>.{cents}</span> : null}</>}
-                </span>
-              )
-            }}
-          </AnimatedBalanceText>
-          {/* The 7-day change (or how old the balance is, offline), beside the
-              balance; a small loading bar until it's known. */}
-          {trend || staleLabel || balanceHidden ? (
-            <span className={fade} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 12.5, fontWeight: 600, color: '#C4F7D2', fontVariantNumeric: 'tabular-nums' }}>
-              {balanceHidden ? '•••• · 7d' : staleLabel ? staleLabel
-                : flat ? 'No change · 7d' : <>{change > 0 ? '↗' : '↘'} {change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')} · 7d</>}
-            </span>
-          ) : (
-            <span aria-label="Loading the 7-day change" className="mp-skel" style={{ display: 'inline-block', width: 84, height: 14, borderRadius: 7, flexShrink: 0 }} />
-          )}
-        </div>
-
-        {/* The wallet address in a darker panel, with Copy. */}
-        <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10,
-          padding: '7px 8px 7px 12px', borderRadius: 13, background: 'rgba(255,255,255,0.07)' }}>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 11, lineHeight: '14px', fontWeight: 500, color: 'rgba(255,255,255,0.7)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {handle ? `Arc wallet · ${handle}` : 'Arc wallet'}
-            </div>
-            <div style={{ marginTop: 1, fontSize: 14, lineHeight: '18px', fontWeight: 700, letterSpacing: '0.2px', color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {shortAddr}
-            </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
+            <ActionIcon name="wallet" size={14} color="var(--text-secondary)" />
+            Total Balance
+            <button onClick={onToggleHidden} aria-label="Toggle balance visibility" className="mp-hit"
+              style={{ width: 24, height: 22, margin: '-2px 0', borderRadius: '50%', background: 'transparent', border: 'none',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}>
+              {balanceHidden ? (
+                <svg width="14" height="11.7" viewBox="0 0 22 18" fill="none">
+                  <path d="M2 2l18 14" stroke={eyeStroke} strokeWidth="1.9" strokeLinecap="round"/>
+                  <path d="M6.5 5.5A9.7 9.7 0 011 9c2 3.5 5.5 6 10 6a9.5 9.5 0 005.5-1.8" stroke={eyeStroke} strokeWidth="1.9" strokeLinecap="round"/>
+                  <path d="M9 3.5A10 10 0 0121 9a10.3 10.3 0 01-2.5 3.5" stroke={eyeStroke} strokeWidth="1.9" strokeLinecap="round"/>
+                  <circle cx="11" cy="9" r="3" stroke={eyeStroke} strokeWidth="1.9"/>
+                </svg>
+              ) : (
+                <svg width="14" height="10.2" viewBox="0 0 22 16" fill="none">
+                  <ellipse cx="11" cy="8" rx="10" ry="7" stroke={eyeStroke} strokeWidth="1.9"/>
+                  <circle cx="11" cy="8" r="3" stroke={eyeStroke} strokeWidth="1.9"/>
+                </svg>
+              )}
+            </button>
           </div>
-          <button type="button" aria-label="Copy wallet address" className="mp-press mp-hit mp-hit-sm"
-            onClick={() => { copyText(walletAddress || ''); showToastMessage('Address copied', 'success') }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 28, padding: '0 12px', borderRadius: 10, border: 'none', cursor: 'pointer', flexShrink: 0,
-              background: '#C4F7D2', color: '#0B3F3A', font: 'inherit', fontSize: 13, fontWeight: 700 }}>
-            <Copy size={12} style={{ flexShrink: 0 }} />
-            Copy
-          </button>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 1, minWidth: 0, whiteSpace: 'nowrap' }}>
+            <AnimatedBalanceText target={portfolioTotal}>
+              {(displayedBalance) => {
+                // fmt() gives "4,938.79", or "1,420" for a whole number (no
+                // decimal part - so no dangling "." is drawn). Large amounts shrink.
+                const [whole, cents] = fmt(displayedBalance).split('.')
+                const digits = whole.replace(/[^0-9]/g, '').length
+                const size = digits >= 9 ? 17 : digits >= 8 ? 19 : digits >= 7 ? 21 : digits >= 6 ? 22 : 24
+                return (
+                  <span style={{ flexShrink: 0, fontSize: `min(${size}px, 6.2vw)`, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.1, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
+                    {balanceHidden ? '$••••••' : <>${whole}{cents ? <span style={{ fontSize: '0.58em', fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>.{cents}</span> : null}</>}
+                  </span>
+                )
+              }}
+            </AnimatedBalanceText>
+            {trend || staleLabel || balanceHidden ? (
+              <span className={fade} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 11.5, fontWeight: 600, color: '#C4F7D2', fontVariantNumeric: 'tabular-nums' }}>
+                {balanceHidden ? '•••• · 7d' : staleLabel ? staleLabel
+                  : flat ? 'No change · 7d' : <>{change > 0 ? '↗' : '↘'} {change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')} · 7d</>}
+              </span>
+            ) : (
+              <span aria-label="Loading the 7-day change" className="mp-skel" style={{ display: 'inline-block', width: 70, height: 12, borderRadius: 6, flexShrink: 0 }} />
+            )}
+          </div>
         </div>
+        <button type="button" onClick={onReceive} className="mp-press"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 34, padding: '0 14px', borderRadius: 12, border: 'none', cursor: 'pointer', flexShrink: 0,
+            background: '#C4F7D2', color: '#092A23', font: 'inherit', fontSize: 13, fontWeight: 700 }}>
+          <ActionIcon name="receive" size={15} color="#092A23" />
+          Receive
+        </button>
       </div>
     </BowedShapeCard>
   )
@@ -1931,11 +1896,12 @@ function AssetBox({ icon, fallbackColor, fallbackChar, name, value, amount, hidd
 }
 
 
+// Round shortcuts under the balance bar (Receive is on the bar itself).
 const HERO_BUTTONS = [
   { label: 'Pay',        path: '/pay',        icon: 'pay' as const },
-  { label: 'Receive',    path: '/receive',    icon: 'receive' as const },
   { label: 'Swap',       path: '/swap',       icon: 'swap' as const },
   { label: 'Multichain', path: '/multichain', icon: 'hub' as const },
+  { label: 'More',       path: '',            icon: 'more' as const },
 ]
 
 // ── Feature promo banner ───────────────────────────────────────────────────
@@ -1991,9 +1957,54 @@ function AdTile({ ad, idx, count, title, height, moved, swipe, onOpen }: {
   )
 }
 
-function FeatureBanner({ height, onOpen, docked, inCard, tile }: { height: number; onOpen: (path: string) => void; docked?: boolean; inCard?: boolean
+// Phone Home's top promo (13 Dec 2026, the user's reference layout): a soft
+// green card - the promo's name small, its line large, an Open pill, its art
+// on the right and the dots at the foot. The whole card taps.
+function AdHero({ ad, idx, count, title, height, moved, swipe, onOpen }: {
+  ad: Ad; idx: number; count: number; title: string; height: number; moved: boolean
+  swipe: { onTouchStart: (e: React.TouchEvent) => void; onTouchEnd: (e: React.TouchEvent) => void }; onOpen: () => void
+}) {
+  return (
+    <div role="button" tabIndex={0} aria-label={`${title}: ${ad.body}`} className="mp-press" {...swipe}
+      onClick={onOpen}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } }}
+      style={{ position: 'relative', overflow: 'hidden', minHeight: height, borderRadius: 22, cursor: 'pointer', boxSizing: 'border-box',
+        background: 'var(--tile-mint)', padding: '18px 16px 22px' }}>
+      <div key={idx} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, animation: moved ? 'mpBannerIn 220ms var(--ease-out)' : undefined }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--brand-text)', minWidth: 0 }}>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
+            {ad.sponsor && <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)', borderRadius: 5, padding: '1px 6px' }}>Sponsored</span>}
+          </div>
+          <div style={{ marginTop: 4, fontSize: 17, fontWeight: 750, letterSpacing: '-0.4px', lineHeight: 1.22, color: 'var(--text-primary)', overflow: 'hidden',
+            display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2 }}>{ad.body}</div>
+          <span style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 8, height: 34, padding: '0 5px 0 14px', borderRadius: 999,
+            background: 'var(--text-primary)', color: 'var(--bg)', fontSize: 13, fontWeight: 650 }}>
+            {isExternalAd(ad) ? 'Open' : 'Try now'}
+            <span style={{ width: 24, height: 24, borderRadius: '50%', background: 'var(--bg)', color: 'var(--text-primary)', display: 'grid', placeItems: 'center' }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </span>
+          </span>
+        </div>
+        <span aria-hidden style={{ flexShrink: 0, marginRight: 4 }}><AdArt ad={ad} size={84} radius={24} /></span>
+      </div>
+      {count > 1 && (
+        <span aria-hidden style={{ position: 'absolute', left: 16, bottom: 10, display: 'flex', gap: 4 }}>
+          {Array.from({ length: count }, (_, i) => <span key={i} style={{ width: 5, height: 5, borderRadius: 3, background: 'var(--text-primary)', opacity: 0.2 }} />)}
+          <span style={{ position: 'absolute', top: 0, left: -4.5, width: 14, height: 5, borderRadius: 3, background: 'var(--brand-text)',
+            transform: `translateX(${idx * 9}px)`, transition: 'transform 200ms var(--ease-out)' }} />
+        </span>
+      )}
+      <style>{`@keyframes mpBannerIn { from { opacity: 0.5; transform: translateX(14px) } to { opacity: 1; transform: none } }`}</style>
+    </div>
+  )
+}
+
+function FeatureBanner({ height, onOpen, docked, inCard, tile, hero }: { height: number; onOpen: (path: string) => void; docked?: boolean; inCard?: boolean
   /** Phone Home (27 Nov): AdTile - large logo, title and text, Sponsored + dots, a round arrow; the whole card taps. */
-  tile?: boolean }) {
+  tile?: boolean
+  /** Phone Home top (13 Dec 2026): the big soft-green promo card of the user's reference layout. */
+  hero?: boolean }) {
   const hub = useHubLabel()
   const ads = useAds('home')
   const [idx0, setIdx] = useState(0)
@@ -2028,6 +2039,8 @@ function FeatureBanner({ height, onOpen, docked, inCard, tile }: { height: numbe
       if (Math.abs(dx) > 40) { e.preventDefault(); setUserMoved(true); setIdx(i => (i + (dx < 0 ? 1 : n - 1)) % n) }
     },
   }
+  if (hero) return <AdHero ad={b} idx={idx} count={ads.length} title={b.sponsor ? b.title : hub(b.title)} height={height}
+    moved={bannerMoved.current} swipe={swipe} onOpen={() => openAd(b, onOpen)} />
   if (tile) return <AdTile ad={b} idx={idx} count={ads.length} title={b.sponsor ? b.title : hub(b.title)} height={height}
     moved={bannerMoved.current} swipe={swipe} onOpen={() => openAd(b, onOpen)} />
   return (
@@ -2679,9 +2692,10 @@ export function HomePage() {
     // No shadow (2 Dec 2026): with one it looked like it floated over the band.
     // 13 Dec 2026: a deep green card (#092A23, the user's pick), light and
     // dark, with white text.
-    // 13 Dec 2026: 5% narrower than the column (centred) and a little taller.
-    width: '95%', marginInline: 'auto',
-    padding: '14px 0 14px', background: '#092A23', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 24,
+    // 13 Dec 2026 (the user's reference layout): a slim bar, 92% of the
+    // column's width and centred.
+    width: '92%', marginInline: 'auto',
+    padding: '12px 4px 12px 0', background: '#092A23', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 18,
     overflow: 'hidden', minWidth: 0,
     display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxSizing: 'border-box',
     boxShadow: 'var(--hero-card-shadow, none)',
@@ -2691,24 +2705,28 @@ export function HomePage() {
     ['--hero-chip' as string]: 'rgba(255,255,255,0.14)', ['--hero-badge' as string]: 'rgba(255,255,255,0.16)',
     ['--skel-fill' as string]: 'rgba(255,255,255,0.14)', ['--skel-glow' as string]: 'rgba(255,255,255,0.18)',
   }
-  const heroButtons = (items: ReadonlyArray<{ label: string; path: string; icon: 'pay' | 'receive' | 'swap' | 'hub' | 'recover' }>) => (
-    // Under the card (13 Dec 2026, from the user's reference): one panel, each
-    // action a round brand-teal button with its label under it.
-    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`, marginTop: 10, padding: '14px 6px 12px',
-      background: 'var(--surface)', border: '1px solid var(--card-border)', borderRadius: 24 }}>
-      {items.map(a => {
-        const lockedBtn = accountLock.locked && isLockedPath(a.path)
+  const heroShortcuts = (
+    // Under the balance bar (13 Dec 2026, the user's reference layout): round
+    // shortcuts on a soft green, label under each. More opens the sheet.
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', marginTop: 14 }}>
+      {HERO_BUTTONS.map(a => {
+        const isMore = a.icon === 'more'
+        const lockedBtn = !isMore && accountLock.locked && isLockedPath(a.path)
         const label = a.icon === 'hub' ? tileView('hub').label.replace(/ Hub$/, '') : a.label
+        const dot = isMore && ongoingTradesCount > 0 && !homeTileIds.includes('p2p')
+        const newDot = isMore && !dot && homeNews.hasNew
         return (
-          <button key={a.path} type="button" aria-label={label} onClick={() => navigate(a.path)} className="mp-press"
+          <button key={a.label} type="button" aria-label={isMore && homeNews.hasNew ? 'More, new updates' : label}
+            onClick={() => { if (isMore) { setShowMore(true); homeNews.markSeen() } else navigate(a.path) }} className="mp-press"
             style={{ minWidth: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
-              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, opacity: lockedBtn ? 0.45 : 1 }}>
-            <span style={{ position: 'relative', width: 48, height: 48, borderRadius: '50%', background: 'var(--brand)', display: 'grid', placeItems: 'center' }}>
-              <ActionIcon name={a.icon} size={21} color="#fff" />
+              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, opacity: lockedBtn ? 0.45 : 1 }}>
+            <span style={{ position: 'relative', width: 52, height: 52, borderRadius: '50%', background: 'var(--tile-mint)', border: '1px solid var(--card-border)', boxSizing: 'border-box', display: 'grid', placeItems: 'center' }}>
+              <ActionIcon name={a.icon} size={22} color="var(--brand-text)" />
               {lockedBtn && <LockBadge />}
+              {dot && <span aria-label="Open P2P trade" style={{ position: 'absolute', top: 0, right: 0, width: 11, height: 11, borderRadius: '50%', background: 'var(--danger)', border: '2px solid var(--bg)' }} />}
+              {newDot && <span aria-label="New updates" style={{ position: 'absolute', top: 0, right: 0, width: 11, height: 11, borderRadius: '50%', background: 'var(--accent)', border: '2px solid var(--bg)' }} />}
             </span>
-            {/* Up to two lines at large phone text, then cut. */}
-            <span style={{ maxWidth: '100%', fontSize: 'min(13px, 3.3vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center',
+            <span style={{ maxWidth: '100%', fontSize: 'min(12.5px, 3.2vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center',
               overflow: 'hidden', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{label}</span>
           </button>
         )
@@ -3962,12 +3980,14 @@ export function HomePage() {
             Single auto-rotating line, sits inline in the page's own flow
             (not a fixed/portalled overlay like the old stacked-card
             version) - see OrderTicker's own comment for why. */}
-        <OrderTicker
+        {/* 13 Dec 2026: not on the phone's Home (the user's reference layout);
+            an open trade still shows as a dot on P2P. */}
+        {isDesktop && <OrderTicker
           popups={allP2PPopups}
           onOpenOrder={(n) => { clearTradePopupsFor(n); navigate(n.tradeId ? `/p2p/trade/${n.tradeId}` : '/p2p/my-trades') }}
           onDismissOrder={clearTradePopupsFor}
           onViewAll={() => setShowAllOrders(true)}
-        />
+        />}
         <AnimatePresence>
           {showAllOrders && (
             <AllOrdersPopup key="all-orders"
@@ -4082,19 +4102,19 @@ export function HomePage() {
             )}
           </div>
         ) : (
-          // Mobile hero (13 Dec 2026, from the user's reference): one teal balance
-          // card for every account - the Multichain Hub card, its swipe and the
-          // dots are gone - then Pay / Receive / Swap / Multichain as round
-          // buttons in a panel under it.
+          // Mobile top (13 Dec 2026, the user's reference layout): the promo
+          // banner, then a slim deep green balance bar with Receive, then round
+          // Pay / Swap / Multichain / More shortcuts.
           <div style={{ position: 'relative', zIndex: 3, marginTop: 6 }}>
-            <div style={heroCardStyle}>
+            <FeatureBanner height={133} hero onOpen={path => navigate(path)} />
+            <div style={{ ...heroCardStyle, marginTop: 16 }}>
               <AvailableBalanceCard
                 portfolioTotal={portfolioTotal} balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden}
-                walletAddress={walletAddress} shortAddr={shortAddr} handle={username ? arcHandle : undefined} showToastMessage={showToastMessage} navigate={navigate} fmt={fmt}
+                walletAddress={walletAddress} onReceive={() => navigate('/receive')} fmt={fmt}
                 trend={mobileBalanceTrend} inlineTrend
               />
             </div>
-            {heroButtons(HERO_BUTTONS)}
+            {heroShortcuts}
           </div>
         )}
 
@@ -4123,25 +4143,39 @@ export function HomePage() {
           </>
         ) : (
           <>
-            {/* 12 Dec 2026 (asked for): Quick Actions on its own (no Updates tab),
-                Recent paid right under it; Updates now opens from More. */}
-            <HomeQuickActions columns={HOME_TILE_COUNT + 1} actions={
-              <>
+            {/* 13 Dec 2026 (the user's reference layout): Quick Actions as a grid
+                of Home's eight tiles, View all opens the sheet; Recent paid under it.
+                The promo banner moved to the top. */}
+            <section aria-label="Quick Actions">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.3px' }}>Quick Actions</span>
+                <button type="button" onClick={() => { setShowMore(true); homeNews.markSeen() }}
+                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13.5, fontWeight: 600, color: 'var(--brand-text)' }}>View all</button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
                 {homeTileIds.map((id, i) => {
                   const def = tileView(id)
                   const locked = accountLock.locked && isLockedPath(def.path)
-                  return <TabAction key={id} icon={def.icon} label={def.label.replace(/ Hub$/, '')} ariaLabel={def.label} tone={HOME_TILE_TONES[i]}
-                    locked={locked} dot={id === 'p2p' && ongoingTradesCount > 0}
-                    onClick={() => { if (def.path === '/scanner') prewarmCamera(); openAction(navigate, def.path) }} />
+                  const tone = HOME_TILE_TONES[i % HOME_TILE_TONES.length]
+                  return (
+                    <button key={id} type="button" aria-label={def.label} className="mp-press"
+                      onClick={() => { if (def.path === '/scanner') prewarmCamera(); openAction(navigate, def.path) }}
+                      style={{ position: 'relative', minWidth: 0, minHeight: 76, borderRadius: 16, border: '1px solid var(--card-border)', background: 'var(--glass-fill)',
+                        boxShadow: 'var(--glass-card)', cursor: 'pointer', font: 'inherit', padding: '8px 4px', display: 'flex', flexDirection: 'column',
+                        alignItems: 'center', justifyContent: 'center', gap: 6, opacity: locked ? 0.45 : 1 }}>
+                      <span style={{ position: 'relative', width: 34, height: 34, borderRadius: 11, background: `var(--tile-${tone})`, display: 'grid', placeItems: 'center' }}>
+                        <ActionIcon name={def.icon} size={20} color={`var(--tile-${tone}-ink)`} />
+                        {locked && <LockBadge />}
+                      </span>
+                      <span style={{ maxWidth: '100%', fontSize: 'min(11.5px, 3vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center',
+                        overflow: 'hidden', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{def.label.replace(/ Hub$/, '')}</span>
+                      {id === 'p2p' && ongoingTradesCount > 0 && <span aria-label="Open P2P trade" style={{ position: 'absolute', top: 6, right: 6, width: 9, height: 9, borderRadius: '50%', background: 'var(--danger)' }} />}
+                    </button>
+                  )
                 })}
-                {/* An open P2P trade, when P2P isn't one of Home's tiles: on More. */}
-                <TabAction icon="more" label="More" ariaLabel={homeNews.hasNew ? 'More, new updates' : 'More'} tone="mint"
-                  onClick={() => { setShowMore(true); homeNews.markSeen() }}
-                  dot={ongoingTradesCount > 0 && !homeTileIds.includes('p2p')} newDot={homeNews.hasNew} />
-              </>
-            } />
+              </div>
+            </section>
             <RecentPaidCard navigate={navigate} />
-            <FeatureBanner height={92} tile onOpen={path => navigate(path)} />
           </>
         ))}
 
@@ -4255,7 +4289,7 @@ export function HomePage() {
                 </div>
               ) : homeRecentActivity.slice(0, 3).map((r, i, list) => (
                 <ActivityRow key={r.id} record={r} isFirst={i === 0} isLast={i === list.length - 1}
-                  onSelect={() => { recentFlash.opened(); setSelectedActivity(r) }} flash={r.id === recentFlash.flashId} textScale={0.9} />
+                  onSelect={() => { recentFlash.opened(); setSelectedActivity(r) }} flash={r.id === recentFlash.flashId} textScale={0.9} boldTitle />
               ))}
             </div>
           </div>

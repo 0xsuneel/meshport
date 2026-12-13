@@ -485,13 +485,15 @@ export function activityMove(record: ActivityRecord): MoveBreakdown | null {
 export const networkFeeLabel = (record: ActivityRecord) =>
   (record.metadata as any)?.route === 'ub' ? 'Gateway fee' : 'Circle fee'
 
-export function ActivityRow({ record, onSelect, flash, inPanel, textScale = 1 }: {
+export function ActivityRow({ record, onSelect, flash, inPanel, textScale = 1, boldTitle = false }: {
   record: ActivityRecord; isFirst: boolean; isLast: boolean; onSelect: () => void
   /** The row whose details were just closed - flashes once. */
   flash?: boolean
   /** Inside a desktop history panel (16px sides, like Swap's). */
   inPanel?: boolean
   /** Text size factor (Home's Recent activity: 0.9). */
+  /** Home's Recent activity: the title in bold. */
+  boldTitle?: boolean
   textScale?: number
 }) {
   const {
@@ -543,7 +545,7 @@ export function ActivityRow({ record, onSelect, flash, inPanel, textScale = 1 }:
 
       {/* Details */}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14 * textScale, fontWeight: 600, color: 'var(--text-primary)', ...oneLine }}>{title}</div>
+        <div style={{ fontSize: 14 * textScale, fontWeight: boldTitle ? 700 : 600, color: 'var(--text-primary)', ...oneLine }}>{title}</div>
         {subtitle ? (
           <div style={{ fontSize: 11 * textScale, color: 'var(--text-secondary)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {subtitle}
