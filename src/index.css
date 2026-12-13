@@ -192,6 +192,7 @@
   /* Home hero cards (27 Nov): brand-tinted text and buttons, teal Pay/Transfer. */
   --hero-ink: #E8F5F2;  --hero-ink-2: #B5D6D0;  --hero-up: #4FD1B9;
   --hero-btn: #0F2A27;  --hero-btn-ink: #D5EEE9;  --hero-btn-line: #1A3E3A;  --hero-pay: #1E9488;
+  --hero-card-shadow: none;
   /* Home's top band (27 Nov): brand teal fading into the page, ending behind the balance card. */
   --home-band-top: #0E4F49;  --home-band-sub: #9FE3D2;  --home-chip: #E8F5F2;  --home-pill: rgba(0,0,0,0.22);
   /* Brand teal only; the fade starts and ends gently (eased), so no edge shows where it begins. */
@@ -276,6 +277,7 @@
   /* Home hero cards (27 Nov): brand-tinted text and buttons, teal Pay/Transfer. */
   --hero-ink: #E8F5F2;  --hero-ink-2: #B5D6D0;  --hero-up: #4FD1B9;
   --hero-btn: #0F2A27;  --hero-btn-ink: #D5EEE9;  --hero-btn-line: #1A3E3A;  --hero-pay: #1E9488;
+  --hero-card-shadow: none;
   /* Home's top band (27 Nov): brand teal fading into the page, ending behind the balance card. */
   --home-band-top: #0E4F49;  --home-band-sub: #9FE3D2;  --home-chip: #E8F5F2;  --home-pill: rgba(0,0,0,0.22);
   /* Brand teal only; the fade starts and ends gently (eased), so no edge shows where it begins. */
@@ -366,6 +368,7 @@
   /* Home hero cards (27 Nov): brand-tinted text and buttons, teal Pay/Transfer. */
   --hero-ink: #0F3D39;  --hero-ink-2: #36605A;  --hero-up: #12665F;
   --hero-btn: #EEF5F3;  --hero-btn-ink: #0F4F49;  --hero-btn-line: #D9E8E4;  --hero-pay: #12665F;
+  --hero-card-shadow: 0 10px 24px rgba(18,102,95,0.22);
   /* Home's top band (27 Nov): brand teal fading into the page, ending behind the balance card. */
   --home-band-top: #12665F;  --home-band-sub: #D2EFE8;  --home-chip: #FFFFFF;  --home-pill: rgba(0,0,0,0.18);
   /* Brand teal only; the fade starts and ends gently (eased), so no edge shows where it begins. */

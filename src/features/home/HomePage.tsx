@@ -1824,7 +1824,7 @@ function MultichainHubCard({
             )}
           </button>
         </span>
-        <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--accent)',
+        <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--hero-badge, var(--accent))',
           display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <ActionIcon name="hub" size={14} />
         </span>
@@ -2020,7 +2020,7 @@ function AvailableBalanceCard({
             <span className={fade} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, height: 26, padding: '0 10px', borderRadius: 13, fontSize: 11.5, fontWeight: 600,
               fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis',
               // One colour whether up, down or flat: the sign and arrow say which.
-              background: 'color-mix(in srgb, var(--hero-pay) 92%, black)', color: '#c4f7d2' }}>
+              background: 'var(--hero-chip, color-mix(in srgb, var(--hero-pay) 92%, black))', color: '#c4f7d2' }}>
               {balanceHidden ? '•••• · 7d' : staleLabel ? staleLabel
                 : flat ? 'No change · 7d' : <>{change > 0 ? '↗' : '↘'} {change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')} · 7d</>}
             </span>
@@ -2030,7 +2030,7 @@ function AvailableBalanceCard({
           <button type="button" aria-label="Copy wallet address" className="mp-press mp-hit mp-hit-sm"
             onClick={() => { copyText(walletAddress || ''); showToastMessage('Address copied', 'success') }}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 26, padding: '0 10px', borderRadius: 13, border: 'none', cursor: 'pointer', flexShrink: 0,
-              background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)', color: 'var(--text-primary)', fontSize: 11.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+              background: 'var(--hero-chip, color-mix(in srgb, var(--text-primary) 8%, transparent))', color: 'var(--text-primary)', fontSize: 11.5, fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
             {shortAddr}
             <Copy size={11} style={{ opacity: 0.8, flexShrink: 0 }} />
           </button>
@@ -2822,11 +2822,17 @@ export function HomePage() {
   const heroCardStyle: React.CSSProperties = {
     // 27 Nov: the same card as the rest of Home (no brand teal) - dark grey or white with the theme.
     // No shadow (2 Dec 2026): with one it looked like it floated over the band.
-    padding: '12px 0 14px', background: 'var(--glass-fill)', border: '1px solid var(--card-border)', borderRadius: 20,
+    // 13 Dec 2026: solid brand teal, light and dark, with white text (the
+    // "Solid teal" preview). Only colours changed; sizes and layout are as before.
+    padding: '12px 0 14px', background: '#12665F', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 20,
     overflow: 'hidden', minWidth: 0,
     display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxSizing: 'border-box',
-    // Brand-tinted text inside the card (deep teal / pale mint, not black / white).
-    ['--text-primary' as string]: 'var(--hero-ink)', ['--text-secondary' as string]: 'var(--hero-ink-2)', ['--success-text' as string]: 'var(--hero-up)',
+    boxShadow: 'var(--hero-card-shadow, none)',
+    // White text on the teal; the parts that were teal (mark, bar, dot) go white.
+    ['--text-primary' as string]: '#FFFFFF', ['--text-secondary' as string]: 'rgba(255,255,255,0.74)', ['--success-text' as string]: '#C4F7D2',
+    ['--hero-pay' as string]: '#FFFFFF', ['--glass-fill' as string]: '#12665F',
+    ['--hero-chip' as string]: 'rgba(255,255,255,0.14)', ['--hero-badge' as string]: 'rgba(255,255,255,0.16)',
+    ['--skel-fill' as string]: 'rgba(255,255,255,0.14)', ['--skel-glow' as string]: 'rgba(255,255,255,0.18)',
   }
   const heroButtons = (items: ReadonlyArray<{ label: string; path: string; icon: 'pay' | 'receive' | 'swap' | 'hub' | 'recover'; accent: boolean }>) => (
     // Under the card (2 Dec 2026): pill buttons with the asset cards' border;
@@ -4243,7 +4249,9 @@ export function HomePage() {
               <>
               <div ref={heroRailRef} className="no-scrollbar" aria-label="Balance and Multichain Hub" onScroll={onHeroRailScroll} style={{
                 display: 'flex', gap: 20, overflowX: 'auto', overflowY: 'hidden', scrollSnapType: 'x mandatory', overscrollBehaviorX: 'contain',
-                margin: '0 -20px', padding: '0 20px', scrollPaddingInline: 20, WebkitOverflowScrolling: 'touch',
+                // Room for the teal card's light-mode shadow, which the rail would
+                // otherwise cut off; the margins take it back, so nothing moves.
+                margin: '-14px -20px -34px', padding: '14px 20px 34px', scrollPaddingInline: 20, WebkitOverflowScrolling: 'touch',
               }}>
                 <div style={{ ...heroCardStyle, flex: '0 0 100%', scrollSnapAlign: 'start', scrollSnapStop: 'always' }}>
                   <AvailableBalanceCard
