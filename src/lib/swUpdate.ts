@@ -271,7 +271,7 @@ function showReadyPill(): void {
     Object.assign(el.style, {
       position: 'fixed', left: '50%', transform: 'translateX(-50%)', zIndex: '10000',
       top: 'calc(var(--safe-top) + 10px)', padding: '8px 14px', borderRadius: '999px',
-      border: 'none', background: 'var(--brand, #12665F)', color: '#fff', cursor: 'pointer',
+      border: 'none', background: 'var(--brand, #092A23)', color: '#fff', cursor: 'pointer',
       font: '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', boxShadow: '0 6px 20px rgba(0,0,0,0.25)',
     })
     el.addEventListener('click', () => { el.remove(); void switchToNewVersion() })
@@ -399,7 +399,7 @@ export function showUpdating(): void {
     // layout (64 px logo with the text under it, other colours), and after
     // the reload the logo vanished and the text jumped: two screens.
     const dark = document.documentElement.getAttribute('data-theme') === 'dark'
-    const ink = dark ? '#24A193' : '#0F5C57'
+    const ink = dark ? '#6CC4A6' : '#092A23'
     const el = document.createElement('div')
     el.id = 'mp-updating'
     el.setAttribute('role', 'status')
@@ -441,7 +441,7 @@ function renderProgress(fraction: number): void {
       if (!document.documentElement.classList.contains('mp-updating')) return // not on an update screen
       const opening = !!splash && !splash.classList.contains('splash-hide') && !document.documentElement.classList.contains('mp-refresh')
       const dark = document.documentElement.getAttribute('data-theme') === 'dark'
-      const ink = opening ? '#A9D9CF' : dark ? '#24A193' : '#0F5C57'
+      const ink = opening ? '#A9D9CF' : dark ? '#6CC4A6' : '#092A23'
       bar = document.createElement('div')
       bar.id = 'mp-update-progress'
       bar.setAttribute('role', 'progressbar')

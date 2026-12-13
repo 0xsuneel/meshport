@@ -193,8 +193,8 @@ const APPEARANCE_OPTIONS: { mode: ThemeMode; label: string; description: string;
 // what light/dark actually look like regardless of the page's own current
 // theme - pulled straight from the light/dark blocks in index.css.
 const PREVIEW_PALETTE: Record<'light' | 'dark', { bg: string; surface: string; border: string; text: string; textSecondary: string; brand: string }> = {
-  light: { bg: '#F5F4F0', surface: '#FFFEFB', border: '#ECE8E0', text: '#1B1D1F', textSecondary: '#45494D', brand: '#12665F' },
-  dark:  { bg: '#000000', surface: '#111111', border: '#1F1F1F', text: '#FFFFFF', textSecondary: '#B4B4B4', brand: '#12665F' },
+  light: { bg: '#F5F4F0', surface: '#FFFEFB', border: '#ECE8E0', text: '#1B1D1F', textSecondary: '#45494D', brand: '#092A23' },
+  dark:  { bg: '#000000', surface: '#111111', border: '#1F1F1F', text: '#FFFFFF', textSecondary: '#B4B4B4', brand: '#092A23' },
 }
 
 // Desktop-only: a live mock of the app chrome so picking a theme shows what

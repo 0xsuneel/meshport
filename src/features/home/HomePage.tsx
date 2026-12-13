@@ -2701,7 +2701,7 @@ export function HomePage() {
           <button key={a.path} type="button" aria-label={label} onClick={() => navigate(a.path)} className="mp-press"
             style={{ minWidth: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, opacity: lockedBtn ? 0.45 : 1 }}>
-            <span style={{ position: 'relative', width: 48, height: 48, borderRadius: '50%', background: '#12665F', display: 'grid', placeItems: 'center' }}>
+            <span style={{ position: 'relative', width: 48, height: 48, borderRadius: '50%', background: 'var(--brand)', display: 'grid', placeItems: 'center' }}>
               <ActionIcon name={a.icon} size={21} color="#fff" />
               {lockedBtn && <LockBadge />}
             </span>

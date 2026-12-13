@@ -28,7 +28,7 @@ const CHAINS: Record<string, { name: string; color: string; bg: string; logo?: s
   Sonic:       { name: 'Sonic',      color: '#FF6B2B', bg: '#0A1B3D',                                  logo: '/logos/chains/sonic.svg'         },
   Unichain:      { name: 'Unichain',   color: '#FF007A', bg: '#FF007A',                                  logo: '/logos/chains/unichain.svg'       },
   'World Chain': { name: 'World Chain',color: '#ffffff', bg: '#191919',                                  logo: '/logos/chains/world.svg'      },
-  'Arc Testnet': { name: 'Arc',        color: 'var(--brand)', bg: 'var(--brand)', logo: '/logos/chains/arc.svg' },
+  'Arc Testnet': { name: 'Arc',        color: 'var(--brand-text)', bg: 'var(--brand)', logo: '/logos/chains/arc.svg' },
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

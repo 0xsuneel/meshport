@@ -32,7 +32,7 @@ export interface QrCardProps {
   top?: React.ReactNode
 }
 
-const TEAL = '#0F5C57'
+const TEAL = '#092A23'
 export const QR_WALLETS = 'MeshPort · MetaMask · OKX · Trust · Coinbase'
 
 /** A small box on the card over the QR ("Username · rajesh.arc"), side by

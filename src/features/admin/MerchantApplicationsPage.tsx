@@ -306,7 +306,7 @@ export function MerchantApplicationsPage() {
                         <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{BUSINESS_DOC_KINDS.find(k => k.id === d.kind)?.label ?? 'Document'}</span>
                         <span style={{ display: 'block', fontSize: 11, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
                       </span>
-                      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--brand)' }}>Open</span>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--brand-text)' }}>Open</span>
                     </button>
                   ))}
                 </div>

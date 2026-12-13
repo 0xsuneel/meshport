@@ -227,7 +227,7 @@ export function ReceivePage() {
       ) : qrError ? (
         <div role="alert" className="flex flex-col items-center gap-2 py-6">
           <p className="text-danger text-xs text-center px-2">QR generation failed</p>
-          <button onClick={() => { setQrError(false); setQrReady(false) }} className="text-brand text-xs underline">Retry</button>
+          <button onClick={() => { setQrError(false); setQrReady(false) }} className="text-brand-text text-xs underline">Retry</button>
         </div>
       ) : (
         <QrCard title={card.title} subtitle={card.subtitle} tag={card.tag} caption={card.caption} top={cardTop}>

@@ -708,7 +708,7 @@ export function RewardsPage() {
         {/* The page's mark, centred (approved preview). */}
         <h1 aria-label="MeshPort Rewards" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1, pointerEvents: 'none' }}>
           <small style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.14em', color: 'var(--brand-text)' }}>MESHPORT</small>
-          <b style={{ fontSize: 24, fontWeight: 900, letterSpacing: '-.5px', fontStyle: 'italic', textTransform: 'uppercase', background: 'linear-gradient(180deg, #1C8A7F, #0E524C)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', paddingRight: 2 }}>Rewards</b>
+          <b style={{ fontSize: 24, fontWeight: 900, letterSpacing: '-.5px', fontStyle: 'italic', textTransform: 'uppercase', background: 'linear-gradient(180deg, var(--brand-text), var(--accent))', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', paddingRight: 2 }}>Rewards</b>
         </h1>
       </>}
       {isDesktop && howBtn}

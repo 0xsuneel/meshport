@@ -41,7 +41,7 @@ export interface ReceiptCardProps {
   printable?: boolean
 }
 
-const INK = '#0F5C57'
+const INK = '#092A23'
 const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 export function ReceiptCard({

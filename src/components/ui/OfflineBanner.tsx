@@ -43,7 +43,7 @@ export function OfflineBanner() {
             top: 'calc(var(--safe-top) + 10px)',
             display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', borderRadius: 999,
             fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', pointerEvents: 'none',
-            color: '#fff', background: state === 'offline' || state === 'slow' ? '#2B3137' : '#12665F',
+            color: '#fff', background: state === 'offline' || state === 'slow' ? '#2B3137' : '#092A23',
             boxShadow: '0 6px 18px -6px rgba(0,0,0,0.4)',
           }}>
           {state === 'slow' ? (

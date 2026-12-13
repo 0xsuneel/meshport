@@ -112,7 +112,7 @@ export function PointsConvertPage({
       <div className="header-row mp-glass-header flex-shrink-0 gap-3 px-5 pt-header pb-header" style={{ position: 'relative' }}>
         <button type="button" onClick={onClose} className="back-btn" aria-label="Back"><ArrowLeft className="w-5 h-5 text-text-primary" /></button>
         <h1 aria-label={U ? 'MeshPort USDC rewards' : 'MeshPort Points'} style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', marginTop: 'calc(var(--safe-top, 0px) / 2)', display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1, pointerEvents: 'none' }}>
-          <b style={{ fontSize: 24, fontWeight: 900, letterSpacing: '-.5px', fontStyle: 'italic', textTransform: 'uppercase', background: 'linear-gradient(180deg, #1C8A7F, #0E524C)', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', paddingRight: 2 }}>MeshPort</b>
+          <b style={{ fontSize: 24, fontWeight: 900, letterSpacing: '-.5px', fontStyle: 'italic', textTransform: 'uppercase', background: 'linear-gradient(180deg, var(--brand-text), var(--accent))', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', paddingRight: 2 }}>MeshPort</b>
           <small style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.14em', color: accent, marginTop: 3 }}>{U ? 'USDC REWARDS' : 'POINTS'}</small>
         </h1>
       </div>

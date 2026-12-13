@@ -12,7 +12,7 @@ import { biometricAction, biometricWaiting, type BiometricVerb } from '@/lib/bio
 // never resizes the sheet.
 //
 // Look (9 Dec): a solid disc in --brand-text, the brand colour tuned per
-// theme (the plain #12665F disc was dim on black), two rings that ripple out while the
+// theme (a plain brand-colour disc was dim on black), two rings that ripple out while the
 // prompt is open so it reads as "listening", and "Use passcode" as a quiet
 // text button - the big outlined box competed with the main action.
 /** How long the tick shows before the screen moves on. */

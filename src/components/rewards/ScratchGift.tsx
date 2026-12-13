@@ -133,7 +133,7 @@ export function ScratchGift({ watch = true, light = false }: { watch?: boolean; 
             <style>{`.sg-won{animation:sgIn .45s cubic-bezier(.3,1.5,.5,1) both}@keyframes sgIn{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}`}</style>
             <p style={{ fontSize: 15, fontWeight: 700, marginBottom: 12 }}>You won a scratch card!</p>
             <div ref={cardRef} style={{ width: 200, height: 200, margin: '0 auto', borderRadius: 22, position: 'relative', overflow: 'hidden', display: 'grid', placeItems: 'center',
-              background: 'linear-gradient(135deg, #12665F 0%, #1C8A7F 55%, #2BA393 100%)', boxShadow: '0 18px 40px rgba(0,0,0,.35)' }}>
+              background: 'linear-gradient(135deg, #092A23 0%, #134236 55%, #1A5C4C 100%)', boxShadow: '0 18px 40px rgba(0,0,0,.35)' }}>
               <span style={{ position: 'absolute', inset: 0, background: 'repeating-linear-gradient(115deg, rgba(255,255,255,.08) 0 12px, transparent 12px 24px)' }} />
               <span style={{ position: 'relative', width: 64, height: 64, borderRadius: 18, background: 'rgba(255,255,255,.18)', display: 'grid', placeItems: 'center' }}>
                 <Gift size={34} color="#fff" strokeWidth={2} />

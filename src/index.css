@@ -114,27 +114,27 @@
   --popup-edge: color-mix(in srgb, var(--text-primary) 8%, transparent);
   --popup-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 28px 64px -16px rgba(16,24,32,0.34), 0 10px 24px -10px rgba(16,24,32,0.18);
   color-scheme: dark;
-  --brand:          #12665F;
-  --mesh-loader:    #12665F;  /* moving logo: brand teal */
-  --brand-text:     #24A193;  /* brand-coloured TEXT (links, highlights): a lighter step of the brand teal, readable on black */
-  --brand-text-rgb: 36 161 147;
+  --brand:          #092A23;
+  --mesh-loader:    #6CC4A6;  /* moving logo: the light step of the brand green, so it shows on black */
+  --brand-text:     #6CC4A6;  /* brand-coloured TEXT (links, highlights): a light step of the brand green, readable on black */
+  --brand-text-rgb: 108 196 166;
   --nav-idle:       #B4B4B4;  /* inactive bottom-bar tabs */
-  --nav-active-bg:  var(--brand);   /* selected tab: brand teal, white icon */
+  --nav-active-bg:  var(--brand);   /* selected tab: brand green, white icon */
   --nav-active-fg:  #FFFFFF;
-  --header:         #12665F;
+  --header:         #092A23;
   --header-text:    #FFFFFF;
   --header-subtext: #CDEDE2;
-  --accent:         #1E9488;  /* brand teal family */
-  --accent-text:    #24A193;
+  --accent:         #1A5C4C;  /* brand green family: a step lighter than the brand, so it shows on black */
+  --accent-text:    #6CC4A6;
   --success:        #15806B;
   --warning:        #E5A93B;
   --danger:         #D63B40;
   /* Status colours as TEXT: the fills above are bright tones for dots,
      badges and tints; as text they need >=4.5:1 on cards and the page. */
-  --success-text:   #24A193;
+  --success-text:   #6CC4A6;
   --warning-text:   #E5A93B;
   --danger-text:    #F0686C;
-  --success-text-rgb: 36 161 147;  --warning-text-rgb: 229 169 59; --danger-text-rgb: 240 104 108;
+  --success-text-rgb: 108 196 166;  --warning-text-rgb: 229 169 59; --danger-text-rgb: 240 104 108;
   --text-primary:   #FFFFFF;
   --text-secondary: #B4B4B4;
   --text-muted:     #949494;
@@ -143,7 +143,7 @@
   --card:           #111111;
   --border:         #1F1F1F;
   --card-border:    var(--border);   /* card outline (light: none - flat cards) */
-  --link:           #24A193;
+  --link:           #6CC4A6;
   --avatar-1: #1D9E75; --avatar-2: #97C459; --avatar-3: #7F77DD; --avatar-4: #F0997B;
   --usdc-bg:   #0C447C33;
   --usdc-icon: #85B7EB;
@@ -156,13 +156,13 @@
      `var(--brand)` etc. usage elsewhere (plain inline styles, the
      utility classes below) keeps using the hex vars above, untouched -
      these are purely additive for the Tailwind color config. */
-  --brand-rgb: 18 102 95;      --header-rgb: 18 102 95;
+  --brand-rgb: 9 42 35;        --header-rgb: 9 42 35;
   --header-text-rgb: 255 255 255; --header-subtext-rgb: 205 237 226;
-  --accent-rgb: 30 148 136;    --accent-text-rgb: 36 161 147;
+  --accent-rgb: 26 92 76;      --accent-text-rgb: 108 196 166;
   --success-rgb: 21 128 107;   --warning-rgb: 229 169 59; --danger-rgb: 214 59 64;
   --text-primary-rgb: 255 255 255; --text-secondary-rgb: 180 180 180; --text-muted-rgb: 148 148 148;
   --bg-rgb: 0 0 0; --surface-rgb: 17 17 17; --card-rgb: 17 17 17; --border-rgb: 31 31 31;
-  --link-rgb: 36 161 147;
+  --link-rgb: 108 196 166;
   --avatar-1-rgb: 29 158 117; --avatar-2-rgb: 151 196 89; --avatar-3-rgb: 127 119 221; --avatar-4-rgb: 240 153 123;
   --usdc-icon-rgb: 133 183 235;
   /* Soft elevation - no glow anywhere. Alpha-black shadows read correctly
@@ -186,17 +186,17 @@
   /* Pastel tiles (quick actions, recent people) and the warm accent. */
   --tile-peach:      #2B1C14;  --tile-peach-ink:  #F0A57C;
   --tile-sky:        #14243A;  --tile-sky-ink:    #8DB8EA;
-  --tile-mint:       #0F2421;  --tile-mint-ink:   #24A193;
+  --tile-mint:       #0B231E;  --tile-mint-ink:   #6CC4A6;
   --tile-butter:     #2A2210;  --tile-butter-ink: #E9BC4C;
   --mustard:         #E9BC4C;  --mustard-ink:     #3A2C06;
   /* Home hero cards (27 Nov): brand-tinted text and buttons, teal Pay/Transfer. */
-  --hero-ink: #E8F5F2;  --hero-ink-2: #B5D6D0;  --hero-up: #4FD1B9;
-  --hero-btn: #0F2A27;  --hero-btn-ink: #D5EEE9;  --hero-btn-line: #1A3E3A;  --hero-pay: #1E9488;
+  --hero-ink: #E8F5F2;  --hero-ink-2: #B5D6D0;  --hero-up: #6CC4A6;
+  --hero-btn: #0B231E;  --hero-btn-ink: #D5EEE9;  --hero-btn-line: #173A32;  --hero-pay: #1A5C4C;
   --hero-card-shadow: none;
-  /* Home's top band (27 Nov): brand teal fading into the page, ending behind the balance card. */
-  --home-band-top: #0E4F49;  --home-band-sub: #9FE3D2;  --home-chip: #E8F5F2;  --home-pill: rgba(0,0,0,0.22);
+  /* Home's top band (27 Nov): brand green fading into the page, ending behind the balance card. */
+  --home-band-top: #092A23;  --home-band-sub: #9FE3D2;  --home-chip: #E8F5F2;  --home-pill: rgba(0,0,0,0.22);
   /* Brand teal only; the fade starts and ends gently (eased), so no edge shows where it begins. */
-  --home-band: linear-gradient(180deg, rgba(14,79,73,1) 0%, rgba(14,79,73,1) 34%, rgba(14,79,73,0.962) 42.2%, rgba(14,79,73,0.854) 50.5%, rgba(14,79,73,0.691) 58.8%, rgba(14,79,73,0.500) 67.0%, rgba(14,79,73,0.309) 75.2%, rgba(14,79,73,0.146) 83.5%, rgba(14,79,73,0.038) 91.8%, rgba(14,79,73,0.000) 100.0%);
+  --home-band: linear-gradient(180deg, rgba(9,42,35,1) 0%, rgba(9,42,35,1) 34%, rgba(9,42,35,0.962) 42.2%, rgba(9,42,35,0.854) 50.5%, rgba(9,42,35,0.691) 58.8%, rgba(9,42,35,0.500) 67.0%, rgba(9,42,35,0.309) 75.2%, rgba(9,42,35,0.146) 83.5%, rgba(9,42,35,0.038) 91.8%, rgba(9,42,35,0.000) 100.0%);
   --shadow-1: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
   --shadow-2: 0 4px 16px rgba(0,0,0,0.10), 0 2px 6px rgba(0,0,0,0.06);
   --shadow-3: 0 12px 32px rgba(0,0,0,0.16), 0 4px 12px rgba(0,0,0,0.08);
@@ -211,27 +211,27 @@
   --popup-edge: color-mix(in srgb, var(--text-primary) 11%, transparent);
   --popup-shadow: inset 0 1px 0 rgba(255,255,255,0.07), 0 28px 64px -16px rgba(0,0,0,0.75), 0 10px 24px -10px rgba(0,0,0,0.5);
   color-scheme: dark;
-  --brand:          #12665F;
-  --mesh-loader:    #12665F;  /* moving logo: brand teal */
-  --brand-text:     #24A193;  /* brand-coloured TEXT (links, highlights): a lighter step of the brand teal, readable on black */
-  --brand-text-rgb: 36 161 147;
+  --brand:          #092A23;
+  --mesh-loader:    #6CC4A6;  /* moving logo: the light step of the brand green, so it shows on black */
+  --brand-text:     #6CC4A6;  /* brand-coloured TEXT (links, highlights): a light step of the brand green, readable on black */
+  --brand-text-rgb: 108 196 166;
   --nav-idle:       #B4B4B4;  /* inactive bottom-bar tabs */
-  --nav-active-bg:  var(--brand);   /* selected tab: brand teal, white icon */
+  --nav-active-bg:  var(--brand);   /* selected tab: brand green, white icon */
   --nav-active-fg:  #FFFFFF;
-  --header:         #12665F;
+  --header:         #092A23;
   --header-text:    #FFFFFF;
   --header-subtext: #CDEDE2;
-  --accent:         #1E9488;  /* brand teal family */
-  --accent-text:    #24A193;
+  --accent:         #1A5C4C;  /* brand green family: a step lighter than the brand, so it shows on black */
+  --accent-text:    #6CC4A6;
   --success:        #15806B;
   --warning:        #E5A93B;
   --danger:         #D63B40;
   /* Status colours as TEXT: the fills above are bright tones for dots,
      badges and tints; as text they need >=4.5:1 on cards and the page. */
-  --success-text:   #24A193;
+  --success-text:   #6CC4A6;
   --warning-text:   #E5A93B;
   --danger-text:    #F0686C;
-  --success-text-rgb: 36 161 147;  --warning-text-rgb: 229 169 59; --danger-text-rgb: 240 104 108;
+  --success-text-rgb: 108 196 166;  --warning-text-rgb: 229 169 59; --danger-text-rgb: 240 104 108;
   --text-primary:   #FFFFFF;
   --text-secondary: #B4B4B4;
   --text-muted:     #949494;
@@ -240,17 +240,17 @@
   --card:           #111111;
   --border:         #1F1F1F;
   --card-border:    var(--border);   /* card outline (light: none - flat cards) */
-  --link:           #24A193;
+  --link:           #6CC4A6;
   --avatar-1: #1D9E75; --avatar-2: #97C459; --avatar-3: #7F77DD; --avatar-4: #F0997B;
   --usdc-bg:   #0C447C33;
   --usdc-icon: #85B7EB;
-  --brand-rgb: 18 102 95;      --header-rgb: 18 102 95;
+  --brand-rgb: 9 42 35;        --header-rgb: 9 42 35;
   --header-text-rgb: 255 255 255; --header-subtext-rgb: 205 237 226;
-  --accent-rgb: 30 148 136;    --accent-text-rgb: 36 161 147;
+  --accent-rgb: 26 92 76;      --accent-text-rgb: 108 196 166;
   --success-rgb: 21 128 107;   --warning-rgb: 229 169 59; --danger-rgb: 214 59 64;
   --text-primary-rgb: 255 255 255; --text-secondary-rgb: 180 180 180; --text-muted-rgb: 148 148 148;
   --bg-rgb: 0 0 0; --surface-rgb: 17 17 17; --card-rgb: 17 17 17; --border-rgb: 31 31 31;
-  --link-rgb: 36 161 147;
+  --link-rgb: 108 196 166;
   --avatar-1-rgb: 29 158 117; --avatar-2-rgb: 151 196 89; --avatar-3-rgb: 127 119 221; --avatar-4-rgb: 240 153 123;
   --usdc-icon-rgb: 133 183 235;
   /* Soft UI: on black a shadow doesn't show, so depth is a faint top highlight. */
@@ -271,17 +271,17 @@
   /* Pastel tiles (quick actions, recent people) and the warm accent. */
   --tile-peach:      #2B1C14;  --tile-peach-ink:  #F0A57C;
   --tile-sky:        #14243A;  --tile-sky-ink:    #8DB8EA;
-  --tile-mint:       #0F2421;  --tile-mint-ink:   #24A193;
+  --tile-mint:       #0B231E;  --tile-mint-ink:   #6CC4A6;
   --tile-butter:     #2A2210;  --tile-butter-ink: #E9BC4C;
   --mustard:         #E9BC4C;  --mustard-ink:     #3A2C06;
   /* Home hero cards (27 Nov): brand-tinted text and buttons, teal Pay/Transfer. */
-  --hero-ink: #E8F5F2;  --hero-ink-2: #B5D6D0;  --hero-up: #4FD1B9;
-  --hero-btn: #0F2A27;  --hero-btn-ink: #D5EEE9;  --hero-btn-line: #1A3E3A;  --hero-pay: #1E9488;
+  --hero-ink: #E8F5F2;  --hero-ink-2: #B5D6D0;  --hero-up: #6CC4A6;
+  --hero-btn: #0B231E;  --hero-btn-ink: #D5EEE9;  --hero-btn-line: #173A32;  --hero-pay: #1A5C4C;
   --hero-card-shadow: none;
-  /* Home's top band (27 Nov): brand teal fading into the page, ending behind the balance card. */
-  --home-band-top: #0E4F49;  --home-band-sub: #9FE3D2;  --home-chip: #E8F5F2;  --home-pill: rgba(0,0,0,0.22);
+  /* Home's top band (27 Nov): brand green fading into the page, ending behind the balance card. */
+  --home-band-top: #092A23;  --home-band-sub: #9FE3D2;  --home-chip: #E8F5F2;  --home-pill: rgba(0,0,0,0.22);
   /* Brand teal only; the fade starts and ends gently (eased), so no edge shows where it begins. */
-  --home-band: linear-gradient(180deg, rgba(14,79,73,1) 0%, rgba(14,79,73,1) 34%, rgba(14,79,73,0.962) 42.2%, rgba(14,79,73,0.854) 50.5%, rgba(14,79,73,0.691) 58.8%, rgba(14,79,73,0.500) 67.0%, rgba(14,79,73,0.309) 75.2%, rgba(14,79,73,0.146) 83.5%, rgba(14,79,73,0.038) 91.8%, rgba(14,79,73,0.000) 100.0%);
+  --home-band: linear-gradient(180deg, rgba(9,42,35,1) 0%, rgba(9,42,35,1) 34%, rgba(9,42,35,0.962) 42.2%, rgba(9,42,35,0.854) 50.5%, rgba(9,42,35,0.691) 58.8%, rgba(9,42,35,0.500) 67.0%, rgba(9,42,35,0.309) 75.2%, rgba(9,42,35,0.146) 83.5%, rgba(9,42,35,0.038) 91.8%, rgba(9,42,35,0.000) 100.0%);
   --shadow-1: 0 1px 3px rgba(0,0,0,0.35), 0 1px 2px rgba(0,0,0,0.24);
   --shadow-2: 0 4px 16px rgba(0,0,0,0.40), 0 2px 6px rgba(0,0,0,0.24);
   --shadow-3: 0 12px 32px rgba(0,0,0,0.50), 0 4px 12px rgba(0,0,0,0.30);
@@ -296,18 +296,18 @@
   --popup-edge: color-mix(in srgb, var(--text-primary) 8%, transparent);
   --popup-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 28px 64px -16px rgba(16,24,32,0.34), 0 10px 24px -10px rgba(16,24,32,0.18);
   color-scheme: light;
-  --brand:          #12665F;
-  --mesh-loader:    #12665F;  /* moving logo: brand teal on light */
-  --brand-text:     #0F5C57;  /* brand-coloured TEXT (links, highlights): readable on this background */
-  --brand-text-rgb: 15 92 87;
+  --brand:          #092A23;
+  --mesh-loader:    #092A23;  /* moving logo: brand green on light */
+  --brand-text:     #092A23;  /* brand-coloured TEXT (links, highlights): readable on this background */
+  --brand-text-rgb: 9 42 35;
   --nav-idle:       #5C6064;  /* inactive bottom-bar tabs */
-  --nav-active-bg:  var(--brand);   /* selected tab: brand teal, white icon */
+  --nav-active-bg:  var(--brand);   /* selected tab: brand green, white icon */
   --nav-active-fg:  #FFFFFF;
-  --header:         #12665F;
+  --header:         #092A23;
   --header-text:    #FFFFFF;
   --header-subtext: #CDEDE2;
-  --accent:         #1E9488;  /* brand teal family */
-  --accent-text:    #0F5C57;
+  --accent:         #0E3A31;  /* brand green family */
+  --accent-text:    #092A23;
   --success:        #2F7A45;
   --warning:        #C27A12;
   --danger:         #C41C29;
@@ -330,24 +330,24 @@
      white sheet. Dividers and inputs keep --border. */
   --card-border:    var(--bg);
   --card-shadow:    none;
-  --link:           #0F5C57;
+  --link:           #092A23;
   --avatar-1: #1D9E75; --avatar-2: #639922; --avatar-3: #534AB7; --avatar-4: #D85A30;
   --usdc-bg:   #E6F1FB;
   --usdc-icon: #0C447C;
-  --brand-rgb: 18 102 95;       --header-rgb: 18 102 95;
+  --brand-rgb: 9 42 35;         --header-rgb: 9 42 35;
   --header-text-rgb: 255 255 255; --header-subtext-rgb: 205 237 226;
-  --accent-rgb: 30 148 136;    --accent-text-rgb: 15 92 87;
+  --accent-rgb: 14 58 49;      --accent-text-rgb: 9 42 35;
   --success-rgb: 47 122 69;   --warning-rgb: 194 122 18; --danger-rgb: 196 28 41;
   --text-primary-rgb: 27 29 31; --text-secondary-rgb: 69 73 77; --text-muted-rgb: 92 96 100;
   --bg-rgb: 245 244 240; --surface-rgb: 255 254 251; --card-rgb: 255 254 251; --border-rgb: 236 232 224;
-  --link-rgb: 15 92 87;
+  --link-rgb: 9 42 35;
   --avatar-1-rgb: 29 158 117; --avatar-2-rgb: 99 153 34; --avatar-3-rgb: 83 74 183; --avatar-4-rgb: 216 90 48;
   --usdc-icon-rgb: 12 68 124;
   /* Soft UI: cards lifted by a wide soft shadow and a white top edge (no hard
      border), action buttons gently raised, small controls gently pressed in. */
   --soft-edge:  var(--bg);
   --soft-card:  none;
-  --soft-raise: inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 14px -6px rgba(18,102,95,0.45);
+  --soft-raise: inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 14px -6px rgba(9,42,35,0.45);
   --soft-inset: inset 0 1px 3px rgba(16,24,32,0.08), inset 0 -1px 0 rgba(255,255,255,0.7);
   --soft-well:  #ECEFF2;
   /* Home cards: warm white on the cream page, flat (no shadow). */
@@ -355,24 +355,24 @@
   --glass-edge:  transparent;
   --glass-card:  none;
   --glass-chip:  none;
-  --glass-raise: inset 0 1px 0 rgba(255,255,255,0.25), 0 1px 2px rgba(18,102,95,0.25), 0 8px 16px -8px rgba(18,102,95,0.5);
+  --glass-raise: inset 0 1px 0 rgba(255,255,255,0.25), 0 1px 2px rgba(9,42,35,0.25), 0 8px 16px -8px rgba(9,42,35,0.5);
   --glass-sheen: radial-gradient(190px 190px at 88% -12%, rgba(255,255,255,0.12), rgba(255,255,255,0) 70%);
   --glass-wash:  linear-gradient(transparent, transparent);
   --card-soft:   none;
   /* Pastel tiles (quick actions, recent people) and the warm accent. */
   --tile-peach:      #F8E7DB;  --tile-peach-ink:  #A4532A;
   --tile-sky:        #E1ECF8;  --tile-sky-ink:    #2F5E93;
-  --tile-mint:       #E1EFE9;  --tile-mint-ink:   #12665F;
+  --tile-mint:       #E2ECE8;  --tile-mint-ink:   #092A23;
   --tile-butter:     #F8EDC9;  --tile-butter-ink: #8A6510;
   --mustard:         #E9BC4C;  --mustard-ink:     #3A2C06;
   /* Home hero cards (27 Nov): brand-tinted text and buttons, teal Pay/Transfer. */
-  --hero-ink: #0F3D39;  --hero-ink-2: #36605A;  --hero-up: #12665F;
-  --hero-btn: #EEF5F3;  --hero-btn-ink: #0F4F49;  --hero-btn-line: #D9E8E4;  --hero-pay: #12665F;
+  --hero-ink: #092A23;  --hero-ink-2: #3B5A52;  --hero-up: #092A23;
+  --hero-btn: #EEF3F1;  --hero-btn-ink: #092A23;  --hero-btn-line: #D9E4E0;  --hero-pay: #092A23;
   --hero-card-shadow: 0 10px 24px rgba(9,42,35,0.25);
-  /* Home's top band (27 Nov): brand teal fading into the page, ending behind the balance card. */
-  --home-band-top: #12665F;  --home-band-sub: #D2EFE8;  --home-chip: #FFFFFF;  --home-pill: rgba(0,0,0,0.18);
+  /* Home's top band (27 Nov): brand green fading into the page, ending behind the balance card. */
+  --home-band-top: #092A23;  --home-band-sub: #D2EFE8;  --home-chip: #FFFFFF;  --home-pill: rgba(0,0,0,0.18);
   /* Brand teal only; the fade starts and ends gently (eased), so no edge shows where it begins. */
-  --home-band: linear-gradient(180deg, rgba(18,102,95,1) 0%, rgba(18,102,95,1) 34%, rgba(18,102,95,0.962) 42.2%, rgba(18,102,95,0.854) 50.5%, rgba(18,102,95,0.691) 58.8%, rgba(18,102,95,0.500) 67.0%, rgba(18,102,95,0.309) 75.2%, rgba(18,102,95,0.146) 83.5%, rgba(18,102,95,0.038) 91.8%, rgba(18,102,95,0.000) 100.0%);
+  --home-band: linear-gradient(180deg, rgba(9,42,35,1) 0%, rgba(9,42,35,1) 34%, rgba(9,42,35,0.962) 42.2%, rgba(9,42,35,0.854) 50.5%, rgba(9,42,35,0.691) 58.8%, rgba(9,42,35,0.500) 67.0%, rgba(9,42,35,0.309) 75.2%, rgba(9,42,35,0.146) 83.5%, rgba(9,42,35,0.038) 91.8%, rgba(9,42,35,0.000) 100.0%);
   --shadow-1: 0 1px 3px rgba(16,24,32,0.06), 0 1px 2px rgba(16,24,32,0.04);
   --shadow-2: 0 4px 16px rgba(16,24,32,0.08), 0 2px 6px rgba(16,24,32,0.04);
   --shadow-3: 0 12px 32px rgba(16,24,32,0.12), 0 4px 12px rgba(16,24,32,0.06);
@@ -506,7 +506,7 @@
    page, so headers start closer to it, like native apps. The browser keeps
    the roomier spacing. --home-header-gap is Home's own top padding. */
 :root { --header-gap: 22px; --home-header-gap: 14px; }
-/* Home hero (balance / Multichain Hub cards and their panel): the brand teal,
+/* Home hero (balance / Multichain Hub cards and their panel): the brand green,
    a little darker. Brand teal itself is unchanged everywhere else. */
 :root { --hero-card: color-mix(in srgb, var(--brand) 72%, #000); }
 @media (display-mode: standalone) {

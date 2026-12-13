@@ -4,7 +4,7 @@
 // QR on white, what to do and the wallets that scan it.
 import { drawMeshportQr, drawMark } from './qrLogo'
 
-const TEAL = '#0F5C57'
+const TEAL = '#092A23'
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
 
 export type QrCardImage = {
