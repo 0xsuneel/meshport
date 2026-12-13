@@ -3919,8 +3919,10 @@ export function HomePage() {
   const displayName = user.displayName || username || (user.username || '').replace(/\.arc$/, '') || 'User'
   const shortAddr = walletAddress ? walletAddress.slice(0, 6) + '...' + walletAddress.slice(-6) : ''
   const arcHandle = (username || '').replace(/\.arc$/, '') + '.arc'
-  // Phone header sits on the teal band: white text, see-through white chips.
-  const onBand = !isDesktop && !searchOpen
+  // 13 Dec 2026: no teal band on Home any more - the top follows the theme
+  // (white in light, black in dark), so the header uses the page's own colours.
+  // The band styling is kept behind this flag in case it comes back.
+  const onBand = false
   // On the band (27 Nov, 8): search and bell share one darker-teal pill
   // (white icons, a thin divider between), so each button itself is bare.
   const headerChip: React.CSSProperties = onBand
@@ -3941,10 +3943,8 @@ export function HomePage() {
       display: isDesktop ? 'flex' : undefined, flexDirection: isDesktop ? 'column' : undefined,
       position: 'relative',
     }}>
-      {/* Phone: the brand-teal band at the top of Home (27 Nov, C2) - from the
-          status bar down behind the balance card, fading out before its bottom edge. It
-          scrolls away with the page; the header stays teal glass. */}
-      {!isDesktop && <div aria-hidden style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 'calc(var(--safe-top) + 235px)', background: 'var(--home-band)', pointerEvents: 'none' }} />}
+      {/* The teal band that sat behind the header (27 Nov) was removed on
+          13 Dec 2026: Home's top is the page colour in both themes. */}
 
       {/* ── HEADER - floating card, no border ─────────────────────────────── */}
       {/* Desktop: DesktopHeader already covers profile/search/notifications

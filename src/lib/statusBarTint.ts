@@ -43,7 +43,8 @@ function toHex(css: string): string | null {
 // reaches halfway across (showPathAfter), a tab switch the moment the new
 // tab is drawn (showPathNow). A screen with no page slide (sign-in, the lock
 // screen…) still follows its address shortly after it changes (fallback).
-const TEAL_PATHS = new Set(['/', '/business'])
+// 13 Dec 2026: Home (/) no longer has the teal band, so its bar is the page colour.
+const TEAL_PATHS = new Set(['/business'])
 // Full-screen camera: black at the top in both themes.
 const BLACK_PATHS = new Set(['/scanner'])
 const norm = (p: string) => p.replace(/\/+$/, '') || '/'
