@@ -439,7 +439,7 @@ export function RoleManagersPanel() {
             {/* ── Which privileged roles this address holds, checked live on-chain ── */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
               {connectedWalletRoles === null ? (
-                <span style={{ fontSize: 11, color: COLORS.muted }}>Checking roles…</span>
+                <span style={{ fontSize: 12, color: COLORS.muted }}>Checking roles…</span>
               ) : (() => {
                 const badges: { label: string; on: boolean }[] = [
                   { label: 'Admin', on: connectedWalletRoles.isAdmin },
@@ -450,11 +450,11 @@ export function RoleManagersPanel() {
                 ]
                 const active = badges.filter(b => b.on)
                 if (active.length === 0) {
-                  return <span style={{ fontSize: 11, color: COLORS.muted }}>This address holds no privileged role on this contract.</span>
+                  return <span style={{ fontSize: 12, color: COLORS.muted }}>This address holds no privileged role on this contract.</span>
                 }
                 return active.map(b => (
                   <span key={b.label} style={{
-                    fontSize: 11, fontWeight: 700, color: COLORS.primaryText,
+                    fontSize: 12, fontWeight: 700, color: COLORS.primaryText,
                     background: 'color-mix(in srgb, var(--brand) 12%, transparent)',
                     border: `1px solid color-mix(in srgb, var(--brand) 35%, transparent)`,
                     borderRadius: 999, padding: '3px 9px',
@@ -485,7 +485,7 @@ export function RoleManagersPanel() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {signerAddresses.map((addr, i) => (
               <div key={addr} style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                <span style={{ flexShrink: 0, width: 18, height: 18, borderRadius: 9, background: 'color-mix(in srgb, var(--brand) 15%, transparent)', color: COLORS.primaryText, fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
+                <span style={{ flexShrink: 0, width: 18, height: 18, borderRadius: 9, background: 'color-mix(in srgb, var(--brand) 15%, transparent)', color: COLORS.primaryText, fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{i + 1}</span>
                 <AddressChip address={addr} />
               </div>
             ))}
@@ -679,7 +679,7 @@ export function RoleManagersPanel() {
                       const isMe = !!connectedWallet && connectedWallet.toLowerCase() === addr.toLowerCase()
                       return (
                         <span key={addr} style={{
-                          fontSize: 11, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 3,
+                          fontSize: 12, fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 3,
                           color: has ? COLORS.success : COLORS.muted,
                         }}>
                           {has ? <CheckCircle2 size={11} /> : <span style={{ width: 11, height: 11, borderRadius: '50%', border: `1.5px solid ${COLORS.border}`, display: 'inline-block' }} />}
@@ -738,7 +738,7 @@ export function RoleManagersPanel() {
       <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.3, marginTop: 20, marginBottom: 8 }}>
         Security Notifications
       </div>
-      <p style={{ fontSize: 11, color: COLORS.muted, marginBottom: 10, lineHeight: 1.4 }}>
+      <p style={{ fontSize: 12, color: COLORS.muted, marginBottom: 10, lineHeight: 1.4 }}>
         Every entry below is read directly from an on-chain event this contract emitted - never from a database
         record. Tap a transaction hash to see the real event that produced it.
       </p>
@@ -754,23 +754,23 @@ export function RoleManagersPanel() {
               <div key={`${e.txHash}-${i}`} style={{ background: COLORS.surface, border: `1px solid ${COLORS.border}`, borderRadius: 10, padding: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
                   <span style={{
-                    fontSize: 11, fontWeight: 700, color: COLORS[meta.color],
+                    fontSize: 12, fontWeight: 700, color: COLORS[meta.color],
                     background: `color-mix(in srgb, ${COLORS[meta.color]} 12%, transparent)`, padding: '2px 8px', borderRadius: 999,
                   }}>{meta.label}</span>
-                  <span style={{ flexShrink: 0, fontSize: 11, color: COLORS.muted }}>
+                  <span style={{ flexShrink: 0, fontSize: 12, color: COLORS.muted }}>
                     {e.timestamp ? new Date(e.timestamp * 1000).toLocaleString() : `block ${e.blockNumber}`}
                   </span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                   {Object.entries(e.args).map(([k, v]) => (
-                    <div key={k} style={{ display: 'flex', gap: 6, fontSize: 11, alignItems: 'center', minWidth: 0 }}>
+                    <div key={k} style={{ display: 'flex', gap: 6, fontSize: 12, alignItems: 'center', minWidth: 0 }}>
                       <span style={{ color: COLORS.muted, flexShrink: 0 }}>{k}:</span>
                       {isAddressLike(v) ? <AddressChip address={v} size={11} /> : <span style={{ color: COLORS.text, fontFamily: 'monospace', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{String(v)}</span>}
                     </div>
                   ))}
                 </div>
                 <a href={`${ARC.explorerUrl}/tx/${e.txHash}`} target="_blank" rel="noreferrer"
-                  style={{ display: 'inline-block', fontSize: 11, color: COLORS.primaryText, fontFamily: 'monospace', marginTop: 6, textDecoration: 'none' }}>
+                  style={{ display: 'inline-block', fontSize: 12, color: COLORS.primaryText, fontFamily: 'monospace', marginTop: 6, textDecoration: 'none' }}>
                   View transaction ↗
                 </a>
               </div>

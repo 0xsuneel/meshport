@@ -119,7 +119,7 @@ export function ReceiptCard({
           {rows.map(r => (
             <div key={r.label} className="flex items-baseline justify-between gap-4">
               <dt className="text-[13px] text-[#62676C] shrink-0">{r.label}</dt>
-              <dd className={`text-[13.5px] font-semibold text-right truncate ${r.mono ? 'font-mono text-[12.5px] font-medium' : ''}`}>{r.value}</dd>
+              <dd className={`text-[14px] font-semibold text-right truncate ${r.mono ? 'font-mono text-[13px] font-medium' : ''}`}>{r.value}</dd>
             </div>
           ))}
         </dl>
@@ -137,8 +137,8 @@ export function ReceiptCard({
         <div className="flex items-center justify-center gap-2.5 px-6 pt-4 pb-6">
           <MeshPortLogo className="size-7 !shadow-none" />
           <div className="leading-tight">
-            <p className="text-[12.5px] font-semibold">Paid with USDC on MeshPort</p>
-            <p className="text-[11.5px] text-[#8A9096]">meshport.xyz</p>
+            <p className="text-[13px] font-semibold">Paid with USDC on MeshPort</p>
+            <p className="text-[12px] text-[#8A9096]">meshport.xyz</p>
           </div>
         </div>
       </div>

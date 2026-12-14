@@ -88,7 +88,7 @@ function Health() {
               {up.length ? `${up.length} of ${eps.length} answering · fastest ${fastest!.label} (${fastest!.latencyMs} ms)` : 'No endpoint answering - this chain\u2019s payments will fail'}
             </span>
           </div>
-          <div style={{ display: 'flex', gap: 10, padding: '6px 0', fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.3 }}>
+          <div style={{ display: 'flex', gap: 10, padding: '6px 0', fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.3 }}>
             <span style={{ flex: '1 1 220px' }}>Endpoint</span><span style={{ minWidth: 70 }}>Speed</span><span style={{ minWidth: 110 }}>Latest block</span><span style={{ minWidth: 80 }}>Status</span>
           </div>
           {eps.map((e, i) => {
@@ -96,7 +96,7 @@ function Health() {
             return (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: '1px solid var(--border)', fontSize: 13, flexWrap: 'wrap' }}>
                 <span style={{ ...mono, flex: '1 1 220px', minWidth: 0, wordBreak: 'break-all', color: 'var(--text-primary)' }}>
-                  {e.label} <span style={{ color: 'var(--text-secondary)', fontFamily: 'inherit', fontSize: 11 }}>· {e.authenticated ? 'paid key' : 'public'}</span>
+                  {e.label} <span style={{ color: 'var(--text-secondary)', fontFamily: 'inherit', fontSize: 12 }}>· {e.authenticated ? 'paid key' : 'public'}</span>
                 </span>
                 <span style={{ color: 'var(--text-secondary)', minWidth: 70 }}>{e.latencyMs} ms</span>
                 <span style={{ color: 'var(--text-secondary)', minWidth: 110 }}>
@@ -167,7 +167,7 @@ function RelayerGas() {
       )}
       {data && (
         <AdminCard padding={14}>
-          <div style={{ display: 'flex', gap: 10, padding: '6px 0', fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.3 }}>
+          <div style={{ display: 'flex', gap: 10, padding: '6px 0', fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 0.3 }}>
             <span style={{ flex: '1 1 150px' }}>Chain</span><span style={{ minWidth: 120 }}>Balance</span><span style={{ minWidth: 70 }}>≈ USD</span><span style={{ minWidth: 150 }}>Status</span>
           </div>
           {rows.map(r => {
@@ -176,7 +176,7 @@ function RelayerGas() {
               <div key={r.key} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', borderTop: '1px solid var(--border)', fontSize: 13, flexWrap: 'wrap' }}>
                 <span style={{ flex: '1 1 150px', minWidth: 0 }}>
                   <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{r.name}</span>
-                  {r.signer && <span style={{ display: 'block', ...mono, fontSize: 11, color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
+                  {r.signer && <span style={{ display: 'block', ...mono, fontSize: 12, color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
                     Sends from {r.signer.slice(0, 8)}…{r.signer.slice(-6)} · {r.signerKind === 'circle' ? 'Circle wallet' : 'key account'}
                   </span>}
                 </span>
@@ -184,7 +184,7 @@ function RelayerGas() {
                   {r.balance != null ? `${r.balance} ${r.symbol ?? 'coin'}` : '-'}
                 </span>
                 <span style={{ minWidth: 70, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>{r.usd != null ? `$${r.usd.toLocaleString()}` : '-'}</span>
-                <span style={{ minWidth: 150 }}><Pill color={tone.color}>{tone.text}</Pill>{r.error && <span style={{ display: 'block', fontSize: 11, color: 'var(--text-secondary)' }}>{r.error}</span>}</span>
+                <span style={{ minWidth: 150 }}><Pill color={tone.color}>{tone.text}</Pill>{r.error && <span style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)' }}>{r.error}</span>}</span>
               </div>
             )
           })}
@@ -208,7 +208,7 @@ function Bars({ series }: { series: RpcUsage['series'] }) {
           </div>
         ))}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--text-secondary)', marginTop: 4 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
         <span>{new Date(series[0].key).toLocaleString()}</span><span>{new Date(series[series.length - 1].key).toLocaleString()}</span>
       </div>
     </div>
@@ -320,7 +320,7 @@ function Errors({ range }: { range: Range }) {
               <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4 }}>
                 {g.kind} · {g.users} user{g.users === 1 ? '' : 's'} · last {ago(g.lastAt)}{g.paths.length ? ` · ${g.paths.join(', ')}` : ''}
               </div>
-              {g.builds.length > 0 && <div style={{ ...mono, fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>build {g.builds.join(', ')}</div>}
+              {g.builds.length > 0 && <div style={{ ...mono, fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>build {g.builds.join(', ')}</div>}
             </div>
           </div>
         </AdminCard>

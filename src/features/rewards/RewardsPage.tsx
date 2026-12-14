@@ -508,7 +508,7 @@ export function RewardsPage() {
           meta={<><span style={{ color: c, fontWeight: 600 }}>{v === 'success' ? 'Completed' : v === 'failed' ? 'Failed · points kept' : 'Processing'}</span> · {timeAgo(claim.created_at)}</>}
           right={<>
             <div style={{ fontSize: 14, fontWeight: 700, color: c, textDecoration: v === 'failed' ? 'line-through' : 'none' }}>{v === 'success' ? '+' : ''}${formatAmount(claim.usdc_received)}</div>
-            {v === 'success' && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>−{claim.points_claimed.toLocaleString()} pts</div>}
+            {v === 'success' && <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>−{claim.points_claimed.toLocaleString()} pts</div>}
           </>} />
       )
     })
@@ -707,7 +707,7 @@ export function RewardsPage() {
         </button>
         {/* The page's mark, centred (approved preview). */}
         <h1 aria-label="MeshPort Rewards" style={{ position: 'absolute', left: '50%', transform: 'translateX(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1, pointerEvents: 'none' }}>
-          <small style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.14em', color: 'var(--brand-text)' }}>MESHPORT</small>
+          <small style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.14em', color: 'var(--brand-text)' }}>MESHPORT</small>
           <b style={{ fontSize: 24, fontWeight: 900, letterSpacing: '-.5px', fontStyle: 'italic', textTransform: 'uppercase', background: 'linear-gradient(180deg, var(--brand-text), var(--accent))', WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent', paddingRight: 2 }}>Rewards</b>
         </h1>
       </>}

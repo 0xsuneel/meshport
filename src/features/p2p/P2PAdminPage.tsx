@@ -80,7 +80,7 @@ function since(iso?: string): string {
 
 /** Small tag saying which wallet / login an action needs. */
 function NeedsTag({ children }: { children: ReactNode }) {
-  return <span style={{ fontSize: 10, fontWeight: 700, color: COLORS.muted, border: `1px solid ${COLORS.border}`, borderRadius: 6, padding: '1px 5px', marginLeft: 2 }}>{children}</span>
+  return <span style={{ fontSize: 11, fontWeight: 700, color: COLORS.muted, border: `1px solid ${COLORS.border}`, borderRadius: 6, padding: '1px 5px', marginLeft: 2 }}>{children}</span>
 }
 
 export function P2PAdminPage() {
@@ -447,16 +447,16 @@ export function P2PAdminPage() {
         <div style={{ marginBottom: 10, padding: 12, borderRadius: 12, background: escrowPaused ? 'color-mix(in srgb, var(--danger) 8%, transparent)' : COLORS.surface, border: `1px solid ${escrowPaused ? 'color-mix(in srgb, var(--danger) 35%, transparent)' : COLORS.border}` }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 13, fontWeight: 700, color: COLORS.text }}>Escrow contract</span>
-            <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 999, color: escrowPaused ? COLORS.error : 'var(--success-text)', background: escrowPaused ? 'color-mix(in srgb, var(--danger) 14%, transparent)' : 'color-mix(in srgb, var(--success) 14%, transparent)' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 999, color: escrowPaused ? COLORS.error : 'var(--success-text)', background: escrowPaused ? 'color-mix(in srgb, var(--danger) 14%, transparent)' : 'color-mix(in srgb, var(--success) 14%, transparent)' }}>
               {escrowPaused ? 'PAUSED' : 'RUNNING'}
             </span>
-            <span style={{ fontSize: 11, color: COLORS.muted }}>Marketplace {p2pEnabled ? 'on' : 'off'}</span>
+            <span style={{ fontSize: 12, color: COLORS.muted }}>Marketplace {p2pEnabled ? 'on' : 'off'}</span>
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 8, fontSize: 11, color: COLORS.muted }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 8, fontSize: 12, color: COLORS.muted }}>
             {P2P_ESCROW_CONTRACT_ADDRESS && <span style={{ display: 'flex', gap: 4, alignItems: 'center' }}>Contract <AddressChip address={P2P_ESCROW_CONTRACT_ADDRESS} size={11} /></span>}
             {escrowAdmin && <span style={{ display: 'flex', gap: 4, alignItems: 'center' }}>Admin wallet <AddressChip address={escrowAdmin} size={11} /></span>}
           </div>
-          <p style={{ fontSize: 11, color: COLORS.muted, margin: '8px 0 0', lineHeight: 1.5 }}>
+          <p style={{ fontSize: 12, color: COLORS.muted, margin: '8px 0 0', lineHeight: 1.5 }}>
             {escrowPaused
               ? 'Paused: nobody can deposit, mark paid, release, cancel or withdraw - including trades already running. Freezing, investigating and admin resolution still work.'
               : 'Running normally. Pauser and Investigator wallets are listed under Role Managers.'}
@@ -477,7 +477,7 @@ export function P2PAdminPage() {
                 <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 13, color: COLORS.text, minWidth: 0 }}>
                   <AddressChip address={connectedWallet} size={12.5} />
                 </span>
-                <button onClick={doDisconnectWallet} style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: COLORS.muted, background: 'none', border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: '4px 9px', cursor: 'pointer' }}>
+                <button onClick={doDisconnectWallet} style={{ flexShrink: 0, fontSize: 12, fontWeight: 700, color: COLORS.muted, background: 'none', border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: '4px 9px', cursor: 'pointer' }}>
                   Disconnect
                 </button>
               </div>
@@ -487,14 +487,14 @@ export function P2PAdminPage() {
                   { label: 'Investigator', on: connectedWalletIsInvestigator },
                   { label: 'Admin', on: connectedWalletIsAdmin },
                 ].filter(b => b.on).map(b => (
-                  <span key={b.label} style={{ fontSize: 11, fontWeight: 700, color: COLORS.primaryText, background: 'color-mix(in srgb, var(--brand) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 35%, transparent)', borderRadius: 999, padding: '3px 9px' }}>{b.label}</span>
+                  <span key={b.label} style={{ fontSize: 12, fontWeight: 700, color: COLORS.primaryText, background: 'color-mix(in srgb, var(--brand) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 35%, transparent)', borderRadius: 999, padding: '3px 9px' }}>{b.label}</span>
                 ))}
                 {!connectedWalletIsPauser && !connectedWalletIsInvestigator && !connectedWalletIsAdmin && (
-                  <span style={{ fontSize: 11, color: COLORS.muted }}>This address holds no privileged role on this contract.</span>
+                  <span style={{ fontSize: 12, color: COLORS.muted }}>This address holds no privileged role on this contract.</span>
                 )}
               </div>
               {!connectedWalletIsPauser && (
-                <p style={{ fontSize: 11, color: COLORS.warning, margin: '6px 0 0', lineHeight: 1.4 }}>
+                <p style={{ fontSize: 12, color: COLORS.warning, margin: '6px 0 0', lineHeight: 1.4 }}>
                   Not a Pauser - Emergency Pause and Freeze/Unfreeze (trades, offers) will revert. Disconnect and connect the Pauser's own wallet, or grant this one Pauser via the Role Managers panel below.
                 </p>
               )}
@@ -522,7 +522,7 @@ export function P2PAdminPage() {
           {pauseToggling ? 'Updating…' : escrowPaused ? 'Resume escrow' : 'Emergency pause escrow'}
           <NeedsTag>Pauser wallet</NeedsTag>
         </button>
-        <p style={{ fontSize: 11, color: COLORS.muted, margin: '6px 2px 0', lineHeight: 1.5 }}>
+        <p style={{ fontSize: 12, color: COLORS.muted, margin: '6px 2px 0', lineHeight: 1.5 }}>
           Hard stop for an incident (e.g. a suspected exploit). Blocks deposits, marking paid, releases, cancels and withdrawals for everyone, trades in progress included. Disputes can still be frozen, investigated and resolved.
         </p>
         {/*
@@ -551,7 +551,7 @@ export function P2PAdminPage() {
           {p2pToggling ? 'Updating…' : !settingsLoaded ? 'Loading…' : p2pEnabled ? 'Turn marketplace off' : 'Turn marketplace on'}
           <NeedsTag>Admin login</NeedsTag>
         </button>
-        <p style={{ fontSize: 11, color: COLORS.muted, margin: '6px 2px 0', lineHeight: 1.5 }}>
+        <p style={{ fontSize: 12, color: COLORS.muted, margin: '6px 2px 0', lineHeight: 1.5 }}>
           Soft stop for maintenance. Hides P2P from users: no new offers or trades. Trades already running can still finish. Nothing changes on-chain.
         </p>
       </div>
@@ -578,9 +578,9 @@ export function P2PAdminPage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 14, fontWeight: 700, color: COLORS.text }}>{t.amountUsdc} USDC · {currencySymbol(t.currency)}{t.amountFiat}</span>
               <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: COLORS.muted, background: 'color-mix(in srgb, var(--text-primary) 6%, transparent)', padding: '3px 8px', borderRadius: 10 }}>{t.offerType === 'sell' ? 'Sell offer' : 'Buy offer'}</span>
-                {t.disputeStatus !== 'none' && <span style={{ fontSize: 11, fontWeight: 700, color: COLORS.warning, background: 'color-mix(in srgb, var(--warning) 14%, transparent)', padding: '3px 8px', borderRadius: 10 }}>{DISPUTE_STATUS[t.disputeStatus] ?? t.disputeStatus}</span>}
-                {t.adminFrozen && <span style={{ fontSize: 11, fontWeight: 700, color: COLORS.error, background: 'color-mix(in srgb, var(--danger) 12%, transparent)', padding: '3px 8px', borderRadius: 10 }}>FROZEN</span>}
+                <span style={{ fontSize: 12, fontWeight: 700, color: COLORS.muted, background: 'color-mix(in srgb, var(--text-primary) 6%, transparent)', padding: '3px 8px', borderRadius: 10 }}>{t.offerType === 'sell' ? 'Sell offer' : 'Buy offer'}</span>
+                {t.disputeStatus !== 'none' && <span style={{ fontSize: 12, fontWeight: 700, color: COLORS.warning, background: 'color-mix(in srgb, var(--warning) 14%, transparent)', padding: '3px 8px', borderRadius: 10 }}>{DISPUTE_STATUS[t.disputeStatus] ?? t.disputeStatus}</span>}
+                {t.adminFrozen && <span style={{ fontSize: 12, fontWeight: 700, color: COLORS.error, background: 'color-mix(in srgb, var(--danger) 12%, transparent)', padding: '3px 8px', borderRadius: 10 }}>FROZEN</span>}
               </span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '3px 10px', fontSize: 12, color: COLORS.muted, marginBottom: 8 }}>
@@ -592,7 +592,7 @@ export function P2PAdminPage() {
               <span>Trade</span><span style={{ minWidth: 0 }}><AddressChip address={t.id} size={11} color={COLORS.muted} /></span>
             </div>
             {t.status === 'payment_sent' && t.paymentSentAt && !t.adminFrozen && Date.now() - new Date(t.paymentSentAt).getTime() > SELLER_RELEASE_TIMEOUT_MS && (
-              <p style={{ fontSize: 11, color: COLORS.warning, margin: '0 0 8px', lineHeight: 1.4 }}>
+              <p style={{ fontSize: 12, color: COLORS.warning, margin: '0 0 8px', lineHeight: 1.4 }}>
                 Paid over 24h ago and the seller hasn't released - a Pauser can freeze it to start the dispute path.
               </p>
             )}
@@ -657,21 +657,21 @@ export function P2PAdminPage() {
               <div key={o.id} style={{ background: COLORS.surface, borderRadius: 16, padding: 14, marginBottom: 10, border: `1px solid ${isFrozen ? 'color-mix(in srgb, var(--danger) 40%, transparent)' : COLORS.border}` }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: o.offerType === 'sell' ? COLORS.error : COLORS.success, textTransform: 'uppercase' }}>{o.offerType}</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: o.offerType === 'sell' ? COLORS.error : COLORS.success, textTransform: 'uppercase' }}>{o.offerType}</span>
                     <span style={{ fontSize: 14, fontWeight: 700, color: COLORS.text }}>{o.minAmount}–{o.maxAmount} USDC</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {isFrozen && <span style={{ fontSize: 11, fontWeight: 700, color: COLORS.error, background: 'color-mix(in srgb, var(--danger) 12%, transparent)', padding: '3px 8px', borderRadius: 10 }}>FROZEN</span>}
-                    <span style={{ fontSize: 11, fontWeight: 700, color: statusColor, background: `color-mix(in srgb, ${statusColor} 10%, transparent)`, padding: '3px 9px', borderRadius: 10, textTransform: 'uppercase' }}>{o.status}</span>
+                    {isFrozen && <span style={{ fontSize: 12, fontWeight: 700, color: COLORS.error, background: 'color-mix(in srgb, var(--danger) 12%, transparent)', padding: '3px 8px', borderRadius: 10 }}>FROZEN</span>}
+                    <span style={{ fontSize: 12, fontWeight: 700, color: statusColor, background: `color-mix(in srgb, ${statusColor} 10%, transparent)`, padding: '3px 9px', borderRadius: 10, textTransform: 'uppercase' }}>{o.status}</span>
                   </div>
                 </div>
-                <div style={{ fontSize: 11, color: COLORS.muted, marginBottom: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: 12, color: COLORS.muted, marginBottom: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {o.username ? `${o.username}.arc` : o.displayName || `${o.userId.slice(0, 8)}…`} · {currencySymbol(o.currency)}{o.pricePerUsdc}/USDC · {o.countryRegion}
                 </div>
                 <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.success, marginBottom: 2 }}>
                   {trimTrailingZeros((remainingByOffer.get(o.id) ?? o.maxAmount).toFixed(2))} USDC available
                 </div>
-                <div style={{ fontSize: 11, color: COLORS.muted, marginBottom: 10 }}>
+                <div style={{ fontSize: 12, color: COLORS.muted, marginBottom: 10 }}>
                   {o.escrowBalance != null ? `Escrow: ${o.escrowBalance} USDC · ` : ''}{o.lockedByTradeId ? 'Locked by an active trade' : 'Not locked'}
                 </div>
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -736,7 +736,7 @@ export function P2PAdminPage() {
           <div style={{ padding: 20 }}>
             <p style={{ fontSize: 15, fontWeight: 700, color: COLORS.text, marginBottom: 12 }}>Resolve Dispute</p>
 
-            <p style={{ fontSize: 11, fontWeight: 700, color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 6 }}>Trade chat</p>
+            <p style={{ fontSize: 12, fontWeight: 700, color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 6 }}>Trade chat</p>
             <div style={{ maxHeight: 220, overflowY: 'auto', overflowX: 'hidden', background: COLORS.surface, borderRadius: 12, border: `1px solid ${COLORS.border}`, padding: 10, marginBottom: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
               {disputeMessagesLoading ? (
                 <p style={{ textAlign: 'center', color: COLORS.muted, fontSize: 12, padding: 12 }}>Loading messages…</p>
@@ -755,7 +755,7 @@ export function P2PAdminPage() {
                         fontWeight: 700,
                         color: isAdminMsg ? COLORS.primary : m.isSystem ? COLORS.muted : isBuyer ? COLORS.success : 'var(--accent-text)',
                       }}>{label}</span>
-                      <span style={{ color: COLORS.muted, fontSize: 11 }}>{new Date(m.createdAt).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
+                      <span style={{ color: COLORS.muted, fontSize: 12 }}>{new Date(m.createdAt).toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
                     {imageUrl ? (
                       <img decoding="async"
@@ -785,7 +785,7 @@ export function P2PAdminPage() {
 
             {/* ── Real on-chain dispute resolution - Pauser forwards to Investigator, Investigator forwards to Admin, each a genuinely different connected wallet with a required reason ── */}
             <div style={{ background: COLORS.bg, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 12, marginBottom: 12 }}>
-              <p style={{ fontSize: 11, fontWeight: 700, color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 8 }}>
+              <p style={{ fontSize: 12, fontWeight: 700, color: COLORS.muted, textTransform: 'uppercase', letterSpacing: 0.4, marginBottom: 8 }}>
                 On-chain resolution - {disputeOnChain?.state ?? (disputeTarget.adminFrozen ? 'Frozen' : 'Active')}
               </p>
 
@@ -799,24 +799,24 @@ export function P2PAdminPage() {
                         <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: COLORS.muted, minWidth: 0 }}>
                           Connected: <AddressChip address={connectedWallet} size={11.5} />
                         </span>
-                        <button onClick={doDisconnectWallet} style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: COLORS.muted, background: 'none', border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: '4px 9px', cursor: 'pointer' }}>
+                        <button onClick={doDisconnectWallet} style={{ flexShrink: 0, fontSize: 12, fontWeight: 700, color: COLORS.muted, background: 'none', border: `1px solid ${COLORS.border}`, borderRadius: 8, padding: '4px 9px', cursor: 'pointer' }}>
                           Switch wallet
                         </button>
                       </div>
                       {(disputeOnChain.state === 'Active' || disputeOnChain.state === 'None') && !connectedWalletIsPauser && (
-                        <p style={{ fontSize: 11, color: COLORS.warning, marginTop: 2 }}>This wallet doesn't hold the Pauser role - the transaction will revert. Tap "Switch wallet" and connect the Pauser's own wallet.</p>
+                        <p style={{ fontSize: 12, color: COLORS.warning, marginTop: 2 }}>This wallet doesn't hold the Pauser role - the transaction will revert. Tap "Switch wallet" and connect the Pauser's own wallet.</p>
                       )}
                       {disputeOnChain.state === 'Frozen' && !connectedWalletIsInvestigator && (
-                        <p style={{ fontSize: 11, color: COLORS.warning, marginTop: 2 }}>This wallet doesn't hold the Investigator role - the transaction will revert. Tap "Switch wallet" and connect a DIFFERENT wallet holding the Investigator role.</p>
+                        <p style={{ fontSize: 12, color: COLORS.warning, marginTop: 2 }}>This wallet doesn't hold the Investigator role - the transaction will revert. Tap "Switch wallet" and connect a DIFFERENT wallet holding the Investigator role.</p>
                       )}
                       {disputeOnChain.state === 'Frozen' && connectedWalletIsInvestigator && sameAsFreezer && (
-                        <p style={{ fontSize: 11, color: COLORS.warning, marginTop: 2 }}>This is the SAME wallet that froze this trade - the contract requires a different Investigator. Tap "Switch wallet".</p>
+                        <p style={{ fontSize: 12, color: COLORS.warning, marginTop: 2 }}>This is the SAME wallet that froze this trade - the contract requires a different Investigator. Tap "Switch wallet".</p>
                       )}
                       {disputeOnChain.state === 'Investigated' && !connectedWalletIsAdmin && (
-                        <p style={{ fontSize: 11, color: COLORS.warning, marginTop: 2 }}>This wallet isn't the contract's Admin - the transaction will revert. Tap "Switch wallet" and connect the Admin wallet.</p>
+                        <p style={{ fontSize: 12, color: COLORS.warning, marginTop: 2 }}>This wallet isn't the contract's Admin - the transaction will revert. Tap "Switch wallet" and connect the Admin wallet.</p>
                       )}
                       {disputeOnChain.state === 'Investigated' && connectedWalletIsAdmin && (sameAsFreezer || sameAsInvestigator) && (
-                        <p style={{ fontSize: 11, color: COLORS.warning, marginTop: 2 }}>Admin must be different from whoever froze AND whoever investigated this trade - this wallet already acted on it. Tap "Switch wallet".</p>
+                        <p style={{ fontSize: 12, color: COLORS.warning, marginTop: 2 }}>Admin must be different from whoever froze AND whoever investigated this trade - this wallet already acted on it. Tap "Switch wallet".</p>
                       )}
                     </div>
                   ) : (

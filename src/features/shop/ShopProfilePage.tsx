@@ -84,7 +84,7 @@ export default function ShopProfilePage() {
             </>
           ) : <Skeleton className="mt-3 h-6 w-40 rounded-lg" />}
           {x && x.rating.count > 0 && (
-            <a href="#reviews" className="mt-2 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-text-primary">
+            <a href="#reviews" className="mt-2 inline-flex items-center gap-1.5 text-[14px] font-semibold text-text-primary">
               <Stars value={x.rating.avg} /> {x.rating.avg.toFixed(1)} <span className="font-normal text-text-muted">· {x.rating.count} review{x.rating.count === 1 ? '' : 's'}</span>
             </a>
           )}
@@ -116,13 +116,13 @@ export default function ShopProfilePage() {
               <div className="flex gap-2">
                 {loc && (
                   <a href={directionsUrl(loc, name)} target="_blank" rel="noreferrer"
-                    className="flex-1 min-h-[42px] rounded-xl bg-brand text-white text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5">
+                    className="flex-1 min-h-[42px] rounded-xl bg-brand text-white text-[14px] font-semibold inline-flex items-center justify-center gap-1.5">
                     <Navigation className="size-4" /> {loc.approx ? 'Open in maps' : 'Directions'}
                   </a>
                 )}
                 {address && (
                   <button type="button" onClick={() => copy(address)}
-                    className="flex-1 min-h-[42px] rounded-xl border border-border text-[13.5px] font-semibold text-text-primary inline-flex items-center justify-center gap-1.5">
+                    className="flex-1 min-h-[42px] rounded-xl border border-border text-[14px] font-semibold text-text-primary inline-flex items-center justify-center gap-1.5">
                     <Copy className="size-4" /> Copy address
                   </button>
                 )}
@@ -157,11 +157,11 @@ export default function ShopProfilePage() {
               <div className="text-center shrink-0">
                 <p className="text-[34px] font-bold leading-none text-text-primary tabular-nums">{x.rating.avg.toFixed(1)}</p>
                 <Stars value={x.rating.avg} size={12} className="mt-1" />
-                <p className="mt-0.5 text-[11.5px] text-text-muted">{x.rating.count} review{x.rating.count === 1 ? '' : 's'}</p>
+                <p className="mt-0.5 text-[12px] text-text-muted">{x.rating.count} review{x.rating.count === 1 ? '' : 's'}</p>
               </div>
               <div className="flex-1 flex flex-col gap-1" aria-hidden>
                 {bars.map((n, i) => (
-                  <div key={i} className="flex items-center gap-2 text-[11px] text-text-muted tabular-nums">
+                  <div key={i} className="flex items-center gap-2 text-[12px] text-text-muted tabular-nums">
                     <span className="w-2">{5 - i}</span>
                     <span className="flex-1 h-1.5 rounded-full bg-border/60 overflow-hidden"><span className="block h-full rounded-full bg-amber-500" style={{ width: `${reviews?.length ? (n / reviews.length) * 100 : 0}%` }} /></span>
                   </div>
@@ -169,8 +169,8 @@ export default function ShopProfilePage() {
               </div>
             </div>
           )}
-          {signedIn && mine && !mine.canReview && !mine.review && <p className="text-[12.5px] text-text-muted">Pay here with MeshPort once to rate this shop.</p>}
-          {!signedIn && <p className="text-[12.5px] text-text-muted">Customers who paid with MeshPort can rate this shop.</p>}
+          {signedIn && mine && !mine.canReview && !mine.review && <p className="text-[13px] text-text-muted">Pay here with MeshPort once to rate this shop.</p>}
+          {!signedIn && <p className="text-[13px] text-text-muted">Customers who paid with MeshPort can rate this shop.</p>}
           {reviews === null ? <Skeleton className="h-20 w-full rounded-xl" /> : reviews.length === 0 ? (
             <p className="text-[13px] text-text-muted py-2">No reviews yet.</p>
           ) : (
@@ -180,14 +180,14 @@ export default function ShopProfilePage() {
                   <div className="flex items-center gap-2">
                     <Avatar name={r.username} size="sm" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[13.5px] font-semibold text-text-primary truncate">{r.username}.arc</p>
-                      <p className="text-[11.5px] text-text-muted inline-flex items-center gap-1.5"><Stars value={r.stars} size={11} /> {ago(r.at)}</p>
+                      <p className="text-[14px] font-semibold text-text-primary truncate">{r.username}.arc</p>
+                      <p className="text-[12px] text-text-muted inline-flex items-center gap-1.5"><Stars value={r.stars} size={11} /> {ago(r.at)}</p>
                     </div>
                   </div>
-                  {r.comment && <p className="mt-1.5 text-[13.5px] text-text-secondary whitespace-pre-line break-words">{r.comment}</p>}
+                  {r.comment && <p className="mt-1.5 text-[14px] text-text-secondary whitespace-pre-line break-words">{r.comment}</p>}
                   {r.reply && (
                     <div className="mt-2 ml-3 pl-3 border-l-2 border-border">
-                      <p className="text-[11.5px] font-semibold text-text-muted inline-flex items-center gap-1"><MessageSquareReply className="size-3.5" /> Reply from {name}</p>
+                      <p className="text-[12px] font-semibold text-text-muted inline-flex items-center gap-1"><MessageSquareReply className="size-3.5" /> Reply from {name}</p>
                       <p className="text-[13px] text-text-secondary whitespace-pre-line break-words">{r.reply}</p>
                     </div>
                   )}
@@ -249,7 +249,7 @@ function OutletsList({ outlets, current, shopName, onPick }: {
         </div>
         {anyLoc && !me && (
           <button type="button" onClick={() => void locate()} disabled={locating}
-            className="shrink-0 min-h-[36px] px-3 rounded-full border border-border text-[12.5px] font-semibold text-text-primary inline-flex items-center gap-1.5 disabled:opacity-60">
+            className="shrink-0 min-h-[36px] px-3 rounded-full border border-border text-[13px] font-semibold text-text-primary inline-flex items-center gap-1.5 disabled:opacity-60">
             {locating ? <Loader2 className="size-3.5 animate-spin" /> : <LocateFixed className="size-3.5" />} Near me
           </button>
         )}
@@ -267,10 +267,10 @@ function OutletsList({ outlets, current, shopName, onPick }: {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
-                    <span className="truncate text-[14.5px] font-semibold text-text-primary">{o.label}</span>
-                    {here && <span className="shrink-0 text-[10.5px] font-semibold px-1.5 py-0.5 rounded-md bg-brand/15 text-brand-text">Viewing</span>}
+                    <span className="truncate text-[15px] font-semibold text-text-primary">{o.label}</span>
+                    {here && <span className="shrink-0 text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-brand/15 text-brand-text">Viewing</span>}
                   </span>
-                  <span className="block truncate text-[12.5px] text-text-muted">
+                  <span className="block truncate text-[13px] text-text-muted">
                     {o.meters != null && <span className="font-semibold text-text-secondary">{o.location?.approx ? '~' : ''}{distanceText(o.meters)} · </span>}{o.main ? 'Main shop · ' : ''}{where}
                   </span>
                 </span>

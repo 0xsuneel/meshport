@@ -26,7 +26,7 @@ export function TrendChip({ pct, compare = 'yesterday', tone = 'default' }: Tren
   }
   if (pct === null) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-border/40 px-2.5 py-1 text-[11px] font-medium text-text-muted">
+      <span className="inline-flex items-center gap-1 rounded-full bg-border/40 px-2.5 py-1 text-[12px] font-medium text-text-muted">
         <Minus className="size-3 shrink-0" />
         No sales {compare}
       </span>
@@ -36,7 +36,7 @@ export function TrendChip({ pct, compare = 'yesterday', tone = 'default' }: Tren
   const up = pct >= 0
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums ${
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold tabular-nums ${
         up ? 'bg-success/10 text-success' : 'bg-danger/10 text-danger'
       }`}
     >

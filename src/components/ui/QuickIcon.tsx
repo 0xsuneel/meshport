@@ -18,7 +18,7 @@ export function QuickIcon({ icon, label, color, onClick, dot, dim, locked, ariaL
         {dot && <span aria-label="Open P2P trade" style={{ position: 'absolute', top: -2, right: -4, width: 11, height: 11, borderRadius: '50%', background: 'var(--danger)', border: '2px solid var(--bg)' }} />}
         {locked && <LockBadge />}
       </span>
-      <span style={{ maxWidth: '100%', fontSize: 12.5, fontWeight: 500, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
+      <span style={{ maxWidth: '100%', fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
     </button>
   )
 }

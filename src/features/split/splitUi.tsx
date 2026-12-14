@@ -38,7 +38,7 @@ export function SplitAvatar({ name, username, avatar, you, size = 40 }: { name?:
 
 export const card: CSSProperties = { background: 'var(--surface)', borderRadius: 18, padding: 16 }
 export const rowStyle: CSSProperties = { display: 'flex', alignItems: 'center', gap: 12 }
-export const subStyle: CSSProperties = { fontSize: 12.5, color: 'var(--text-secondary)', lineHeight: 1.35 }
+export const subStyle: CSSProperties = { fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.35 }
 export const nameStyle: CSSProperties = { fontSize: 15, fontWeight: 650, color: 'var(--text-primary)', lineHeight: 1.3, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
 export const amountStyle: CSSProperties = { fontSize: 16, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: 'var(--text-primary)' }
 

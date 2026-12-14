@@ -89,7 +89,7 @@ function ShopAmount({ value, onType, onTap, balance, compact = false, approx }: 
           <span style={digits} aria-label={`Amount ${shown} USDC`}>{shown}</span>
         )}
       </div>
-      {onType && !value && <p className="mt-1 text-[12.5px] text-text-muted">Type an amount, or use the keys below</p>}
+      {onType && !value && <p className="mt-1 text-[13px] text-text-muted">Type an amount, or use the keys below</p>}
       <span className={`${compact ? 'mt-1.5' : 'mt-3'} inline-flex items-center gap-1.5 rounded-full bg-surface border border-border px-3 py-1 text-xs font-semibold text-text-secondary`}>
         <img decoding="async" src="/logos/tokens/usdc.png" alt="" width={16} height={16} className="rounded-full" /> USDC
       </span>
@@ -127,7 +127,7 @@ function NetworkChips({ chains, selected, onSelect }: { chains: MerchantQrChain[
               color: on ? '#fff' : 'var(--text-primary)', border: on ? '1px solid var(--brand)' : '1px solid var(--border)' }}>
             <NetLogo c={c} size={28} />
             {c.label}
-            {c.native && <span style={{ fontSize: 10, fontWeight: 600, opacity: 0.75 }}>MeshPort</span>}
+            {c.native && <span style={{ fontSize: 11, fontWeight: 600, opacity: 0.75 }}>MeshPort</span>}
           </button>
         )
       })}
@@ -313,7 +313,7 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
         {net.native && (
           <button type="button" onClick={signIn} className="w-full min-h-[52px] rounded-2xl bg-brand text-white font-bold text-base">Pay with MeshPort</button>
         )}
-        <p className="text-[11px] text-center text-text-muted">Secured by MeshPort · payments are confirmed on-chain</p>
+        <p className="text-[12px] text-center text-text-muted">Secured by MeshPort · payments are confirmed on-chain</p>
       </div>
     </div>
   )
@@ -534,7 +534,7 @@ export function ShopPayPage({ shop, initialAmount, wallet, counterId = null, lin
           {/* In the app the next screen is Review; a payment link's visitor pays from their own wallet. */}
           {busy ? 'Starting…' : value >= 0.01 ? (signedIn ? 'Review' : `Pay ${money(value)}`) : 'Enter amount'}
         </button>
-        {!tiny && <p className="mt-2 text-[11px] text-center text-text-muted">Pay in USDC from Arc or any supported chain</p>}
+        {!tiny && <p className="mt-2 text-[12px] text-center text-text-muted">Pay in USDC from Arc or any supported chain</p>}
       </div>
     </div>
   )

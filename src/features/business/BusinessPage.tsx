@@ -1173,7 +1173,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                 <div className="flex gap-1 p-1 rounded-[14px]" style={SEG_BOX} role="tablist" aria-label="Received or paid out">
                   {([['payments', 'Received'], ['paidout', 'Paid out']] as const).map(([id, label]) => (
                     <button key={id} type="button" role="tab" aria-selected={payView === id} onClick={() => setPayView(id)}
-                      className="flex-1 h-9 rounded-[11px] text-[13.5px] font-semibold transition-colors" style={segBtn(payView === id)}>
+                      className="flex-1 h-9 rounded-[11px] text-[14px] font-semibold transition-colors" style={segBtn(payView === id)}>
                       {label}
                     </button>
                   ))}
@@ -1183,7 +1183,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                 <div className="flex gap-1 p-1 rounded-[14px]" style={SEG_BOX} role="tablist" aria-label="Orders or payments">
                   {([['requests', terms.orders], ['payments', 'Payments']] as const).map(([id, label]) => (
                     <button key={id} type="button" role="tab" aria-selected={payView === id} onClick={() => setPayView(id)}
-                      className="flex-1 h-9 rounded-[11px] text-[13.5px] font-semibold transition-colors" style={segBtn(payView === id)}>
+                      className="flex-1 h-9 rounded-[11px] text-[14px] font-semibold transition-colors" style={segBtn(payView === id)}>
                       {label}
                     </button>
                   ))}

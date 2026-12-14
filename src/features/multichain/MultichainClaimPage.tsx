@@ -145,7 +145,7 @@ const CCTP_BRING_TIME = '20–90 s'
 /** Slow / Fast tag on a route button. */
 function SpeedTag({ fast, on }: { fast: boolean; on: boolean }) {
   return (
-    <span style={{ fontSize: 11, fontWeight: 700, lineHeight: '14px', padding: '0 6px', borderRadius: 999, flexShrink: 0,
+    <span style={{ fontSize: 12, fontWeight: 700, lineHeight: '14px', padding: '0 6px', borderRadius: 999, flexShrink: 0,
       color: on ? '#fff' : fast ? 'var(--success-text)' : 'var(--warning-text)',
       background: on ? 'rgba(255,255,255,0.2)' : `color-mix(in srgb, ${fast ? 'var(--success)' : 'var(--warning)'} 14%, transparent)` }}>
       {fast ? 'Fast' : 'Slow'}
@@ -1738,7 +1738,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
     // EURC / cirBTC: exactly this (Circle's fee is paid by MeshPort, not taken from it).
     ? `${token ? '' : 'At least '}${coinChar}${fmtCoin(feeEstimate.receiverGets)}${token && !coinChar ? ` ${coin}` : ''} on Arc`
     : 'Calculating…'
-  const feeRowStyle: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 11, color: COLORS.muted, fontVariantNumeric: 'tabular-nums' }
+  const feeRowStyle: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12, color: COLORS.muted, fontVariantNumeric: 'tabular-nums' }
   const fmtFee = (n: number) => `$${trimTrailingZeros(n.toFixed(4))} USDC`
   // Sits inside the amount card, under the amount it applies to.
   // Circle's Fast Transfer allowance: above it, a CCTP Bring from a slow-
@@ -2024,7 +2024,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
             >
               <RefreshCw className="w-5 h-5"/>
               {refreshCooldownSecsLeft > 0 && (
-                <span style={{ fontSize: 11, fontWeight: 700, color: COLORS.muted }}>{refreshCooldownSecsLeft}s</span>
+                <span style={{ fontSize: 12, fontWeight: 700, color: COLORS.muted }}>{refreshCooldownSecsLeft}s</span>
               )}
             </button>
           </div>
@@ -2182,7 +2182,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
                     background: COLORS.surface, border: `1px solid ${COLORS.border}`, color: COLORS.text, minWidth: 0 }}>
                   <ChainLogo chainId={selectedChain.chainId} size={28}/>
                   <span style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-                    <span style={{ fontSize: 11, color: COLORS.muted }}>From</span>
+                    <span style={{ fontSize: 12, color: COLORS.muted }}>From</span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 14, fontWeight: 700, minWidth: 0 }}>
                       <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{getMeta(selectedChain.chainId).label}</span>
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={COLORS.muted} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M6 9l6 6 6-6"/></svg>
@@ -2198,7 +2198,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
                   background: 'color-mix(in srgb, var(--brand) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 30%, transparent)' }}>
                   <img decoding="async" src="/logos/chains/arc.svg" alt="" width={28} height={28} style={{ borderRadius: '50%', flexShrink: 0 }}/>
                   <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-                    <span style={{ fontSize: 11, color: COLORS.muted }}>To</span>
+                    <span style={{ fontSize: 12, color: COLORS.muted }}>To</span>
                     <span style={{ fontSize: 14, fontWeight: 700, color: COLORS.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Arc</span>
                     <span style={{ fontSize: 12, color: COLORS.muted, whiteSpace: 'nowrap' }}>Your wallet</span>
                   </span>
@@ -2274,11 +2274,11 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
                             <SpeedTag fast={id === 'cctp' || ubCovers} on={on} />
                           </span>
-                          <span style={{ fontSize: 11, fontWeight: 500, color: on ? 'rgba(255,255,255,0.85)' : COLORS.muted }}>
+                          <span style={{ fontSize: 12, fontWeight: 500, color: on ? 'rgba(255,255,255,0.85)' : COLORS.muted }}>
                             {id === 'ub' ? (ubCovers ? 'Seconds · from your balance' : ubBringTime(selectedSdkId)) : CCTP_BRING_TIME}
                           </span>
                           {feeLine && (
-                            <span style={{ fontSize: 11, fontWeight: 500, color: tooHigh ? COLORS.error : (id === 'ub' && ubFeeHigh) ? 'var(--warning-text)' : on ? 'rgba(255,255,255,0.85)' : COLORS.muted }}>{feeLine}</span>
+                            <span style={{ fontSize: 12, fontWeight: 500, color: tooHigh ? COLORS.error : (id === 'ub' && ubFeeHigh) ? 'var(--warning-text)' : on ? 'rgba(255,255,255,0.85)' : COLORS.muted }}>{feeLine}</span>
                           )}
                         </button>
                       )

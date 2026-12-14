@@ -419,7 +419,7 @@ export function P2PHubPage() {
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 21, fontWeight: 700, color: COLORS.text, letterSpacing: '-0.3px' }}>
                     <span style={{ fontSize: 13, color: COLORS.muted, fontWeight: 500, marginRight: 2 }}>{sym}</span>{price != null ? fmt(price) : '—'}
-                    {offer.priceType === 'floating' && <span style={{ fontSize: 11, fontWeight: 700, color: COLORS.primaryText, marginLeft: 6, verticalAlign: 3 }}>LIVE</span>}
+                    {offer.priceType === 'floating' && <span style={{ fontSize: 12, fontWeight: 700, color: COLORS.primaryText, marginLeft: 6, verticalAlign: 3 }}>LIVE</span>}
                   </div>
                   <div style={{ fontSize: 12, color: COLORS.muted, marginTop: 3 }}>
                     Limit <b style={{ color: COLORS.text, fontWeight: 600 }}>{price ? `${sym}${fmt(offer.minAmount * price)} – ${sym}${fmt(maxNow * price)}` : `${offer.minAmount} – ${trimTrailingZeros(maxNow.toFixed(2))} USDC`}</b>
@@ -451,7 +451,7 @@ export function P2PHubPage() {
         <button onClick={() => navigate('/p2p/my-trades')} style={{ flex: 1, padding: '13px 0', borderRadius: 14, background: COLORS.surface, border: `1px solid ${COLORS.border}`, color: COLORS.text, fontSize: 14, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
           Orders
           {myTradesCount > 0 && (
-            <span style={{ background: 'var(--danger)', color: '#fff', fontSize: 11, fontWeight: 700, borderRadius: 999, minWidth: 17, height: 17, padding: '0 5px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{myTradesCount}</span>
+            <span style={{ background: 'var(--danger)', color: '#fff', fontSize: 12, fontWeight: 700, borderRadius: 999, minWidth: 17, height: 17, padding: '0 5px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{myTradesCount}</span>
           )}
         </button>
         <button onClick={() => navigate('/p2p/my-offers')} style={{ flex: 1, padding: '13px 0', borderRadius: 14, background: COLORS.surface, border: `1px solid ${COLORS.border}`, color: COLORS.text, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>My ads</button>
@@ -1625,7 +1625,7 @@ export function P2PTradePage() {
               <button onClick={() => { const el = scrollRef.current; if (el) { nearBottom.current = true; el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }) } }} aria-label="Chat"
                 style={{ position: 'relative', background: 'none', border: 'none', cursor: 'pointer', padding: 6, display: 'flex' }}>
                 <SendIcon size={18} color={COLORS.text} />
-                {unread > 0 && <span style={{ position: 'absolute', top: 0, right: 0, minWidth: 15, height: 15, borderRadius: 999, background: 'var(--danger)', color: '#fff', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 3px' }}>{unread}</span>}
+                {unread > 0 && <span style={{ position: 'absolute', top: 0, right: 0, minWidth: 15, height: 15, borderRadius: 999, background: 'var(--danger)', color: '#fff', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 3px' }}>{unread}</span>}
               </button>
             } />
             <div style={{ padding: '0 16px 12px' }}>
@@ -1642,7 +1642,7 @@ export function P2PTradePage() {
               {!dead && (
                 <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
                   {stepNames.map((n, i) => (
-                    <div key={n} style={{ flex: 1, fontSize: 11, color: i < stepIdx ? COLORS.text : COLORS.muted, fontWeight: i < stepIdx ? 600 : 500 }}>
+                    <div key={n} style={{ flex: 1, fontSize: 12, color: i < stepIdx ? COLORS.text : COLORS.muted, fontWeight: i < stepIdx ? 600 : 500 }}>
                       <div style={{ height: 3, borderRadius: 2, marginBottom: 5, background: i < stepIdx ? COLORS.success : COLORS.border }} />{n}
                     </div>
                   ))}
@@ -1824,7 +1824,7 @@ export function P2PTradePage() {
           // system-log pill below (which would read as an automated line,
           // easy to miss or misread as impersonal).
           <div key={m.id} style={{ alignSelf: 'center', maxWidth: '85%' }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: COLORS.warning, textAlign: 'center', marginBottom: 3, textTransform: 'uppercase', letterSpacing: 0.3 }}>Admin</div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: COLORS.warning, textAlign: 'center', marginBottom: 3, textTransform: 'uppercase', letterSpacing: 0.3 }}>Admin</div>
             <div style={{ background: 'color-mix(in srgb, var(--warning) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--warning) 30%, transparent)', color: COLORS.text, borderRadius: 14, padding: '9px 13px', fontSize: 14 }}>{m.content}</div>
           </div>
         ) : m.isSystem ? (
@@ -2266,7 +2266,7 @@ export function P2PMyOffersPage() {
           <div key={o.id} style={{ background: COLORS.surface, borderRadius: 16, padding: 14, marginBottom: 10, border: `1px solid ${COLORS.border}` }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 6, color: o.offerType === 'sell' ? COLORS.error : COLORS.success, background: `color-mix(in srgb, ${o.offerType === 'sell' ? 'var(--danger)' : 'var(--success)'} 14%, transparent)` }}>{o.offerType === 'sell' ? 'SELL' : 'BUY'}</span>
+                <span style={{ fontSize: 12, fontWeight: 800, padding: '2px 7px', borderRadius: 6, color: o.offerType === 'sell' ? COLORS.error : COLORS.success, background: `color-mix(in srgb, ${o.offerType === 'sell' ? 'var(--danger)' : 'var(--success)'} 14%, transparent)` }}>{o.offerType === 'sell' ? 'SELL' : 'BUY'}</span>
                 <b style={{ fontSize: 14, color: COLORS.text }}>USDC</b><span style={{ fontSize: 12, color: COLORS.muted }}>· {o.currency}</span>
               </span>
               {(o.status === 'active' || o.status === 'paused') ? (
@@ -2278,20 +2278,20 @@ export function P2PMyOffersPage() {
                   </span>
                 </button>
               ) : (
-                <span style={{ fontSize: 11, color: COLORS.muted, background: 'color-mix(in srgb, var(--text-primary) 6%, transparent)', padding: '3px 9px', borderRadius: 10, fontWeight: 600 }}>{o.status === 'completed' ? 'Sold out' : o.status}</span>
+                <span style={{ fontSize: 12, color: COLORS.muted, background: 'color-mix(in srgb, var(--text-primary) 6%, transparent)', padding: '3px 9px', borderRadius: 10, fontWeight: 600 }}>{o.status === 'completed' ? 'Sold out' : o.status}</span>
               )}
             </div>
             <div style={{ fontSize: 19, fontWeight: 800, color: COLORS.text, marginTop: 6 }}>
               {o.priceType === 'floating'
                 ? <>Market {o.floatMarginPct != null && o.floatMarginPct >= 0 ? '+' : ''}{o.floatMarginPct}%</>
                 : <><span style={{ fontSize: 13, color: COLORS.muted, fontWeight: 500 }}>{currencySymbol(o.currency)}</span>{o.pricePerUsdc}</>}
-              {o.autoAccept && <span style={{ fontSize: 11, fontWeight: 700, color: COLORS.primaryText, marginLeft: 8, verticalAlign: 3 }}>INSTANT</span>}
+              {o.autoAccept && <span style={{ fontSize: 12, fontWeight: 700, color: COLORS.primaryText, marginLeft: 8, verticalAlign: 3 }}>INSTANT</span>}
             </div>
             <div style={{ fontSize: 12, color: COLORS.muted, marginTop: 2 }}>
               Limit {o.minAmount}–{o.status === 'active' ? Math.min(o.maxAmount, remaining.get(o.id) ?? o.maxAmount) : o.maxAmount} USDC · {o.paymentMethods.map(m => m.replace(/\s*\(Demo\)$/, '')).join(', ')}
             </div>
             {isActionable && (
-              <div style={{ fontSize: 11, color: hasFunds ? COLORS.success : COLORS.muted, marginTop: 4, fontWeight: 600 }}>
+              <div style={{ fontSize: 12, color: hasFunds ? COLORS.success : COLORS.muted, marginTop: 4, fontWeight: 600 }}>
                 Available: {trimTrailingZeros((remaining.get(o.id) ?? o.totalAmount).toFixed(2))} USDC left
               </div>
             )}
@@ -2349,18 +2349,18 @@ export function P2PMyOffersPage() {
               <div style={{ fontSize: 12, color: COLORS.muted, marginBottom: 6, fontWeight: 600 }}>Trade limits (USDC)</div>
               <div style={{ display: 'flex', gap: 12 }}>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 11, color: COLORS.muted, marginBottom: 4 }}>Min per trade</div>
+                  <div style={{ fontSize: 12, color: COLORS.muted, marginBottom: 4 }}>Min per trade</div>
                   <input inputMode="decimal" value={editMinAmount} onChange={e => setEditMinAmount(sanitizeAmountInput(e.target.value, tokenDecimals('USDC')))}
                     style={{ width: '100%', background: COLORS.surface, color: COLORS.text, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: '12px 14px', fontSize: 'max(var(--fs-field, 0px), 14px)', outline: 'none', boxSizing: 'border-box' }} />
                 </div>
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 11, color: COLORS.muted, marginBottom: 4 }}>Max per trade</div>
+                  <div style={{ fontSize: 12, color: COLORS.muted, marginBottom: 4 }}>Max per trade</div>
                   <input inputMode="decimal" value={editMaxAmount} onChange={e => setEditMaxAmount(sanitizeAmountInput(e.target.value, tokenDecimals('USDC')))}
                     style={{ width: '100%', background: COLORS.surface, color: COLORS.text, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: '12px 14px', fontSize: 'max(var(--fs-field, 0px), 14px)', outline: 'none', boxSizing: 'border-box' }} />
                 </div>
               </div>
               {editingOffer.offerType === 'sell' && (
-                <div style={{ fontSize: 11, color: !editLimitsValid && editMaxAmount ? COLORS.error : COLORS.muted, marginTop: 6 }}>
+                <div style={{ fontSize: 12, color: !editLimitsValid && editMaxAmount ? COLORS.error : COLORS.muted, marginTop: 6 }}>
                   {!editLimitsValid && editMaxAmount
                     ? `Max per trade can't exceed your total amount to sell (${editingOffer.totalAmount} USDC).`
                     : `Total amount to sell: ${editingOffer.totalAmount} USDC (top up separately to raise this).`}

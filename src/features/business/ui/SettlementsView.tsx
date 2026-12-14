@@ -210,7 +210,7 @@ export function SettlementsView({
                     </div>
                   ))}
                   {chains.length > 4 && (
-                    <span className="text-[11px] text-text-muted ml-2">+{chains.length - 4}</span>
+                    <span className="text-[12px] text-text-muted ml-2">+{chains.length - 4}</span>
                   )}
                 </div>
               )}
@@ -238,7 +238,7 @@ export function SettlementsView({
           </button>
 
           {/* Gas note */}
-          <p className="mt-2.5 text-center text-[11px] text-text-muted">{settle.note}</p>
+          <p className="mt-2.5 text-center text-[12px] text-text-muted">{settle.note}</p>
         </div>
       </div>
 

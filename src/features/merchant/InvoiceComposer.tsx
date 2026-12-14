@@ -334,9 +334,9 @@ export function BillComposer({ open, isDesktop, header, footerNote, submitLabel 
         <div className="mt-3 rounded-2xl" style={{ border: '1px solid var(--border)', background: 'var(--bg)' }}>
           <div className="flex items-center gap-3 px-3.5" style={{ minHeight: 52 }}>
             <div className="flex-1 min-w-0">
-              <p className="text-[14.5px] font-semibold text-text-primary truncate">
+              <p className="text-[15px] font-semibold text-text-primary truncate">
                 {taxOn && num(tax) > 0 ? `${taxName || 'Tax'} ${Number(num(tax))}%` : 'Tax'}
-                {storeDefault && <span className="ml-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>Store default</span>}
+                {storeDefault && <span className="ml-1.5 text-[12px] font-bold px-2 py-0.5 rounded-full" style={{ color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>Store default</span>}
               </p>
               <p className="text-[12px] text-text-muted">{taxOn && num(tax) > 0 ? (taxIncl ? 'Already in the prices' : 'Added on top of prices') : 'No tax on this bill'}</p>
             </div>
@@ -367,7 +367,7 @@ export function BillComposer({ open, isDesktop, header, footerNote, submitLabel 
                   className="w-24 px-3 text-right tabular-nums font-semibold focus:border-[var(--brand-text)]" style={field} />
                 <span className="text-[14px] text-text-muted">%</span>
                 <button type="button" onClick={() => setTaxIncl(v => !v)} role="switch" aria-checked={taxIncl}
-                  className="mp-hit-y ml-auto h-8 px-3 rounded-full text-[12.5px] font-semibold"
+                  className="mp-hit-y ml-auto h-8 px-3 rounded-full text-[13px] font-semibold"
                   style={{ border: '1px solid var(--border)', background: taxIncl ? 'var(--brand)' : 'var(--card)', color: taxIncl ? '#fff' : 'var(--text-secondary)' }}>
                   Prices include tax
                 </button>
@@ -399,7 +399,7 @@ export function BillComposer({ open, isDesktop, header, footerNote, submitLabel 
         )}
         {/* The sums, as the bill will show them. */}
         {!compact && valid.length > 0 && (bill.discount > 0 || bill.tax > 0) && (
-          <div className="mt-3 mb-2 rounded-2xl px-3.5 py-2.5 text-[13.5px] tabular-nums" style={{ border: '1px solid var(--border)', background: 'var(--bg)' }}>
+          <div className="mt-3 mb-2 rounded-2xl px-3.5 py-2.5 text-[14px] tabular-nums" style={{ border: '1px solid var(--border)', background: 'var(--bg)' }}>
             <div className="flex justify-between py-0.5 text-text-secondary"><span>Subtotal</span><span>${billMoney(bill.subtotal)}</span></div>
             {bill.discount > 0 && <div className="flex justify-between py-0.5" style={{ color: 'var(--success-text, var(--brand-text))' }}><span>Discount{discType === 'percent' ? ` ${Number(discValue)}%` : ''}</span><span>−${billMoney(bill.discount)}</span></div>}
             {bill.tax > 0 && <div className="flex justify-between py-0.5 text-text-secondary"><span>{taxName || 'Tax'} {Number(taxPct)}%{bill.inclusive ? ' (included)' : ''}</span><span>{bill.inclusive ? '' : '+'}${billMoney(bill.tax)}</span></div>}

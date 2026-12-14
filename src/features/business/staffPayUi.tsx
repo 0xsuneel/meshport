@@ -42,7 +42,7 @@ const input = 'w-full h-12 px-4 rounded-2xl bg-card border border-border text-[1
 
 function Chip({ on, children, onClick, small }: { on: boolean; children: ReactNode; onClick: () => void; small?: boolean }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={on} className={`${small ? 'h-8 px-3 text-[12.5px]' : 'h-9 px-3.5 text-[13px]'} rounded-full font-semibold border`}
+    <button type="button" onClick={onClick} aria-pressed={on} className={`${small ? 'h-8 px-3 text-[13px]' : 'h-9 px-3.5 text-[13px]'} rounded-full font-semibold border`}
       style={on ? { background: 'var(--brand)', color: '#fff', borderColor: 'transparent' } : { background: 'var(--card)', color: 'var(--text-secondary)', borderColor: 'var(--border)' }}>{children}</button>
   )
 }
@@ -65,7 +65,7 @@ const STATUS_STYLE: Record<DayStatus | 'off' | 'none', { bg: string; ink: string
 }
 function StatusChip({ s, text }: { s: DayStatus | 'off' | 'none'; text?: string }) {
   const st = STATUS_STYLE[s]
-  return <span className="text-[11px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap" style={{ background: st.bg, color: st.ink, border: s === 'none' ? '1px solid var(--border)' : undefined }}>
+  return <span className="text-[12px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap" style={{ background: st.bg, color: st.ink, border: s === 'none' ? '1px solid var(--border)' : undefined }}>
     {text ?? (s === 'off' ? 'Off' : s === 'none' ? 'Not marked' : DAY_STATUS_LABEL[s])}</span>
 }
 
@@ -84,8 +84,8 @@ function SalaryBreakdown({ c, pay }: { c: SalaryCalc; pay: StaffPay }) {
     c.off && `Off ${c.off}${c.offWorked ? ` (worked ${c.offWorked})` : ''}`, c.waiting && `Waiting ${c.waiting}`, c.notMarked && `Not marked ${c.notMarked}`,
   ].filter(Boolean).join(' · ')
   return (
-    <div className="flex flex-col gap-1.5 text-[13.5px]">
-      <p className="text-[12.5px] text-text-muted">{shortDay(c.from)} – {shortDay(c.to)} · {counts || 'No days yet'}</p>
+    <div className="flex flex-col gap-1.5 text-[14px]">
+      <p className="text-[13px] text-text-muted">{shortDay(c.from)} – {shortDay(c.to)} · {counts || 'No days yet'}</p>
       {row('Salary earned', usd(c.earned))}
       {pay.otMode !== 'off' && row(`Overtime ${hmText(c.otMinutes)}`, `+ ${usd(c.overtime)}`)}
       {c.advance > 0 && row('Advance taken back', `− ${usd(c.advance)}`)}
@@ -231,7 +231,7 @@ export function StaffToday({ owner, counterName }: { owner: string; counterName:
       {gate.sheet}
       <div className="flex items-center gap-3">
         <span className="flex-1 min-w-0">
-          <span className="flex items-center gap-2 text-[12.5px] text-text-muted"><span className="truncate">{[counterName, today && `Today ${shortDay(today)}`].filter(Boolean).join(' · ')}</span>
+          <span className="flex items-center gap-2 text-[13px] text-text-muted"><span className="truncate">{[counterName, today && `Today ${shortDay(today)}`].filter(Boolean).join(' · ')}</span>
             <StatusChip s={status} text={row?.status === 'waiting' ? (row.askedHalf ? 'Half day asked' : 'Waiting for approval') : undefined} /></span>
           <span className="block text-[15px] font-bold text-text-primary mt-0.5">
             {open ? `In since ${new Date(open.checkIn).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })} · ${hmText(shiftMinutes(open))}`
@@ -252,7 +252,7 @@ export function StaffToday({ owner, counterName }: { owner: string; counterName:
         )}
         <Btn small tone="ghost" onClick={() => setSheet('pay')}><span className="inline-flex items-center gap-1.5"><Wallet className="size-4" /> My pay</span></Btn>
       </div>
-      {info && <p className="text-[11.5px] text-text-muted">Days in {info.tz.replace(/_/g, ' ')} time{!row ? ' · uses your location once, when your phone allows it' : ''}</p>}
+      {info && <p className="text-[12px] text-text-muted">Days in {info.tz.replace(/_/g, ' ')} time{!row ? ' · uses your location once, when your phone allows it' : ''}</p>}
 
       {typeof document !== 'undefined' && createPortal((<ActionSheet open={sheet === 'pay'} onClose={() => setSheet(null)} id="staff-my-pay" fixed zIndex={9991}>
         <div className="px-5 pt-2 pb-6 flex flex-col gap-4">
@@ -297,7 +297,7 @@ function DayStrip({ days, from, to, pay }: { days: StaffDay[]; from: string; to:
           const s: DayStatus | 'off' | 'none' = r ? r.status : pay?.type !== 'daily' && pay?.weeklyOff.includes(weekdayOf(d)) ? 'off' : 'none'
           const st = STATUS_STYLE[s]
           return <span key={d} title={`${shortDay(d)} · ${s === 'off' ? 'Off' : s === 'none' ? 'Not marked' : DAY_STATUS_LABEL[s as DayStatus]}`}
-            className="h-9 rounded-lg inline-flex flex-col items-center justify-center text-[11px] font-bold" style={{ background: st.bg, color: st.ink, border: s === 'none' ? '1px solid var(--border)' : undefined }}>
+            className="h-9 rounded-lg inline-flex flex-col items-center justify-center text-[12px] font-bold" style={{ background: st.bg, color: st.ink, border: s === 'none' ? '1px solid var(--border)' : undefined }}>
             {Number(d.slice(8))}{r && r.otMinutes > 0 && <span className="text-[8.5px] leading-none">+{hmText(r.otMinutes)}</span>}</span>
         })}
       </div>
@@ -322,7 +322,7 @@ function Slips({ slips }: { slips: SalaryPayment[] }) {
                 s.advanceDeducted ? `Advance −${usd(s.advanceDeducted)}` : null,
               ].filter(Boolean).join(' · ')}</p>
             )}
-            <p className="text-[11.5px] text-text-muted">Paid {new Date(s.createdAt).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+            <p className="text-[12px] text-text-muted">Paid {new Date(s.createdAt).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}</p>
           </div>
         ))}
       </div>
@@ -391,7 +391,7 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
       <div className="px-5 pt-1 pb-6 flex flex-col gap-3">
         <div className={`${card} grid grid-cols-3 px-4 py-3.5`}>
           <div><p className="text-[12px] text-text-muted">Present</p>{days === null ? <Skeleton className="h-7 w-8 mt-1" /> : <p className="text-[22px] font-extrabold">{present}</p>}</div>
-          <div><p className="text-[12px] text-text-muted">Waiting</p>{days === null ? <Skeleton className="h-7 w-8 mt-1" /> : <p className="text-[22px] font-extrabold" style={waiting.length ? { color: 'var(--warning)' } : undefined}>{waiting.length}</p>}</div>
+          <div><p className="text-[12px] text-text-muted">Waiting</p>{days === null ? <Skeleton className="h-7 w-8 mt-1" /> : <p className="text-[22px] font-extrabold" style={waiting.length ? { color: 'var(--warning-text)' } : undefined}>{waiting.length}</p>}</div>
           <div className="text-right"><p className="text-[12px] text-text-muted">Staff</p>{days === null ? <Skeleton className="h-7 w-8 mt-1 ml-auto" /> : <p className="text-[22px] font-extrabold">{active.length}</p>}</div>
         </div>
         {/* Still loading the days: placeholder rows, not "No staff yet". */}
@@ -411,9 +411,9 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
                 const k = `${d.staffUid}${d.day}`
                 return (
                   <div key={k} className="px-4 py-3 flex flex-col gap-2">
-                    <div className="flex items-center gap-2"><span className="flex-1 min-w-0"><span className="block text-[14.5px] font-semibold truncate">{nameOf(d.staffUid)}</span>
+                    <div className="flex items-center gap-2"><span className="flex-1 min-w-0"><span className="block text-[15px] font-semibold truncate">{nameOf(d.staffUid)}</span>
                       <span className="block text-[12px] text-text-muted truncate">{[d.day === today ? 'Today' : shortDay(d.day), d.status === 'waiting' && `marked ${new Date(d.markedAt).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', timeZone: tz })}`, w > 0 && `worked ${hmText(w)}`, d.askedHalf && 'asked for a half day'].filter(Boolean).join(' · ')}</span>
-                      {farText(d.inDistanceM) && <span className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-semibold text-warning"><MapPinOff className="size-3.5" />{farText(d.inDistanceM)}</span>}</span>
+                      {farText(d.inDistanceM) && <span className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-semibold text-warning"><MapPinOff className="size-3.5" />{farText(d.inDistanceM)}</span>}</span>
                       {d.status === 'waiting' ? <StatusChip s="waiting" /> : <StatusChip s={d.status} />}</div>
                     {d.status === 'waiting' && (
                       <div className="flex flex-wrap gap-2">
@@ -444,7 +444,7 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
               const uid = s.authUid!, st = todayStatus(uid), w = worked(uid, today), openShift = shifts.find(x => x.staffUid === uid && !x.checkOut && todayIn(tz, new Date(x.checkIn)) === today)
               return (
                 <button key={s.id} type="button" onClick={() => setOne(uid)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20">
-                  <span className="flex-1 min-w-0"><span className="block text-[14.5px] font-semibold truncate">{s.username}.arc</span>
+                  <span className="flex-1 min-w-0"><span className="block text-[15px] font-semibold truncate">{s.username}.arc</span>
                     <span className="block text-[12px] text-text-muted truncate">{[counterOf(uid), openShift ? `in since ${clock(openShift.checkIn)}` : w ? `${hmText(w)} today` : null, payLine(s.pay)].filter(Boolean).join(' · ')}</span></span>
                   <StatusChip s={st} />
                   <ChevronRight className="size-4 text-text-muted shrink-0" />
@@ -457,7 +457,7 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
           <div className={`${card} overflow-hidden divide-y divide-border`}>
             {active.map(s => (
               <div key={s.id} className="flex items-center gap-3 px-4 py-3">
-                <span className="flex-1 min-w-0"><span className="block text-[14.5px] font-semibold truncate">{s.username}.arc</span>
+                <span className="flex-1 min-w-0"><span className="block text-[15px] font-semibold truncate">{s.username}.arc</span>
                   <span className="block text-[12px] text-text-muted truncate">{counterOf(s.authUid!) ? `Payments at ${counterOf(s.authUid!)}` : 'Add them to a counter first'}</span></span>
                 <button type="button" role="switch" aria-checked={!!s.paymentAlerts} aria-label={`Payment alerts for ${s.username}`} disabled={!counterOf(s.authUid!)}
                   onClick={() => void setStaffAlerts(s.id, !s.paymentAlerts).then(onChanged, e => toast(errorText(e, 'Could not change alerts'), 'error'))}
@@ -467,7 +467,7 @@ export function AttendanceScreen({ open, onBack, staff, counters, onChanged, onP
               </div>
             ))}
           </div>
-          {info && <p className="text-[11.5px] text-text-muted px-0.5">Days in {tz.replace(/_/g, ' ')} time</p>}
+          {info && <p className="text-[12px] text-text-muted px-0.5">Days in {tz.replace(/_/g, ' ')} time</p>}
         </>)}
       </div>
       ) : (
@@ -517,10 +517,10 @@ function CheckTimes({ shifts, dayOf, today, clock, counterName }: { shifts: Shif
             <div key={d} className="px-4 py-3">
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-[14px] font-semibold text-text-primary">{d === today ? 'Today' : shortDay(d)}</span>
-                <span className="text-[12.5px] font-semibold tabular-nums text-text-secondary">{d === today && ss.some(s => !s.checkOut) ? 'Working now' : hmText(total)}</span>
+                <span className="text-[13px] font-semibold tabular-nums text-text-secondary">{d === today && ss.some(s => !s.checkOut) ? 'Working now' : hmText(total)}</span>
               </div>
               {[...ss].reverse().map(s => (
-                <p key={s.id} className="text-[12.5px] text-text-muted tabular-nums mt-0.5">
+                <p key={s.id} className="text-[13px] text-text-muted tabular-nums mt-0.5">
                   In {clock(s.checkIn)} · {s.autoClosed ? `No check-out · counted as ${hmText(shiftMinutes(s))}` : s.checkOut ? `Out ${clock(s.checkOut)} · ${hmText(shiftMinutes(s))}` : d === today ? 'not checked out yet' : 'no check-out'}{s.counterId && counterName(s.counterId) ? ` · ${counterName(s.counterId)}` : ''}{farText(s.inDistanceM) ? <span className="font-semibold text-warning"> · {farText(s.inDistanceM)}</span> : null}
                 </p>
               ))}
@@ -539,7 +539,7 @@ function CalendarGrid({ from, to, days, pay, worked, onDay }: { from: string; to
   const lead = list.length ? weekdayOf(list[0]) : 0
   return (
     <div className={`${card} p-3`}>
-      <div className="grid grid-cols-7 gap-1.5 mb-1.5">{WEEKDAYS.map(w => <span key={w} className="text-center text-[10.5px] font-semibold text-text-muted">{w[0]}</span>)}</div>
+      <div className="grid grid-cols-7 gap-1.5 mb-1.5">{WEEKDAYS.map(w => <span key={w} className="text-center text-[11px] font-semibold text-text-muted">{w[0]}</span>)}</div>
       <div className="grid grid-cols-7 gap-1.5">
         {Array.from({ length: lead }, (_, i) => <span key={`l${i}`} />)}
         {list.map(d => {
@@ -641,7 +641,7 @@ export function SalariesCard({ open, onPay, staff }: { open: boolean; onPay: (ro
               <button type="button" disabled={!(c.due > 0)} onClick={() => onPay([row(s, c)])}
                 className="min-h-[30px] px-3 rounded-xl bg-brand text-white text-[12px] font-semibold disabled:opacity-40">Pay</button>
               <button type="button" onClick={() => onPay([{ staffUid: s.authUid!, username: s.username, amount: 0, kind: 'advance', label: 'Advance' }])}
-                className="min-h-[26px] px-2 rounded-lg text-[11.5px] font-semibold text-brand-text">Advance</button>
+                className="min-h-[26px] px-2 rounded-lg text-[12px] font-semibold text-brand-text">Advance</button>
             </div>
           </div>
         ))}
@@ -650,7 +650,7 @@ export function SalariesCard({ open, onPay, staff }: { open: boolean; onPay: (ro
         <button type="button" onClick={() => onPay(due.map(({ s, c }) => row(s, c)))}
           className="mt-2 w-full min-h-[44px] rounded-2xl bg-brand text-white text-[14px] font-bold">Pay all salaries · {usd(due.reduce((t, r) => t + r.c.due, 0))}</button>
       )}
-      <p className="text-[11.5px] text-text-muted mt-1.5 px-0.5">Only approved days and overtime count. After a salary is paid, the next period starts the next day{info ? ` (${info.tz.replace(/_/g, ' ')} time)` : ''}.</p>
+      <p className="text-[12px] text-text-muted mt-1.5 px-0.5">Only approved days and overtime count. After a salary is paid, the next period starts the next day{info ? ` (${info.tz.replace(/_/g, ' ')} time)` : ''}.</p>
     </div>
   )
 }

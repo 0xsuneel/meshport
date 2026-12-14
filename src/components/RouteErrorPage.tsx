@@ -92,7 +92,7 @@ function ErrorDetails({ error }: { error: unknown }) {
     (e?.stack ?? '').split('\n').slice(1, 5).map(l => l.trim()).join('\n'),
   ].filter(Boolean).join('\n')
   return open ? (
-    <pre style={{ margin: 0, maxWidth: 340, maxHeight: 220, overflow: 'auto', textAlign: 'left', fontSize: 11, lineHeight: 1.4, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+    <pre style={{ margin: 0, maxWidth: 340, maxHeight: 220, overflow: 'auto', textAlign: 'left', fontSize: 12, lineHeight: 1.4, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
       padding: 10, borderRadius: 10, background: 'rgba(127,127,127,0.12)', color: 'var(--text-secondary, #9a9aa5)' }}>{text}</pre>
   ) : (
     <button onClick={() => setOpen(true)} style={{ border: 'none', background: 'none', color: 'var(--text-secondary, #9a9aa5)', fontSize: 12, textDecoration: 'underline', cursor: 'pointer' }}>

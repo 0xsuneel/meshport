@@ -60,7 +60,7 @@ export function SplitGroupRow({ g }: { g: SplitGroup }) {
       <div aria-hidden className="relative flex-shrink-0 flex items-center justify-center rounded-full"
         style={{ width: 52, height: 52, background: 'color-mix(in srgb, var(--brand) 14%, var(--surface))', fontSize: 24 }}>
         {g.groupEmoji || '👥'}
-        <span className="absolute flex items-center justify-center rounded-full text-[10px] font-bold"
+        <span className="absolute flex items-center justify-center rounded-full text-[11px] font-bold"
           style={{ right: -2, bottom: -2, minWidth: 20, height: 20, padding: '0 4px', background: 'var(--brand)', color: '#fff', border: '2px solid var(--bg)' }}>{g.people}</span>
       </div>
       <div className="flex-1 min-w-0 text-left">
@@ -69,7 +69,7 @@ export function SplitGroupRow({ g }: { g: SplitGroup }) {
           <span className="text-[12px] flex-shrink-0" style={{ color: unread ? 'var(--brand-text)' : 'var(--text-secondary)', fontWeight: unread ? 700 : 500 }}>{timeLabel(g.at)}</span>
         </div>
         <div className="flex items-center justify-between gap-2 mt-0.5">
-          <span className="text-[13.5px] truncate" style={{ color: unread ? 'var(--text-primary)' : 'var(--text-secondary)', fontWeight: unread ? 600 : 400 }}>{preview}</span>
+          <span className="text-[14px] truncate" style={{ color: unread ? 'var(--text-primary)' : 'var(--text-secondary)', fontWeight: unread ? 600 : 400 }}>{preview}</span>
           {unread && <span className="flex-shrink-0 rounded-full" style={{ width: 9, height: 9, background: 'var(--brand)' }} />}
         </div>
       </div>

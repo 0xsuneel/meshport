@@ -262,7 +262,7 @@ export function deriveActivityRow(record: ActivityRecord) {
   // Older failed swaps were saved without a reason - say what happened anyway.
   const reason     = isFailed ? (failureReason(record) ?? (isSwap ? SWAP_FAILED_FALLBACK : null)) : null
 
-  const statusColor = isPending || isRecovery ? 'var(--warning)' : isFailed ? 'var(--danger)' : 'var(--success)'
+  const statusColor = isPending || isRecovery ? 'var(--warning-text)' : isFailed ? 'var(--danger-text)' : 'var(--success-text)'
   const statusLabel = isRecovery ? 'Needs recovery' : isPending ? 'Processing…' : isFailed ? 'Failed' : 'Completed'
 
   const chain = isClaim
@@ -388,7 +388,7 @@ export function deriveActivityRow(record: ActivityRecord) {
 
   // Failed: nothing moved, so the amount is neither + nor - (muted, struck).
   // Money going out is plain text (black in light mode, white in dark) - not red.
-  const amountColor = isRecovery ? 'var(--warning)' : isFailed ? 'var(--text-muted)' : (isClaim || isReceive || isBulkReceived || isP2PCredit) ? 'var(--success)' : 'var(--text-primary)'
+  const amountColor = isRecovery ? 'var(--warning-text)' : isFailed ? 'var(--text-muted)' : (isClaim || isReceive || isBulkReceived || isP2PCredit) ? 'var(--success-text)' : 'var(--text-primary)'
   const amountPrefix = isFailed ? '' : (isClaim || isReceive || isBulkReceived || isP2PCredit) ? '+' : '-'
 
   return {
@@ -545,14 +545,14 @@ export function ActivityRow({ record, onSelect, flash, inPanel, textScale = 1, b
 
       {/* Details */}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14 * textScale, fontWeight: boldTitle ? 700 : 600, color: 'var(--text-primary)', ...oneLine }}>{title}</div>
+        <div style={{ fontSize: 15 * textScale, fontWeight: boldTitle ? 700 : 600, color: 'var(--text-primary)', ...oneLine }}>{title}</div>
         {subtitle ? (
-          <div style={{ fontSize: 11 * textScale, color: 'var(--text-secondary)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <div style={{ fontSize: 13 * textScale, fontWeight: 500, color: 'var(--text-secondary)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {subtitle}
           </div>
         ) : null}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, ...oneLine }}>
-          <span style={{ fontSize: 11 * textScale, color: statusColor, fontWeight: 600, flexShrink: 0 }}>{statusLabel}</span>
+          <span style={{ fontSize: 12 * textScale, color: statusColor, fontWeight: 600, flexShrink: 0 }}>{statusLabel}</span>
           {/* BUG FIX: claim rows already show the source chain as the
               subtitle right above ("Bring from" / "Linea") - showing it
               again here duplicated the chain name on the same card, and
@@ -567,14 +567,14 @@ export function ActivityRow({ record, onSelect, flash, inPanel, textScale = 1, b
               on top of the row below it. Every swap on this app happens on
               Arc anyway (there's no cross-chain swap), so the chain label
               wasn't adding information here, just length. */}
-          {(chain && !isClaim && !isSwap) ? <><span style={{ fontSize: 11 * textScale, color: 'var(--text-muted)' }}>·</span><span style={{ fontSize: 11 * textScale, color: 'var(--text-muted)' }}>{chain}</span></> : null}
-          <span style={{ fontSize: 11 * textScale, color: 'var(--text-muted)', flexShrink: 0 }}>· {timeAgo(createdAt)}</span>
+          {(chain && !isClaim && !isSwap) ? <><span style={{ fontSize: 12 * textScale, color: 'var(--text-muted)' }}>·</span><span style={{ fontSize: 12 * textScale, color: 'var(--text-secondary)', fontWeight: 500 }}>{chain}</span></> : null}
+          <span style={{ fontSize: 12 * textScale, color: 'var(--text-secondary)', fontWeight: 500, flexShrink: 0 }}>· {timeAgo(createdAt)}</span>
         </div>
         {/* Why it failed - one line here, the full sentence in the receipt. */}
         {isRecovery ? (
-          <div style={{ fontSize: 11 * textScale, color: 'var(--warning-text)', marginTop: 2, ...oneLine }}>Tap to finish it in Recover</div>
+          <div style={{ fontSize: 12 * textScale, color: 'var(--warning-text)', marginTop: 2, ...oneLine }}>Tap to finish it in Recover</div>
         ) : reason ? (
-          <div style={{ fontSize: 11 * textScale, color: 'var(--danger-text)', marginTop: 2, ...oneLine }} title={reason}>{reason}</div>
+          <div style={{ fontSize: 12 * textScale, color: 'var(--danger-text)', marginTop: 2, ...oneLine }} title={reason}>{reason}</div>
         ) : null}
       </div>
 
@@ -584,7 +584,7 @@ export function ActivityRow({ record, onSelect, flash, inPanel, textScale = 1, b
           <div style={{ fontSize: 12 * textScale, fontWeight: 600, color: 'var(--text-secondary)' }}>
             -{formatAmt(metadata.amountIn ?? amount, metadata.tokenIn || tokenSymbol)} {metadata.tokenIn || tokenSymbol || 'USDC'}
           </div>
-          <div style={{ fontSize: 14 * textScale, fontWeight: 700, color: 'var(--success-text)', marginTop: 2 }}>
+          <div style={{ fontSize: 15 * textScale, fontWeight: 700, color: 'var(--success-text)', marginTop: 2 }}>
             +{formatAmt(metadata.amountOut ?? 0, metadata.tokenOut)} {metadata.tokenOut || '?'}
           </div>
         </div>
@@ -594,7 +594,7 @@ export function ActivityRow({ record, onSelect, flash, inPanel, textScale = 1, b
         // shortens instead. Only if even that can't fit, the token moves under
         // the number - the number itself never breaks.
         <div style={{ textAlign: 'right', flex: '0 1 auto', minWidth: 'min-content' }}>
-          <div style={{ fontSize: 14 * textScale, fontWeight: 700, color: amountColor, textDecoration: isFailed && !isRecovery ? 'line-through' : undefined }}>
+          <div style={{ fontSize: 15 * textScale, fontWeight: 700, color: amountColor, textDecoration: isFailed && !isRecovery ? 'line-through' : undefined }}>
             <span style={{ whiteSpace: 'nowrap' }}>{amountPrefix}{formatAmt(isSwap ? (metadata.amountIn ?? amount) : amount, isSwap ? (metadata.tokenIn || tokenSymbol) : tokenSymbol)}</span>{' '}
             <span style={{ whiteSpace: 'nowrap' }}>{(isSwap ? metadata.tokenIn : null) || tokenSymbol || 'USDC'}</span>
           </div>
@@ -731,7 +731,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
               : 'Transaction'
 
   // Same as the list row: out = plain text (black / white by theme), failed = muted.
-  const amountColor = isFailed ? 'var(--text-muted)' : (isClaim || isReceive || isBulkReceived || isP2PCredit) ? 'var(--success)' : 'var(--text-primary)'
+  const amountColor = isFailed ? 'var(--text-muted)' : (isClaim || isReceive || isBulkReceived || isP2PCredit) ? 'var(--success-text)' : 'var(--text-primary)'
   const amountPrefix = isFailed ? '' : (isClaim || isReceive || isBulkReceived || isP2PCredit) ? '+' : '-'
 
   // Claims: source = the external chain's burn (sourceChain + txHash);
@@ -1702,7 +1702,7 @@ export function ActivityPage() {
         </div>
 
         {!showEarned && !loading && records.length > 0 && (
-          <p className="text-center text-[11px] text-text-muted pb-2">{records.length} records</p>
+          <p className="text-center text-[12px] text-text-muted pb-2">{records.length} records</p>
         )}
       </div>
 

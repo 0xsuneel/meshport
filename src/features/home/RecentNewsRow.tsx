@@ -45,7 +45,7 @@ function Box({ title, onViewAll, flat, children }: { title: string; onViewAll?: 
         {onViewAll && (
           <button onClick={onViewAll}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 1, padding: '4px 0 4px 2px', margin: '-4px 0',
-              background: 'none', border: 'none', cursor: 'pointer', fontSize: `min(${12.5 * k}px, ${3.3 * k}vw)`, fontWeight: 600, color: 'var(--brand-text)', whiteSpace: 'nowrap', flexShrink: 0 }}>
+              background: 'none', border: 'none', cursor: 'pointer', fontSize: `min(${13 * k}px, ${3.3 * k}vw)`, fontWeight: 600, color: 'var(--brand-text)', whiteSpace: 'nowrap', flexShrink: 0 }}>
             View all
             <svg width={12 * k} height={12 * k} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6"/></svg>
           </button>
@@ -202,7 +202,7 @@ function RecentBox({ navigate, flat }: { navigate: NavigateFunction; flat?: bool
             style={{ position: 'absolute', left: 0, top: 0, bottom: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center',
               maxWidth: Math.max(0, leftmost - 4), minWidth: 0 }}>
             <span style={{ fontSize: 13 * k, fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{recentShortName(front)}</span>
-            <span style={{ fontSize: 11 * k, fontWeight: 600, color: 'var(--brand-text)', whiteSpace: 'nowrap' }}>Tap to pay</span>
+            <span style={{ fontSize: 12 * k, fontWeight: 600, color: 'var(--brand-text)', whiteSpace: 'nowrap' }}>Tap to pay</span>
           </motion.div>
         )}
         {width > 0 && people.map((c, i) => {
@@ -337,7 +337,7 @@ function NewsBox({ navigate, flat }: { navigate: NavigateFunction; flat?: boolea
                     )}
                     {imgLoaded[it.image_url] && (
                       <span style={{ position: 'absolute', top: 4, left: 4, background: 'rgba(0,0,0,0.45)', borderRadius: 999, padding: '1px 7px',
-                        color: '#fff', fontSize: 11 * sc, fontWeight: 700, lineHeight: `${15 * sc}px` }}>{NEWS_SOURCE_LABEL[it.source]}</span>
+                        color: '#fff', fontSize: 12 * sc, fontWeight: 700, lineHeight: `${15 * sc}px` }}>{NEWS_SOURCE_LABEL[it.source]}</span>
                     )}
                   </>
                 ) : (

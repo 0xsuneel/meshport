@@ -37,7 +37,7 @@ export function GoalSheet({ open, goal, saving, suggestions = [], onSave, onClos
         </div>
         <p className="mb-4 text-[13px] text-text-muted">Home shows how close today is. It's only a target - payments are never stopped.</p>
         <label className="block">
-          <span className="block mb-1.5 text-[12.5px] font-semibold text-text-secondary">Goal for a day ($)</span>
+          <span className="block mb-1.5 text-[13px] font-semibold text-text-secondary">Goal for a day ($)</span>
           <TextInput inputMode="decimal" autoFocus value={v} placeholder="500" onChange={e => setV(clean(e.target.value))} aria-label="Daily goal in dollars" />
         </label>
         {suggestions.length > 0 && (

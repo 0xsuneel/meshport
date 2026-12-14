@@ -72,7 +72,7 @@ export function ApplyFlow({ draft, handle, onSent, onExit }: {
   const head = (
     <div className="flex flex-col gap-1.5">
       <div className="flex gap-1.5" aria-hidden>{[1, 2, 3].map(i => <span key={i} className="flex-1 h-1 rounded-full" style={{ background: i <= step ? 'var(--brand)' : 'var(--border)' }} />)}</div>
-      <p className="text-[12.5px] font-semibold text-text-muted px-0.5 pt-1">Step {step} of 3 · {STEP_TITLE[step - 1]}</p>
+      <p className="text-[13px] font-semibold text-text-muted px-0.5 pt-1">Step {step} of 3 · {STEP_TITLE[step - 1]}</p>
     </div>
   )
 
@@ -115,7 +115,7 @@ export function ApplyFlow({ draft, handle, onSent, onExit }: {
       <div><span className={label}>Documents <span className="font-normal text-text-muted">(your ID or a photo of your business - helps us approve faster)</span></span>
         <BusinessDocsField docs={docs} onChange={setDocs} onError={m => toast(m, 'error')} /></div>
       <div className="sticky bottom-0 -mx-5 px-5 pt-3 pb-[calc(var(--safe-bottom,0px)+12px)] bg-bg flex flex-col gap-2">
-        {detailsProblem && (name.trim() || about.trim() || docs.length > 0) && <p className="text-[12.5px] text-text-muted text-center">{detailsProblem}</p>}
+        {detailsProblem && (name.trim() || about.trim() || docs.length > 0) && <p className="text-[13px] text-text-muted text-center">{detailsProblem}</p>}
         <div className="grid grid-cols-[1fr_2fr] gap-2.5">
           <Ghost onClick={() => go(1)}>Back</Ghost>
           <Primary onClick={() => go(3)} disabled={!!detailsProblem}>Continue</Primary>
@@ -127,14 +127,14 @@ export function ApplyFlow({ draft, handle, onSent, onExit }: {
   const row = (k: string, v: string, to: 1 | 2) => (
     <div className="flex items-center gap-3 px-4 py-3 border-t border-border first:border-t-0">
       <span className="flex-1 min-w-0"><span className="block text-[12px] text-text-muted">{k}</span>
-        <span className="block text-[14.5px] font-semibold text-text-primary truncate">{v}</span></span>
+        <span className="block text-[15px] font-semibold text-text-primary truncate">{v}</span></span>
       <button type="button" onClick={() => go(to)} className="min-h-[36px] px-1 text-[13px] font-bold text-brand-text">Edit</button>
     </div>
   )
   const next = (icon: ReactNode, bg: string, title: string, text: string) => (
     <div className="flex gap-3 px-4 py-2.5">
       <span className="size-7 rounded-full inline-flex items-center justify-center shrink-0" style={{ background: bg }}>{icon}</span>
-      <span><span className="block text-[14px] font-bold text-text-primary">{title}</span><span className="block text-[12.5px] text-text-muted">{text}</span></span>
+      <span><span className="block text-[14px] font-bold text-text-primary">{title}</span><span className="block text-[13px] text-text-muted">{text}</span></span>
     </div>
   )
   return (
@@ -146,7 +146,7 @@ export function ApplyFlow({ draft, handle, onSent, onExit }: {
             <CategoryIcon category={sub.id} className="size-[22px]" />
           </span>
           <span className="min-w-0"><span className="block text-[17px] font-extrabold text-text-primary truncate">{name.trim()}</span>
-            <span className="block text-[12.5px] text-text-muted truncate">{categoryPath(sub.id)} · {handle}</span></span>
+            <span className="block text-[13px] text-text-muted truncate">{categoryPath(sub.id)} · {handle}</span></span>
         </div>
       )}
       <div className={card}>
@@ -168,7 +168,7 @@ export function ApplyFlow({ draft, handle, onSent, onExit }: {
           <span className="size-5 rounded-md inline-flex items-center justify-center shrink-0 mt-px" style={agree ? { background: 'var(--brand)' } : { border: '2px solid var(--border)' }}>
             {agree && <Check className="size-3.5 text-white" strokeWidth={3} />}
           </span>
-          <span className="text-[12.5px] text-text-secondary leading-snug">These details are true, and I accept MeshPort's business terms.</span>
+          <span className="text-[13px] text-text-secondary leading-snug">These details are true, and I accept MeshPort's business terms.</span>
         </button>
         <div className="grid grid-cols-[1fr_2fr] gap-2.5">
           <Ghost onClick={() => go(2)}>Back</Ghost>

@@ -70,7 +70,7 @@ function RevenueBars({ values, labels, highlight }: { values: number[]; labels: 
           }} />
         ))}
       </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 11, color: 'var(--text-secondary)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 12, color: 'var(--text-secondary)' }}>
         {labels.map((l, i) => <span key={i}>{l}</span>)}
       </div>
     </div>
@@ -324,7 +324,7 @@ export function BusinessInsightsPage() {
                 {[['Created', s.curReq.length, 'var(--text-primary)'], ['Paid', s.paidReq.length, 'var(--success)'], ['Open', s.openReq.length, 'var(--warning)'], ['Expired', s.lostReq.length, 'var(--text-secondary)']].map(([t, n, col]) => (
                   <div key={t as string}>
                     <div style={{ fontSize: 20, fontWeight: 800, color: col as string }}>{n as number}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{t as string}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{t as string}</div>
                   </div>
                 ))}
               </div>

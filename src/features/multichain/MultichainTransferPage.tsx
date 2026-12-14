@@ -66,7 +66,7 @@ const ARC_CHAIN_KEY = (import.meta.env.VITE_NETWORK_ENV as string | undefined) =
  *  in under a second, so neither waits for source finality. */
 function SpeedTag({ fast, on }: { fast: boolean; on: boolean }) {
   return (
-    <span style={{ fontSize: 11, fontWeight: 700, lineHeight: '14px', padding: '0 6px', borderRadius: 999, flexShrink: 0,
+    <span style={{ fontSize: 12, fontWeight: 700, lineHeight: '14px', padding: '0 6px', borderRadius: 999, flexShrink: 0,
       color: on ? '#fff' : fast ? 'var(--success-text)' : 'var(--warning-text)',
       background: on ? 'rgba(255,255,255,0.2)' : `color-mix(in srgb, ${fast ? 'var(--success)' : 'var(--warning)'} 14%, transparent)` }}>
       {fast ? 'Fast' : 'Slow'}
@@ -3430,7 +3430,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
         background: 'color-mix(in srgb, var(--brand) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 30%, transparent)' }}>
         <img decoding="async" src="/logos/chains/arc.svg" alt="" width={28} height={28} style={{ borderRadius: '50%', flexShrink: 0 }}/>
         <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-          <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>From</span>
+          <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>From</span>
           <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Arc</span>
           <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{isTokenRoute ? (tokenBalance === null ? '…' : fmtTok(tokenBalance)) : formatAmount(balance)} {tokenSym}</span>
         </span>
@@ -3443,7 +3443,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
           background: 'color-mix(in srgb, var(--text-primary) 5%, transparent)', border: '1px solid var(--border)', color: 'var(--text-primary)' }}>
         <ChainLogoImg id={chain.id} size={28}/>
         <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-          <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>To</span>
+          <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>To</span>
           <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{chain.name}</span>
           <span style={{ fontSize: 12, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{chainNetwork}</span>
         </span>
@@ -3989,7 +3989,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
                   {txErrorDetail && (
                     <details className="mt-2">
                       <summary className="text-xs text-text-secondary cursor-pointer select-none">Technical details</summary>
-                      <p className="text-[11px] font-mono text-text-secondary mt-1.5 max-h-40 overflow-y-auto" style={{ overflowWrap: 'anywhere', wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>{txErrorDetail}</p>
+                      <p className="text-[12px] font-mono text-text-secondary mt-1.5 max-h-40 overflow-y-auto" style={{ overflowWrap: 'anywhere', wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>{txErrorDetail}</p>
                     </details>
                   )}
                 </div>
@@ -4174,7 +4174,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
                   <p className="text-2xl font-bold text-text-primary">{fmtTok(numAmount)} {tokenSym}</p>
                   <p className="text-sm mt-1" style={{color:'var(--text-secondary)'}}>{chain.name}</p>
                   <p className="text-[13px] mt-1.5 font-mono font-semibold text-text-primary px-2" style={{wordBreak:'break-all', lineHeight:1.45}}>{address}</p>
-                  <p className="text-[11px] mt-1.5" style={{color:'var(--warning-text)'}}>Check the address carefully. Transfers can't be reversed.</p>
+                  <p className="text-[12px] mt-1.5" style={{color:'var(--warning-text)'}}>Check the address carefully. Transfers can't be reversed.</p>
                 </div>
               </div>
 

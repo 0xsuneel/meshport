@@ -170,7 +170,7 @@ export function DueRemindersPopup({ enabled = true }: { enabled?: boolean }) {
       <div className="flex flex-col" style={{ height: fill ? '100%' : undefined, background: 'var(--surface)' }}>
         <div className="relative text-center text-white shrink-0" style={{ padding: '22px 20px 54px', background: BAND[x.kind] }}>
           {n > 1 && (
-            <span className="absolute font-bold" style={{ top: 14, right: 16, fontSize: 11.5, background: 'rgba(255,255,255,.2)', padding: '3px 8px', borderRadius: 99 }}>
+            <span className="absolute font-bold" style={{ top: 14, right: 16, fontSize: 12, background: 'rgba(255,255,255,.2)', padding: '3px 8px', borderRadius: 99 }}>
               {idx + 1} of {n}
             </span>
           )}
@@ -184,13 +184,13 @@ export function DueRemindersPopup({ enabled = true }: { enabled?: boolean }) {
         {/* The details scroll on a short screen; Pay / Hide below never do. */}
         <div className="text-center flex flex-col flex-1 min-h-0 [&>*]:shrink-0" style={{ padding: '12px 22px 0', overflowY: fill ? 'auto' : undefined }}>
           <div className="font-bold truncate" style={{ fontSize: 18, color: 'var(--text-primary)' }}>{x.fromName}</div>
-          {what && <div className="line-clamp-2" style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginTop: 3 }}>{what}</div>}
+          {what && <div className="line-clamp-2" style={{ fontSize: 14, color: 'var(--text-secondary)', marginTop: 3 }}>{what}</div>}
           <div className="font-extrabold tabular-nums" style={{ fontSize: 38, letterSpacing: -1, color: 'var(--text-primary)', marginTop: 14 }}>{money(x.due)}</div>
-          <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}>
             {partly ? `${money(x.due)} left of ${money(x.amount)} · USDC` : sub}
           </div>
           {x.kind === 'bill' && x.items && x.items.length > 0 && (
-            <div className="grid text-left" style={{ marginTop: 12, fontSize: 12.5, color: 'var(--text-secondary)', borderTop: '1px solid var(--border)', paddingTop: 10, gridTemplateColumns: '1fr auto', gap: '3px 10px' }}>
+            <div className="grid text-left" style={{ marginTop: 12, fontSize: 13, color: 'var(--text-secondary)', borderTop: '1px solid var(--border)', paddingTop: 10, gridTemplateColumns: '1fr auto', gap: '3px 10px' }}>
               {x.items.slice(0, 3).map((it, k) => (
                 <ItemRow key={k} name={`${it.name} × ${it.qty}`} total={Number(it.total ?? it.qty * it.price)} />
               ))}
@@ -207,14 +207,14 @@ export function DueRemindersPopup({ enabled = true }: { enabled?: boolean }) {
         </div>
           {/* Pay / Hide always at the same place, at the card's foot - always in sight. */}
           <div className="shrink-0 text-center" style={{ padding: '14px 22px 14px' }}>
-            {err && shown && <div style={{ fontSize: 12.5, color: 'var(--danger-text)', marginBottom: 8 }}>{err}</div>}
+            {err && shown && <div style={{ fontSize: 13, color: 'var(--danger-text)', marginBottom: 8 }}>{err}</div>}
             <button type="button" onClick={pay} disabled={busy} tabIndex={fill ? undefined : -1}
               className="w-full flex items-center justify-center font-bold text-white active:scale-[0.98] transition-transform disabled:opacity-70"
               style={{ height: 52, borderRadius: 16, background: 'var(--brand)', fontSize: 16 }}>
               {busy && shown ? 'Opening…' : x.kind === 'bill' ? 'Pay bill' : `Pay ${money(x.due)}`}
             </button>
             <button type="button" onClick={hide} disabled={busy} tabIndex={fill ? undefined : -1}
-              className="w-full font-bold disabled:opacity-60" style={{ marginTop: 6, padding: '8px 0', fontSize: 14.5, color: 'var(--danger-text)' }}>
+              className="w-full font-bold disabled:opacity-60" style={{ marginTop: 6, padding: '8px 0', fontSize: 15, color: 'var(--danger-text)' }}>
               Hide reminder
             </button>
           </div>
@@ -281,7 +281,7 @@ export function DueRemindersPopup({ enabled = true }: { enabled?: boolean }) {
             </motion.div>
             <button type="button" onClick={closeAll} disabled={busy}
               className="shrink-0 flex items-center gap-2 font-bold text-white active:scale-95 transition-transform"
-              style={{ marginTop: 16, padding: '11px 22px', borderRadius: 99, background: 'rgba(255,255,255,.18)', fontSize: 13.5, letterSpacing: '.04em' }}>
+              style={{ marginTop: 16, padding: '11px 22px', borderRadius: 99, background: 'rgba(255,255,255,.18)', fontSize: 14, letterSpacing: '.04em' }}>
               <X size={18} strokeWidth={2.6} />
               {n > 1 ? 'CLOSE ALL' : 'CLOSE'}
             </button>

@@ -155,7 +155,7 @@ function BarChart({ data, labels, highlightIdx, tooltip }:
           background: 'var(--surface)', border: '1px solid color-mix(in srgb, var(--brand) 38%, transparent)',
           borderRadius: 9, padding: '6px 10px', zIndex: 6, pointerEvents: 'none', whiteSpace: 'nowrap',
         }}>
-          <div style={{ fontSize: 11, color: 'var(--brand-text)', fontWeight: 600, marginBottom: 1 }}>{tooltip.label}</div>
+          <div style={{ fontSize: 12, color: 'var(--brand-text)', fontWeight: 600, marginBottom: 1 }}>{tooltip.label}</div>
           <div style={{ fontSize: 12, color: 'var(--text-primary)', fontWeight: 700 }}>{tooltip.value} transactions</div>
         </div>
       )}
@@ -168,7 +168,7 @@ function BarChart({ data, labels, highlightIdx, tooltip }:
           display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
         }}>
           {(max >= 3 ? [max, Math.round(max * 0.67), Math.round(max * 0.33), 0] : [max, '', '', 0]).map((v, i) => (
-            <span key={i} style={{ fontSize: 11, color: 'var(--text-muted)', textAlign: 'right', lineHeight: 1 }}>{v}</span>
+            <span key={i} style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'right', lineHeight: 1 }}>{v}</span>
           ))}
         </div>
         {data.map((v, i) => {
@@ -190,7 +190,7 @@ function BarChart({ data, labels, highlightIdx, tooltip }:
       {/* x-axis */}
       <div style={{ display: 'flex', justifyContent: 'space-between', paddingLeft: 22, paddingTop: 5 }}>
         {labels.map((l, i) => (
-          <span key={i} style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{l}</span>
+          <span key={i} style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{l}</span>
         ))}
       </div>
     </div>
@@ -548,7 +548,7 @@ export function InsightsPage() {
                     padding: narrow ? '5px 8px' : '5px 11px', marginRight: narrow ? 4 : 6,
                     background: period === p ? 'var(--brand)' : 'color-mix(in srgb, var(--brand) 10%, transparent)',
                     border: period === p ? '1px solid var(--brand)' : '1px solid color-mix(in srgb, var(--brand) 20%, transparent)',
-                    borderRadius: 22, fontSize: narrow ? 11.5 : 12, fontWeight: 600,
+                    borderRadius: 22, fontSize: narrow ? 12 : 12, fontWeight: 600,
                     color: period === p ? '#fff' : 'var(--brand-text)',
                     cursor: 'pointer', fontFamily: 'inherit',
                   }}
@@ -577,7 +577,7 @@ export function InsightsPage() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
               {/* Net Flow */}
               <div style={{ paddingRight: 8, minWidth: 0 }}>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 5, display: 'flex', alignItems: 'center', gap: 3 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 5, display: 'flex', alignItems: 'center', gap: 3 }}>
                   Net Flow
                 </div>
                 <FitText size={20} min={11} style={{ fontWeight: 700, color: stats.netFlow >= 0 ? 'var(--success-text)' : 'var(--danger-text)', letterSpacing: '-.4px', lineHeight: 1 }}>
@@ -587,7 +587,7 @@ export function InsightsPage() {
 
               {/* Most Active Contact */}
               <div style={{ paddingRight: 8, minWidth: 0 }}>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 5 }}>Most Active Contact</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 5 }}>Most Active Contact</div>
                 {!stats.mostActiveContact ? (
                   <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)', marginTop: 4 }}>-</div>
                 ) : (
@@ -596,7 +596,7 @@ export function InsightsPage() {
                     width: 26, height: 26, borderRadius: '50%', flexShrink: 0, position: 'relative', overflow: 'hidden',
                     background: 'var(--tile-mint)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    fontSize: 11, fontWeight: 700, color: 'var(--tile-mint-ink)',
+                    fontSize: 12, fontWeight: 700, color: 'var(--tile-mint-ink)',
                   }}>
                     {(stats.mostActiveContact[0] || 'U').toUpperCase()}
                     <UserPhoto name={stats.mostActiveContact} />
@@ -611,13 +611,13 @@ export function InsightsPage() {
 
               {/* Swap Volume */}
               <div>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 5, display: 'flex', alignItems: 'center', gap: 3 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 5, display: 'flex', alignItems: 'center', gap: 3 }}>
                   Swap Volume
                 </div>
                 <FitText size={20} min={11} style={{ fontWeight: 700, color: 'var(--brand-text)', letterSpacing: '-.4px', lineHeight: 1, marginBottom: 2 }}>
                   ${formatAmount(stats.swapVol)}
                 </FitText>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{stats.swapCount} swaps</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{stats.swapCount} swaps</div>
               </div>
             </div>
 
@@ -677,7 +677,7 @@ export function InsightsPage() {
             </div>
             <div>
               <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1 }}>Activity</div>
-              <div style={{ fontSize: 11, color: 'var(--brand-text)', marginTop: 2, fontWeight: 500 }}>
+              <div style={{ fontSize: 12, color: 'var(--brand-text)', marginTop: 2, fontWeight: 500 }}>
                 {stats.totalTxCount} transactions this {period}
               </div>
             </div>
@@ -692,7 +692,7 @@ export function InsightsPage() {
                 onClick={() => setActTab(t)}
                 style={{
                   padding: '5px 10px', borderRadius: 7, border: 'none',
-                  fontSize: 11, fontWeight: 600, fontFamily: 'inherit',
+                  fontSize: 12, fontWeight: 600, fontFamily: 'inherit',
                   cursor: 'pointer', transition: 'background-color .15s, color .15s',
                   background: actTab === t ? 'var(--brand)' : 'transparent',
                   color: actTab === t ? '#fff' : 'var(--text-secondary)',
@@ -743,7 +743,7 @@ export function InsightsPage() {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 3 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                   <ChainLogo name={chain} size={22}/>
-                  <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-primary)' }}>{chain}</span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>{chain}</span>
                 </div>
                 <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)' }}>
                   {stats.totalMcTxs > 0 ? pct : 0}%
@@ -757,7 +757,7 @@ export function InsightsPage() {
                   transition: 'width .5s ease',
                 }}/>
               </div>
-              <div style={{ fontSize: 11, color: 'var(--text-secondary)', textAlign: 'right' }}>{count} txs</div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', textAlign: 'right' }}>{count} txs</div>
             </div>
           ))}
 
@@ -765,7 +765,7 @@ export function InsightsPage() {
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
             paddingTop: 8, borderTop: '1px solid color-mix(in srgb, var(--text-primary) 6%, transparent)', marginTop: 4,
           }}>
-            <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Total Transactions</span>
+            <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Total Transactions</span>
             <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--brand-text)' }}>{stats.totalMcTxs}</span>
           </div>
         </div>
@@ -831,7 +831,7 @@ export function InsightsPage() {
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                 {row.icon}
-                <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{row.label}</span>
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{row.label}</span>
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
                 <div style={{ fontSize: 12, fontWeight: 700,
@@ -839,7 +839,7 @@ export function InsightsPage() {
                   {row.value}
                 </div>
                 {row.sub && (
-                  <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{row.sub}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{row.sub}</div>
                 )}
               </div>
             </div>

@@ -320,7 +320,7 @@ export function BottomNav() {
                         style={{
                           position: 'absolute', top: -4, right: -6,
                           minWidth: 16, height: 16, background: 'var(--danger)',
-                          borderRadius: 8, fontSize: 11, fontWeight: 700,
+                          borderRadius: 8, fontSize: 12, fontWeight: 700,
                           color: '#fff', display: 'flex', alignItems: 'center',
                           justifyContent: 'center', padding: '0 3px',
                         }}>
@@ -329,7 +329,7 @@ export function BottomNav() {
                     )}
                   </div>
                   <span style={{
-                    fontSize: 11, fontWeight: isActive ? 700 : 500,
+                    fontSize: 12, fontWeight: isActive ? 700 : 500,
                     color: isActive ? 'var(--brand-text)' : 'var(--nav-idle)',
                     lineHeight: 1, fontFamily: 'var(--font-sans)',
                     transition: 'color 0.15s',

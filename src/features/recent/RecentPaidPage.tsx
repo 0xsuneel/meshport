@@ -170,7 +170,7 @@ export function RecentPaidPage() {
                     overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {p.username ? (p.username.endsWith('.arc') ? p.username : p.username + '.arc') : (p.wallet_address.slice(0, 6) + '...' + p.wallet_address.slice(-6))}
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 1 }}>
                     {p.times_sent > 1 ? `${p.times_sent} payments · ` : ''}{timeAgoShort(p.last_paid)}
                   </div>
                 </div>
@@ -179,7 +179,7 @@ export function RecentPaidPage() {
                     ${formatAmount(p.last_amount)}
                   </div>
                   {p.times_sent > 1 && (
-                    <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
                       ${formatAmount(p.total_sent)} total
                     </div>
                   )}
@@ -265,7 +265,7 @@ export function RecentPaidPage() {
                   <Avatar person={p} size={34} color={COLORS[people.indexOf(p) % COLORS.length]} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.isSelf ? 'You' : (p.display_name || shortName(p))}</div>
-                    <div style={{ fontSize: 11, color: 'var(--text-muted)' }}>{p.times_sent} payment{p.times_sent === 1 ? '' : 's'}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{p.times_sent} payment{p.times_sent === 1 ? '' : 's'}</div>
                   </div>
                   <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>${formatAmount(p.total_sent)}</div>
                 </div>

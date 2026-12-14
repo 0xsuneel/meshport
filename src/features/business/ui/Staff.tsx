@@ -157,16 +157,16 @@ export function StaffView({ staff, onInvite, onEdit, onRemove, onJoinQr, onAppro
                     {member.name}
                   </p>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-semibold ${legend.color}`}>
+                    <span className={`px-1.5 py-0.5 rounded-full text-[12px] font-semibold ${legend.color}`}>
                       {legend.label}
                     </span>
                     {member.status === 'invited' && (
-                      <span className="px-1.5 py-0.5 rounded-full text-[11px] bg-warning/10 text-warning font-medium">
+                      <span className="px-1.5 py-0.5 rounded-full text-[12px] bg-warning/10 text-warning font-medium">
                         Invited
                       </span>
                     )}
                     {member.store && (
-                      <span className="text-[11px] text-text-muted truncate">{member.store}</span>
+                      <span className="text-[12px] text-text-muted truncate">{member.store}</span>
                     )}
                   </div>
                 </div>

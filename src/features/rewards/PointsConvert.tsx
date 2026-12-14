@@ -150,7 +150,7 @@ export function PointsConvertPage({
               )}
             </div>
             {toFirst === 0 && !capHit && (
-              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginTop: 10 }}>
+              <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 10 }}>
                 {U ? `Moves ${usd(maxClaimable)} USDC to your main balance · no passcode`
                   : `Converts ${maxClaimable.toLocaleString()} pts → ${usd(maxClaimable)} USDC to your wallet · no passcode`}
               </div>
@@ -174,7 +174,7 @@ export function PointsConvertPage({
               <b style={{ fontSize: 24, fontWeight: 800, color: accent }}>{U ? 'USDC to your wallet' : 'Points to USDC'}</b>
               <span aria-hidden style={{ width: 60, height: 1, background: `linear-gradient(270deg, transparent, ${accent})` }} />
             </div>
-            <div style={{ fontSize: 14.5, color: 'var(--text-secondary)', marginTop: 6 }}>USDC on Arc Testnet, straight to your MeshPort wallet</div>
+            <div style={{ fontSize: 15, color: 'var(--text-secondary)', marginTop: 6 }}>USDC on Arc Testnet, straight to your MeshPort wallet</div>
           </div>
           <div ref={info} style={{ margin: '0 16px', background: 'var(--surface)', border: '1px solid var(--soft-edge)', boxShadow: 'var(--soft-card)', borderRadius: 24, padding: '6px 16px' }}>
             {(U ? [

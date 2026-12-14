@@ -70,7 +70,7 @@ export default function PaidOutView({ walletAddress }: { walletAddress: string |
             <span className="text-[13px] text-text-secondary">Paid out this month</span>
             <span className="text-right">
               <span className="block text-[15px] font-bold tabular-nums text-text-primary">{money(month.total)}</span>
-              <span className="block text-[11px] text-text-muted">{month.count} {month.count === 1 ? 'payment' : 'payments'}</span>
+              <span className="block text-[12px] text-text-muted">{month.count} {month.count === 1 ? 'payment' : 'payments'}</span>
             </span>
           </div>
           {groups.map(group => (

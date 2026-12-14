@@ -382,12 +382,12 @@ export function ReceiveScreen({ open, onBack, storeName, shopQr, onChanged, stor
                 </span>
                 <input value={outsider.name} onChange={e => setOutsider(o => o && { ...o, name: e.target.value.slice(0, 80) })} placeholder="Their name" aria-label="Their name"
                   className="flex-1 min-w-0 bg-transparent outline-none text-[15px] font-semibold text-text-primary" />
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0" style={{ color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>Not on MeshPort</span>
+                <span className="text-[12px] font-bold px-2 py-0.5 rounded-full shrink-0" style={{ color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>Not on MeshPort</span>
                 <button type="button" aria-label="Remove" onClick={() => setOutsider(null)} className="shrink-0 text-text-muted"><X className="size-4" /></button>
               </div>
               <input value={outsider.contact} onChange={e => setOutsider(o => o && { ...o, contact: e.target.value.slice(0, 120) })}
                 placeholder="Phone (with country code) or email" aria-label="Their phone or email" inputMode="email" autoComplete="off"
-                className="w-full bg-transparent outline-none px-3.5 py-3 text-[14.5px] text-text-primary" style={{ borderTop: '1px solid var(--border)' }} />
+                className="w-full bg-transparent outline-none px-3.5 py-3 text-[15px] text-text-primary" style={{ borderTop: '1px solid var(--border)' }} />
             </div>
             <p className="text-[12px] text-text-muted mt-1.5 px-0.5">They get a pay link - any wallet, no app needed.</p>
           </div>
@@ -396,7 +396,7 @@ export function ReceiveScreen({ open, onBack, storeName, shopQr, onChanged, stor
             {customerInput('Bill to (optional)')}
             {!picked && customerQuery.trim().length >= 2 && !found.searching && !exactPick(customerQuery, found.results) && (
               <button type="button" onClick={() => { setOutsider({ name: customerQuery.trim().replace(/^@/, ''), contact: '' }); setCustomerQuery('') }}
-                className="w-full mt-2 text-left rounded-2xl px-3.5 py-3 text-[13.5px]" style={{ border: '1px dashed var(--border)' }}>
+                className="w-full mt-2 text-left rounded-2xl px-3.5 py-3 text-[14px]" style={{ border: '1px dashed var(--border)' }}>
                 <span className="font-bold" style={{ color: 'var(--brand-text)' }}>Not on MeshPort?</span>{' '}
                 <span className="text-text-secondary">Bill “{customerQuery.trim()}” by phone or email</span>
               </button>
@@ -575,7 +575,7 @@ export function RequestsList({ active, storeId, mainStoreId = null, storeName = 
               : 'Requests and bills you create in Collect payment show up here.'}</p>}
             {(q || filter !== 'all') && counts.all > 0 && (
               <button type="button" onClick={() => { setQuery(''); setFilter('all') }}
-                className="mt-4 h-10 px-4 rounded-full text-[13.5px] font-semibold text-white bg-brand active:opacity-90">
+                className="mt-4 h-10 px-4 rounded-full text-[14px] font-semibold text-white bg-brand active:opacity-90">
                 Show all {counts.all} {orders}
               </button>
             )}
@@ -727,9 +727,9 @@ function AllTimeCard({ payments, scope }: { payments: MerchantPayment[]; scope?:
   if (!a.count) return null
   const cell = (label: string, value: string, sub?: string) => (
     <div className="min-w-0 rounded-xl bg-card px-3 py-2.5">
-      <p className="text-[11.5px] font-semibold text-text-muted">{label}</p>
+      <p className="text-[12px] font-semibold text-text-muted">{label}</p>
       <p className="text-[15px] font-bold text-text-primary tabular-nums truncate">{value}</p>
-      {sub && <p className="text-[11.5px] text-text-muted truncate">{sub}</p>}
+      {sub && <p className="text-[12px] text-text-muted truncate">{sub}</p>}
     </div>
   )
   return (
@@ -739,12 +739,12 @@ function AllTimeCard({ payments, scope }: { payments: MerchantPayment[]; scope?:
         {a.since && <p className="text-[12px] text-text-muted shrink-0">Since {a.since.toLocaleDateString(appLocale(), { month: 'short', year: 'numeric' })}</p>}
       </div>
       <p className="mt-1 text-[26px] font-bold text-text-primary tabular-nums">{money(a.total)}</p>
-      <p className="text-[12.5px] text-text-muted">{a.count} payment{a.count === 1 ? '' : 's'} · {a.customers} {a.customers === 1 ? t.customer.toLowerCase() : t.customers.toLowerCase()}</p>
+      <p className="text-[13px] text-text-muted">{a.count} payment{a.count === 1 ? '' : 's'} · {a.customers} {a.customers === 1 ? t.customer.toLowerCase() : t.customers.toLowerCase()}</p>
       <div className="mt-3 grid grid-cols-2 gap-2">
         {a.bestMonth && cell('Best month', money(a.bestMonth.total), a.bestMonth.label)}
         {a.bestDay && cell('Best day', money(a.bestDay.total), a.bestDay.label)}
       </div>
-      {payments.length >= 500 && <p className="mt-2 text-[11.5px] text-text-muted">From your latest {payments.length} payments - download the statement for everything.</p>}
+      {payments.length >= 500 && <p className="mt-2 text-[12px] text-text-muted">From your latest {payments.length} payments - download the statement for everything.</p>}
     </section>
   )
 }
@@ -1159,7 +1159,7 @@ function SpendingCard({ payments, refundedIds }: { payments: MerchantPayment[]; 
         ))}
       </div>
       <div className="flex gap-2 mt-1.5">
-        {ins.months.map(m => <span key={m.key} className="flex-1 text-center text-[11px] text-text-muted">{m.label}</span>)}
+        {ins.months.map(m => <span key={m.key} className="flex-1 text-center text-[12px] text-text-muted">{m.label}</span>)}
       </div>
       {usual && <p className="text-xs text-text-secondary mt-3">{usual}</p>}
     </div>
@@ -1394,7 +1394,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
               {!q && <p className="text-xs text-text-muted mt-1">{customers.length ? 'Nobody owes you right now.' : 'People who pay you show up here.'}</p>}
               {customers.length > 0 && (q || sortBy === 'owed') && (
                 <button type="button" onClick={() => { setQuery(''); setSortBy('spent') }}
-                  className="mt-4 h-10 px-4 rounded-full text-[13.5px] font-semibold text-white bg-brand active:opacity-90">
+                  className="mt-4 h-10 px-4 rounded-full text-[14px] font-semibold text-white bg-brand active:opacity-90">
                   Show all {customers.length} {(customers.length === 1 ? t.customer : t.customers).toLowerCase()}
                 </button>
               )}
@@ -1413,7 +1413,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
                     </span>
                     <span className="flex flex-col items-end shrink-0">
                       <span className="text-sm font-semibold tabular-nums text-text-primary">{money(c.total)}</span>
-                      {k && k.outstanding > 0 && <span className={`text-[11px] font-semibold tabular-nums ${k.overdue ? 'text-danger' : 'text-warning'}`}>{money(k.outstanding)} due</span>}
+                      {k && k.outstanding > 0 && <span className={`text-[12px] font-semibold tabular-nums ${k.overdue ? 'text-danger' : 'text-warning'}`}>{money(k.outstanding)} due</span>}
                     </span>
                   </button>
                 )
@@ -1429,7 +1429,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
         <button type="button" onClick={onChats} aria-label={chatsUnread ? `Chats, ${chatsUnread} unread` : 'Chats'}
           className="relative ml-auto inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-full bg-surface border border-border text-[13px] font-semibold text-text-primary active:bg-border/30">
           <MessageCircle className="size-4 text-brand-text" /> Chats
-          {chatsUnread > 0 && <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-[11px] font-bold inline-flex items-center justify-center">{chatsUnread > 99 ? '99+' : chatsUnread}</span>}
+          {chatsUnread > 0 && <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-[12px] font-bold inline-flex items-center justify-center">{chatsUnread > 99 ? '99+' : chatsUnread}</span>}
         </button>
       ) : undefined}>
       {current && !split ? detailView : listView}

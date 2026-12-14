@@ -71,7 +71,7 @@ export function LogsPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <Pill color={SOURCE_TONE[l.source]}>{SOURCES.find(s => s.key === l.source)?.label ?? l.source}</Pill>
             <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{prettify(l.action)}</span>
-            <span style={{ fontSize: 11, color: 'var(--text-secondary)', marginLeft: 'auto' }}>{new Date(l.at).toLocaleString()}</span>
+            <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginLeft: 'auto' }}>{new Date(l.at).toLocaleString()}</span>
           </div>
           <div style={{ marginTop: 6, fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
             {l.who && <span>by {l.who}{l.role ? ` (${l.role})` : ''}</span>}

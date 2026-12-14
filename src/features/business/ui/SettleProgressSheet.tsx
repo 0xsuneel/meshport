@@ -61,7 +61,7 @@ function Steps({ steps, row, onRecover }: { steps: Step[]; row?: SettleProgressR
       extra: st.recover && row && onRecover ? (
         <div className="mt-2 flex flex-col gap-1.5">
           <button type="button" onClick={() => onRecover(row.id)} disabled={row.recover?.busy} aria-label={`Recover ${row.label}`}
-            className="self-start inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-brand text-white text-[12.5px] font-semibold disabled:opacity-60">
+            className="self-start inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-brand text-white text-[13px] font-semibold disabled:opacity-60">
             {row.recover?.busy ? <Loader2 className="size-3.5 animate-spin" /> : <LifeBuoy className="size-3.5" />}
             {row.recover?.busy ? 'Checking…' : 'Recover'}
           </button>
@@ -87,14 +87,14 @@ function NetworkCard({ row, onRecover }: { row: SettleProgressRow; onRecover?: (
         className="w-full flex items-center gap-2.5 text-left">
         <ChainLogo src={row.logo} label={row.label} size={32} />
         <span className="flex-1 min-w-0">
-          <span className="block text-[14.5px] font-semibold text-text-primary">{row.label}</span>
+          <span className="block text-[15px] font-semibold text-text-primary">{row.label}</span>
           <span className={`block text-[12px] mt-px ${arrived ? 'text-success' : attention ? 'text-warning' : 'text-text-muted'}`}>
             {arrived && <Check className="inline size-3 -mt-0.5 mr-1" strokeWidth={3} />}{rowLine(row)}
           </span>
         </span>
         <span className="text-right shrink-0">
-          <span className="block text-[14.5px] font-semibold tabular-nums text-text-primary">{arrived ? usd(row.arrived ?? row.value ?? 0) : row.amount}</span>
-          {skipped && <span className="block text-[11px] text-text-muted">still on {row.label}</span>}
+          <span className="block text-[15px] font-semibold tabular-nums text-text-primary">{arrived ? usd(row.arrived ?? row.value ?? 0) : row.amount}</span>
+          {skipped && <span className="block text-[12px] text-text-muted">still on {row.label}</span>}
         </span>
         {!skipped && <ChevronDown className={`size-4 text-text-muted transition-transform ${open ? 'rotate-180' : ''}`} />}
       </button>
@@ -167,7 +167,7 @@ export function SettleProgressSheet({
           <div className="min-w-0">
             <p className="text-base font-semibold text-text-primary">{title ?? 'Moving to your Arc balance'}</p>
             {code && (
-              <p className="flex items-center gap-1.5 text-[11px] text-text-muted mt-0.5 font-mono tracking-wide">{code}<CopyId code={code} /></p>
+              <p className="flex items-center gap-1.5 text-[12px] text-text-muted mt-0.5 font-mono tracking-wide">{code}<CopyId code={code} /></p>
             )}
           </div>
           <button type="button" aria-label="Close settlement" onClick={onClose}
@@ -184,14 +184,14 @@ export function SettleProgressSheet({
               <>
                 {/* One network: the amount and its route, then its steps */}
                 <div className="rounded-[20px] bg-brand/10 p-[18px]">
-                  <p className="text-[12.5px] text-text-secondary">Moving to your Arc balance</p>
+                  <p className="text-[13px] text-text-secondary">Moving to your Arc balance</p>
                   <p className="mt-0.5 text-[32px] leading-tight font-bold tracking-tight tabular-nums text-text-primary">
                     {usd(single.value ?? 0)} <span className="text-[15px] font-semibold text-text-secondary">USDC</span>
                   </p>
                   <div className="flex items-center gap-2.5 mt-3 text-[13px] text-text-secondary">
                     <ChainLogo src={single.logo} label={single.label} size={22} />{single.label}
                     <span aria-hidden className="flex-1 h-0.5 bg-[repeating-linear-gradient(90deg,var(--brand)_0_6px,transparent_6px_11px)]" />
-                    <span className="inline-flex items-center justify-center size-[22px] rounded-full bg-brand text-white text-[10px] font-bold">A</span>Arc
+                    <span className="inline-flex items-center justify-center size-[22px] rounded-full bg-brand text-white text-[11px] font-bold">A</span>Arc
                   </div>
                 </div>
                 <p className="text-[12px] font-bold uppercase tracking-wide text-text-secondary mt-4 mb-2">Steps</p>
@@ -201,12 +201,12 @@ export function SettleProgressSheet({
               <>
                 {/* One total, the bar with a piece per network */}
                 <div className="rounded-[20px] bg-brand/10 p-[18px]">
-                  <p className="text-[12.5px] text-text-secondary">Arrived so far</p>
+                  <p className="text-[13px] text-text-secondary">Arrived so far</p>
                   <p className="mt-0.5 text-[32px] leading-tight font-bold tracking-tight tabular-nums text-text-primary">
                     {usd(arrived)} <span className="text-[15px] font-semibold text-text-secondary">of {usd(expected)}</span>
                   </p>
                   <Bar rows={rows} />
-                  <div className="flex justify-between text-[12.5px] text-text-secondary">
+                  <div className="flex justify-between text-[13px] text-text-secondary">
                     <span>{s.done} of {s.networks} network{s.networks === 1 ? '' : 's'} done</span>
                     <span>{attention.length ? `${attention.length} need${attention.length === 1 ? 's' : ''} attention` : 'Usually a few minutes'}</span>
                   </div>
@@ -236,7 +236,7 @@ export function SettleProgressSheet({
                 <span aria-hidden className="st-pulse" /><span aria-hidden className="st-pulse" style={{ animationDelay: '1.4s' }} />
                 <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.32, ease: [0.32, 0.72, 0, 1] }}
                   className="relative size-[58px] rounded-full bg-white flex items-center justify-center" style={{ boxShadow: '0 0 0 8px rgba(255,255,255,.14)' }}>
-                  {nothing ? <AlertCircle className="size-7" style={{ color: 'var(--warning)' }} /> : (
+                  {nothing ? <AlertCircle className="size-7" style={{ color: 'var(--warning-text)' }} /> : (
                     <svg viewBox="0 0 24 24" width="50%" height="50%" fill="none" stroke="var(--brand)" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
                       <motion.polyline points="20 6 9 17 4 12" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.5, delay: 0.2 }} />
                     </svg>
@@ -257,15 +257,15 @@ export function SettleProgressSheet({
             {s.groups.arrived.length > 0 && (
               <div className="relative -mt-12 rounded-2xl bg-card border border-card-border shadow-[0_6px_20px_rgba(0,0,0,.08)] px-3.5 py-1.5">
                 {s.groups.arrived.map(r => (
-                  <div key={r.id} className="flex items-center justify-between py-[7px] text-[13.5px]">
+                  <div key={r.id} className="flex items-center justify-between py-[7px] text-[14px]">
                     <span className="flex items-center gap-2 text-text-primary"><ChainLogo src={r.logo} label={r.label} size={20} />{r.label}</span>
                     <span className="tabular-nums text-text-primary">{usd(r.arrived ?? r.value ?? 0)}</span>
                   </div>
                 ))}
                 {fees > 0 && (
-                  <div className="flex justify-between py-[7px] text-[13.5px] text-text-muted"><span>Fees</span><span className="tabular-nums">−{usd(fees)}</span></div>
+                  <div className="flex justify-between py-[7px] text-[14px] text-text-muted"><span>Fees</span><span className="tabular-nums">−{usd(fees)}</span></div>
                 )}
-                <div className="flex justify-between pt-2.5 pb-[7px] mt-0.5 border-t border-dashed border-border text-[13.5px] font-bold text-text-primary">
+                <div className="flex justify-between pt-2.5 pb-[7px] mt-0.5 border-t border-dashed border-border text-[14px] font-bold text-text-primary">
                   <span>Total on Arc</span><span className="tabular-nums">{usd(arrived)}</span>
                 </div>
               </div>
@@ -280,12 +280,12 @@ export function SettleProgressSheet({
 
             {/* Why a network was left out - its money never left it */}
             {skipped.map(r => (
-              <div key={r.id} className="mt-3 rounded-2xl bg-warning/10 px-3.5 py-3 text-[12.5px] leading-relaxed text-text-secondary">
+              <div key={r.id} className="mt-3 rounded-2xl bg-warning/10 px-3.5 py-3 text-[13px] leading-relaxed text-text-secondary">
                 <b className="text-text-primary">{r.label} · {r.amount} not moved.</b> {r.message ?? ''} Your {r.amount} is safe on {r.label}.
               </div>
             ))}
             {nothing && !skipped.length && !attention.length && (
-              <p className="text-[12.5px] text-text-muted text-center">Your funds are still on their networks.</p>
+              <p className="text-[13px] text-text-muted text-center">Your funds are still on their networks.</p>
             )}
           </>
         )}

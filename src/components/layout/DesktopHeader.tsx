@@ -285,7 +285,7 @@ export function DesktopHeader() {
                       <Avatar name={p.display_name || p.username || 'U'} src={p.avatar_url} size="sm" />
                       <div style={{ minWidth: 0 }}>
                         <div style={{ color: 'var(--text-primary)', fontSize: 13, fontWeight: 600 }}>{highlightMatch(p.display_name || p.username || '', query.trim())}</div>
-                        <div style={{ color: 'var(--text-secondary)', fontSize: 11 }}>{(p.username || '').replace(/\.arc$/, '')}.arc</div>
+                        <div style={{ color: 'var(--text-secondary)', fontSize: 12 }}>{(p.username || '').replace(/\.arc$/, '')}.arc</div>
                       </div>
                       {navigatingId === p.id && <Loader2 className="w-3.5 h-3.5 animate-spin" style={{ color: 'var(--text-secondary)', marginLeft: 'auto' }} />}
                     </div>
@@ -393,7 +393,7 @@ export function DesktopHeader() {
             transition={CONTROL_MOTION}
             style={{
               position: 'absolute', top: 2, right: 2, width: 16, height: 16, borderRadius: 8,
-              background: 'var(--danger)', color: '#fff', fontSize: 11, fontWeight: 700,
+              background: 'var(--danger)', color: '#fff', fontSize: 12, fontWeight: 700,
               display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}
           >
@@ -432,7 +432,7 @@ export function DesktopHeader() {
         <Avatar name={displayName} src={user?.avatar} size="sm" />
         <span className="hidden xl:flex xl:mr-[7px]" style={{ flexDirection: 'column', alignItems: 'flex-start', lineHeight: 1.25 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>{displayName}</span>
-          <span style={{ fontSize: 11, color: 'var(--link)' }}>{arcHandle}</span>
+          <span style={{ fontSize: 12, color: 'var(--link)' }}>{arcHandle}</span>
         </span>
       </motion.button>
     </header>

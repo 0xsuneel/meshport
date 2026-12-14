@@ -188,8 +188,8 @@ function SwapHistoryItem({ r, onOpen, flash, inPanel }: { r: SwapRecord; onOpen:
           Swap {r.tokenIn} → {r.tokenOut}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-          <span style={{ fontSize: 11, color: statusColor, fontWeight: 600 }}>{isFailed ? 'Failed' : 'Completed'}</span>
-          <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>· {timeAgo(r.timestamp)}</span>
+          <span style={{ fontSize: 12, color: statusColor, fontWeight: 600 }}>{isFailed ? 'Failed' : 'Completed'}</span>
+          <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>· {timeAgo(r.timestamp)}</span>
         </div>
       </div>
 
@@ -1599,7 +1599,7 @@ export function SwapPage() {
             <circle cx="8" cy="8" r="7" stroke="var(--warning)" strokeWidth="1.4"/>
             <path d="M8 5v4M8 11v.5" stroke="var(--warning)" strokeWidth="1.4" strokeLinecap="round"/>
           </svg>
-          <p className="text-[11px] leading-snug" style={{ color: 'var(--warning-text)' }}>
+          <p className="text-[12px] leading-snug" style={{ color: 'var(--warning-text)' }}>
             Arc swap liquidity can be unstable. If you get "No route available", try a smaller amount or wait a few minutes.
           </p>
         </div>
@@ -1873,7 +1873,7 @@ export function SwapPage() {
                 </div>
                 {/* Circle's swap-tokens skill: swaps go through a third-party
                     aggregator (currently LiFi) - say so before the swap. */}
-                <p className="text-[11px] text-center" style={{ color: 'var(--text-secondary)', marginTop: 10, lineHeight: 1.4 }}>
+                <p className="text-[12px] text-center" style={{ color: 'var(--text-secondary)', marginTop: 10, lineHeight: 1.4 }}>
                   Circle routes this swap through LiFi, a third-party aggregator (it may change by route); LiFi's terms apply.
                 </p>
               </>

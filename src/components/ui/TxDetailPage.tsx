@@ -221,7 +221,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
               {d.unit && <span style={{ fontSize: 18, fontWeight: 700, opacity: 0.8 }}>{d.unit}</span>}
             </div>
             {d.reference && (
-              <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 600 }}>
+              <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600 }}>
                 <span style={{ opacity: 0.8 }}>{d.reference.label}</span>
                 <span style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontWeight: 700, letterSpacing: '.3px' }}>{d.reference.value}</span>
                 <BandCopy value={d.reference.value} what={d.reference.label} />
@@ -242,7 +242,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                 </span>
               ) : <span />}
               <span style={{ textAlign: 'right', lineHeight: 1.3, marginLeft: 'auto', flexShrink: 0, whiteSpace: 'nowrap' }}>
-                <span style={{ display: 'block', fontSize: 11.5, fontWeight: 600, opacity: 0.75 }}>{d.whenLabel}</span>
+                <span style={{ display: 'block', fontSize: 12, fontWeight: 600, opacity: 0.75 }}>{d.whenLabel}</span>
                 <span style={{ display: 'block', fontSize: 13, fontWeight: 700 }}>{d.when}</span>
               </span>
             </div>
@@ -254,8 +254,8 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 8, marginTop: 14 }}>
                 {[['You paid', d.exchange.paid], ['You got', d.exchange.got]].map(([k, v], i) => (
                   <div key={k} style={{ gridColumn: i ? 3 : 1, border: '1px solid var(--soft-edge)', borderRadius: 14, padding: '9px 11px', minWidth: 0 }}>
-                    <small style={{ display: 'block', fontSize: 11.5, color: muted, fontWeight: 700 }}>{k}</small>
-                    <b style={{ display: 'block', fontSize: 15.5, fontWeight: 800, marginTop: 2, overflowWrap: 'anywhere' }}>{v}</b>
+                    <small style={{ display: 'block', fontSize: 12, color: muted, fontWeight: 700 }}>{k}</small>
+                    <b style={{ display: 'block', fontSize: 16, fontWeight: 800, marginTop: 2, overflowWrap: 'anywhere' }}>{v}</b>
                   </div>
                 ))}
                 <span style={{ gridColumn: 2, gridRow: 1, width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 800,
@@ -280,7 +280,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 19, fontWeight: 800, letterSpacing: '-.3px', marginTop: 4, minWidth: 0 }}>
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.you ? ownAccountName() : p.name}</span>
                       {p.verified && <BadgeCheck size={19} color="#fff" fill="var(--success)" aria-label="Verified business" style={{ flexShrink: 0 }} />}
-                      {p.tag && <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 7px', borderRadius: 6, color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)', flexShrink: 0 }}>{p.tag}</span>}
+                      {p.tag && <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 6, color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)', flexShrink: 0 }}>{p.tag}</span>}
                     </div>
                     {p.chain && (
                       <div style={{ marginTop: 5 }}>
@@ -290,16 +290,16 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                       </div>
                     )}
                     {p.handle && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, color: muted, marginTop: 5 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, color: muted, marginTop: 5 }}>
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.handle}</span><CopyBtn value={p.handle} what="Username" />
                       </div>
                     )}
                     {p.address && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, color: muted, marginTop: 4 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, color: muted, marginTop: 4 }}>
                         <span>{short(p.address)}</span><CopyBtn value={p.address} what="Address" />
                       </div>
                     )}
-                    {p.sub && <div style={{ fontSize: 13.5, color: muted, marginTop: 4 }}>{p.sub}</div>}
+                    {p.sub && <div style={{ fontSize: 14, color: muted, marginTop: 4 }}>{p.sub}</div>}
                   </div>
                   <span aria-hidden style={{ position: 'relative', overflow: 'hidden', width: 50, height: 50, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 17,
                     color: p.you ? 'var(--warning-text)' : 'var(--brand-text)',
@@ -316,7 +316,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                     {p.actions.map(a => (
                       <button key={a.label} type="button" onClick={a.onClick} disabled={a.busy}
                         style={{ flex: '1 1 0', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', padding: '8px 6px', borderRadius: 999, border: '1.5px solid var(--brand)', background: 'transparent', color: 'var(--brand-text)',
-                          fontSize: 13.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', opacity: a.busy ? 0.6 : 1 }}>{a.busy ? 'Opening…' : a.label}</button>
+                          fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', opacity: a.busy ? 0.6 : 1 }}>{a.busy ? 'Opening…' : a.label}</button>
                     ))}
                   </div>
                 )}
@@ -343,7 +343,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                 {d.hashGroups.map(g => (
                   <div key={g.title}>
                     <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-                      <b style={{ fontSize: 14.5, fontWeight: 700 }}>{g.title}</b>
+                      <b style={{ fontSize: 15, fontWeight: 700 }}>{g.title}</b>
                       {g.amount && <b style={{ fontSize: 14, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{g.amount}</b>}
                     </div>
                     {g.note && <p style={{ margin: '0 0 6px', fontSize: 13, color: muted }}>{g.note}</p>}
@@ -357,7 +357,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                         </span>
                         <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '5px 0', fontSize: 14 }}>
                           <span style={{ flex: 1, minWidth: 0 }}>
-                            <span style={{ display: 'block', color: muted, fontSize: 12.5 }}>{h.label}</span>
+                            <span style={{ display: 'block', color: muted, fontSize: 13 }}>{h.label}</span>
                             <span style={{ fontVariantNumeric: 'tabular-nums' }}>{short(h.hash)}</span>
                           </span>
                           <CopyBtn value={h.hash} what="Transaction hash" />
@@ -395,7 +395,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                 2026); the details open above them and push them down. */}
             {(infoRows.length > 0 || d.steps.length > 0) && (<>
               <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
-                style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--brand-text)', fontWeight: 700, fontSize: 14.5, padding: '14px 0 12px', background: 'none', border: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--brand-text)', fontWeight: 700, fontSize: 15, padding: '14px 0 12px', background: 'none', border: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
                 {d.detailsTitle} <ChevronDown size={16} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
               </button>
               <AnimatePresence initial={false}>
@@ -448,7 +448,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
           )}
           {d.secondaryAction && (
             <button type="button" onClick={d.secondaryAction.onClick}
-              style={{ width: '100%', marginTop: 10, borderRadius: 14, padding: 13, fontSize: 14.5, fontWeight: 700, color: 'var(--text-primary)', background: 'var(--surface)', border: '1px solid var(--border)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              style={{ width: '100%', marginTop: 10, borderRadius: 14, padding: 13, fontSize: 15, fontWeight: 700, color: 'var(--text-primary)', background: 'var(--surface)', border: '1px solid var(--border)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
               {d.secondaryAction.icon}{d.secondaryAction.label}
             </button>
           )}

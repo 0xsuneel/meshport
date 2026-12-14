@@ -190,7 +190,7 @@ export const NearbyMap = forwardRef<NearbyMapHandle, NearbyMapProps>(function Ne
       <div ref={el} className="absolute inset-0" style={{ width: "100%", height: "100%" }} />
       {failed && (
         <div className="absolute inset-0 flex items-center justify-center bg-surface text-center px-8">
-          <p className="text-[13.5px] text-text-muted">The map couldn't load - check your connection. The list below still works.</p>
+          <p className="text-[14px] text-text-muted">The map couldn't load - check your connection. The list below still works.</p>
         </div>
       )}
     </div>
@@ -209,7 +209,7 @@ function Pin({ p, on }: { p: NearbyPlace; on: boolean }) {
       </span>
       <span style={{ width: 0, height: 0, marginTop: -2, borderLeft: '6px solid transparent', borderRight: '6px solid transparent', borderTop: `8px solid ${color}` }} />
       {!on && (
-        <span style={{ marginTop: 1, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: osm ? 10 : 11, fontWeight: 600, color: osm ? '#5a6068' : '#1d1d1b', background: 'rgba(255,255,255,.85)', borderRadius: 4, padding: '0 4px' }}>{p.name}</span>
+        <span style={{ marginTop: 1, maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: osm ? 11 : 12, fontWeight: 600, color: osm ? '#5a6068' : '#1d1d1b', background: 'rgba(255,255,255,.85)', borderRadius: 4, padding: '0 4px' }}>{p.name}</span>
       )}
     </div>
   )

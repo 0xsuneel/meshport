@@ -102,12 +102,12 @@ export function CountersScreen({ open, onBack, counters, stores, staff, payments
                   <button key={c.id} type="button" onClick={() => setView({ kind: 'qr', id: c.id })} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20">
                     <Tile i={i} icon={<QrCode className="size-5" />} />
                     <span className="flex-1 min-w-0">
-                      <span className="block text-[14.5px] font-semibold text-text-primary truncate">{c.name}</span>
+                      <span className="block text-[15px] font-semibold text-text-primary truncate">{c.name}</span>
                       <span className="block text-[12px] text-text-muted truncate">{[stores.length > 1 ? storeOf(c.storeId) : null, who.length ? who.map(u => `${u}.arc`).join(', ') : 'No staff'].filter(Boolean).join(' · ')}</span>
                     </span>
                     <span className="text-right shrink-0">
-                      <span className="block text-[14.5px] font-bold tabular-nums text-text-primary">{usd(t?.total ?? 0)}</span>
-                      <span className="block text-[11.5px] text-text-muted">{t?.n ?? 0} today</span>
+                      <span className="block text-[15px] font-bold tabular-nums text-text-primary">{usd(t?.total ?? 0)}</span>
+                      <span className="block text-[12px] text-text-muted">{t?.n ?? 0} today</span>
                     </span>
                   </button>
                 )
@@ -144,9 +144,9 @@ export function CountersScreen({ open, onBack, counters, stores, staff, payments
           <ShopQrBody active={open} storeName={storeName} handle={handle} url={counterQrUrl(window.location.origin, handle, shown)}
             place={{ label: 'Counter', value: shown.name }} />
           <div className="px-5 grid grid-cols-3 gap-2 -mt-2">
-            <div className={`${card} px-3 py-2.5 text-center`}><p className="text-[16px] font-bold tabular-nums">{today.get(shown.id)?.n ?? 0}</p><p className="text-[11px] text-text-muted">Today</p></div>
-            <div className={`${card} px-3 py-2.5 text-center`}><p className="text-[16px] font-bold tabular-nums">{usd(today.get(shown.id)?.total ?? 0)}</p><p className="text-[11px] text-text-muted">Taken today</p></div>
-            <div className={`${card} px-3 py-2.5 text-center min-w-0`}><p className="text-[14px] font-bold truncate">{staffOf(shown)[0] ? `${staffOf(shown)[0]}.arc` : '—'}</p><p className="text-[11px] text-text-muted">Staff</p></div>
+            <div className={`${card} px-3 py-2.5 text-center`}><p className="text-[16px] font-bold tabular-nums">{today.get(shown.id)?.n ?? 0}</p><p className="text-[12px] text-text-muted">Today</p></div>
+            <div className={`${card} px-3 py-2.5 text-center`}><p className="text-[16px] font-bold tabular-nums">{usd(today.get(shown.id)?.total ?? 0)}</p><p className="text-[12px] text-text-muted">Taken today</p></div>
+            <div className={`${card} px-3 py-2.5 text-center min-w-0`}><p className="text-[14px] font-bold truncate">{staffOf(shown)[0] ? `${staffOf(shown)[0]}.arc` : '—'}</p><p className="text-[12px] text-text-muted">Staff</p></div>
           </div>
           <div className="px-5 mt-3 flex flex-col gap-2">
             <button type="button" onClick={() => onSeePayments(shown)} className={`${card} w-full h-12 inline-flex items-center justify-center gap-1 text-[14px] font-semibold text-text-primary`}>See this counter's payments <ChevronRight className="size-4" /></button>
@@ -230,12 +230,12 @@ export function PayLinksScreen({ open, onBack, links, counters, payments, handle
                   <button key={l.id} type="button" onClick={() => setView({ kind: 'one', id: l.id })} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20">
                     <Tile i={3} icon={<Link2 className="size-5" />} />
                     <span className="flex-1 min-w-0">
-                      <span className="block text-[14.5px] font-semibold text-text-primary truncate">{l.title}</span>
+                      <span className="block text-[15px] font-semibold text-text-primary truncate">{l.title}</span>
                       <span className="block text-[12px] text-text-muted truncate">{l.amount !== null ? usd(l.amount) : 'Any amount'} · paid {s?.n ?? 0} {s?.n === 1 ? 'time' : 'times'}{!l.multi ? ' · once' : ''}</span>
                     </span>
                     <span className="text-right shrink-0">
-                      <span className="block text-[14.5px] font-bold tabular-nums text-text-primary">{usd(s?.total ?? 0)}</span>
-                      <span className="inline-block mt-0.5 text-[10.5px] font-bold px-1.5 py-px rounded-md" style={l.active ? { background: 'var(--tile-mint)', color: 'var(--tile-mint-ink)' } : { background: 'var(--surface)', color: 'var(--text-muted)' }}>{l.active ? 'Active' : 'Paused'}</span>
+                      <span className="block text-[15px] font-bold tabular-nums text-text-primary">{usd(s?.total ?? 0)}</span>
+                      <span className="inline-block mt-0.5 text-[11px] font-bold px-1.5 py-px rounded-md" style={l.active ? { background: 'var(--tile-mint)', color: 'var(--tile-mint-ink)' } : { background: 'var(--surface)', color: 'var(--text-muted)' }}>{l.active ? 'Active' : 'Paused'}</span>
                     </span>
                   </button>
                 )
@@ -266,14 +266,14 @@ export function PayLinksScreen({ open, onBack, links, counters, payments, handle
             <div className="flex gap-2"><Chip on={d.multi} onClick={() => set({ multi: true })}>Many times</Chip><Chip on={!d.multi} onClick={() => set({ multi: false })}>Once</Chip></div></div>
           <div className={`${card} divide-y divide-border`}>
             <div className="flex items-center gap-3 px-4 py-3">
-              <span className="flex-1"><span className="block text-[14.5px] font-semibold text-text-primary">Ask for their name &amp; phone</span><span className="block text-[12px] text-text-muted">For a delivery or a booking</span></span>
+              <span className="flex-1"><span className="block text-[15px] font-semibold text-text-primary">Ask for their name &amp; phone</span><span className="block text-[12px] text-text-muted">For a delivery or a booking</span></span>
               <button type="button" role="switch" aria-checked={d.askContact} aria-label="Ask for their name and phone" onClick={() => set({ askContact: !d.askContact })}
                 className="relative inline-flex items-center h-7 w-12 rounded-full shrink-0" style={{ background: d.askContact ? 'var(--brand)' : 'var(--border)' }}>
                 <span className="absolute size-5 rounded-full bg-white shadow transition-transform" style={{ transform: `translateX(${d.askContact ? 24 : 4}px)` }} />
               </button>
             </div>
             {counters.length > 0 && (
-              <div className="px-4 py-3"><span className="block text-[14.5px] font-semibold text-text-primary mb-2">Counter <span className="text-[12px] font-normal text-text-muted">- payments show it</span></span>
+              <div className="px-4 py-3"><span className="block text-[15px] font-semibold text-text-primary mb-2">Counter <span className="text-[12px] font-normal text-text-muted">- payments show it</span></span>
                 <div className="flex flex-wrap gap-2"><Chip on={!d.counterId} onClick={() => set({ counterId: null })}>None</Chip>
                   {counters.map(c => <Chip key={c.id} on={d.counterId === c.id} onClick={() => set({ counterId: c.id })}>{c.name}</Chip>)}</div></div>
             )}
@@ -284,7 +284,7 @@ export function PayLinksScreen({ open, onBack, links, counters, payments, handle
       {one && view.kind === 'one' && (
         <div className="px-5 pt-1 pb-6 flex flex-col gap-3">
           <div className={`${card} px-4 py-3.5`}>
-            <p className="text-[12.5px] text-text-muted break-all">{urlOf(one).replace(/^https?:\/\//, '')}</p>
+            <p className="text-[13px] text-text-muted break-all">{urlOf(one).replace(/^https?:\/\//, '')}</p>
             <p className="text-[26px] font-extrabold tabular-nums text-text-primary mt-1">{one.amount !== null ? usd(one.amount) : 'Any amount'}</p>
             {one.description && <p className="text-[13px] text-text-secondary mt-0.5">{one.description}</p>}
             <div className="grid grid-cols-3 gap-2 mt-3">
@@ -294,11 +294,11 @@ export function PayLinksScreen({ open, onBack, links, counters, payments, handle
             </div>
           </div>
           <div className={`${card} grid grid-cols-3 px-2 py-3 text-center`}>
-            <div><p className="text-[16px] font-bold tabular-nums">{stats.get(one.id)?.n ?? 0}</p><p className="text-[11px] text-text-muted">Paid</p></div>
-            <div><p className="text-[16px] font-bold tabular-nums">{usd(stats.get(one.id)?.total ?? 0)}</p><p className="text-[11px] text-text-muted">Collected</p></div>
+            <div><p className="text-[16px] font-bold tabular-nums">{stats.get(one.id)?.n ?? 0}</p><p className="text-[12px] text-text-muted">Paid</p></div>
+            <div><p className="text-[16px] font-bold tabular-nums">{usd(stats.get(one.id)?.total ?? 0)}</p><p className="text-[12px] text-text-muted">Collected</p></div>
             <button type="button" onClick={() => void toggle(one)} className="inline-flex flex-col items-center">
               <span className="inline-flex items-center gap-1 text-[15px] font-bold" style={{ color: one.active ? 'var(--brand-text)' : 'var(--text-muted)' }}>{one.active ? <><Pause className="size-4" /> Active</> : <><Play className="size-4" /> Paused</>}</span>
-              <span className="text-[11px] text-text-muted">{one.active ? 'Tap to pause' : 'Tap to turn on'}</span>
+              <span className="text-[12px] text-text-muted">{one.active ? 'Tap to pause' : 'Tap to turn on'}</span>
             </button>
           </div>
           <p className="text-[13px] font-semibold text-text-secondary px-0.5 mt-1">Payments for this link</p>

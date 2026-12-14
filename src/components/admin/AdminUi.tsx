@@ -18,7 +18,7 @@ export function ago(iso: string) {
 
 export function Pill({ children, color }: { children: ReactNode; color: string }) {
   return (
-    <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 999, whiteSpace: 'nowrap',
+    <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 8px', borderRadius: 999, whiteSpace: 'nowrap',
       color, background: `color-mix(in srgb, ${color} 14%, transparent)` }}>{children}</span>
   )
 }

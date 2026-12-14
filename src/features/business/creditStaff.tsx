@@ -122,10 +122,10 @@ export function CreditBookScreen({ open, onBack, customers, entries, storeName, 
                 {found.map(({ c, b, last }, i) => (
                   <button key={c.id} type="button" onClick={() => setView({ k: 'one', id: c.id })} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20">
                     <span className="size-10 rounded-full inline-flex items-center justify-center font-extrabold shrink-0" style={{ background: `var(--tile-${TINTS[i % 4]})`, color: `var(--tile-${TINTS[i % 4]}-ink)` }}>{(c.name.trim()[0] || '?').toUpperCase()}</span>
-                    <span className="flex-1 min-w-0"><span className="block text-[14.5px] font-semibold text-text-primary truncate">{c.name}</span>
+                    <span className="flex-1 min-w-0"><span className="block text-[15px] font-semibold text-text-primary truncate">{c.name}</span>
                       <span className="block text-[12px] text-text-muted truncate">{[c.contact, ago(last)].filter(Boolean).join(' · ')}</span></span>
-                    <span className="text-right shrink-0"><span className="block text-[14.5px] font-extrabold tabular-nums" style={{ color: b > 0 ? 'var(--danger-text, var(--danger))' : b < 0 ? 'var(--success-text, #1d8b6f)' : 'var(--text-muted)' }}>{usd(b)}</span>
-                      <span className="block text-[11.5px] text-text-muted">{b > 0 ? 'to get' : b < 0 ? 'advance' : 'settled'}</span></span>
+                    <span className="text-right shrink-0"><span className="block text-[15px] font-extrabold tabular-nums" style={{ color: b > 0 ? 'var(--danger-text, var(--danger))' : b < 0 ? 'var(--success-text, #1d8b6f)' : 'var(--text-muted)' }}>{usd(b)}</span>
+                      <span className="block text-[12px] text-text-muted">{b > 0 ? 'to get' : b < 0 ? 'advance' : 'settled'}</span></span>
                   </button>
                 ))}
               </div>
@@ -145,12 +145,12 @@ export function CreditBookScreen({ open, onBack, customers, entries, storeName, 
       {one && view.k === 'one' && (
         <div className="px-5 pt-1 pb-6 flex flex-col gap-3">
           <div className={`${card} px-4 py-4 text-center`}>
-            <p className="text-[12.5px] text-text-muted">{bal(one.id) >= 0 ? "You'll get" : 'Advance you hold'}</p>
+            <p className="text-[13px] text-text-muted">{bal(one.id) >= 0 ? "You'll get" : 'Advance you hold'}</p>
             <p className="text-[32px] font-extrabold tabular-nums" style={{ color: bal(one.id) > 0 ? 'var(--danger-text, var(--danger))' : 'var(--success-text, #1d8b6f)' }}>{usd(bal(one.id))}</p>
             {bal(one.id) > 0 && (
               <div className="flex gap-2 justify-center mt-2">
-                <button type="button" onClick={() => void remind(one)} className="h-9 px-3 rounded-full border border-border bg-surface text-[12.5px] font-semibold inline-flex items-center gap-1.5"><MessageCircle className="size-4 text-brand-text" /> Remind on WhatsApp</button>
-                <button type="button" onClick={() => void sendLink(one)} className="h-9 px-3 rounded-full border border-border bg-surface text-[12.5px] font-semibold inline-flex items-center gap-1.5"><Link2 className="size-4 text-brand-text" /> Send pay link</button>
+                <button type="button" onClick={() => void remind(one)} className="h-9 px-3 rounded-full border border-border bg-surface text-[13px] font-semibold inline-flex items-center gap-1.5"><MessageCircle className="size-4 text-brand-text" /> Remind on WhatsApp</button>
+                <button type="button" onClick={() => void sendLink(one)} className="h-9 px-3 rounded-full border border-border bg-surface text-[13px] font-semibold inline-flex items-center gap-1.5"><Link2 className="size-4 text-brand-text" /> Send pay link</button>
               </div>
             )}
           </div>
@@ -161,7 +161,7 @@ export function CreditBookScreen({ open, onBack, customers, entries, storeName, 
                 <div key={e.id} className="flex items-center gap-3 px-4 py-3">
                   <span className="flex-1 min-w-0"><span className="block text-[14px] font-semibold text-text-primary truncate">{e.note || (e.kind === 'credit' ? 'Credit' : 'Payment')}</span>
                     <span className="block text-[12px] text-text-muted">{new Date(e.createdAt).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></span>
-                  <span className="text-[14.5px] font-extrabold tabular-nums" style={{ color: e.kind === 'credit' ? 'var(--danger-text, var(--danger))' : 'var(--success-text, #1d8b6f)' }}>{e.kind === 'credit' ? '+' : '−'}{usd(e.amount)}</span>
+                  <span className="text-[15px] font-extrabold tabular-nums" style={{ color: e.kind === 'credit' ? 'var(--danger-text, var(--danger))' : 'var(--success-text, #1d8b6f)' }}>{e.kind === 'credit' ? '+' : '−'}{usd(e.amount)}</span>
                   {!e.fromPayLink && <button type="button" aria-label="Delete entry" onClick={() => void deleteLedgerEntry(e.id).then(onChanged).catch(err => toast(errorText(err, 'Could not delete'), 'error'))} className="text-text-muted"><Trash2 className="size-4" /></button>}
                 </div>
               ))}
@@ -169,7 +169,7 @@ export function CreditBookScreen({ open, onBack, customers, entries, storeName, 
           )}
           <p className="text-[12px] text-text-muted px-0.5">A payment through the pay link is entered for you.</p>
           <button type="button" onClick={() => void deleteLedgerCustomer(one.id).then(() => { onChanged(); setView({ k: 'list' }) }).catch(err => toast(errorText(err, 'Could not remove'), 'error'))}
-            className="self-start inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-danger"><Trash2 className="size-4" /> Remove {one.name}</button>
+            className="self-start inline-flex items-center gap-1.5 text-[14px] font-semibold text-danger"><Trash2 className="size-4" /> Remove {one.name}</button>
         </div>
       )}
 
@@ -240,7 +240,7 @@ export function CheckQrScreen({ open, onBack, me, counters, storeName, onPrint }
         <div className="px-5 pt-1 pb-6 flex flex-col gap-3">
           <p className="text-[13px] text-text-muted px-0.5">Point at the QR at your counter. Someone could cover it with theirs - check it now and then.</p>
           <div className="relative rounded-[22px] overflow-hidden bg-black aspect-square">
-            {camError ? <p className="absolute inset-0 flex items-center justify-center text-center px-6 text-[13.5px] text-white/80">{camError}</p>
+            {camError ? <p className="absolute inset-0 flex items-center justify-center text-center px-6 text-[14px] text-white/80">{camError}</p>
               : <video ref={video} playsInline muted className="absolute inset-0 w-full h-full object-cover" />}
             <div className="absolute inset-[18%] rounded-3xl border-[3px] border-white/85 pointer-events-none" />
             <ScanLine className="absolute left-1/2 top-3 -translate-x-1/2 size-6 text-white/80" />
@@ -257,16 +257,16 @@ export function CheckQrScreen({ open, onBack, me, counters, storeName, onPrint }
               {result.verdict === 'yours' ? <ShieldCheck className="size-9" /> : <ShieldAlert className="size-9" />}
             </span>
             <p className="text-[20px] font-extrabold text-text-primary">{result.verdict === 'yours' ? 'This is your QR' : result.verdict === 'not_yours' ? 'Not your QR' : "Not a payment QR"}</p>
-            <p className="text-[13.5px] text-text-muted mt-1">{result.verdict === 'yours' ? `Payments go to ${storeName}${counterName ? ` · ${counterName}` : ''}` : result.verdict === 'not_yours' ? 'Money paid to this QR goes to someone else' : 'It doesn\'t pay anyone on MeshPort'}</p>
+            <p className="text-[14px] text-text-muted mt-1">{result.verdict === 'yours' ? `Payments go to ${storeName}${counterName ? ` · ${counterName}` : ''}` : result.verdict === 'not_yours' ? 'Money paid to this QR goes to someone else' : 'It doesn\'t pay anyone on MeshPort'}</p>
           </div>
           {result.verdict !== 'unknown' && (
-            <div className={`${card} divide-y divide-border text-[13.5px]`}>
+            <div className={`${card} divide-y divide-border text-[14px]`}>
               <div className="flex justify-between px-4 py-3"><span className="text-text-muted">Pays</span><b style={result.verdict === 'not_yours' ? { color: 'var(--danger-text, var(--danger))' } : undefined}>{result.verdict === 'yours' ? `${me.username.replace(/\.arc$/i, '')}.arc` : result.pays}</b></div>
               <div className="flex justify-between px-4 py-3"><span className="text-text-muted">Type</span><b>{result.verdict === 'yours' ? { shop: 'Shop QR', counter: 'Counter QR', link: 'Payment link', wallet: 'Your wallet address' }[result.kind] : result.kind === 'wallet' ? 'Plain wallet address' : 'Another MeshPort shop'}</b></div>
               {counterName && <div className="flex justify-between px-4 py-3"><span className="text-text-muted">Counter</span><b>{counterName}</b></div>}
             </div>
           )}
-          {result.verdict === 'not_yours' && <p className="text-[12.5px] text-text-muted px-0.5">Take it down and put your own QR up.</p>}
+          {result.verdict === 'not_yours' && <p className="text-[13px] text-text-muted px-0.5">Take it down and put your own QR up.</p>}
         </div>
       )}
     </BusinessScreen>
@@ -287,13 +287,13 @@ export function LimitsScreen({ open, onBack, shopLimits, onEditShopLimits, month
 }) {
   const range = shopLimits.min != null && shopLimits.max != null ? `${usd(shopLimits.min)} – ${usd(shopLimits.max)}`
     : shopLimits.min != null ? `From ${usd(shopLimits.min)}` : shopLimits.max != null ? `Up to ${usd(shopLimits.max)}` : 'Any amount'
-  const row = (k: string, v: React.ReactNode) => <div className="flex justify-between gap-4 px-4 py-3 text-[13.5px]"><span className="text-text-muted">{k}</span><b className="text-right">{v}</b></div>
+  const row = (k: string, v: React.ReactNode) => <div className="flex justify-between gap-4 px-4 py-3 text-[14px]"><span className="text-text-muted">{k}</span><b className="text-right">{v}</b></div>
   return (
     <BusinessScreen open={open} title="Limits & charges" onBack={onBack}>
       <div className="px-5 pt-1 pb-6 flex flex-col gap-3">
         {monthCharges && (
           <div className={`${card} px-4 py-3.5`}>
-            <p className="text-[12.5px] text-text-muted">Payment charges this month</p>
+            <p className="text-[13px] text-text-muted">Payment charges this month</p>
             <p className="text-[22px] font-bold tabular-nums text-text-primary">{monthCharges}</p>
             <p className="text-[12px] text-text-muted">Taken from each payment as it arrives · shown on every payment</p>
           </div>

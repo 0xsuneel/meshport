@@ -20,7 +20,7 @@ import { timeAgo } from '@/lib/utils'
 const FACE = 44
 const UPDATES_SEEN_KEY = 'mp_updates_seen'
 const cardStyle = { background: 'var(--glass-fill)', border: '1px solid var(--card-border)', borderRadius: 20, boxShadow: 'var(--glass-card)' } as const
-const headingStyle = { fontSize: 17, fontWeight: 700, letterSpacing: '-0.3px', color: 'var(--text-primary)', marginBottom: 10 } as const
+const headingStyle = { fontSize: 18, fontWeight: 700, letterSpacing: '-0.3px', color: 'var(--text-primary)', marginBottom: 10 } as const
 
 /** One of Home's actions: the icon on a soft tile of its tone, the name under it. */
 export function TabAction({ icon, label, ariaLabel, tone, onClick, dot, newDot, locked }: {
@@ -40,7 +40,7 @@ export function TabAction({ icon, label, ariaLabel, tone, onClick, dot, newDot, 
       </span>
       {/* Up to two lines at large phone text, then cut - one line cut every
           label to "Mult…" (29 Nov agent test). */}
-      <span style={{ maxWidth: '100%', fontSize: 'min(12px, 2.9vw)', letterSpacing: '-0.15px', fontWeight: 500, color: 'var(--text-secondary)', lineHeight: 1.15, textAlign: 'center', overflow: 'hidden', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{label}</span>
+      <span style={{ maxWidth: '100%', fontSize: 'min(12px, 3.1vw)', letterSpacing: '-0.15px', fontWeight: 500, color: 'var(--text-secondary)', lineHeight: 1.15, textAlign: 'center', overflow: 'hidden', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{label}</span>
     </button>
   )
 }
@@ -163,8 +163,8 @@ function UpdateCard({ it, onOpen }: { it: NewsItem; onOpen: () => void }) {
           : <NewsArt item={it} variant="thumb" />}
       </span>
       <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
-        <span style={{ fontSize: 12.5, fontWeight: 650, lineHeight: '16px', color: 'var(--text-primary)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{it.title}</span>
-        <span style={{ fontSize: 11, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{NEWS_SOURCE_LABEL[it.source]} · {timeAgo(it.published_at)}</span>
+        <span style={{ fontSize: 13, fontWeight: 650, lineHeight: '16px', color: 'var(--text-primary)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{it.title}</span>
+        <span style={{ fontSize: 12, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{NEWS_SOURCE_LABEL[it.source]} · {timeAgo(it.published_at)}</span>
       </span>
     </button>
   )
@@ -177,9 +177,9 @@ export function MoreUpdates({ items, loaded, reconnects, onOpen }: {
   return (
     <div style={{ marginTop: 14 }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '0 2px 8px' }}>
-        <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Updates</span>
+        <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--text-secondary)' }}>Updates</span>
         <button type="button" onClick={() => onOpen('/news')} className="mp-hit"
-          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit', fontSize: 12.5, fontWeight: 650, color: 'var(--brand-text)' }}>View all ›</button>
+          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit', fontSize: 13, fontWeight: 650, color: 'var(--brand-text)' }}>View all ›</button>
       </div>
       {items.length ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -187,7 +187,7 @@ export function MoreUpdates({ items, loaded, reconnects, onOpen }: {
           {items.slice(0, 2).map(it => <UpdateCard key={`${it.id}-${reconnects}`} it={it} onOpen={() => onOpen(`/news/${it.id}`)} />)}
         </div>
       ) : loaded ? (
-        <div style={{ padding: '14px 0', textAlign: 'center', fontSize: 12.5, color: 'var(--text-secondary)' }}>Arc, Circle and MeshPort updates show here</div>
+        <div style={{ padding: '14px 0', textAlign: 'center', fontSize: 13, color: 'var(--text-secondary)' }}>Arc, Circle and MeshPort updates show here</div>
       ) : (
         <div role="status" aria-busy="true" aria-label="Loading updates" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {[0, 1].map(i => (

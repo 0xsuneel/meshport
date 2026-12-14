@@ -660,10 +660,10 @@ function QuickTile({ def, tone, height, onClick, dim, dot, locked, badge, disabl
       </span>
       <span style={{ minWidth: 0, maxWidth: '100%' }}>
         <span style={{ display: 'block', fontSize: 13, fontWeight: 650, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{def.label}</span>
-        <span style={{ display: 'block', fontSize: 11, color: 'var(--text-secondary)', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{def.sub}</span>
+        <span style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{def.sub}</span>
       </span>
       {badge && (
-        <span aria-hidden style={{ position: 'absolute', top: 6, right: 6, width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: badge === 'on' ? 11 : 14, fontWeight: 700, lineHeight: 1,
+        <span aria-hidden style={{ position: 'absolute', top: 6, right: 6, width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: badge === 'on' ? 12 : 14, fontWeight: 700, lineHeight: 1,
           background: badge === 'add' ? 'var(--brand)' : badge === 'remove' ? 'var(--danger)' : 'var(--surface)',
           color: badge === 'on' ? 'var(--brand-text)' : '#fff', border: badge === 'on' ? '1.5px solid var(--brand-text)' : 'none' }}>
           {badge === 'add' ? '+' : badge === 'remove' ? '−' : '✓'}
@@ -726,7 +726,7 @@ function MoreSheet({ open, onClose, navigate, hasOngoingP2P, homeTiles, onSaveHo
     setDraft([...draft, id]); setDraftNote('')
   }
   const sectionTitle = (t: string) => (
-    <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--text-secondary)', margin: '0 2px 8px' }}>{t}</div>
+    <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--text-secondary)', margin: '0 2px 8px' }}>{t}</div>
   )
   const grid = (children: React.ReactNode) => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>{children}</div>
   const pill = (label: string, onClick: () => void, color = 'var(--brand-text)') => (
@@ -765,7 +765,7 @@ function MoreSheet({ open, onClose, navigate, hasOngoingP2P, homeTiles, onSaveHo
             return <QuickTile key={id} def={def} tone={HOME_TILE_TONES[i]} height={92} badge="remove" ariaLabel={`Take ${def.label} off Home`}
               onClick={() => { setDraft(draft.filter(x => x !== id)); setDraftNote('') }} />
           }))}
-          <p style={{ margin: '8px 2px 0', minHeight: 18, fontSize: 12.5, fontWeight: draftNote ? 600 : 400, color: draftNote ? 'var(--danger)' : 'var(--text-secondary)' }}>
+          <p style={{ margin: '8px 2px 0', minHeight: 18, fontSize: 13, fontWeight: draftNote ? 600 : 400, color: draftNote ? 'var(--danger-text)' : 'var(--text-secondary)' }}>
             {draftNote || (draft.length < HOME_TILE_COUNT ? `Pick ${HOME_TILE_COUNT - draft.length} more to fill Home.` : 'Tap a tile above to swap it out.')}
           </p>
         </div>
@@ -853,8 +853,8 @@ function AssetRow({ icon, fallbackColor, fallbackChar, name, sub, cryptoAmount, 
           : <span style={{ color: '#fff', fontWeight: 700, fontSize: showChange ? 13 : 16 }}>{fallbackChar}</span>}
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: showChange ? 13.5 : 15, fontWeight: 600 }}>{name}</div>
-        <div style={{ fontSize: showChange ? 11 : 12, color: 'var(--text-secondary)', marginTop: 1 }}>{sub}</div>
+        <div style={{ fontSize: showChange ? 14 : 15, fontWeight: 600 }}>{name}</div>
+        <div style={{ fontSize: showChange ? 12 : 12, color: 'var(--text-secondary)', marginTop: 1 }}>{sub}</div>
       </div>
       {showChange && (
         <div style={{ minWidth: 64, textAlign: 'right' }}>
@@ -874,10 +874,10 @@ function AssetRow({ icon, fallbackColor, fallbackChar, name, sub, cryptoAmount, 
         </div>
       )}
       <div style={{ textAlign: 'right' }}>
-        <div style={{ fontSize: showChange ? 13.5 : 15, fontWeight: 600, color: 'var(--text-primary)' }}>
+        <div style={{ fontSize: showChange ? 14 : 15, fontWeight: 600, color: 'var(--text-primary)' }}>
           {hidden ? '••••' : usdValue}
         </div>
-        <div style={{ fontSize: showChange ? 11 : 12, color: usdColor, marginTop: 1 }}>
+        <div style={{ fontSize: showChange ? 12 : 12, color: usdColor, marginTop: 1 }}>
           {hidden ? '••••' : cryptoAmount}
         </div>
       </div>
@@ -954,7 +954,7 @@ function QuickActionsCard({ navigate, actionIds, onCustomize, hasOngoingP2P }: {
                 }} />
               )}
             </div>
-            <span style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 500, textAlign: 'center', lineHeight: 1.15 }}>{qaLabel(t)}</span>
+            <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 500, textAlign: 'center', lineHeight: 1.15 }}>{qaLabel(t)}</span>
           </div>
         ))}
       </div>
@@ -1010,7 +1010,7 @@ function CustomizeQuickActionsSheet({ selectedIds, onToggle, onClose, warning }:
                 {a.icon}
               </div>
               <span style={{
-                fontSize: qaLabel(a).length > 10 ? 10.5 : 12, color: 'var(--text-primary)', fontWeight: 400, textAlign: 'center',
+                fontSize: qaLabel(a).length > 11 ? 11 : 12, color: 'var(--text-primary)', fontWeight: 400, textAlign: 'center',
                 lineHeight: 1.25, width: '100%', wordBreak: 'break-word',
               }}>{qaLabel(a)}</span>
               <span aria-hidden="true" style={{
@@ -1065,7 +1065,7 @@ function BizBars({ values, labels, labelEvery = 1, highlight }: { values: number
       </div>
       <div style={{ display: 'flex', gap: values.length > 20 ? 2 : 4, marginTop: 4 }}>
         {labels.map((l, i) => (
-          <span key={i} style={{ flex: 1, minWidth: 0, fontSize: 11, color: 'var(--text-secondary)', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'visible' }}>
+          <span key={i} style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'var(--text-secondary)', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'visible' }}>
             {i % labelEvery === 0 ? l : ''}
           </span>
         ))}
@@ -1122,7 +1122,7 @@ function BusinessInsightsColumn({ walletAddress, period, setPeriod, navigate }: 
   }, [mod, sales, report, days, period])
   const periodWord = period === 'week' ? 'last 7 days' : period === 'month' ? 'last 30 days' : 'last 12 months'
   const card = { background: 'var(--glass-fill)', borderRadius: 16, border: '1px solid var(--glass-edge)', boxShadow: 'var(--glass-card)' } as const
-  const small = { fontSize: 11, color: 'var(--text-secondary)' } as const
+  const small = { fontSize: 12, color: 'var(--text-secondary)' } as const
   const sum = view?.sum
 
   return (
@@ -1131,19 +1131,19 @@ function BusinessInsightsColumn({ walletAddress, period, setPeriod, navigate }: 
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div>
             <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>Business Insights</div>
-            <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 1 }}>Your sales and customers</div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 1 }}>Your sales and customers</div>
           </div>
           <div style={{ display: 'flex', gap: 3, background: 'color-mix(in srgb, var(--text-primary) 5%, transparent)', borderRadius: 9, padding: 3, flexShrink: 0 }}>
             {(['week', 'month', 'year'] as const).map(p => (
               <button key={p} onClick={() => setPeriod(p)} style={{
-                padding: '4px 7px', borderRadius: 7, border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap',
+                padding: '4px 7px', borderRadius: 7, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap',
                 background: period === p ? 'var(--brand)' : 'transparent', color: period === p ? '#fff' : 'var(--text-secondary)',
               }}>{p === 'week' ? '7 days' : p === 'month' ? '30 days' : '12 months'}</button>
             ))}
           </div>
         </div>
         <div>
-          <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Sales · {periodWord}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Sales · {periodWord}</div>
           <div style={{ fontSize: 27, fontWeight: 700, color: 'var(--text-primary)', marginTop: 1 }}>{sum ? bizMoney(sum.total) : '…'}</div>
         </div>
         <div style={{ display: 'flex', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
@@ -1189,9 +1189,9 @@ function BusinessInsightsColumn({ walletAddress, period, setPeriod, navigate }: 
         <div style={{ ...card, borderRadius: 14, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>Top customers</div>
           {!sum || sum.topCustomers.length === 0 ? (
-            <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: 0 }}>{sum ? 'No sales in this period' : 'Loading…'}</p>
+            <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0 }}>{sum ? 'No sales in this period' : 'Loading…'}</p>
           ) : sum.topCustomers.map((c, i) => (
-            <div key={c.name} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
+            <div key={c.name} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
               <span style={{ color: 'var(--text-secondary)', width: 10 }}>{i + 1}</span>
               <span style={{ flex: 1, minWidth: 0, color: 'var(--text-primary)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.name}</span>
               <span style={{ color: 'var(--text-primary)', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{bizMoney(c.total)}</span>
@@ -1201,10 +1201,10 @@ function BusinessInsightsColumn({ walletAddress, period, setPeriod, navigate }: 
         <div style={{ ...card, borderRadius: 14, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 5 }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>Sales by chain</div>
           {!sum || sum.chains.length === 0 ? (
-            <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: 0 }}>{sum ? 'No sales in this period' : 'Loading…'}</p>
+            <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0 }}>{sum ? 'No sales in this period' : 'Loading…'}</p>
           ) : sum.chains.slice(0, 5).map(c => (
             <div key={c.chain}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 2 }}>
                 <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{c.chain === 'Arc_Testnet' ? 'Arc' : c.chain.replace(/_(Sepolia|Testnet|Fuji|Amoy_Testnet|Apothem)$/, '').replace(/_/g, ' ')}</span>
                 <span style={{ color: 'var(--text-secondary)' }}>{bizMoney(c.total)} · {Math.round(c.share * 100)}%</span>
               </div>
@@ -1220,7 +1220,7 @@ function BusinessInsightsColumn({ walletAddress, period, setPeriod, navigate }: 
         <div style={{ ...card, borderRadius: 14, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>Compare stores</div>
           {view.storeRows.map(st => (
-            <div key={st.id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
+            <div key={st.id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
               <span style={{ flex: 1, minWidth: 0, color: 'var(--text-primary)', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {st.name}{st.isDefault && <span style={{ color: 'var(--text-secondary)', fontWeight: 400 }}> · Main store</span>}
               </span>
@@ -1274,10 +1274,10 @@ function MultichainUsageCard({ chains, total }: { chains: { name: string; pct: n
     }}>
       <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>Multichain Usage</div>
       {chains.length === 0 ? (
-        <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: 0 }}>No multichain activity yet</p>
+        <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: 0 }}>No multichain activity yet</p>
       ) : chains.map(c => (
         <div key={c.name}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 2 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 2 }}>
             <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{c.name}</span>
             <span style={{ color: 'var(--text-secondary)' }}>{c.pct.toFixed(0)}%</span>
           </div>
@@ -1286,7 +1286,7 @@ function MultichainUsageCard({ chains, total }: { chains: { name: string; pct: n
           </div>
         </div>
       ))}
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, paddingTop: 5, borderTop: '1px solid var(--border)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, paddingTop: 5, borderTop: '1px solid var(--border)' }}>
         <span style={{ color: 'var(--text-secondary)' }}>Total Transactions</span>
         <span style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{total}</span>
       </div>
@@ -1299,8 +1299,8 @@ function PaymentIntelligenceCard({ avgPayment, largestPayment, activeHourLabel, 
 }) {
   const row = (label: string, value: string, valueColor?: string) => (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '3px 0' }}>
-      <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{label}</span>
-      <span style={{ fontSize: 11, fontWeight: 700, color: valueColor || 'var(--text-primary)' }}>{value}</span>
+      <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{label}</span>
+      <span style={{ fontSize: 12, fontWeight: 700, color: valueColor || 'var(--text-primary)' }}>{value}</span>
     </div>
   )
   return (
@@ -1344,13 +1344,13 @@ function ActivityChartCard({ buckets, granularity, setGranularity, totalCount, p
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
         <div>
           <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>Activity</div>
-          <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 1 }}>{totalCount} transactions {periodLabel}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 1 }}>{totalCount} transactions {periodLabel}</div>
         </div>
         <div style={{ display: 'flex', gap: 3, background: 'color-mix(in srgb, var(--text-primary) 5%, transparent)', borderRadius: 9, padding: 2, flexShrink: 0 }}>
           {(['daily', 'weekly', 'monthly'] as const).map(g => (
             <button key={g} onClick={() => setGranularity(g)} style={{
               padding: '4px 8px', borderRadius: 7, border: 'none', cursor: 'pointer',
-              fontSize: 11, fontWeight: 600, textTransform: 'capitalize',
+              fontSize: 12, fontWeight: 600, textTransform: 'capitalize',
               background: granularity === g ? 'var(--brand)' : 'transparent',
               color: granularity === g ? '#fff' : 'var(--text-secondary)',
             }}>{g}</button>
@@ -1369,7 +1369,7 @@ function ActivityChartCard({ buckets, granularity, setGranularity, totalCount, p
           <div style={{
             position: 'absolute', top: -6, left: `${(hoverIdx / Math.max(1, buckets.length - 1)) * 100}%`,
             transform: 'translate(-50%, -100%)', background: 'var(--text-primary)', color: 'var(--bg)',
-            fontSize: 11, fontWeight: 600, padding: '4px 7px', borderRadius: 7, whiteSpace: 'nowrap', pointerEvents: 'none', zIndex: 2,
+            fontSize: 12, fontWeight: 600, padding: '4px 7px', borderRadius: 7, whiteSpace: 'nowrap', pointerEvents: 'none', zIndex: 2,
           }}>
             {buckets[hoverIdx].label}<br />{buckets[hoverIdx].count} transactions
           </div>
@@ -1389,7 +1389,7 @@ function ActivityChartCard({ buckets, granularity, setGranularity, totalCount, p
       {buckets.length > 0 && (
         <div style={{ display: 'flex', gap: 2, marginTop: 4 }}>
           {buckets.map((b, i) => (
-            <span key={i} style={{ flex: '1 0 6px', minWidth: 6, textAlign: 'center', fontSize: 11, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+            <span key={i} style={{ flex: '1 0 6px', minWidth: 6, textAlign: 'center', fontSize: 12, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
               {i % labelStep === 0 ? b.label : ''}
             </span>
           ))}
@@ -1489,7 +1489,7 @@ function OrderTicker({ popups, onOpenOrder, onDismissOrder, onViewAll }: {
               key={current.id}
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               transition={MOBILE_TAB_FADE_TRANSITION}
-              style={{ fontSize: 11, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+              style={{ fontSize: 12, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
             >
               <span style={{ fontWeight: 700 }}>{current.title}</span>
               <span style={{ color: 'var(--text-secondary)' }}> · {current.body}</span>
@@ -1503,7 +1503,7 @@ function OrderTicker({ popups, onOpenOrder, onDismissOrder, onViewAll }: {
             ))}
           </div>
         ) : (
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', flexShrink: 0 }}>{index + 1}/{popups.length}</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', flexShrink: 0 }}>{index + 1}/{popups.length}</div>
         )}
         <button
           onClick={(e) => { e.stopPropagation(); onDismissOrder(current) }}
@@ -1525,7 +1525,7 @@ function OrderTicker({ popups, onOpenOrder, onDismissOrder, onViewAll }: {
           onClick={onViewAll}
           style={{
             display: 'block', margin: '5px auto 0', padding: 0, background: 'none', border: 'none',
-            fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', cursor: 'pointer',
+            fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', cursor: 'pointer',
           }}
         >
           View all ({popups.length}) →
@@ -1590,8 +1590,8 @@ function AllOrdersPopup({ popups, onOpenOrder, onDismissOrder, onClose }: {
                       : <Users size={10} color={accent} strokeWidth={2.5} />}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-primary)' }}>{n.title}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{n.body}</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)' }}>{n.title}</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{n.body}</div>
                 </div>
                 <button
                   onClick={(e) => { e.stopPropagation(); onDismissOrder(n) }}
@@ -1845,16 +1845,16 @@ function AvailableBalanceCard({
                 // decimal part - so no dangling "." is drawn). Large amounts shrink.
                 const [whole, cents] = fmt(displayedBalance).split('.')
                 const digits = whole.replace(/[^0-9]/g, '').length
-                const size = digits >= 9 ? 19 : digits >= 8 ? 21 : digits >= 7 ? 23 : digits >= 6 ? 25 : 28
+                const size = digits >= 9 ? 21 : digits >= 8 ? 24 : digits >= 7 ? 26 : digits >= 6 ? 29 : 32
                 return (
-                  <span style={{ flexShrink: 0, fontSize: `min(${size}px, 7vw)`, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.1, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ flexShrink: 0, fontSize: `min(${size}px, 8.2vw)`, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.1, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
                     {balanceHidden ? '$••••••' : <>${whole}{cents ? <span style={{ fontSize: '0.58em', fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>.{cents}</span> : null}</>}
                   </span>
                 )
               }}
             </AnimatedBalanceText>
             {trend || staleLabel || balanceHidden ? (
-              <span className={fade} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 11.5, fontWeight: 600, color: '#C4F7D2', fontVariantNumeric: 'tabular-nums' }}>
+              <span className={fade} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 12, fontWeight: 600, color: '#C4F7D2', fontVariantNumeric: 'tabular-nums' }}>
                 {balanceHidden ? '•••• · 7d' : staleLabel ? staleLabel
                   : flat ? 'No change · 7d' : <>{change > 0 ? '↗' : '↘'} {change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')} · 7d</>}
               </span>
@@ -1894,11 +1894,11 @@ function AssetListRow({ icon, fallbackColor, fallbackChar, name, value, amount, 
         : <span style={{ width: 40, height: 40, borderRadius: '50%', background: fallbackColor, color: '#fff', display: 'grid', placeItems: 'center', fontSize: 16, fontWeight: 800, flexShrink: 0 }}>{fallbackChar}</span>}
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: 'block', fontSize: 15, fontWeight: 700, letterSpacing: '-0.2px', ...oneLine }}>{name}</span>
-        <span style={{ display: 'block', marginTop: 2, fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums', ...oneLine }}>{hidden ? '••••' : amount}</span>
+        <span style={{ display: 'block', marginTop: 2, fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums', ...oneLine }}>{hidden ? '••••' : amount}</span>
       </span>
       <span style={{ flexShrink: 0, textAlign: 'right' }}>
         <span style={{ display: 'block', fontSize: 15, fontWeight: 750, letterSpacing: '-0.2px', fontVariantNumeric: 'tabular-nums' }}>{hidden ? '••••' : value}</span>
-        {price ? <span style={{ display: 'block', marginTop: 2, fontSize: 11.5, fontWeight: 500, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>{price}</span> : null}
+        {price ? <span style={{ display: 'block', marginTop: 2, fontSize: 12, fontWeight: 500, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>{price}</span> : null}
       </span>
     </button>
   )
@@ -1952,7 +1952,7 @@ function AdTile({ ad, idx, count, title, height, moved, swipe, onOpen }: {
           <div style={{ fontSize: 13, lineHeight: '17px', color: 'var(--text-secondary)', marginTop: 2, overflow: 'hidden',
             display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: ad.sponsor ? 1 : 2 }}>{ad.body}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginTop: ad.sponsor || count > 1 ? 6 : 0, minHeight: ad.sponsor || count > 1 ? 16 : 0 }}>
-            {ad.sponsor && <span style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-secondary)', background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)', borderRadius: 6, padding: '2px 7px' }}>Sponsored</span>}
+            {ad.sponsor && <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)', borderRadius: 6, padding: '2px 7px' }}>Sponsored</span>}
             {count > 1 && (
               <span style={{ position: 'relative', display: 'flex', gap: 4 }}>
                 {Array.from({ length: count }, (_, i) => <span key={i} style={{ width: 5, height: 5, borderRadius: 3, background: 'var(--text-primary)', opacity: 0.25 }} />)}
@@ -1988,7 +1988,7 @@ function AdHero({ ad, idx, count, title, height, moved, swipe, onOpen }: {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--brand-text)', minWidth: 0 }}>
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
-            {ad.sponsor && <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)', borderRadius: 5, padding: '1px 6px' }}>Sponsored</span>}
+            {ad.sponsor && <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)', borderRadius: 5, padding: '1px 6px' }}>Sponsored</span>}
           </div>
           <div style={{ marginTop: 2, fontSize: 15, fontWeight: 750, letterSpacing: '-0.3px', lineHeight: 1.2, color: 'var(--text-primary)', overflow: 'hidden',
             display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2 }}>{ad.body}</div>
@@ -2100,7 +2100,7 @@ function FeatureBanner({ height, onOpen, docked, inCard, tile, hero }: { height:
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: docked ? 14.25 : 15, fontWeight: 800, color: '#fff', letterSpacing: '-0.2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {b.sponsor ? b.title : hub(b.title)}
-            {b.sponsor && <span style={{ fontSize: 10, fontWeight: 700, opacity: 0.8, background: 'rgba(255,255,255,0.16)', borderRadius: 5, padding: '1px 5px', marginLeft: 6, verticalAlign: 2 }}>Sponsored</span>}
+            {b.sponsor && <span style={{ fontSize: 11, fontWeight: 700, opacity: 0.8, background: 'rgba(255,255,255,0.16)', borderRadius: 5, padding: '1px 5px', marginLeft: 6, verticalAlign: 2 }}>Sponsored</span>}
           </div>
           <div style={{ fontSize: docked ? 12.35 : 13, color: 'rgba(255,255,255,0.82)', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{b.body}</div>
         </div>
@@ -3957,7 +3957,7 @@ export function HomePage() {
                     </div>
                     <div style={{ minWidth: 0 }}>
                       <div style={{ color: 'var(--text-primary)', fontSize: 13, fontWeight: 600 }}>{highlightMatch(p.display_name || p.username || '', searchQuery.trim())}</div>
-                      <div style={{ color: 'var(--text-secondary)', fontSize: 11 }}>{(p.username || '').replace(/\.arc$/, '')}.arc</div>
+                      <div style={{ color: 'var(--text-secondary)', fontSize: 12 }}>{(p.username || '').replace(/\.arc$/, '')}.arc</div>
                     </div>
                   </div>
                 ))}
@@ -4169,7 +4169,7 @@ export function HomePage() {
                 The promo banner moved to the top. */}
             <section aria-label="Quick Actions">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.3px' }}>Quick Actions</span>
+                <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.3px' }}>Quick Actions</span>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
                 {phoneTileIds.map((id, i) => {
@@ -4186,7 +4186,7 @@ export function HomePage() {
                         <ActionIcon name={def.icon} size={20} color={`var(--tile-${tone}-ink)`} />
                         {locked && <LockBadge />}
                       </span>
-                      <span style={{ maxWidth: '100%', fontSize: 'min(11.5px, 3vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center',
+                      <span style={{ maxWidth: '100%', fontSize: 'min(12px, 3.1vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center',
                         overflow: 'hidden', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{def.label.replace(/ Hub$/, '')}</span>
                       {id === 'p2p' && ongoingTradesCount > 0 && <span aria-label="Open P2P trade" style={{ position: 'absolute', top: 6, right: 6, width: 9, height: 9, borderRadius: '50%', background: 'var(--danger)' }} />}
                     </button>
@@ -4204,7 +4204,7 @@ export function HomePage() {
                       <span style={{ position: 'relative', width: 34, height: 34, borderRadius: 11, background: `var(--tile-${tone})`, display: 'grid', placeItems: 'center' }}>
                         <ActionIcon name="list" size={20} color={`var(--tile-${tone}-ink)`} />
                       </span>
-                      <span style={{ maxWidth: '100%', fontSize: 'min(11.5px, 3vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center' }}>Updates</span>
+                      <span style={{ maxWidth: '100%', fontSize: 'min(12px, 3.1vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center' }}>Updates</span>
                       {homeNews.hasNew && <span aria-hidden="true" style={{ position: 'absolute', top: 6, right: 6, width: 9, height: 9, borderRadius: '50%', background: 'var(--accent)' }} />}
                     </button>
                   )
@@ -4285,8 +4285,8 @@ export function HomePage() {
           <>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.3px' }}>Assets</span>
-              <button onClick={handleFaucet} style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 13.5, color: 'var(--brand-text)', fontWeight: 500 }}>
+              <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.3px' }}>Assets</span>
+              <button onClick={handleFaucet} style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: 14, color: 'var(--brand-text)', fontWeight: 500 }}>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 3s6 6.5 6 10.5a6 6 0 01-12 0C6 9.5 12 3 12 3z" stroke="var(--brand-text)" strokeWidth="1.8" strokeLinejoin="round"/></svg>
                 Faucet
               </button>
@@ -4303,8 +4303,8 @@ export function HomePage() {
           </div>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.3px' }}>Recent activity</span>
-              <button type="button" onClick={() => navigate('/activity')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13.5, fontWeight: 500, color: 'var(--brand-text)' }}>View all ›</button>
+              <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.3px' }}>Recent activity</span>
+              <button type="button" onClick={() => navigate('/activity')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 14, fontWeight: 500, color: 'var(--brand-text)' }}>View all ›</button>
             </div>
             <div style={phoneListCard}>
               {!homeActivityLoaded ? (
@@ -4322,8 +4322,8 @@ export function HomePage() {
                 </div>
               ) : homeRecentActivity.length === 0 ? (
                 <div style={{ padding: '18px 16px', textAlign: 'center' }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)' }}>No payments yet</div>
-                  <button type="button" onClick={() => navigate('/pay')} style={{ marginTop: 4, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 12.5, fontWeight: 700, color: 'var(--brand-text)' }}>Pay someone ›</button>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>No payments yet</div>
+                  <button type="button" onClick={() => navigate('/pay')} style={{ marginTop: 4, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13, fontWeight: 700, color: 'var(--brand-text)' }}>Pay someone ›</button>
                 </div>
               ) : homeRecentActivity.slice(0, 3).map((r, i, list) => (
                 <div key={r.id} style={{ position: 'relative' }}>
@@ -4413,13 +4413,13 @@ export function HomePage() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <div>
                 <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>Insights</div>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 1 }}>Your payment intelligence</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 1 }}>Your payment intelligence</div>
               </div>
               <div style={{ display: 'flex', gap: 3, background: 'color-mix(in srgb, var(--text-primary) 5%, transparent)', borderRadius: 9, padding: 3, flexShrink: 0 }}>
                 {(['week', 'month', 'year'] as const).map(p => (
                   <button key={p} onClick={() => setInsightsPeriod(p)} style={{
                     padding: '4px 7px', borderRadius: 7, border: 'none', cursor: 'pointer',
-                    fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap',
+                    fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap',
                     background: insightsPeriod === p ? 'var(--brand)' : 'transparent',
                     color: insightsPeriod === p ? '#fff' : 'var(--text-secondary)',
                   }}>{p === 'week' ? '7 days' : p === 'month' ? '30 days' : '12 months'}</button>
@@ -4427,26 +4427,26 @@ export function HomePage() {
               </div>
             </div>
             <div>
-              <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Total Volume</div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Total Volume</div>
               <div style={{ fontSize: 27, fontWeight: 700, color: 'var(--text-primary)', marginTop: 1 }}>${trimTrailingZeros(insightsData.totalVolume.toFixed(2))}</div>
             </div>
             <div style={{ display: 'flex', borderTop: '1px solid var(--border)', paddingTop: 8 }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Net Flow</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Net Flow</div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: insightsData.netFlow >= 0 ? 'var(--success-text)' : 'var(--danger-text)', marginTop: 1 }}>
                   {insightsData.netFlow >= 0 ? '+' : '-'}${trimTrailingZeros(Math.abs(insightsData.netFlow).toFixed(2))}
                 </div>
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Most Active Contact</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Most Active Contact</div>
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {insightsData.mostActiveContact ? insightsData.mostActiveContact.label : '-'}
                 </div>
               </div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Swap Volume</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Swap Volume</div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--brand-text)', marginTop: 1 }}>${trimTrailingZeros(insightsData.swapVolume.toFixed(2))}</div>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{insightsData.swapCount} swaps</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{insightsData.swapCount} swaps</div>
               </div>
             </div>
           </div>

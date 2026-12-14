@@ -251,7 +251,7 @@ export function RequestResult({ intent, view, isDesktop, name, username, avatar,
           {open && <ShareRow url={link} text={shareText} subject={`${from}: ${bill ? 'bill' : 'payment'} for ${money(intent.amount)}`} to={intent.billToContact} />}
           {bill && (intent.items?.length ?? 0) > 0 && !ended && (
             <button type="button" onClick={savePdf}
-              className="w-full max-w-[340px] min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl border border-border bg-surface text-[13.5px] font-semibold text-text-primary active:scale-[0.98] transition-transform">
+              className="w-full max-w-[340px] min-h-[44px] inline-flex items-center justify-center gap-2 rounded-2xl border border-border bg-surface text-[14px] font-semibold text-text-primary active:scale-[0.98] transition-transform">
               <FileDown className="size-4 text-brand-text" /> {paid ? 'Save receipt as PDF' : 'Save bill as PDF'}
             </button>
           )}

@@ -23,7 +23,7 @@ export function QrSticker({ dataUrl, storeName, handle }: QrStickerProps) {
       {/* Brand header band */}
       <div className="flex flex-col items-center gap-1 bg-brand px-6 py-5">
         <p
-          className="text-[11px] font-bold uppercase tracking-[0.12em] text-white/70"
+          className="text-[12px] font-bold uppercase tracking-[0.12em] text-white/70"
           style={{ letterSpacing: '0.12em' }}
         >
           Scan &amp; pay with USDC
@@ -60,7 +60,7 @@ export function QrSticker({ dataUrl, storeName, handle }: QrStickerProps) {
 
       {/* Footer */}
       <div className="border-t border-[#D8DBE0] px-6 py-4">
-        <p className="text-[11px] text-center text-[#8A9099] leading-relaxed">
+        <p className="text-[12px] text-center text-[#8A9099] leading-relaxed">
           Accepted from Arc, Base, Ethereum and more
         </p>
       </div>

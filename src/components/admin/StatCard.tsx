@@ -27,7 +27,7 @@ export function StatCard({ label, value, icon: Icon, accent = 'var(--brand)', hi
       <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1, wordBreak: 'break-word' }}>
         {value}
       </div>
-      {hint && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 6 }}>{hint}</div>}
+      {hint && <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 6 }}>{hint}</div>}
     </AdminCard>
   )
 }

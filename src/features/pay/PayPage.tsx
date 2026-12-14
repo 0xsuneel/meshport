@@ -325,7 +325,7 @@ export function PayPage() {
                 </div>
                 <div>
                   <p className="text-[13px] font-bold text-text-primary leading-tight">{b.label}</p>
-                  <p className="text-[11px] mt-0.5 leading-snug" style={{ color: 'var(--text-secondary)' }}>{b.desc}</p>
+                  <p className="text-[12px] mt-0.5 leading-snug" style={{ color: 'var(--text-secondary)' }}>{b.desc}</p>
                 </div>
               </div>
             ))}
@@ -354,7 +354,7 @@ export function PayPage() {
             <div className="w-4 h-4 rounded-md flex items-center justify-center" style={{ background: 'var(--brand)' }}>
               <Zap className="w-2.5 h-2.5 text-white" />
             </div>
-            <span style={{ color: 'var(--text-secondary)', fontSize: 11, fontWeight: 500 }}>Powered by MeshPort</span>
+            <span style={{ color: 'var(--text-secondary)', fontSize: 12, fontWeight: 500 }}>Powered by MeshPort</span>
           </div>
         </div>
 

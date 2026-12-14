@@ -1420,7 +1420,7 @@ export function PaySendPage() {
                           <p className="text-[15px] font-semibold text-text-primary flex items-center gap-1 min-w-0"><span className="truncate">{addressPreview.displayName}</span>{addressPreview.business && <BizBadge />}</p>
                           {addressPreview.isUsername
                             ? <p className="text-[12px] font-mono mt-0.5 truncate text-link">{addressPreview.business ? `Business · ${addressPreview.display}` : addressPreview.display}</p>
-                            : <p className="text-[11px] font-mono mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>{midShortenAddress(addressPreview.walletAddress)}</p>
+                            : <p className="text-[12px] font-mono mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>{midShortenAddress(addressPreview.walletAddress)}</p>
                           }
                         </div>
                       </button>
@@ -1574,13 +1574,13 @@ export function PaySendPage() {
                         : <p className="text-[12px] font-mono mt-0.5 truncate text-link">{recipient.display}</p>}
                       {biz && <ShopStrip username={biz.username} storeId={biz.storeId} align="start" className="mt-1.5" />}
                       {recipient.enteredViaAddress && (
-                        <p className="text-[11px] font-mono mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>{midShortenAddress(recipient.walletAddress)}</p>
+                        <p className="text-[12px] font-mono mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>{midShortenAddress(recipient.walletAddress)}</p>
                       )}
                     </>
                   ) : (
                     <>
                       <p className="text-[13px] font-bold text-text-primary truncate">External Wallet</p>
-                      <p className="text-[11px] font-mono mt-0.5" style={{ color: 'var(--text-secondary)', wordBreak: 'break-all', whiteSpace: 'normal' }}>{midShortenAddress(recipient.walletAddress)}</p>
+                      <p className="text-[12px] font-mono mt-0.5" style={{ color: 'var(--text-secondary)', wordBreak: 'break-all', whiteSpace: 'normal' }}>{midShortenAddress(recipient.walletAddress)}</p>
                     </>
                   )}
                 </div>
@@ -1670,7 +1670,7 @@ export function PaySendPage() {
                       className="w-full text-[15px] text-text-primary placeholder-text-secondary focus:outline-none"
                       style={{ display: 'block', height: 46, padding: '0 58px 0 14px', borderRadius: 14, boxSizing: 'border-box',
                         background: 'var(--surface)', border: '1px solid var(--border)' }} />
-                    <span aria-hidden className="text-[11px]" style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}>{note.length}/140</span>
+                    <span aria-hidden className="text-[12px]" style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }}>{note.length}/140</span>
                   </div>
                 </div>
               )}
@@ -1971,13 +1971,13 @@ export function PaySendPage() {
                         ? <p className="text-[12px] mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>{shopLine}</p>
                         : <p className="text-[12px] font-mono mt-0.5 truncate text-link">{recipient.display}</p>}
                               {recipient.enteredViaAddress && (
-                                <p className="text-[11px] font-mono mt-0.5" style={{ color: 'var(--text-secondary)', wordBreak: 'break-all', whiteSpace: 'normal' }}>{recipient.walletAddress}</p>
+                                <p className="text-[12px] font-mono mt-0.5" style={{ color: 'var(--text-secondary)', wordBreak: 'break-all', whiteSpace: 'normal' }}>{recipient.walletAddress}</p>
                               )}
                             </>
                           ) : (
                             <>
                               <p className="text-[13px] font-bold text-text-primary truncate">External Wallet</p>
-                              <p className="text-[11px] font-mono mt-1" style={{ color: 'var(--text-secondary)', wordBreak: 'break-all', whiteSpace: 'normal', lineHeight: 1.5 }}>{recipient.walletAddress}</p>
+                              <p className="text-[12px] font-mono mt-1" style={{ color: 'var(--text-secondary)', wordBreak: 'break-all', whiteSpace: 'normal', lineHeight: 1.5 }}>{recipient.walletAddress}</p>
                             </>
                           )}
                         </div>
@@ -2111,7 +2111,7 @@ function SectionLabel({ children, count }: { children: string; count?: number })
   return (
     <p className="text-[12px] font-semibold mb-2 flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
       {children}
-      {count != null && <span className="normal-case tracking-normal text-[11px] font-semibold px-1.5 rounded-md" style={{ background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)' }}>{count}</span>}
+      {count != null && <span className="normal-case tracking-normal text-[12px] font-semibold px-1.5 rounded-md" style={{ background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)' }}>{count}</span>}
     </p>
   )
 }
@@ -2166,7 +2166,7 @@ function PersonRow({ name, username, avatarName, avatarUrl, self, last, showLast
           {business && <span className="self-center"><BizBadge size={15} /></span>}
           {!usernameBelow && <span className="text-[13px] truncate text-link">{username}</span>}
           {self && (
-            <span className="flex-shrink-0 self-center text-[11px] font-bold uppercase tracking-wide px-1.5 py-[1px] rounded-md"
+            <span className="flex-shrink-0 self-center text-[12px] font-bold uppercase tracking-wide px-1.5 py-[1px] rounded-md"
               style={{ color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 14%, transparent)' }}>You</span>
           )}
         </div>

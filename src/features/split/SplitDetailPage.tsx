@@ -131,7 +131,7 @@ export function SplitDetailPage() {
       <div style={{ flex: 1, overflowY: 'auto', background: 'var(--bg)' }}>
         <SplitHeader title="Split" onBack={back} />
         {error
-          ? <div style={{ padding: '0 16px' }}><div role="alert" style={{ ...card, color: 'var(--danger)', fontWeight: 600, fontSize: 14 }}>{error}</div></div>
+          ? <div style={{ padding: '0 16px' }}><div role="alert" style={{ ...card, color: 'var(--danger-text)', fontWeight: 600, fontSize: 14 }}>{error}</div></div>
           : <SplitDetailSkeleton />}
       </div>
     )
@@ -175,7 +175,7 @@ export function SplitDetailPage() {
               </>)}
             </div>
             {!s.isCreator && mine && (memberOpen(mine)
-              ? <Btn style={{ flex: 'none', height: 42, padding: '0 18px', borderRadius: 14, fontSize: 14.5 }} disabled={busy === 'pay'} onClick={() => payMine(mine.code)}>{busy === 'pay' ? 'Opening…' : 'Pay'}</Btn>
+              ? <Btn style={{ flex: 'none', height: 42, padding: '0 18px', borderRadius: 14, fontSize: 15 }} disabled={busy === 'pay'} onClick={() => payMine(mine.code)}>{busy === 'pay' ? 'Opening…' : 'Pay'}</Btn>
               : <Pill tone={mine.status === 'paid' ? 'paid' : 'muted'}>{mine.status === 'paid' ? 'Paid' : mine.status}</Pill>)}
           </div>
           <div style={{ marginTop: 10 }}><ProgressBar value={paidOf(s).paid / paidOf(s).of} /></div>
@@ -195,7 +195,7 @@ export function SplitDetailPage() {
                   <div style={nameStyle}>{s.isCreator ? 'You' : (s.creator.name ?? `${s.creator.username}.arc`)}</div>
                   <div style={subStyle}>Paid the bill · {when(s.createdAt)}</div>
                 </div>
-                <div style={{ ...amountStyle, fontSize: 14.5 }}>{money(s.myShare)}</div>
+                <div style={{ ...amountStyle, fontSize: 15 }}>{money(s.myShare)}</div>
                 <Pill tone="paid">Paid</Pill>
               </div>
               {s.members.map(m => {
@@ -210,7 +210,7 @@ export function SplitDetailPage() {
                         <div style={nameStyle}>{m.isMe ? 'You' : (m.name ?? `${m.username}.arc`)}</div>
                         <div style={subStyle}>{paid ? (m.completedByMe ? `Marked received · ${when(m.paidAt)}` : `Paid ${when(m.paidAt)}`) : open ? 'Not paid yet' : m.status}</div>
                       </div>
-                      <div style={{ ...amountStyle, fontSize: 14.5 }}>{money(m.amount)}</div>
+                      <div style={{ ...amountStyle, fontSize: 15 }}>{money(m.amount)}</div>
                       <Pill tone={paid ? 'paid' : open || m.status === 'processing' ? 'pending' : 'muted'}>{paid ? (m.completedByMe ? 'Received' : 'Paid') : m.status === 'processing' ? 'Paying…' : open ? 'Pending' : m.status}</Pill>
                     </div>
                     {s.isCreator && open && (
@@ -236,7 +236,7 @@ export function SplitDetailPage() {
         {items.map((it, k) => it.kind === 'split' ? (
           <GroupExpense key={`g${it.g.id}`} g={it.g} />
         ) : it.kind === 'event' ? (
-          <div key={`e${k}`} style={{ alignSelf: 'center', maxWidth: '86%', textAlign: 'center', fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)',
+          <div key={`e${k}`} style={{ alignSelf: 'center', maxWidth: '86%', textAlign: 'center', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)',
             background: 'color-mix(in srgb, var(--text-primary) 6%, transparent)', borderRadius: 999, padding: '5px 12px' }}>{it.text}</div>
         ) : (() => {
           const mineMsg = !!myUserId && String(it.m.sender_user_id) === String(myUserId)
@@ -247,8 +247,8 @@ export function SplitDetailPage() {
               <div style={{ maxWidth: '76%', padding: '8px 12px', borderRadius: mineMsg ? '16px 16px 6px 16px' : '16px 16px 16px 6px',
                 background: mineMsg ? 'color-mix(in srgb, var(--brand) 18%, var(--surface))' : 'var(--surface)', color: 'var(--text-primary)' }}>
                 {!mineMsg && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--brand-text)', marginBottom: 2 }}>{who?.name ?? 'Someone'}</div>}
-                <div style={{ fontSize: 14.5, lineHeight: 1.4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{it.m.body}</div>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)', textAlign: 'right', marginTop: 2 }}>{new Date(it.m.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</div>
+                <div style={{ fontSize: 15, lineHeight: 1.4, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{it.m.body}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', textAlign: 'right', marginTop: 2 }}>{new Date(it.m.created_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</div>
               </div>
             </div>
           )

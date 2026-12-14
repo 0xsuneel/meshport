@@ -132,14 +132,14 @@ export function TransactionComplete({
               }}>
                 {s.done
                   ? <Check size={13} color="#fff" strokeWidth={2.5}/>
-                  : <span style={{ fontSize: 11, fontWeight: 700, color: s.active ? '#fff' : 'var(--text-secondary)' }}>{i + 1}</span>
+                  : <span style={{ fontSize: 12, fontWeight: 700, color: s.active ? '#fff' : 'var(--text-secondary)' }}>{i + 1}</span>
                 }
               </div>
               <span style={{ fontSize: 13, fontWeight: 500, color: (s.done || s.active) ? 'var(--text-primary)' : 'var(--text-secondary)', flex: 1 }}>
                 {s.label}
               </span>
               {s.time && (
-                <span style={{ fontSize: 11, color: 'var(--success-text)' }}>{s.time}</span>
+                <span style={{ fontSize: 12, color: 'var(--success-text)' }}>{s.time}</span>
               )}
             </div>
           ))}
@@ -182,7 +182,7 @@ export function TransactionComplete({
               </button>
             </div>
             <p style={{
-              fontSize: 11, fontFamily: 'monospace', color: 'var(--text-primary)',
+              fontSize: 12, fontFamily: 'monospace', color: 'var(--text-primary)',
               wordBreak: 'break-all', margin: 0, lineHeight: 1.5,
             }}>{txHash}</p>
           </div>

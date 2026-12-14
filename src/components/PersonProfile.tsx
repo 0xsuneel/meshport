@@ -63,7 +63,7 @@ export function ProfileRow({ icon, label, sub, danger, right, onClick, first }: 
       <ActionIcon name={icon} size={21} color={danger ? 'var(--danger)' : 'var(--text-secondary)'} />
       <span className="flex-1 min-w-0">
         <span className="block text-[15px]" style={{ color, fontWeight: danger ? 600 : 500 }}>{label}</span>
-        {sub && <span className="block text-[12.5px] text-text-secondary mt-0.5">{sub}</span>}
+        {sub && <span className="block text-[13px] text-text-secondary mt-0.5">{sub}</span>}
       </span>
       {right}
     </button>
@@ -74,7 +74,7 @@ export function ProfileRow({ icon, label, sub, danger, right, onClick, first }: 
 export function ProfileSection({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section className="px-5 py-3.5" style={{ background: 'var(--surface)', marginTop: 9 }}>
-      {title && <p className="text-[12.5px] text-text-secondary mb-1">{title}</p>}
+      {title && <p className="text-[13px] text-text-secondary mb-1">{title}</p>}
       {children}
     </section>
   )
@@ -86,7 +86,7 @@ function RoundAction({ icon, label, onClick }: { icon: ActionIconName; label: st
       className="flex-1 flex flex-col items-center gap-1.5 py-2.5 rounded-2xl active:scale-[0.97] transition-transform"
       style={{ border: '1px solid var(--border)', background: 'transparent', cursor: onClick ? 'pointer' : 'default', opacity: onClick ? 1 : 0.4, fontFamily: 'inherit' }}>
       <ActionIcon name={icon} size={22} color="var(--brand-text)" />
-      <span className="text-[12.5px] font-semibold" style={{ color: 'var(--brand-text)' }}>{label}</span>
+      <span className="text-[13px] font-semibold" style={{ color: 'var(--brand-text)' }}>{label}</span>
     </button>
   )
 }
@@ -112,7 +112,7 @@ export function PersonProfileView({ person, stats, onMessage, onPay, onRequest, 
         <p className="mt-3 text-[22px] font-extrabold text-text-primary flex items-center gap-2 text-center" style={{ letterSpacing: '-0.3px' }}>
           <span className="break-words">{name}</span>
           {business && (
-            <span className="flex-shrink-0 text-[10.5px] font-extrabold uppercase tracking-wide px-1.5 py-[2px] rounded-md"
+            <span className="flex-shrink-0 text-[11px] font-extrabold uppercase tracking-wide px-1.5 py-[2px] rounded-md"
               style={{ color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 14%, transparent)' }}>Business</span>
           )}
         </p>
@@ -132,7 +132,7 @@ export function PersonProfileView({ person, stats, onMessage, onPay, onRequest, 
 
       {(person.bio || person.category) && (
         <ProfileSection title="About">
-          {person.bio && <p className="text-[15.5px] text-text-primary leading-snug break-words">{person.bio}</p>}
+          {person.bio && <p className="text-[16px] text-text-primary leading-snug break-words">{person.bio}</p>}
           {person.bio && person.bio_updated_at && <p className="text-[12px] text-text-secondary mt-1">Updated {shortDate(person.bio_updated_at)}</p>}
           {person.category && <div className={person.bio ? 'mt-2' : ''}><ProfileRow icon="tag" label={person.category} first={!person.bio} /></div>}
         </ProfileSection>
@@ -143,14 +143,14 @@ export function PersonProfileView({ person, stats, onMessage, onPay, onRequest, 
           {stats && (
             <div className="flex gap-2.5 mb-1">
               <div className="flex-1 rounded-2xl p-2.5 text-center" style={{ background: 'color-mix(in srgb, var(--brand) 8%, transparent)' }}>
-                <p className="text-[11.5px] text-text-secondary">You sent</p>
+                <p className="text-[12px] text-text-secondary">You sent</p>
                 <p className="text-[16px] font-bold text-brand-text">{formatAmount(stats.sent)}</p>
-                <p className="text-[11px] text-text-secondary">USDC</p>
+                <p className="text-[12px] text-text-secondary">USDC</p>
               </div>
               <div className="flex-1 rounded-2xl p-2.5 text-center" style={{ background: 'color-mix(in srgb, var(--success) 8%, transparent)' }}>
-                <p className="text-[11.5px] text-text-secondary">You received</p>
+                <p className="text-[12px] text-text-secondary">You received</p>
                 <p className="text-[16px] font-bold text-success">{formatAmount(stats.received)}</p>
-                <p className="text-[11px] text-text-secondary">USDC</p>
+                <p className="text-[12px] text-text-secondary">USDC</p>
               </div>
             </div>
           )}

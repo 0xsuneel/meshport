@@ -102,7 +102,7 @@ export function StoreLocationField({ value, onChange, address, onAddress }: {
       <span className="text-xs text-text-muted font-medium">{withAddr ? 'Address & location' : 'Shop location'} <span className="normal-case font-normal opacity-60">(optional)</span></span>
       {legacy && (
         <div className="rounded-2xl border border-warning/40 bg-warning/10 p-3 flex flex-col gap-2">
-          <p className="text-[12.5px] text-text-primary"><span className="font-semibold">Put this address on the map.</span> Customers find shops by the pin, so "{addr}" doesn't show on Nearby yet.</p>
+          <p className="text-[13px] text-text-primary"><span className="font-semibold">Put this address on the map.</span> Customers find shops by the pin, so "{addr}" doesn't show on Nearby yet.</p>
           <button type="button" onClick={() => { setQ(addr); void search(undefined, addr) }}
             className="self-start min-h-[36px] px-3 rounded-xl bg-card border border-border text-[13px] font-semibold text-text-primary inline-flex items-center gap-1.5">
             <Search className="size-4" /> Find it on the map
@@ -146,23 +146,23 @@ export function StoreLocationField({ value, onChange, address, onAddress }: {
               {results.map(r => (
                 <li key={`${r.lat},${r.lng}`}>
                   <button type="button" onClick={() => pick(r)}
-                    className="w-full text-left px-3 py-2 text-[12.5px] text-text-secondary flex gap-2 active:bg-border/20">
+                    className="w-full text-left px-3 py-2 text-[13px] text-text-secondary flex gap-2 active:bg-border/20">
                     <MapPin className="size-4 shrink-0 text-text-muted mt-0.5" />
-                    <span className="min-w-0"><span className="block font-semibold text-text-primary truncate">{r.label}</span><span className="block line-clamp-1 text-[11.5px] text-text-muted">{r.full}</span></span>
+                    <span className="min-w-0"><span className="block font-semibold text-text-primary truncate">{r.label}</span><span className="block line-clamp-1 text-[12px] text-text-muted">{r.full}</span></span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
           {err && <p className="text-[12px] font-semibold text-warning">{err}</p>}
-          {value.pin && <p className="text-[11.5px] text-text-muted">Drag the pin to your door{withAddr ? ' - the address follows it' : ''}. Staff who mark present more than 200 m away show as "Not at shop".</p>}
+          {value.pin && <p className="text-[12px] text-text-muted">Drag the pin to your door{withAddr ? ' - the address follows it' : ''}. Staff who mark present more than 200 m away show as "Not at shop".</p>}
           {withAddr && value.pin && (
             <label className="flex flex-col gap-1">
               <span className="text-[12px] font-semibold text-text-secondary inline-flex items-center gap-1.5">Address customers see {lookingUp && <Loader2 className="size-3.5 animate-spin text-text-muted" />}</span>
               <textarea value={addr} rows={2} maxLength={200} onChange={e => { onAddress?.(e.target.value); setSuggest(null) }}
                 placeholder={lookingUp ? 'Finding the address…' : 'Shop no., floor, street, area'}
                 className="px-3 py-2 rounded-xl bg-surface border border-border text-sm text-text-primary resize-none ![font-size:max(var(--fs-field,0px),0.875rem)] focus:outline-none focus:ring-2 focus:ring-brand/40" />
-              <span className="text-[11px] text-text-muted">Filled from the pin. Add your shop no., floor or a landmark.</span>
+              <span className="text-[12px] text-text-muted">Filled from the pin. Add your shop no., floor or a landmark.</span>
               {suggest && (
                 <button type="button" onClick={() => { auto.current = suggest; onAddress?.(suggest); setSuggest(null) }}
                   className="self-start text-left text-[12px] font-semibold text-brand-text">Use the pin's address: {suggest}</button>
@@ -177,7 +177,7 @@ export function StoreLocationField({ value, onChange, address, onAddress }: {
               <button key={o.id} type="button" role="radio" aria-checked={value.visibility === o.id} onClick={() => onChange({ ...value, visibility: o.id })}
                 className={`flex items-start gap-2.5 rounded-xl px-3 py-2 text-left border ${value.visibility === o.id ? 'border-brand bg-brand/5' : 'border-transparent'}`}>
                 <span className={`mt-0.5 size-4 rounded-full border-2 shrink-0 ${value.visibility === o.id ? 'border-brand bg-brand shadow-[inset_0_0_0_2px_var(--card)]' : 'border-border'}`} />
-                <span><span className="block text-[13.5px] font-semibold text-text-primary">{o.label}</span><span className="block text-[11.5px] text-text-muted">{o.hint}</span></span>
+                <span><span className="block text-[14px] font-semibold text-text-primary">{o.label}</span><span className="block text-[12px] text-text-muted">{o.hint}</span></span>
               </button>
             ))}
           </div>
@@ -186,8 +186,8 @@ export function StoreLocationField({ value, onChange, address, onAddress }: {
           <button type="button" role="switch" aria-checked={value.nearby !== false} onClick={() => onChange({ ...value, nearby: value.nearby === false })}
             className="w-full border-t border-border p-3 flex items-center gap-3 text-left">
             <span className="flex-1 min-w-0">
-              <span className="block text-[13.5px] font-semibold text-text-primary">Show on the Nearby map</span>
-              <span className="block text-[11.5px] text-text-muted">People near you can find this shop and get directions. No username or payment details are shown.</span>
+              <span className="block text-[14px] font-semibold text-text-primary">Show on the Nearby map</span>
+              <span className="block text-[12px] text-text-muted">People near you can find this shop and get directions. No username or payment details are shown.</span>
             </span>
             <span className={`relative shrink-0 h-6 w-10 rounded-full transition ${value.nearby !== false ? 'bg-brand' : 'bg-border'}`}>
               <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-[left] ${value.nearby !== false ? 'left-[18px]' : 'left-0.5'}`} />

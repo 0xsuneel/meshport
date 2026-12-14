@@ -131,7 +131,7 @@ export function StoresView({ stores, onAdd, onEdit, onQr, onSetPrimary, addLocke
                   <div className="flex items-center gap-2">
                     <p className="text-sm font-semibold text-text-primary truncate">{store.name}</p>
                     {store.isDefault && (
-                      <span className="px-1.5 py-0.5 rounded bg-brand/10 text-brand-text text-[11px] font-bold">
+                      <span className="px-1.5 py-0.5 rounded bg-brand/10 text-brand-text text-[12px] font-bold">
                         Main
                       </span>
                     )}
@@ -256,13 +256,13 @@ function BillSettings({ tax, onTax, footer, onFooter }: NonNullable<StoreFormPro
         <div className="flex items-center gap-3 px-4 py-3">
           <span className="flex-1 min-w-0">
             <span className="block text-sm font-semibold text-text-primary">Charge tax</span>
-            <span className="block text-[11px] text-text-muted">Filled in on every bill - you can still change it on one bill</span>
+            <span className="block text-[12px] text-text-muted">Filled in on every bill - you can still change it on one bill</span>
           </span>
           {toggle(tax.enabled, 'Charge tax', () => onTax({ ...tax, enabled: !tax.enabled }))}
         </div>
         {tax.enabled && <>
           <div className="px-4 py-3 flex flex-col gap-2">
-            <span className="text-[11px] text-text-muted font-medium">Tax name</span>
+            <span className="text-[12px] text-text-muted font-medium">Tax name</span>
             <div className="flex flex-wrap gap-1.5">
               {BILL_TAX_NAMES.map(n => (
                 <button key={n} type="button" onClick={() => onTax({ ...tax, name: n })}
@@ -275,7 +275,7 @@ function BillSettings({ tax, onTax, footer, onFooter }: NonNullable<StoreFormPro
             </div>
           </div>
           <div className="px-4 py-3 flex items-center gap-2">
-            <span className="text-[11px] text-text-muted font-medium mr-auto">Rate</span>
+            <span className="text-[12px] text-text-muted font-medium mr-auto">Rate</span>
             <input value={rate} inputMode="decimal" aria-label="Tax rate" placeholder="0"
               onChange={e => { const v = normalizeDecimalInput(e.target.value).replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 6); setRate(v); onTax({ ...tax, rate: Math.min(100, Number(v) || 0) }) }}
               className="w-24 h-10 px-3 rounded-xl border border-border bg-bg text-right text-sm font-semibold tabular-nums text-text-primary focus:outline-none focus:ring-2 focus:ring-brand/40" />
@@ -284,7 +284,7 @@ function BillSettings({ tax, onTax, footer, onFooter }: NonNullable<StoreFormPro
           <div className="flex items-center gap-3 px-4 py-3">
             <span className="flex-1 min-w-0">
               <span className="block text-sm font-semibold text-text-primary">Prices include tax</span>
-              <span className="block text-[11px] text-text-muted">{tax.inclusive ? 'On: the tax is already in your item prices' : 'Off: tax is added on top of item prices'}</span>
+              <span className="block text-[12px] text-text-muted">{tax.inclusive ? 'On: the tax is already in your item prices' : 'Off: tax is added on top of item prices'}</span>
             </span>
             {toggle(tax.inclusive, 'Prices include tax', () => onTax({ ...tax, inclusive: !tax.inclusive }))}
           </div>
@@ -315,7 +315,7 @@ export function StoreForm({
             : <span className="size-14 rounded-2xl bg-brand/10 text-brand-text flex items-center justify-center"><Store className="size-6" /></span>}
           <span className="flex-1 min-w-0">
             <span className="block text-sm font-semibold text-text-primary">Store logo</span>
-            <span className="block text-[11px] text-text-muted">On this store's QR page and receipts, once MeshPort checks it. Without one, your business photo shows.</span>
+            <span className="block text-[12px] text-text-muted">On this store's QR page and receipts, once MeshPort checks it. Without one, your business photo shows.</span>
           </span>
           <input ref={pick} type="file" accept="image/png,image/jpeg,image/webp" className="hidden"
             onChange={e => { const f = e.target.files?.[0]; if (f) onLogo(f); e.target.value = '' }} />
@@ -354,7 +354,7 @@ export function StoreForm({
             <CategoryPicker value={type} onChange={v => { onType(v); setPicking(false) }} height={420} />
           </div>
         </ActionSheet>
-        <span className="text-[11px] text-text-muted">Customers see it on this store's QR page and receipts; it also sets the words MeshPort uses here.</span>
+        <span className="text-[12px] text-text-muted">Customers see it on this store's QR page and receipts; it also sets the words MeshPort uses here.</span>
       </div>
 
       {!location && (

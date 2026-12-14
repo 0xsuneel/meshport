@@ -69,13 +69,13 @@ export function LocationAskBody({ mode, why, onAllow, onLater }: { mode: Mode; w
       {asking ? (
         <>
           <p className="mt-2 text-[14px] text-text-secondary">{why}</p>
-          <p className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] text-text-muted"><ShieldCheck className="size-4" /> Only used for this. Never shown to anyone else.</p>
-          <p className="mt-4 text-[12.5px] text-text-muted">Your phone will ask next - tap <span className="font-semibold text-text-primary">Allow</span> there too.</p>
+          <p className="mt-3 inline-flex items-center gap-1.5 text-[13px] text-text-muted"><ShieldCheck className="size-4" /> Only used for this. Never shown to anyone else.</p>
+          <p className="mt-4 text-[13px] text-text-muted">Your phone will ask next - tap <span className="font-semibold text-text-primary">Allow</span> there too.</p>
         </>
       ) : help!.steps.length === 1 ? (
         <p className="mt-2 text-[14px] text-text-secondary">{help!.steps[0]}</p>
       ) : (
-        <ol className="mt-3 w-full text-left list-decimal pl-5 text-[13.5px] text-text-secondary space-y-1.5">
+        <ol className="mt-3 w-full text-left list-decimal pl-5 text-[14px] text-text-secondary space-y-1.5">
           {help!.steps.map(t => <li key={t}>{t}</li>)}
           {mode === 'blocked' && <li>Still not working? Open meshport.xyz in Chrome - some browsers (like Via) don't pass the location on.</li>}
         </ol>
@@ -85,7 +85,7 @@ export function LocationAskBody({ mode, why, onAllow, onLater }: { mode: Mode; w
         {mode === 'waiting' ? <><Loader2 className="size-5 animate-spin" /> Finding you…</> : asking ? 'Allow' : 'Try again'}
       </button>
       <button type="button" onClick={onLater} className="mt-2 w-full h-11 rounded-2xl text-[14px] font-semibold text-text-secondary">Not now</button>
-      {diag && <p className="mt-2 text-[10.5px] text-text-muted/80 font-mono">{diag}</p>}
+      {diag && <p className="mt-2 text-[11px] text-text-muted/80 font-mono">{diag}</p>}
     </div>
   )
 }

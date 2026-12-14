@@ -57,7 +57,7 @@ export function SalesTrendCard({ range, onRange, bars, total, peak, money }: {
       </div>
       <div className="flex gap-[3px] mt-1.5">
         {bars.map((b, i) => (
-          <span key={i} className="flex-1 min-w-0 text-center text-[10px] text-text-muted whitespace-nowrap overflow-visible">
+          <span key={i} className="flex-1 min-w-0 text-center text-[11px] text-text-muted whitespace-nowrap overflow-visible">
             {i % ticks === 0 ? b.label : ''}
           </span>
         ))}

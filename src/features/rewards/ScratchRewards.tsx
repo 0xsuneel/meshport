@@ -185,7 +185,7 @@ export function ScratchRewards({ isDesktop, totalPoints, onPointsWon, onClaimUsd
       <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.5px', fontVariantNumeric: 'tabular-nums', color, height: 36, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         {ready ? value : <Skeleton style={{ width: '62%', height: 26, borderRadius: 8 }} />}
       </div>
-      <div style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginTop: 4 }}>{label}</div>
+      <div style={{ fontSize: 14, color: 'var(--text-secondary)', marginTop: 4 }}>{label}</div>
     </div>
   )
 
@@ -202,12 +202,12 @@ export function ScratchRewards({ isDesktop, totalPoints, onPointsWon, onClaimUsd
       {/* Banner */}
       <div style={{ position: 'relative', margin: `4px ${m}px 0`, height: 168, borderRadius: 22, overflow: 'hidden', padding: '18px 16px',
         background: 'linear-gradient(120deg, color-mix(in srgb, #1A5C4C 16%, var(--surface)) 0%, color-mix(in srgb, #3B9BC8 16%, var(--surface)) 100%)' }}>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 800, color: 'var(--brand-text)' }}>
-          <i style={{ width: 18, height: 18, borderRadius: 6, background: 'var(--brand)', display: 'grid', placeItems: 'center', color: '#fff', fontStyle: 'normal', fontSize: 11 }}>✦</i> Scratch &amp; win
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: 'var(--brand-text)' }}>
+          <i style={{ width: 18, height: 18, borderRadius: 6, background: 'var(--brand)', display: 'grid', placeItems: 'center', color: '#fff', fontStyle: 'normal', fontSize: 12 }}>✦</i> Scratch &amp; win
         </div>
         <h2 style={{ fontSize: 21, fontWeight: 800, letterSpacing: '-0.4px', lineHeight: 1.18, marginTop: 8, maxWidth: 200, color: 'var(--text-primary)' }}>Pay with MeshPort &amp; win USDC</h2>
         <button type="button" onClick={() => navigate('/pay')} className="mp-press"
-          style={{ position: 'absolute', left: 16, bottom: 16, display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--brand)', color: '#fff', fontSize: 13.5, fontWeight: 800, padding: '9px 16px', borderRadius: 999, border: 'none', cursor: 'pointer' }}>
+          style={{ position: 'absolute', left: 16, bottom: 16, display: 'inline-flex', alignItems: 'center', gap: 6, background: 'var(--brand)', color: '#fff', fontSize: 14, fontWeight: 800, padding: '9px 16px', borderRadius: 999, border: 'none', cursor: 'pointer' }}>
           Pay now →
         </button>
         <div aria-hidden style={{ position: 'absolute', right: 8, top: 18, width: 150, height: 140 }}>
@@ -215,7 +215,7 @@ export function ScratchRewards({ isDesktop, totalPoints, onPointsWon, onClaimUsd
           <Coin size={92} left={40} top={20} font={38} />
           <Coin gold size={44} left={104} top={2} font={18} />
         </div>
-        <span style={{ position: 'absolute', right: 14, bottom: 16, background: '#fff', color: USDC_BLUE, fontSize: 11.5, fontWeight: 800, padding: '6px 10px', borderRadius: 999, boxShadow: '0 4px 10px rgba(0,0,0,.08)' }}>Testnet USDC rewards</span>
+        <span style={{ position: 'absolute', right: 14, bottom: 16, background: '#fff', color: USDC_BLUE, fontSize: 12, fontWeight: 800, padding: '6px 10px', borderRadius: 999, boxShadow: '0 4px 10px rgba(0,0,0,.08)' }}>Testnet USDC rewards</span>
       </div>
 
       {/* Balances */}
@@ -223,14 +223,14 @@ export function ScratchRewards({ isDesktop, totalPoints, onPointsWon, onClaimUsd
         {tile(usdcTile, <CountUp value={usdcMicro} format={v => fmtUsdcMicro(Math.round(v))} />, 'USDC won', USDC_BLUE,
           ready && claimPts > 0 ? (
             <button type="button" disabled={claiming} onClick={e => { e.stopPropagation(); if (onOpenUsdc) onOpenUsdc(); else onClaimUsdc(claimPts) }}
-              style={{ position: 'absolute', top: -11, left: '50%', transform: 'translateX(-50%)', whiteSpace: 'nowrap', fontSize: 11.5, fontWeight: 800, padding: '3px 10px', borderRadius: 7, background: USDC_BLUE, color: '#fff', border: 'none', cursor: 'pointer', opacity: claiming ? 0.6 : 1 }}>
+              style={{ position: 'absolute', top: -11, left: '50%', transform: 'translateX(-50%)', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 800, padding: '3px 10px', borderRadius: 7, background: USDC_BLUE, color: '#fff', border: 'none', cursor: 'pointer', opacity: claiming ? 0.6 : 1 }}>
               {claiming ? 'Claiming…' : 'Claim'}
             </button>
           ) : undefined, onOpenUsdc)}
         {tile(ptsTile, <CountUp value={ptsHold ?? totalPoints} format={v => Math.round(v).toLocaleString()} />, 'Points', 'var(--brand-text)',
           ready && onClaimPoints ? (
             <button type="button" disabled={claiming} onClick={e => { e.stopPropagation(); onClaimPoints() }}
-              style={{ position: 'absolute', top: -11, left: '50%', transform: 'translateX(-50%)', whiteSpace: 'nowrap', fontSize: 11.5, fontWeight: 800, padding: '3px 10px', borderRadius: 7, background: 'var(--brand)', color: '#fff', border: 'none', cursor: 'pointer', opacity: claiming ? 0.6 : 1 }}>
+              style={{ position: 'absolute', top: -11, left: '50%', transform: 'translateX(-50%)', whiteSpace: 'nowrap', fontSize: 12, fontWeight: 800, padding: '3px 10px', borderRadius: 7, background: 'var(--brand)', color: '#fff', border: 'none', cursor: 'pointer', opacity: claiming ? 0.6 : 1 }}>
               Claim
             </button>
           ) : undefined, onOpenPoints)}
@@ -241,14 +241,14 @@ export function ScratchRewards({ isDesktop, totalPoints, onPointsWon, onClaimUsd
       <div style={{ margin: `16px ${m}px 0`, background: 'var(--surface)', border: '1px solid var(--soft-edge)', boxShadow: 'var(--soft-card)', borderRadius: 20,
         display: 'grid', gridTemplateColumns: '1fr 1px 1fr', alignItems: 'center', padding: '14px 6px' }}>
         <div style={{ textAlign: 'center' }}>
-          <small style={{ display: 'block', fontSize: 11.5, color: 'var(--text-secondary)', fontWeight: 700, letterSpacing: '.02em' }}>LIFETIME USDC EARNED</small>
+          <small style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', fontWeight: 700, letterSpacing: '.02em' }}>LIFETIME USDC EARNED</small>
           <b style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 26, fontSize: 19, fontWeight: 800, marginTop: 3, color: USDC_BLUE }}>
             {ready ? fmtUsdcMicro(usdcLifetime) : <Skeleton style={{ width: 64, height: 19, borderRadius: 7 }} />}
           </b>
         </div>
         <span aria-hidden style={{ background: 'var(--border)', height: 34 }} />
         <div style={{ textAlign: 'center' }}>
-          <small style={{ display: 'block', fontSize: 11.5, color: 'var(--text-secondary)', fontWeight: 700, letterSpacing: '.02em' }}>LIFETIME POINTS EARNED</small>
+          <small style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', fontWeight: 700, letterSpacing: '.02em' }}>LIFETIME POINTS EARNED</small>
           <b style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 26, fontSize: 19, fontWeight: 800, marginTop: 3, color: 'var(--brand-text)' }}>
             {ready ? (lifetimePoints ?? 0).toLocaleString() : <Skeleton style={{ width: 52, height: 19, borderRadius: 7 }} />}
           </b>
@@ -283,8 +283,8 @@ export function ScratchRewards({ isDesktop, totalPoints, onPointsWon, onClaimUsd
           <span aria-hidden style={{ width: 40, height: 40, borderRadius: 12, flex: 'none', display: 'grid', placeItems: 'center', background: 'rgba(255,224,138,.15)' }}>
             <Gift size={20} color="#FFE08A" />
           </span>
-          <div style={{ flex: 1, minWidth: 0, color: 'rgba(255,255,255,.8)', fontSize: 13.5, lineHeight: 1.35 }}>
-            <b style={{ display: 'block', color: '#fff', fontSize: 14.5 }}>Win scratch cards</b>
+          <div style={{ flex: 1, minWidth: 0, color: 'rgba(255,255,255,.8)', fontSize: 14, lineHeight: 1.35 }}>
+            <b style={{ display: 'block', color: '#fff', fontSize: 15 }}>Win scratch cards</b>
             Every payment wins one - points or USDC
           </div>
           <button type="button" onClick={() => navigate('/pay')} className="mp-press"
@@ -294,7 +294,7 @@ export function ScratchRewards({ isDesktop, totalPoints, onPointsWon, onClaimUsd
       <div ref={bandRef} style={{ marginTop: 22, background: BAND, padding: '18px 0 18px', borderRadius: isDesktop ? 18 : 0 }}>
         <h3 style={{ color: '#fff', fontSize: 15, fontWeight: 800, letterSpacing: '.04em', padding: ready && cards && cards.length === 0 ? '0 16px 6px' : '0 16px 14px' }}>SCRATCH &amp; CLAIM YOUR REWARDS</h3>
         {ready && cards !== null && cards.length === 0 ? (<>
-          <div style={{ color: 'rgba(255,255,255,.75)', fontSize: 13.5, padding: '0 16px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <div style={{ color: 'rgba(255,255,255,.75)', fontSize: 14, padding: '0 16px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
             {limitHit
               ? <span>You've won all <b style={{ color: '#fff' }}>{today?.cardsLimit ?? 10} cards</b> today · new cards after 00:00 UTC</span>
               : <span>No cards right now · <b style={{ color: '#fff' }}>every payment wins one</b></span>}
@@ -304,7 +304,7 @@ export function ScratchRewards({ isDesktop, totalPoints, onPointsWon, onClaimUsd
             )}
           </div>
           {!!wins?.length && (<>
-            <div style={{ color: 'rgba(255,255,255,.55)', fontSize: 11.5, fontWeight: 800, letterSpacing: '.06em', padding: '4px 16px 8px' }}>YOUR LAST WINS</div>
+            <div style={{ color: 'rgba(255,255,255,.55)', fontSize: 12, fontWeight: 800, letterSpacing: '.06em', padding: '4px 16px 8px' }}>YOUR LAST WINS</div>
             <div className="sr-strip" style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '0 16px' }}>
               {wins.map(w => {
                 const usdc = w.kind === 'usdc'
@@ -314,7 +314,7 @@ export function ScratchRewards({ isDesktop, totalPoints, onPointsWon, onClaimUsd
                     <i style={{ width: 30, height: 30, borderRadius: '50%', display: 'grid', placeItems: 'center', fontStyle: 'normal', fontWeight: 900, fontSize: 14,
                       background: usdc ? USDC_BLUE : '#F5B82E', color: usdc ? '#fff' : '#7A5200' }}>{usdc ? '$' : '★'}</i>
                     <b style={{ color: '#fff', fontSize: 15, fontWeight: 800 }}>{usdc ? fmtUsdcMicro(w.usdcMicro) : `${w.points} pts`}</b>
-                    <small style={{ color: 'rgba(255,255,255,.55)', fontSize: 11 }}>{usdc ? 'USDC · ' : ''}{timeAgo(w.scratchedAt)}</small>
+                    <small style={{ color: 'rgba(255,255,255,.55)', fontSize: 12 }}>{usdc ? 'USDC · ' : ''}{timeAgo(w.scratchedAt)}</small>
                   </div>
                 )
               })}
@@ -344,7 +344,7 @@ export function ScratchRewards({ isDesktop, totalPoints, onPointsWon, onClaimUsd
                 <span style={{ width: 44, height: 44, borderRadius: '50%', display: 'grid', placeItems: 'center', background: e.soft, color: e.bg }}><e.Icon size={22} strokeWidth={2.2} /></span>
               </span>
               <small style={{ display: 'block', fontSize: 12, fontWeight: 800, letterSpacing: '.05em', opacity: 0.9 }}>{e.k}</small>
-              <b style={{ display: 'block', fontSize: 13.5, fontWeight: 700, marginTop: 6, lineHeight: 1.3 }}>{e.line}</b>
+              <b style={{ display: 'block', fontSize: 14, fontWeight: 700, marginTop: 6, lineHeight: 1.3 }}>{e.line}</b>
               <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 9, fontSize: 13, fontWeight: 800, background: 'rgba(0,0,0,.22)', borderRadius: '0 0 14px 14px' }}>Try now →</span>
             </button>
           ))}
@@ -383,7 +383,7 @@ function TallCard({ look, onClick }: { look: number; onClick: () => void }) {
         </span>
         <b style={{ color: '#FFE08A', fontSize: 17, fontWeight: 900, letterSpacing: '.02em', lineHeight: 1, textShadow: '0 2px 0 rgba(0,0,0,.4)', fontStyle: 'italic' }}>SCRATCH<br />CARD</b>
       </span>
-      <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 30, display: 'grid', placeItems: 'center', fontSize: 13.5, fontWeight: 700, color: '#1B1D1F', background: L.strip }}>Points or USDC</span>
+      <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 30, display: 'grid', placeItems: 'center', fontSize: 14, fontWeight: 700, color: '#1B1D1F', background: L.strip }}>Points or USDC</span>
     </button>
   )
 }
@@ -521,7 +521,7 @@ function ScratchModal({ id, look, onDone, onClose }: {
           )}
           <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', touchAction: 'none', cursor: 'grab' }} />
         </div>
-        <div style={{ marginTop: 14, fontSize: 13.5, opacity: after ? 0.95 : 0, transition: 'opacity .3s', minHeight: 20 }}>
+        <div style={{ marginTop: 14, fontSize: 14, opacity: after ? 0.95 : 0, transition: 'opacity .3s', minHeight: 20 }}>
           {prize && (prize.kind === 'none' ? 'Keep paying with MeshPort to win more cards' : usdc ? 'Added to your USDC - claim it to your wallet anytime' : 'Added to your points')}
         </div>
       </div>

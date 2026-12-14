@@ -69,7 +69,7 @@ export function ChainScanner({ logos, title = 'Scanning chains…', subtitle, co
 
       <div style={{ textAlign: compact ? 'left' : 'center', flexShrink: 0, maxWidth: compact ? 150 : undefined }}>
         <p style={{ margin: 0, fontSize: compact ? 13 : 16, fontWeight: 700, color: 'var(--text-primary)' }}>{title}</p>
-        {subtitle && <p style={{ margin: '3px 0 0', fontSize: compact ? 11.5 : 13, color: 'var(--text-secondary)' }}>{subtitle}</p>}
+        {subtitle && <p style={{ margin: '3px 0 0', fontSize: compact ? 12 : 13, color: 'var(--text-secondary)' }}>{subtitle}</p>}
       </div>
     </div>
   )

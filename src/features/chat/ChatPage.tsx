@@ -531,7 +531,7 @@ function PeopleCard({ title, count, children }: { title: string; count?: number;
     <div>
       <p className="text-[12px] font-semibold mb-2 flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
         {title}
-        {count != null && <span className="normal-case tracking-normal text-[11px] font-semibold px-1.5 rounded-md" style={{ background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)' }}>{count}</span>}
+        {count != null && <span className="normal-case tracking-normal text-[12px] font-semibold px-1.5 rounded-md" style={{ background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)' }}>{count}</span>}
       </p>
       <div className="rounded-2xl overflow-hidden" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>{children}</div>
     </div>
@@ -568,7 +568,7 @@ function PersonRow({ person, first, busy, action, onClick, onOpen }: {
         <p className="text-[15px] font-semibold text-text-primary flex items-center gap-1.5 min-w-0">
           <span className="truncate">{name}</span>
           {business && (
-            <span className="flex-shrink-0 text-[10px] font-bold uppercase tracking-wide px-1.5 py-[1px] rounded-md"
+            <span className="flex-shrink-0 text-[11px] font-bold uppercase tracking-wide px-1.5 py-[1px] rounded-md"
               style={{ color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 14%, transparent)' }}>Business</span>
           )}
           {person.public_country && <span className="flex-shrink-0" aria-label={countryName(person.public_country)}>{countryFlag(person.public_country)}</span>}
@@ -1300,11 +1300,11 @@ export function ChatListPage({ newChat = false }: { newChat?: boolean } = {}) {
                   <span className="text-[12px] font-bold" style={{ color: on ? '#fff' : 'var(--brand-text)' }}>+{archivedUnread > 99 ? '99' : archivedUnread}</span>
                 )}
                 {id === 'requests' && requestConvs.length > 0 && (
-                  <span className="rounded-full text-[11px] font-bold text-white inline-flex items-center justify-center"
+                  <span className="rounded-full text-[12px] font-bold text-white inline-flex items-center justify-center"
                     style={{ minWidth: 18, height: 18, padding: '0 5px', background: on ? 'rgba(255,255,255,0.25)' : 'var(--brand)' }}>{requestConvs.length}</span>
                 )}
                 {id === 'unread' && unreadChats > 0 && (
-                  <span className="rounded-full text-[11px] font-bold text-white inline-flex items-center justify-center"
+                  <span className="rounded-full text-[12px] font-bold text-white inline-flex items-center justify-center"
                     style={{ minWidth: 18, height: 18, padding: '0 5px', background: on ? 'rgba(255,255,255,0.25)' : 'var(--brand)' }}>{unreadChats > 99 ? '99+' : unreadChats}</span>
                 )}
               </button>
@@ -1425,7 +1425,7 @@ export function ChatListPage({ newChat = false }: { newChat?: boolean } = {}) {
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="text-[15px] font-semibold text-text-primary truncate">{name}</span>
                       {!isSelfChat && conv.other_user?.id && merchantIds.has(conv.other_user.id) && (
-                        <span className="flex-shrink-0 text-[11px] font-bold uppercase tracking-wide px-1.5 py-[1px] rounded-md"
+                        <span className="flex-shrink-0 text-[12px] font-bold uppercase tracking-wide px-1.5 py-[1px] rounded-md"
                           style={{ color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 14%, transparent)' }}>
                           Business
                         </span>
@@ -1442,7 +1442,7 @@ export function ChatListPage({ newChat = false }: { newChat?: boolean } = {}) {
                       <ConversationPreview conv={conv} isSelfChat={isSelfChat} uname={uname} userId={user?.id} />
                     </p>
                     {unread > 0 && (
-                      <span className="min-w-[22px] h-[22px] px-1.5 bg-success rounded-full text-[11px] font-bold flex items-center justify-center text-white flex-shrink-0" style={{ lineHeight: 1 }}>
+                      <span className="min-w-[22px] h-[22px] px-1.5 bg-success rounded-full text-[12px] font-bold flex items-center justify-center text-white flex-shrink-0" style={{ lineHeight: 1 }}>
                         {unread > 99 ? '99+' : unread}
                       </span>
                     )}
@@ -1487,7 +1487,7 @@ const UnreadDivider = memo(function UnreadDivider({ count }: { count: number }) 
       className="flex items-center gap-3 my-4 px-2 relative z-[1] overflow-hidden"
     >
       <div className="flex-1 h-px bg-[rgb(var(--text-primary-rgb)/0.15)]" />
-      <span className="text-[11px] font-bold text-link uppercase tracking-wide bg-surface border border-brand/30 rounded-full px-3 py-1 whitespace-nowrap">
+      <span className="text-[12px] font-bold text-link uppercase tracking-wide bg-surface border border-brand/30 rounded-full px-3 py-1 whitespace-nowrap">
         {count > 1 ? `${count} unread messages` : 'Unread message'}
       </span>
       <div className="flex-1 h-px bg-[rgb(var(--text-primary-rgb)/0.15)]" />
@@ -1506,7 +1506,7 @@ const UnreadDivider = memo(function UnreadDivider({ count }: { count: number }) 
 function NotEncryptedTag({ light }: { light?: boolean }) {
   return (
     <span title="Sent without end-to-end encryption" aria-label="Not encrypted"
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, whiteSpace: 'nowrap',
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, whiteSpace: 'nowrap',
         color: light ? 'rgba(255,255,255,0.7)' : 'var(--text-secondary)' }}>
       <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 7.5-2" />
@@ -1520,7 +1520,7 @@ function NotEncryptedTag({ light }: { light?: boolean }) {
 function WaitingTag({ light }: { light?: boolean }) {
   return (
     <span title="End-to-end encrypted. Delivered when they next sign in to MeshPort." aria-label="Waiting for recipient"
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, whiteSpace: 'nowrap',
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 12, whiteSpace: 'nowrap',
         color: light ? 'rgba(255,255,255,0.7)' : 'var(--text-secondary)' }}>
       <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
@@ -1672,7 +1672,7 @@ function DateSeparator({ iso }: { iso: string }) {
         return (
           <div className="flex items-center gap-2 my-3 px-4">
             <div className="flex-1 h-px bg-[rgb(var(--text-primary-rgb)/0.06)]"/>
-            <span className="text-[11px] text-text-secondary font-medium px-2">{label}</span>
+            <span className="text-[12px] text-text-secondary font-medium px-2">{label}</span>
             <div className="flex-1 h-px bg-[rgb(var(--text-primary-rgb)/0.06)]"/>
           </div>
         )
@@ -1925,8 +1925,8 @@ const MessageBubble = memo(function MessageBubble({
                   borderLeft: `3px solid ${isMine ? 'var(--brand)' : 'var(--success)'}`,
                   background: 'color-mix(in srgb, var(--text-primary) 6%, transparent)',
                 }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: isMine ? 'var(--brand-text)' : 'var(--success-text)' }}>{orderTag?.kind ? orderTitle(orderTag.kind, billRef) : 'Order'}</div>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{isMine ? 'Paid in full' : 'Paid by customer'}</div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: isMine ? 'var(--brand-text)' : 'var(--success-text)' }}>{orderTag?.kind ? orderTitle(orderTag.kind, billRef) : 'Order'}</div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{isMine ? 'Paid in full' : 'Paid by customer'}</div>
               </div>
             )}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '10px 14px 11px', fontSize: 12, color: 'var(--text-secondary)' }}>
@@ -1934,7 +1934,7 @@ const MessageBubble = memo(function MessageBubble({
                 <CheckCircle className="w-3.5 h-3.5" style={{ color: 'var(--success-text)' }} strokeWidth={2.5} />
                 {bizPeer && isMine ? `Paid · ${subCategory(bizCategory) ? mainCategory(bizCategory)!.label : 'Business payment'}` : msg.payment_tx_hash ? 'Confirmed on Arc' : 'Completed'}
               </span>
-              <span style={{ fontSize: 11, whiteSpace: 'nowrap' }}>{formatLocale(new Date(msg.created_at), [], { hour: 'numeric', minute: '2-digit' })}</span>
+              <span style={{ fontSize: 12, whiteSpace: 'nowrap' }}>{formatLocale(new Date(msg.created_at), [], { hour: 'numeric', minute: '2-digit' })}</span>
             </div>
           </div>
         </div>
@@ -1977,7 +1977,7 @@ const MessageBubble = memo(function MessageBubble({
                       {linkifyText(caption, isMine)}
                       <div className="flex items-center justify-end gap-1 mt-0.5">
                         {notEncrypted && <NotEncryptedTag light={isMine} />}{waitingForThem && <WaitingTag light={isMine} />}
-                        <p className={`text-[11px] ${isMine ? 'text-white/60' : 'text-text-secondary'}`}>{formatLocale(new Date(msg.created_at), [], {hour:'numeric',minute:'2-digit'})}</p>
+                        <p className={`text-[12px] ${isMine ? 'text-white/60' : 'text-text-secondary'}`}>{formatLocale(new Date(msg.created_at), [], {hour:'numeric',minute:'2-digit'})}</p>
                         {isMine && <MessageTicks msg={msg} />}
                       </div>
                     </div>
@@ -1990,7 +1990,7 @@ const MessageBubble = memo(function MessageBubble({
                     padding: '2px 6px', pointerEvents: 'none',
                   }}>
                     {notEncrypted && <NotEncryptedTag light />}{waitingForThem && <WaitingTag light />}
-                    <span style={{ fontSize: 11, color: '#fff' }}>
+                    <span style={{ fontSize: 12, color: '#fff' }}>
                       {formatLocale(new Date(msg.created_at), [], {hour:'numeric',minute:'2-digit'})}
                     </span>
                     {isMine && <MessageTicks msg={msg} onMedia />}
@@ -2033,7 +2033,7 @@ const MessageBubble = memo(function MessageBubble({
             {(isDeleted || !isImageMsg) && (
               <div className="relative flex items-center justify-end gap-1 mt-0.5" style={isCardMsg ? { padding: '0 6px 1px' } : undefined}>
                 {notEncrypted && <NotEncryptedTag light={isMine} />}{waitingForThem && <WaitingTag light={isMine} />}
-                <p className={`text-[11px] ${isMine ? 'text-white/60' : 'text-text-secondary'}`}>{formatLocale(new Date(msg.created_at), [], {hour:'numeric',minute:'2-digit'})}</p>
+                <p className={`text-[12px] ${isMine ? 'text-white/60' : 'text-text-secondary'}`}>{formatLocale(new Date(msg.created_at), [], {hour:'numeric',minute:'2-digit'})}</p>
                 {isMine && !isDeleted && <MessageTicks msg={msg} />}
               </div>
             )}
@@ -2131,7 +2131,7 @@ function GroupCaption({ msgs, isMine }: { msgs: any[]; isMine: boolean }) {
     <div style={{ padding: captions.length ? '6px 8px 3px' : '0 8px 3px', wordBreak: 'break-word' }}>
       {captions.map((c, i) => <div key={i} className={`text-[15px] leading-snug ${isMine ? 'text-white' : 'text-text-primary'}`} style={{ marginTop: i ? 4 : 0 }}>{linkifyText(c, isMine)}</div>)}
       <div className="flex items-center justify-end gap-1 mt-0.5">
-        <p className={`text-[11px] ${isMine ? 'text-white/60' : 'text-text-secondary'}`}>{formatLocale(new Date(last.created_at), [], { hour: 'numeric', minute: '2-digit' })}</p>
+        <p className={`text-[12px] ${isMine ? 'text-white/60' : 'text-text-secondary'}`}>{formatLocale(new Date(last.created_at), [], { hour: 'numeric', minute: '2-digit' })}</p>
         {isMine && <MessageTicks msg={groupTickMsg(msgs)} />}
       </div>
     </div>
@@ -2185,7 +2185,7 @@ const AlbumBubble = memo(function AlbumBubble({ msgs, isMine, convKey, onOpen, o
         </div>
         {hasCaption ? <GroupCaption msgs={msgs} isMine={isMine} /> : (
           <div style={{ position: 'absolute', bottom: 8, right: 10, display: 'flex', alignItems: 'center', gap: 3, background: 'rgba(0,0,0,0.45)', borderRadius: 10, padding: '2px 6px', pointerEvents: 'none' }}>
-            <span style={{ fontSize: 11, color: '#fff' }}>{formatLocale(new Date(last.created_at), [], { hour: 'numeric', minute: '2-digit' })}</span>
+            <span style={{ fontSize: 12, color: '#fff' }}>{formatLocale(new Date(last.created_at), [], { hour: 'numeric', minute: '2-digit' })}</span>
             {isMine && <MessageTicks msg={groupTickMsg(msgs)} onMedia />}
           </div>
         )}
@@ -4462,7 +4462,7 @@ export function ChatConversationPage() {
               <ArrowLeft className="w-5 h-5" />
             </button>
             <h2 className="text-lg font-bold text-text-primary">Confirm payment</h2>
-            <p className="text-[12.5px] text-text-secondary mt-0.5 truncate px-6">
+            <p className="text-[13px] text-text-secondary mt-0.5 truncate px-6">
               {[billPay ? orderTitle(billPay.kind, billPay.number) : null,
                 payEstimatedFee > 0 ? `Fee ~${formatAmount(payEstimatedFee, 4)} USDC` : 'No network fee',
                 payNote ? `“${payNote}”` : null].filter(Boolean).join(' · ')}
@@ -4880,7 +4880,7 @@ export function ChatConversationPage() {
             <SearchField autoFocus value={msgSearchQuery} onChange={setMsgSearchQuery} placeholder="Search in conversation…" />
             {msgSearchQuery.trim() && (
               <div className="flex items-center gap-0.5 flex-shrink-0">
-                <span className="text-[11px] mr-0.5" style={{ color: 'var(--text-secondary)' }}>
+                <span className="text-[12px] mr-0.5" style={{ color: 'var(--text-secondary)' }}>
                   {msgSearchMatches.length > 0 ? `${msgSearchIndex + 1}/${msgSearchMatches.length}` : '0/0'}
                 </span>
                 <button disabled={msgSearchMatches.length === 0}
@@ -5246,7 +5246,7 @@ export function ChatConversationPage() {
                 background: 'var(--surface)', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 14px rgba(0,0,0,0.3)', zIndex: 5, cursor: 'pointer' }}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
               {newBelow > 0 && (
-                <span style={{ position: 'absolute', top: -6, right: -4, minWidth: 20, height: 20, borderRadius: 10, background: 'var(--brand)', color: '#fff', fontSize: 11, fontWeight: 700,
+                <span style={{ position: 'absolute', top: -6, right: -4, minWidth: 20, height: 20, borderRadius: 10, background: 'var(--brand)', color: '#fff', fontSize: 12, fontWeight: 700,
                   display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 5px', boxSizing: 'border-box' }}>{newBelow > 99 ? '99+' : newBelow}</span>
               )}
             </motion.button>
@@ -5309,7 +5309,7 @@ export function ChatConversationPage() {
                   ) : (
                     <div className="w-16 h-16 rounded-xl bg-surface border border-border flex flex-col items-center justify-center px-1">
                       <File className="w-5 h-5 text-brand-text" />
-                      <span className="text-[11px] text-text-secondary truncate max-w-full mt-0.5">{pf.file.name}</span>
+                      <span className="text-[12px] text-text-secondary truncate max-w-full mt-0.5">{pf.file.name}</span>
                     </div>
                   )}
                   <button onClick={() => removePendingFile(pf.id)} type="button"
@@ -5583,7 +5583,7 @@ export function ChatConversationPage() {
                       <div className="text-right">
                         <p className={`text-sm font-bold ${sent ? 'text-brand-text' : 'text-success'}`}>{sent ? '-' : '+'}{formatAmount(p.payment_amount || 0, chatPayTokenDecimals((p.token_symbol as ChatPayToken) || 'USDC'))} {p.token_symbol || 'USDC'}</p>
                         {p.payment_tx_hash && (
-                          <a href={arcExplorerTxUrl(p.payment_tx_hash)} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="text-[11px] text-brand-text">View →</a>
+                          <a href={arcExplorerTxUrl(p.payment_tx_hash)} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="text-[12px] text-brand-text">View →</a>
                         )}
                       </div>
                     </div>
@@ -5830,7 +5830,7 @@ export function ChatConversationPage() {
             <div className="px-4 py-5 flex flex-col" style={{ background: 'color-mix(in srgb, var(--text-primary) 3%, transparent)' }}>
               <div className="self-end max-w-[80%] rounded-[18px] rounded-br-[4px] px-3.5 py-2 bg-brand text-white text-[15px]">
                 {messagePreview(infoMsg.content)}
-                <div className="flex items-center justify-end gap-1 mt-0.5 text-[11px] text-white/60">
+                <div className="flex items-center justify-end gap-1 mt-0.5 text-[12px] text-white/60">
                   {new Date(infoMsg.created_at).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit' })}
                   <MessageTicks msg={messages.find(m => m.id === infoMsg.id) ?? infoMsg} />
                 </div>

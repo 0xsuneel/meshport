@@ -106,16 +106,16 @@ function PaySection({ pay, loaded }: { pay: StaffPay | null; loaded: boolean }) 
   const t = payTerms(pay)
   const tile = (label: string, value: string) => (
     <div className="rounded-xl px-2.5 py-2 min-w-0" style={{ background: 'color-mix(in srgb, var(--text-primary) 4%, transparent)' }}>
-      <p className="text-[11px] text-text-muted">{label}</p>
+      <p className="text-[12px] text-text-muted">{label}</p>
       <p className="text-[13px] font-semibold text-text-primary truncate">{value}</p>
     </div>
   )
   return (
     <div className="mt-3.5 pt-3 border-t border-border">
-      <p className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-text-muted mb-2">Your pay</p>
+      <p className="text-[12px] font-semibold uppercase tracking-[0.04em] text-text-muted mb-2">Your pay</p>
       {!loaded ? <div className="h-16 rounded-xl mp-skel" style={{ background: 'color-mix(in srgb, var(--text-primary) 5%, transparent)' }} />
         : !t ? (
-          <p className="rounded-xl px-3 py-2.5 text-[13px] font-medium" style={{ background: 'color-mix(in srgb, var(--warning) 12%, transparent)', color: 'var(--warning)' }}>
+          <p className="rounded-xl px-3 py-2.5 text-[13px] font-medium" style={{ background: 'color-mix(in srgb, var(--warning) 12%, transparent)', color: 'var(--warning-text)' }}>
             Not set yet - ask the owner before you accept. It shows here once they add it.
           </p>
         ) : (<>
@@ -126,7 +126,7 @@ function PaySection({ pay, loaded }: { pay: StaffPay | null; loaded: boolean }) 
           <div className="grid grid-cols-2 gap-2 mt-2.5">
             {tile('Shift', t.shift)}{tile('Weekly off', t.off)}{tile('Overtime', t.overtime)}{tile('Starts', t.starts ?? 'When you join')}
           </div>
-          {t.perDay && <p className="text-[11.5px] text-text-muted mt-2">{t.perDay} · half days count half</p>}
+          {t.perDay && <p className="text-[12px] text-text-muted mt-2">{t.perDay} · half days count half</p>}
         </>)}
     </div>
   )
@@ -147,7 +147,7 @@ function ShopLogo({ m }: { m: Membership }) {
 function CanList({ role, title }: { role: 'cashier' | 'manager'; title: string }) {
   return (
     <div className="mt-3.5 pt-3 border-t border-border">
-      <p className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-text-muted mb-2">{title}</p>
+      <p className="text-[12px] font-semibold uppercase tracking-[0.04em] text-text-muted mb-2">{title}</p>
       <div className="grid grid-cols-2 gap-2">
         {CAN[role].map(c => (
           <span key={c.label} className="flex items-center gap-2 text-[13px] font-medium text-text-primary min-w-0">
@@ -174,15 +174,15 @@ function ShopCard({ m, onStart, onAccept, onDecline }: { m: Membership; onStart:
   // Scanned the join QR: waiting for the owner to approve.
   if (m.status === 'requested') return (
     <div className="rounded-[22px] bg-card border border-card-border p-4 soft-card">
-      <span className="inline-flex text-[12px] font-semibold px-2.5 py-1 rounded-full mb-3" style={{ background: 'color-mix(in srgb, var(--warning) 14%, transparent)', color: 'var(--warning)' }}>Waiting for approval</span>
+      <span className="inline-flex text-[12px] font-semibold px-2.5 py-1 rounded-full mb-3" style={{ background: 'color-mix(in srgb, var(--warning) 14%, transparent)', color: 'var(--warning-text)' }}>Waiting for approval</span>
       <div className="flex items-center gap-3">
         <ShopLogo m={m} />
         <div className="flex-1 min-w-0">
           <p className="text-[17px] font-bold leading-tight text-text-primary break-words">{m.ownerName}</p>
-          <p className="text-[12.5px] text-text-muted mt-0.5">You asked to join as a <b className="text-text-primary">{roleLabel(role)}</b>{where ? ` · ${where}` : ''}</p>
+          <p className="text-[13px] text-text-muted mt-0.5">You asked to join as a <b className="text-text-primary">{roleLabel(role)}</b>{where ? ` · ${where}` : ''}</p>
         </div>
       </div>
-      <p className="text-[12.5px] text-text-secondary mt-3">You'll get a message when the owner approves. Then tap Start work here.</p>
+      <p className="text-[13px] text-text-secondary mt-3">You'll get a message when the owner approves. Then tap Start work here.</p>
       <button type="button" disabled={cancelling} onClick={async () => { setCancelling(true); try { await onDecline() } finally { setCancelling(false) } }}
         className="mt-3.5 w-full h-[46px] rounded-2xl border border-border bg-card text-text-primary text-[14px] font-semibold flex items-center justify-center gap-2 active:bg-border/30 disabled:opacity-60">
         {cancelling && <Loader2 className="size-4 animate-spin" />}Cancel request
@@ -192,12 +192,12 @@ function ShopCard({ m, onStart, onAccept, onDecline }: { m: Membership; onStart:
   const todayText = today.day ? DAY_STATUS_LABEL[today.day.status] ?? 'Marked' : 'Not marked'
   return (
     <div className="rounded-[22px] bg-card border border-card-border p-4 soft-card">
-      {invited && <span className="inline-flex text-[12px] font-semibold px-2.5 py-1 rounded-full mb-3" style={{ background: 'color-mix(in srgb, var(--warning) 14%, transparent)', color: 'var(--warning)' }}>New invite</span>}
+      {invited && <span className="inline-flex text-[12px] font-semibold px-2.5 py-1 rounded-full mb-3" style={{ background: 'color-mix(in srgb, var(--warning) 14%, transparent)', color: 'var(--warning-text)' }}>New invite</span>}
       <div className="flex items-center gap-3">
         <ShopLogo m={m} />
         <div className="flex-1 min-w-0">
           <p className="text-[17px] font-bold leading-tight text-text-primary break-words">{m.ownerName}</p>
-          <p className="text-[12.5px] text-text-muted mt-0.5 truncate">
+          <p className="text-[13px] text-text-muted mt-0.5 truncate">
             {invited ? <>invited you as a <b className="text-text-primary">{roleLabel(role)}</b>{where ? ` · ${where}` : ''}</> : [where, `${m.ownerUsername}.arc`].filter(Boolean).join(' · ')}
           </p>
         </div>
@@ -210,7 +210,7 @@ function ShopCard({ m, onStart, onAccept, onDecline }: { m: Membership; onStart:
       {/* The three rows are always there (a placeholder line until their
           answer is in), so the card never grows row by row as they load. */}
       {!invited && (
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-[12.5px] text-text-secondary" style={{ background: 'color-mix(in srgb, var(--text-primary) 4%, transparent)' }}>
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-[13px] text-text-secondary" style={{ background: 'color-mix(in srgb, var(--text-primary) 4%, transparent)' }}>
           <span>Today</span>
           {today.loaded
             ? <span className="truncate"><b className="text-text-primary">{todayText}</b>{today.day ? '' : ' · Mark present when you start'}</span>
@@ -218,13 +218,13 @@ function ShopCard({ m, onStart, onAccept, onDecline }: { m: Membership; onStart:
         </div>
       )}
       {!invited && (
-        <div className="mt-2 flex items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-[12.5px] text-text-secondary" style={{ background: 'color-mix(in srgb, var(--text-primary) 4%, transparent)' }}>
+        <div className="mt-2 flex items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-[13px] text-text-secondary" style={{ background: 'color-mix(in srgb, var(--text-primary) 4%, transparent)' }}>
           <span>Your pay</span>
           {pay.loaded ? <b className="text-text-primary truncate">{terms ? terms.short : 'Not set yet'}</b> : <Skeleton className="h-3.5 w-36" />}
         </div>
       )}
       {!invited && (
-        <div className="mt-2 flex items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-[12.5px] text-text-secondary" style={{ background: 'color-mix(in srgb, var(--text-primary) 4%, transparent)' }}>
+        <div className="mt-2 flex items-center justify-between gap-3 rounded-[14px] px-3 py-2.5 text-[13px] text-text-secondary" style={{ background: 'color-mix(in srgb, var(--text-primary) 4%, transparent)' }}>
           <span>Last paid</span>
           {!lastLoaded ? <Skeleton className="h-3.5 w-32" />
             : lastPaid ? (
@@ -311,7 +311,7 @@ export function StaffWork({ list, username, isDesktop, onStart, onAccept, onDecl
                 <>They add you in Stores &amp; staff as a cashier or manager</>,
                 <>Accept here, then tap Start work at the counter</>,
               ].map((t, i) => (
-                <div key={i} className="flex items-start gap-3 text-[13.5px] text-text-secondary">
+                <div key={i} className="flex items-start gap-3 text-[14px] text-text-secondary">
                   <span className="size-[26px] rounded-full shrink-0 flex items-center justify-center text-[13px] font-bold bg-brand/10 text-brand-text">{i + 1}</span>
                   <span className="pt-0.5">{t}</span>
                 </div>

@@ -45,11 +45,11 @@ export function StepList({ steps, compact = false, className = '' }: { steps: St
             <StepDot state={st.state} n={st.n ?? i + 1} />
             <div className={`flex-1 min-w-0 pt-0.5 ${st.highlight ? '-mt-1.5 -mb-1 rounded-xl bg-brand/[0.07] px-2.5 pt-2 pb-2' : ''}`}>
               <div className="flex items-baseline justify-between gap-2">
-                <p className={`${compact ? 'text-[13.5px]' : 'text-[14px]'} ${st.state === 'todo' ? 'font-medium text-text-muted'
+                <p className={`${compact ? 'text-[14px]' : 'text-[14px]'} ${st.state === 'todo' ? 'font-medium text-text-muted'
                   : st.state === 'warn' ? 'font-semibold text-warning' : st.state === 'fail' ? 'font-semibold text-danger' : 'font-semibold text-text-primary'}`}>{st.title}</p>
-                {st.aside != null && st.aside !== '' && <span className="text-[11.5px] text-text-muted tabular-nums shrink-0">{st.aside}</span>}
+                {st.aside != null && st.aside !== '' && <span className="text-[12px] text-text-muted tabular-nums shrink-0">{st.aside}</span>}
               </div>
-              {st.sub != null && st.sub !== '' && <p className={`text-[12.5px] mt-0.5 [overflow-wrap:anywhere] ${st.state === 'fail' ? 'text-danger' : 'text-text-muted'}`}>{st.sub}</p>}
+              {st.sub != null && st.sub !== '' && <p className={`text-[13px] mt-0.5 [overflow-wrap:anywhere] ${st.state === 'fail' ? 'text-danger' : 'text-text-muted'}`}>{st.sub}</p>}
               {st.link && (st.link.href
                 ? <a href={st.link.href} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-[12px] font-semibold text-brand-text tabular-nums">{shortHash(st.link.hash)} <ExternalLink className="size-3" /></a>
                 : <p className="mt-1 text-[12px] font-semibold text-text-secondary tabular-nums">{shortHash(st.link.hash)}</p>)}
@@ -66,7 +66,7 @@ export function StepList({ steps, compact = false, className = '' }: { steps: St
  *  `still`: the current step of a form (the page you're on) - its number, no spinner. */
 export function StepDot({ state, n, still = false }: { state: StepState; n?: number; still?: boolean }) {
   return (
-    <span aria-hidden className={`relative z-[1] size-6 shrink-0 rounded-full flex items-center justify-center text-[11px] font-extrabold ${
+    <span aria-hidden className={`relative z-[1] size-6 shrink-0 rounded-full flex items-center justify-center text-[12px] font-extrabold ${
       state === 'done' ? 'bg-success text-white' : state === 'now' ? 'bg-brand text-white ring-[5px] ring-brand/15'
       : state === 'warn' ? 'bg-warning text-white' : state === 'fail' ? 'bg-danger text-white' : 'bg-border/60 text-text-muted'}`}>
       {state === 'done' ? <Check className="size-3.5" strokeWidth={3} /> : state === 'now' ? (still ? n ?? '' : <Loader2 className="size-3.5 animate-spin" />)

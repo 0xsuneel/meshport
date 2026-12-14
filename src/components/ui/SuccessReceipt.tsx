@@ -385,7 +385,7 @@ export function SuccessReceipt({
                   {showFullHash && (
                     <>
                       <h5 style={h5}>Full hash</h5>
-                      <span style={{ display: 'block', fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 11, wordBreak: 'break-all', lineHeight: 1.5, color: 'var(--text-secondary)', padding: '8px 0 4px' }}>{fullHash}</span>
+                      <span style={{ display: 'block', fontFamily: 'ui-monospace, Menlo, monospace', fontSize: 12, wordBreak: 'break-all', lineHeight: 1.5, color: 'var(--text-secondary)', padding: '8px 0 4px' }}>{fullHash}</span>
                     </>
                   )}
                   {!!(links?.length || linksNote) && (
@@ -519,7 +519,7 @@ export function SuccessReceipt({
                 <h1 style={{ fontSize: 21, fontWeight: 800, letterSpacing: '-0.3px', marginTop: 24, color: '#fff' }}>{page.title || title}</h1>
               </Reveal>
               <Reveal i={1} revealed={shown}>
-                <div style={{ fontSize: 13.5, opacity: 0.8, marginTop: 4 }}>{whenLine}</div>
+                <div style={{ fontSize: 14, opacity: 0.8, marginTop: 4 }}>{whenLine}</div>
               </Reveal>
               {pill && (
                 <Reveal i={2} revealed={shown}>
@@ -546,10 +546,10 @@ export function SuccessReceipt({
                         </span>}
                         <div style={{ flex: 1, minWidth: 0 }}>
                           {payee
-                            ? <b style={{ display: 'block', fontSize: 16.5, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{payee.name}</b>
-                            : heroLine && <span style={{ display: 'block', fontSize: 13.5, fontWeight: 600, color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{heroLine}</span>}
+                            ? <b style={{ display: 'block', fontSize: 17, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{payee.name}</b>
+                            : heroLine && <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{heroLine}</span>}
                           {payee?.handle && (
-                            <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13.5, color: 'var(--text-secondary)', minWidth: 0 }}>
+                            <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, color: 'var(--text-secondary)', minWidth: 0 }}>
                               <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{payee.handle}</span>
                               {payee.copy && (
                                 <button type="button" onClick={() => { void copyPayee() }} aria-label={`Copy ${payee.copy.what.toLowerCase()}`}
@@ -579,7 +579,7 @@ export function SuccessReceipt({
                       const shown1 = all.filter(r => /transaction|hash/i.test(r.label))
                       const folded = all.filter(r => !shown1.includes(r))
                       const row = (r: ReceiptRow) => (
-                        <div key={r.label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 0', fontSize: 14.5 }}>
+                        <div key={r.label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 0', fontSize: 15 }}>
                           <span style={{ color: 'var(--text-secondary)', flexShrink: 0 }}>{r.label}</span>
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontWeight: 600, minWidth: 0, color: r.positive ? 'var(--success-text)' : 'var(--text-primary)' }}>
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.value}</span>
@@ -599,7 +599,7 @@ export function SuccessReceipt({
                         {folded.length > 0 && (<>
                           <button type="button" onClick={() => setOpen(v => !v)} aria-expanded={open}
                             style={{ display: 'inline-flex', alignItems: 'center', gap: 6, margin: '4px 16px 14px', padding: 0, border: 0, background: 'none', cursor: 'pointer',
-                              fontFamily: 'inherit', fontSize: 14.5, fontWeight: 700, color: 'var(--brand-text)' }}>
+                              fontFamily: 'inherit', fontSize: 15, fontWeight: 700, color: 'var(--brand-text)' }}>
                             {detailsTitle !== 'Transaction details' ? detailsTitle : page.chip === 'Swapped' ? 'Swap details' : page.chip === 'Sent' ? 'Transfer details' : page.chip === 'Arrived' ? 'Bring details' : 'Payment details'}
                             <ChevronDown size={17} style={{ transition: 'transform .2s', transform: open ? 'rotate(180deg)' : 'none' }} />
                           </button>
@@ -821,7 +821,7 @@ export function SuccessReceipt({
               position: 'absolute', top: 16, right: 16, transform: 'rotate(-8deg)',
               display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 9px', borderRadius: 7,
               border: '2px solid rgba(255,255,255,0.85)', color: '#fff',
-              fontSize: 11, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase',
+              fontSize: 12, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase',
               background: 'rgba(255,255,255,0.08)',
             }}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>

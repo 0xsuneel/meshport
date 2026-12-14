@@ -68,7 +68,7 @@ export function SplitsPage() {
     <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', background: 'var(--bg)', paddingBottom: 90 }}>
       <SplitHeader title="Split Expense" onBack={() => navigate(-1)} right={
         <button type="button" onClick={() => navigate('/splits/new')}
-          style={{ display: 'flex', alignItems: 'center', gap: 4, height: 36, padding: '0 14px', borderRadius: 999, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--brand-text)', fontSize: 13.5, fontWeight: 700, cursor: 'pointer' }}>
+          style={{ display: 'flex', alignItems: 'center', gap: 4, height: 36, padding: '0 14px', borderRadius: 999, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--brand-text)', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>
           <Plus size={15} strokeWidth={2.6} />New split
         </button>} />
       <div style={{ padding: '0 16px', display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 560, margin: '0 auto' }}>
@@ -85,12 +85,12 @@ export function SplitsPage() {
         <div role="tablist" style={{ display: 'flex', background: 'color-mix(in srgb, var(--text-primary) 7%, transparent)', borderRadius: 14, padding: 4 }}>
           {([['open', 'Open'], ['settled', 'Settled']] as [Tab, string][]).map(([id, label]) => (
             <button key={id} role="tab" aria-selected={tab === id} type="button" onClick={() => setTab(id)}
-              style={{ flex: 1, padding: '9px 0', borderRadius: 11, border: 'none', cursor: 'pointer', fontSize: 13.5, fontWeight: 600,
+              style={{ flex: 1, padding: '9px 0', borderRadius: 11, border: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 600,
                 background: tab === id ? 'var(--surface)' : 'transparent', color: tab === id ? 'var(--text-primary)' : 'var(--text-secondary)',
                 boxShadow: tab === id ? '0 1px 3px rgba(0,0,0,.08)' : 'none' }}>{label}</button>
           ))}
         </div>
-        {error ? <div role="alert" style={{ ...card, color: 'var(--danger)', fontWeight: 600, fontSize: 14 }}>{error}</div>
+        {error ? <div role="alert" style={{ ...card, color: 'var(--danger-text)', fontWeight: 600, fontSize: 14 }}>{error}</div>
           : !data ? <SplitListSkeleton />
           : rows.length ? <ListCard>{rows.map(r => <div key={r.key}>{r.node}</div>)}</ListCard>
           : (
@@ -98,7 +98,7 @@ export function SplitsPage() {
               <div style={{ fontSize: 30 }}>🧾</div>
               <div style={{ ...nameStyle, marginTop: 8, whiteSpace: 'normal' }}>{tab === 'open' ? 'No open splits' : 'Nothing settled yet'}</div>
               <p style={{ ...subStyle, marginTop: 4 }}>Paid for a group? Split it - everyone pays you back their share in USDC.</p>
-              {tab === 'open' && <button type="button" onClick={() => navigate('/splits/new')} style={{ marginTop: 14, height: 44, padding: '0 20px', borderRadius: 14, border: 'none', background: 'var(--brand)', color: '#fff', fontWeight: 700, fontSize: 14.5, cursor: 'pointer' }}>Split Expense</button>}
+              {tab === 'open' && <button type="button" onClick={() => navigate('/splits/new')} style={{ marginTop: 14, height: 44, padding: '0 20px', borderRadius: 14, border: 'none', background: 'var(--brand)', color: '#fff', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>Split Expense</button>}
             </div>
           )}
       </div>

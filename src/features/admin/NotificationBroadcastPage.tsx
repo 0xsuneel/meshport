@@ -138,7 +138,7 @@ export function NotificationBroadcastPage() {
                 borderRadius: 14, padding: '12px 14px', color: 'var(--text-primary)', fontSize: 'max(var(--fs-field, 0px), 14px)', resize: 'vertical', fontFamily: 'inherit',
               }}
             />
-            <p style={{ fontSize: 11, color: 'var(--text-muted)', margin: '4px 0 0', textAlign: 'right' }}>{body.length}/200</p>
+            <p style={{ fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 0', textAlign: 'right' }}>{body.length}/200</p>
           </div>
 
           {error && (
@@ -200,7 +200,7 @@ export function NotificationBroadcastPage() {
                     <p style={{ margin: 0, fontWeight: 700, color: 'var(--text-primary)', fontSize: 14 }}>{h.title}</p>
                     <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--text-secondary)' }}>{h.body}</p>
                   </div>
-                  <span style={{ fontSize: 11, color: 'var(--text-secondary)', flexShrink: 0, whiteSpace: 'nowrap' }}>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)', flexShrink: 0, whiteSpace: 'nowrap' }}>
                     {new Date(h.created_at).toLocaleString()}
                   </span>
                 </div>
@@ -213,11 +213,11 @@ export function NotificationBroadcastPage() {
                       <XCircle size={13} /> {h.failed_count} failed
                     </span>
                   )}
-                  {h.created_by && <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>by {h.created_by}</span>}
+                  {h.created_by && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>by {h.created_by}</span>}
                   <div style={{ flex: 1 }} />
                   {confirmDeleteId === h.id ? (
                     <>
-                      <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Remove from history &amp; in-app feed?</span>
+                      <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Remove from history &amp; in-app feed?</span>
                       <button
                         onClick={() => handleDelete(h.id)}
                         disabled={deletingId === h.id}

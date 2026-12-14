@@ -67,7 +67,7 @@ function Section({ title, hint, right, children }: { title: string; hint: string
 function Action({ icon: Icon, label, onClick, primary }: { icon: typeof Banknote; label: string; onClick: () => void; primary?: boolean }) {
   return (
     <button type="button" onClick={onClick}
-      className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-1 min-h-[56px] px-1 rounded-[14px] text-[12.5px] font-semibold whitespace-nowrap active:opacity-85 ${primary ? 'bg-brand text-white' : 'text-text-primary'}`}
+      className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-1 min-h-[56px] px-1 rounded-[14px] text-[13px] font-semibold whitespace-nowrap active:opacity-85 ${primary ? 'bg-brand text-white' : 'text-text-primary'}`}
       style={primary ? undefined : { background: 'color-mix(in srgb, var(--text-primary) 6%, transparent)', boxShadow: 'inset 0 0 0 1px var(--border)' }}>
       <Icon className="size-[18px]" /> {label}
     </button>
@@ -88,23 +88,23 @@ export function BizBalanceView(p: BizBalanceViewProps) {
           <div className="grid grid-cols-2 mt-3.5 pt-3 border-t border-border">
             <div>
               <p className="text-[15px] font-bold tabular-nums text-text-primary">{p.ready}</p>
-              <p className="text-[11px] text-text-muted">Ready to use</p>
+              <p className="text-[12px] text-text-muted">Ready to use</p>
             </div>
             <div className="text-right">
               {/* While the networks are checked: a loading bar the size of the figure. */}
               {p.scanning
                 ? <Skeleton className="h-[18px] w-16 rounded-md ml-auto" />
                 : <p className="text-[15px] font-bold tabular-nums text-text-primary">{p.arriving}</p>}
-              <p className="text-[11px] text-text-muted">{p.scanning ? 'Checking other networks…' : 'On other networks'}</p>
+              <p className="text-[12px] text-text-muted">{p.scanning ? 'Checking other networks…' : 'On other networks'}</p>
             </div>
           </div>
           {p.sinceCashOut && (
             <div className="flex items-end justify-between gap-3 mt-3 pt-3 border-t border-border">
               <div className="min-w-0">
                 <p className="text-[15px] font-bold tabular-nums text-text-primary">{p.sinceCashOut.amount}</p>
-                <p className="text-[11px] text-text-muted">{p.sinceCashOut.label}</p>
+                <p className="text-[12px] text-text-muted">{p.sinceCashOut.label}</p>
               </div>
-              <p className="shrink-0 text-[11px] text-text-muted">{p.sinceCashOut.hint}</p>
+              <p className="shrink-0 text-[12px] text-text-muted">{p.sinceCashOut.hint}</p>
             </div>
           )}
         </div>
@@ -118,11 +118,11 @@ export function BizBalanceView(p: BizBalanceViewProps) {
               <div key={t.symbol} className="flex items-center gap-3 px-3.5 py-3">
                 <img src={t.icon} alt="" className="size-9 rounded-full shrink-0" />
                 <div className="flex-1 min-w-0">
-                  <p className="text-[14.5px] font-semibold text-text-primary">{t.symbol}</p>
+                  <p className="text-[15px] font-semibold text-text-primary">{t.symbol}</p>
                   <p className="text-[12px] text-text-muted truncate">{t.name}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[14.5px] font-bold tabular-nums text-text-primary">{t.value ?? '…'}</p>
+                  <p className="text-[15px] font-bold tabular-nums text-text-primary">{t.value ?? '…'}</p>
                   <p className="text-[12px] tabular-nums text-text-muted">{t.amount}</p>
                 </div>
               </div>
@@ -163,7 +163,7 @@ export function BizBalanceView(p: BizBalanceViewProps) {
               {p.networks.length > 0 && (
                 <div className="flex items-center -space-x-1.5 mb-2.5">
                   {p.networks.slice(0, 6).map(n => <span key={n.id} className="ring-2 ring-card rounded-full"><ChainLogo src={n.logo} label={n.label} size={22} /></span>)}
-                  {p.networks.length > 6 && <span className="text-[11px] text-text-muted ml-2.5">+{p.networks.length - 6}</span>}
+                  {p.networks.length > 6 && <span className="text-[12px] text-text-muted ml-2.5">+{p.networks.length - 6}</span>}
                 </div>
               )}
               <p className="text-sm font-medium text-text-secondary">{p.notice ? 'Not checked yet' : 'Nothing waiting'}</p>
@@ -176,7 +176,7 @@ export function BizBalanceView(p: BizBalanceViewProps) {
                   <div key={c.id} className="flex items-center gap-3 px-3.5 py-3">
                     <ChainLogo src={c.logo} label={c.label} size={36} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-[14.5px] font-semibold text-text-primary truncate">{c.label}</p>
+                      <p className="text-[15px] font-semibold text-text-primary truncate">{c.label}</p>
                       <p className="text-[12px] tabular-nums text-text-muted">{c.amount} USDC{c.note ? <span className="text-text-muted"> · {c.note}</span> : null}</p>
                     </div>
                     <button type="button" onClick={c.onMove} disabled={c.moveDisabled}
@@ -193,7 +193,7 @@ export function BizBalanceView(p: BizBalanceViewProps) {
                   {p.moveAll.running ? <Loader2 className="size-4 animate-spin" /> : <ArrowDownToLine className="size-4" />}
                   {p.moveAll.label}
                 </button>
-                <p className="mt-2 text-center text-[11px] text-text-muted">Free · MeshPort pays the network fee</p>
+                <p className="mt-2 text-center text-[12px] text-text-muted">Free · MeshPort pays the network fee</p>
               </div>
             </>
           )}
@@ -204,7 +204,7 @@ export function BizBalanceView(p: BizBalanceViewProps) {
         <div className="mx-5 -mt-2">
           <button type="button" onClick={p.lastRun.onOpen}
             className={`${card} w-full flex items-center justify-between gap-3 px-4 py-3 text-left active:opacity-80`}>
-            <span className="flex items-center gap-2 text-[13.5px] font-semibold text-text-primary">
+            <span className="flex items-center gap-2 text-[14px] font-semibold text-text-primary">
               {p.lastRun.running && <Loader2 className="size-4 text-brand-text animate-spin" />}
               {p.lastRun.running ? 'Settling to Arc…' : 'Last settle'}
             </span>

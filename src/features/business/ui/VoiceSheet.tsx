@@ -96,7 +96,7 @@ export function VoiceSheet({
           </AlertRow>
         </div>
 
-        <p className="text-[12.5px] text-text-muted leading-relaxed px-2 mt-3">
+        <p className="text-[13px] text-text-muted leading-relaxed px-2 mt-3">
           Alerts speak while MeshPort is open. With the app closed you get a notification, and the payment is said as soon as you open MeshPort again.
         </p>
 

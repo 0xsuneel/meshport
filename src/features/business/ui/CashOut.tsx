@@ -48,7 +48,7 @@ export function CashOutAmountCard({ value, onChange, available, quick, onMax, fi
             <p className={`text-[22px] font-bold tabular-nums ${fiat ? 'text-success' : 'text-text-muted'}`}>{fiat || '-'}</p>
           </div>
         )}
-        {rate && <span className="shrink-0 px-2.5 py-1 rounded-full bg-success/12 text-success text-[11px] font-semibold tabular-nums">{rate}</span>}
+        {rate && <span className="shrink-0 px-2.5 py-1 rounded-full bg-success/12 text-success text-[12px] font-semibold tabular-nums">{rate}</span>}
       </div>
     </div>
   )
@@ -108,13 +108,13 @@ export function BuyerList({ buyers, selected, onSelect }: { buyers: BuyerOption[
             <span className="flex items-center gap-1.5">
               <span className="text-[14px] font-semibold text-text-primary truncate">{b.name}</span>
               {b.verified && <ShieldCheck className="size-3.5 text-success shrink-0" />}
-              {b.best && <span className="px-1.5 py-0.5 rounded-full bg-success/12 text-success text-[11px] font-bold">Best</span>}
+              {b.best && <span className="px-1.5 py-0.5 rounded-full bg-success/12 text-success text-[12px] font-bold">Best</span>}
             </span>
             <span className="block text-xs text-text-muted truncate">{b.note || b.detail}</span>
           </span>
           <span className="shrink-0 text-right">
             <span className="block text-[14px] font-bold tabular-nums text-text-primary">{b.youGet || '—'}</span>
-            <span className="block text-[11px] text-text-muted tabular-nums">{b.rate}</span>
+            <span className="block text-[12px] text-text-muted tabular-nums">{b.rate}</span>
           </span>
         </button>
       ))}
@@ -179,10 +179,10 @@ export function CashOutTracker({ amountUsdc, amountFiat, buyer, account, stage, 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col items-center gap-1 text-center pt-2">
-        {stage === 'payment_sent' && <span className="mb-1 px-2.5 py-0.5 rounded-full bg-warning/12 text-warning text-[11px] font-semibold">Action needed</span>}
-        {stage === 'released' && <span className="mb-1 px-2.5 py-0.5 rounded-full bg-success/12 text-success text-[11px] font-semibold">Done</span>}
-        {stage === 'cancelled' && <span className="mb-1 px-2.5 py-0.5 rounded-full bg-bg border border-border text-text-secondary text-[11px] font-semibold">Cancelled</span>}
-        {stage === 'disputed' && <span className="mb-1 px-2.5 py-0.5 rounded-full bg-danger/10 text-danger text-[11px] font-semibold">Under review</span>}
+        {stage === 'payment_sent' && <span className="mb-1 px-2.5 py-0.5 rounded-full bg-warning/12 text-warning text-[12px] font-semibold">Action needed</span>}
+        {stage === 'released' && <span className="mb-1 px-2.5 py-0.5 rounded-full bg-success/12 text-success text-[12px] font-semibold">Done</span>}
+        {stage === 'cancelled' && <span className="mb-1 px-2.5 py-0.5 rounded-full bg-bg border border-border text-text-secondary text-[12px] font-semibold">Cancelled</span>}
+        {stage === 'disputed' && <span className="mb-1 px-2.5 py-0.5 rounded-full bg-danger/10 text-danger text-[12px] font-semibold">Under review</span>}
         <p className="text-xs text-text-muted">{stage === 'released' ? 'You got' : 'You get'}</p>
         <p className="text-[34px] leading-tight font-bold tabular-nums text-text-primary">{amountFiat}</p>
         <p className="text-xs text-text-secondary">for {amountUsdc} · to {account}</p>
@@ -235,11 +235,11 @@ export function CashOutChat({ messages, draft, onDraft, onSend, onClose }: {
         {messages.map(m => (
           <div key={m.id} className={`flex ${m.system ? 'justify-center' : m.mine ? 'justify-end' : 'justify-start'}`}>
             {m.system ? (
-              <span className="text-[11px] text-text-muted px-3 py-1 rounded-full bg-card border border-border text-center">{m.text}</span>
+              <span className="text-[12px] text-text-muted px-3 py-1 rounded-full bg-card border border-border text-center">{m.text}</span>
             ) : (
               <div className={`max-w-[78%] px-3.5 py-2 rounded-2xl ${m.mine ? 'bg-brand text-white rounded-br-md' : 'bg-card border border-border text-text-primary rounded-bl-md'}`}>
                 <p className="text-sm break-words">{m.text}</p>
-                <p className={`text-[11px] mt-0.5 ${m.mine ? 'text-white/70' : 'text-text-muted'}`}>{m.time}</p>
+                <p className={`text-[12px] mt-0.5 ${m.mine ? 'text-white/70' : 'text-text-muted'}`}>{m.time}</p>
               </div>
             )}
           </div>
@@ -296,7 +296,7 @@ export function CashOutHistoryList({ items, onOpen }: { items: CashOutHistoryIte
             <span className={`block text-[14px] font-semibold tabular-nums ${it.status === 'cancelled' ? 'text-text-secondary' : 'text-text-primary'}`}>{it.amountFiat}</span>
             <span className="block text-xs text-text-muted truncate">{it.detail}</span>
           </span>
-          <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-semibold ${STATUS_STYLE[it.status]}`}>{STATUS_LABEL[it.status]}</span>
+          <span className={`shrink-0 px-2 py-0.5 rounded-full text-[12px] font-semibold ${STATUS_STYLE[it.status]}`}>{STATUS_LABEL[it.status]}</span>
         </button>
       ))}
     </div>

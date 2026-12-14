@@ -36,32 +36,32 @@ export function BillDocument({ intent, details, business, taxId, link, qr, paid 
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 24 }}>
         <div>
           <div style={{ fontSize: 22, fontWeight: 800 }}>{business}</div>
-          {d?.storeAddress && <div style={{ fontSize: 12.5, color: muted, marginTop: 4 }}>{d.storeAddress}</div>}
-          {taxId && <div style={{ fontSize: 12.5, color: muted, marginTop: 2 }}>Tax ID {taxId}</div>}
+          {d?.storeAddress && <div style={{ fontSize: 13, color: muted, marginTop: 4 }}>{d.storeAddress}</div>}
+          {taxId && <div style={{ fontSize: 13, color: muted, marginTop: 2 }}>Tax ID {taxId}</div>}
         </div>
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: 18, fontWeight: 800, letterSpacing: 0.5 }}>{paid ? 'RECEIPT' : 'BILL'}</div>
-          {num && <div style={{ fontSize: 12.5, color: muted, marginTop: 4 }}>Order ID {num}</div>}
-          <div style={{ fontSize: 12.5, color: muted, marginTop: num ? 2 : 4 }}>{day(intent.createdAt)}</div>
-          {intent.dueDate && !paid && <div style={{ fontSize: 12.5, color: muted }}>Due {day(intent.dueDate)}</div>}
-          {paid && intent.paidAt && <div style={{ fontSize: 12.5, color: '#047857', fontWeight: 700 }}>Paid {day(intent.paidAt)}</div>}
+          {num && <div style={{ fontSize: 13, color: muted, marginTop: 4 }}>Order ID {num}</div>}
+          <div style={{ fontSize: 13, color: muted, marginTop: num ? 2 : 4 }}>{day(intent.createdAt)}</div>
+          {intent.dueDate && !paid && <div style={{ fontSize: 13, color: muted }}>Due {day(intent.dueDate)}</div>}
+          {paid && intent.paidAt && <div style={{ fontSize: 13, color: '#047857', fontWeight: 700 }}>Paid {day(intent.paidAt)}</div>}
         </div>
       </div>
 
       {billTo && (
         <div style={{ marginTop: 22, fontSize: 13 }}>
-          <div style={{ color: muted, fontSize: 11.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6 }}>Bill to</div>
+          <div style={{ color: muted, fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6 }}>Bill to</div>
           <div style={{ fontWeight: 700, marginTop: 3 }}>{billTo}{intent.billToContact ? <span style={{ fontWeight: 400, color: muted }}> · {intent.billToContact}</span> : null}</div>
         </div>
       )}
 
       <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: 22 }}>
         <thead>
-          <tr style={{ color: muted, fontSize: 11.5, textTransform: 'uppercase', letterSpacing: 0.6 }}>
-            <th style={{ ...cell, textAlign: 'left', fontSize: 11.5 }}>Item</th>
-            <th style={{ ...cell, textAlign: 'right', fontSize: 11.5 }}>Qty</th>
-            <th style={{ ...cell, textAlign: 'right', fontSize: 11.5 }}>Price</th>
-            <th style={{ ...cell, textAlign: 'right', fontSize: 11.5 }}>Amount</th>
+          <tr style={{ color: muted, fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+            <th style={{ ...cell, textAlign: 'left', fontSize: 12 }}>Item</th>
+            <th style={{ ...cell, textAlign: 'right', fontSize: 12 }}>Qty</th>
+            <th style={{ ...cell, textAlign: 'right', fontSize: 12 }}>Price</th>
+            <th style={{ ...cell, textAlign: 'right', fontSize: 12 }}>Amount</th>
           </tr>
         </thead>
         <tbody>
@@ -87,19 +87,19 @@ export function BillDocument({ intent, details, business, taxId, link, qr, paid 
       </div>
 
       {intent.note && <div style={{ marginTop: 22, fontSize: 13 }}>{intent.note}</div>}
-      {d?.footer && <div style={{ marginTop: 10, fontSize: 12.5, color: muted }}>{d.footer}</div>}
+      {d?.footer && <div style={{ marginTop: 10, fontSize: 13, color: muted }}>{d.footer}</div>}
 
       {!paid && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 28, padding: 16, border: '1px solid #e5e7eb', borderRadius: 14 }}>
           {qr && <img src={qr} alt="" style={{ width: 110, height: 110 }} />}
-          <div style={{ fontSize: 12.5 }}>
+          <div style={{ fontSize: 13 }}>
             <div style={{ fontWeight: 700, fontSize: 14 }}>Pay {usd(intent.amount)} in USDC</div>
             <div style={{ color: muted, marginTop: 4 }}>Scan the QR or open the link - any wallet, any network.</div>
             <div style={{ marginTop: 6, wordBreak: 'break-all' }}>{link}</div>
           </div>
         </div>
       )}
-      <div style={{ marginTop: 26, fontSize: 11, color: muted, textAlign: 'center' }}>Made with MeshPort · meshport.xyz</div>
+      <div style={{ marginTop: 26, fontSize: 12, color: muted, textAlign: 'center' }}>Made with MeshPort · meshport.xyz</div>
     </div>
   )
 }

@@ -76,7 +76,7 @@ export function ActiveOffers({ margin, refreshKey }: { margin: number; refreshKe
       style={{ flex: '0 0 290px', textAlign: 'left', background: 'var(--surface)', border: '1px solid var(--soft-edge)', boxShadow: 'var(--soft-card)', borderRadius: 22, padding: 14, display: 'flex', gap: 14, alignItems: 'center', cursor: 'pointer', fontFamily: 'inherit' }}>
       {ring}
       <span style={{ flex: 1, minWidth: 0 }}>
-        <small style={{ display: 'block', fontSize: 11.5, fontWeight: 800, letterSpacing: '.03em', color: small.color, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{small.text}</small>
+        <small style={{ display: 'block', fontSize: 12, fontWeight: 800, letterSpacing: '.03em', color: small.color, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{small.text}</small>
         <b style={{ display: 'block', fontSize: 15, fontWeight: 600, marginTop: 3, lineHeight: 1.3, color: 'var(--text-primary)' }}>{title}</b>
       </span>
       <ChevronRight size={18} color="var(--text-secondary)" style={{ flex: 'none' }} />

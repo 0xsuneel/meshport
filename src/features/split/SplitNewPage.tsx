@@ -190,7 +190,7 @@ export function SplitNewPage() {
   }
 
   const headerTitle = step === 'amount' ? 'Split Expense' : step === 'review' ? 'Review split' : step === 'sent' ? '' : `Split ${money(total)}`
-  const errorBox = error ? <div role="alert" className="mp-alert" style={{ ...card, padding: '12px 14px', color: 'var(--danger)', fontSize: 13.5, fontWeight: 600 }}>{error}</div> : null
+  const errorBox = error ? <div role="alert" className="mp-alert" style={{ ...card, padding: '12px 14px', color: 'var(--danger-text)', fontSize: 14, fontWeight: 600 }}>{error}</div> : null
 
   return (
     <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', background: 'var(--bg)', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
@@ -249,7 +249,7 @@ export function SplitNewPage() {
           <div role="tablist" style={{ display: 'flex', background: 'color-mix(in srgb, var(--text-primary) 7%, transparent)', borderRadius: 14, padding: 4 }}>
             {([['equal', 'Equally'], ['amounts', 'Amounts'], ['percent', '%']] as [Mode, string][]).map(([id, label]) => (
               <button key={id} role="tab" aria-selected={mode === id} type="button" onClick={() => switchMode(id)}
-                style={{ flex: 1, padding: '9px 0', borderRadius: 11, border: 'none', cursor: 'pointer', fontSize: 13.5, fontWeight: 600,
+                style={{ flex: 1, padding: '9px 0', borderRadius: 11, border: 'none', cursor: 'pointer', fontSize: 14, fontWeight: 600,
                   background: mode === id ? 'var(--surface)' : 'transparent', color: mode === id ? 'var(--text-primary)' : 'var(--text-secondary)',
                   boxShadow: mode === id ? '0 1px 3px rgba(0,0,0,.08)' : 'none' }}>{label}</button>
             ))}
@@ -383,7 +383,7 @@ function CheckBox({ on }: { on: boolean }) {
 function Chip({ label, username, avatar, you, onRemove }: { label: string; username?: string; avatar?: string | null; you?: boolean; onRemove?: () => void }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 34, padding: `0 ${onRemove ? 8 : 12}px 0 4px`, borderRadius: 999,
-      background: 'var(--surface)', border: '1px solid var(--border)', fontSize: 13.5, fontWeight: 600, color: 'var(--text-primary)' }}>
+      background: 'var(--surface)', border: '1px solid var(--border)', fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
       <SplitAvatar you={you} name={label} username={username} avatar={avatar} size={26} />
       <span style={{ maxWidth: 110, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
       {onRemove && <button type="button" aria-label={`Remove ${label}`} onClick={onRemove} style={{ background: 'none', border: 'none', padding: 2, cursor: 'pointer', display: 'flex', color: 'var(--text-secondary)' }}><X size={14} /></button>}

@@ -118,7 +118,7 @@ function AddressPill({ address }: { address: string }) {
   }
   return (
     <button type="button" onClick={() => { void copy() }} aria-label="Copy wallet address"
-      className="inline-flex items-center gap-1.5 h-[28px] px-2.5 rounded-full text-[11.5px] font-semibold tabular-nums text-text-primary shrink-0 active:opacity-70"
+      className="inline-flex items-center gap-1.5 h-[28px] px-2.5 rounded-full text-[12px] font-semibold tabular-nums text-text-primary shrink-0 active:opacity-70"
       style={{ background: 'color-mix(in srgb, var(--text-primary) 7%, transparent)' }}>
       {short}<Copy className="size-3 opacity-80" />
     </button>
@@ -131,7 +131,7 @@ function Quick({ icon: Icon, label, tint, onClick }: { icon: React.ElementType; 
       <span className="inline-flex items-center justify-center size-[38px] rounded-xl" style={{ background: `var(--tile-${tint})`, color: `var(--tile-${tint}-ink)` }}>
         <Icon className="size-[19px]" />
       </span>
-      <span className="text-[11.5px] font-semibold text-text-primary">{label}</span>
+      <span className="text-[12px] font-semibold text-text-primary">{label}</span>
     </button>
   )
 }
@@ -162,9 +162,9 @@ export function BizHomeView(p: BizHomeViewProps) {
               {p.trend}
             </div>
           )}
-          {!p.loading && p.net && <p className="text-[12.5px] text-text-muted tabular-nums mt-1.5">{p.net}</p>}
+          {!p.loading && p.net && <p className="text-[13px] text-text-muted tabular-nums mt-1.5">{p.net}</p>}
           {!p.loading && p.goal && ('set' in p.goal ? (
-            <button type="button" onClick={p.goal.set} className="mt-2 text-[12.5px] font-semibold text-brand-text active:opacity-70">+ Set a daily sales goal</button>
+            <button type="button" onClick={p.goal.set} className="mt-2 text-[13px] font-semibold text-brand-text active:opacity-70">+ Set a daily sales goal</button>
           ) : (
             <button type="button" onClick={p.goal.onClick} aria-label={`Daily goal: ${p.goal.text}`} className="block w-full mt-2.5 text-left active:opacity-80">
               <div className="h-2 rounded-full bg-border/60 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p.goal.pct)}>
@@ -174,15 +174,15 @@ export function BizHomeView(p: BizHomeViewProps) {
             </button>
           ))}
           <div className="grid grid-cols-3 mt-3 pt-2.5 border-t border-border text-center">
-            <div><p className="text-[15px] font-bold tabular-nums text-text-primary">{p.loading ? '–' : p.stats.count}</p><p className="text-[11px] text-text-muted">Payments</p></div>
-            <div><p className="text-[15px] font-bold tabular-nums text-text-primary">{p.loading ? '–' : p.stats.average}</p><p className="text-[11px] text-text-muted">Average</p></div>
+            <div><p className="text-[15px] font-bold tabular-nums text-text-primary">{p.loading ? '–' : p.stats.count}</p><p className="text-[12px] text-text-muted">Payments</p></div>
+            <div><p className="text-[15px] font-bold tabular-nums text-text-primary">{p.loading ? '–' : p.stats.average}</p><p className="text-[12px] text-text-muted">Average</p></div>
             {p.third ? (
               <button type="button" onClick={p.third.onClick} disabled={!p.third.onClick} className="active:opacity-70">
-                <p className="text-[15px] font-bold tabular-nums text-text-primary">{p.loading ? '–' : p.third.value}</p><p className="text-[11px] text-text-muted">{p.third.label}</p>
+                <p className="text-[15px] font-bold tabular-nums text-text-primary">{p.loading ? '–' : p.third.value}</p><p className="text-[12px] text-text-muted">{p.third.label}</p>
               </button>
             ) : (
               <button type="button" onClick={p.onOpenOrders} className="active:opacity-70">
-                <p className="text-[15px] font-bold tabular-nums text-text-primary">{p.stats.openOrders ?? '–'}</p><p className="text-[11px] text-text-muted">Open orders</p>
+                <p className="text-[15px] font-bold tabular-nums text-text-primary">{p.stats.openOrders ?? '–'}</p><p className="text-[12px] text-text-muted">Open orders</p>
               </button>
             )}
           </div>
@@ -191,7 +191,7 @@ export function BizHomeView(p: BizHomeViewProps) {
               className={`${k ? 'mt-2' : 'mt-3'} w-full flex items-center gap-2 rounded-xl bg-bg px-3 py-2.5 text-left active:opacity-70`}>
               <span className="flex-1 min-w-0">
                 <span className="block text-[13px] font-semibold text-text-primary tabular-nums truncate">{line!.text}</span>
-                <span className="block text-[11.5px] text-text-muted truncate">{line!.hint}</span>
+                <span className="block text-[12px] text-text-muted truncate">{line!.hint}</span>
               </span>
               <span aria-hidden className="text-text-muted">›</span>
             </button>
@@ -212,7 +212,7 @@ export function BizHomeView(p: BizHomeViewProps) {
                 <span className="inline-flex items-center justify-center size-[44px] rounded-[14px]" style={{ background: `var(--tile-${q.tint})`, color: `var(--tile-${q.tint}-ink)` }}>
                   <q.icon className="size-[20px]" />
                 </span>
-                <span className="text-[11.5px] font-semibold text-text-primary text-center leading-tight">{q.label}</span>
+                <span className="text-[12px] font-semibold text-text-primary text-center leading-tight">{q.label}</span>
               </button>
             ))}
           </div>
@@ -242,7 +242,7 @@ export function BizHomeView(p: BizHomeViewProps) {
           </button>
           {(p.arriving || p.arrivingBusy) && (
             <button type="button" onClick={p.onMove}
-              className="w-full mt-2.5 flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-[12.5px] active:opacity-80"
+              className="w-full mt-2.5 flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-[13px] active:opacity-80"
               style={{ background: 'color-mix(in srgb, var(--brand) 10%, transparent)' }}>
               <span className="text-text-secondary truncate">{p.arriving ? `${p.arriving} on other networks` : 'Checking other networks…'}</span>
               {p.arriving && <span className="shrink-0 font-semibold text-brand-text">Settle ›</span>}
@@ -263,7 +263,7 @@ export function BizHomeView(p: BizHomeViewProps) {
           <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-5 px-5">
             {p.attention.map(a => (
               <button key={a.id} type="button" onClick={a.onClick}
-                className={`${card} shrink-0 flex items-center gap-2 px-3 py-2 text-[12.5px] font-semibold active:scale-[0.97] transition-transform`}
+                className={`${card} shrink-0 flex items-center gap-2 px-3 py-2 text-[13px] font-semibold active:scale-[0.97] transition-transform`}
                 style={{ color: a.tone === 'warning' ? 'var(--warning-text)' : 'var(--text-primary)' }}>
                 {a.id === 'orders' ? <ShoppingBag className="size-4" /> : a.id === 'location' ? <MapPin className="size-4" /> : a.id === 'arriving' ? <ArrowDownToLine className="size-4" /> : <Users className="size-4" />}
                 {a.label}

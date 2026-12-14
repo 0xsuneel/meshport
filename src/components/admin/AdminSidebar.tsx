@@ -93,7 +93,7 @@ export function AdminSidebar({ open, onClose }: AdminSidebarProps) {
             }}>A</div>
             <div>
               <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontSize: 15, lineHeight: 1.1 }}>MeshPort</div>
-              <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Admin Control Panel</div>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Admin Control Panel</div>
             </div>
           </div>
           <button

@@ -79,7 +79,7 @@ export function PersonHistory({ who, onClose }: { who: HistoryWith; onClose: () 
         <div style={{ display: 'flex', gap: 10, padding: '0 16px 6px' }}>
           {[{ label: 'You received', value: `+$${fmt(totals.got)}`, good: true }, { label: 'You paid', value: `$${fmt(totals.paid)}`, good: false }].map(t => (
             <div key={t.label} style={{ flex: 1, background: 'var(--surface)', border: '1px solid var(--soft-edge)', borderRadius: 18, padding: '12px 14px' }}>
-              <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-secondary)' }}>{t.label}</div>
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>{t.label}</div>
               <div style={{ fontSize: 19, fontWeight: 800, marginTop: 4, color: t.good && totals.got > 0 ? 'var(--success-text)' : 'var(--text-primary)' }}>
                 {records ? t.value : '…'}
               </div>

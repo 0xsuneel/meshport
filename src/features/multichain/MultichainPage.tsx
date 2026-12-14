@@ -303,7 +303,7 @@ function HubHeroCard({ arcAvailable, claimAvailable, scanning, scanChain = null,
     const chars = `$${formatAmount(n)}`.length
     return { fontSize: `min(${amountSize(n)}px, calc((50vw - 40px) / ${(chars * 0.6).toFixed(2)}))`, fontWeight: 800, letterSpacing: '-0.4px', lineHeight: 1.15, color: '#fff', whiteSpace: 'nowrap' }
   }
-  const sub: React.CSSProperties = { fontSize: 11, color: 'rgba(255,255,255,0.78)', ...line }
+  const sub: React.CSSProperties = { fontSize: 12, color: 'rgba(255,255,255,0.78)', ...line }
   const logo = (overlap: boolean): React.CSSProperties => ({
     width: 22, height: 22, borderRadius: '50%', background: '#fff', border: '2px solid var(--brand)',
     boxSizing: 'border-box', objectFit: 'cover', marginLeft: overlap ? -7 : 0, flexShrink: 0,
@@ -356,7 +356,7 @@ function HubHeroCard({ arcAvailable, claimAvailable, scanning, scanChain = null,
           ))}
           {sendTo.length > 4 && (
             <span style={{ marginLeft: -7, height: 22, minWidth: 22, padding: '0 5px', boxSizing: 'border-box', borderRadius: 11,
-              background: 'rgba(0,0,0,0.25)', border: '2px solid var(--brand)', fontSize: 11, fontWeight: 800,
+              background: 'rgba(0,0,0,0.25)', border: '2px solid var(--brand)', fontSize: 12, fontWeight: 800,
               display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+{sendTo.length - 4}</span>
           )}
         </div>
@@ -382,7 +382,7 @@ function HubHeroCard({ arcAvailable, claimAvailable, scanning, scanChain = null,
           ))}
           {extra > 0 && (
             <span style={{ marginLeft: -7, height: 22, minWidth: 22, padding: '0 5px', boxSizing: 'border-box', borderRadius: 11,
-              background: 'rgba(0,0,0,0.25)', border: '2px solid var(--brand)', fontSize: 11, fontWeight: 800,
+              background: 'rgba(0,0,0,0.25)', border: '2px solid var(--brand)', fontSize: 12, fontWeight: 800,
               display: 'flex', alignItems: 'center', justifyContent: 'center' }}>+{extra}</span>
           )}
         </div>
@@ -1068,7 +1068,7 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
                     position: 'absolute', top: -4, right: -4,
                     background: 'var(--warning)', color: '#000',
                     borderRadius: '50%', width: 16, height: 16,
-                    fontSize: 11, fontWeight: 700,
+                    fontSize: 12, fontWeight: 700,
                     display: 'flex', alignItems: 'center', justifyContent: 'center',
                   }}>{pendingCount}</span>
                 )}
@@ -1099,8 +1099,8 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
               // Money already left: finish it in Recover (amber), not "Failed".
               const isRecovery = isFailed && !!item.needsRecovery
               const receiptLabel = chainReceiptLabel(item)
-              const statusColor = receiptLabel ? (item.chainReceipt === 'converted' ? 'var(--success)' : 'var(--brand)')
-                : isPending || isRecovery ? 'var(--warning)' : isSuccess ? 'var(--success)' : 'var(--danger)'
+              const statusColor = receiptLabel ? (item.chainReceipt === 'converted' ? 'var(--success-text)' : 'var(--brand)')
+                : isPending || isRecovery ? 'var(--warning-text)' : isSuccess ? 'var(--success-text)' : 'var(--danger-text)'
               const merchantClaim = isClaim && item.merchant && !item.chainReceipt && !item.autoConvert
               const statusLabel = receiptLabel ?? (isPending ? 'Processing...' : isSuccess
                 ? (merchantClaim ? `From ${item.chainLabel || item.chain}` : 'Completed')
@@ -1176,15 +1176,15 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
                       {hubItemTitle(item, walletAddress)}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, ...oneLine }}>
-                      <span style={{ fontSize: 11, color: statusColor, fontWeight: 600, flexShrink: 0 }}>{statusLabel}</span>
+                      <span style={{ fontSize: 12, color: statusColor, fontWeight: 600, flexShrink: 0 }}>{statusLabel}</span>
                       {item.type !== 'claim' && !item.isRecovery && transferWho(item, walletAddress) && (item.chainLabel || item.chain) && (
-                        <span style={{ fontSize: 11, color: 'var(--text-secondary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>· {item.chainLabel || item.chain}</span>
+                        <span style={{ fontSize: 12, color: 'var(--text-secondary)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>· {item.chainLabel || item.chain}</span>
                       )}
-                      <span style={{ fontSize: 11, color: 'var(--text-secondary)', flexShrink: 0 }}>· {timeAgo(new Date(item.timestamp).toISOString())}</span>
+                      <span style={{ fontSize: 12, color: 'var(--text-secondary)', flexShrink: 0 }}>· {timeAgo(new Date(item.timestamp).toISOString())}</span>
                     </div>
                     {/* Why: one line, ellipsis - never runs into the amount column. */}
                     {isFailed && !isRecovery && item.error && (
-                      <div style={{ fontSize: 11, color: 'var(--danger-text)', marginTop: 2, ...oneLine }} title={item.error}>
+                      <div style={{ fontSize: 12, color: 'var(--danger-text)', marginTop: 2, ...oneLine }} title={item.error}>
                         {item.error}
                       </div>
                     )}
@@ -1204,12 +1204,12 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
                       }
                     </div>
                     {isPending && (
-                      <div style={{ fontSize: 11, color: 'var(--warning-text)', marginTop: 2 }}>Tap to view →</div>
+                      <div style={{ fontSize: 12, color: 'var(--warning-text)', marginTop: 2 }}>Tap to view →</div>
                     )}
                     {isRecovery && (
                       <button type="button" onClick={e => { e.stopPropagation(); openRecover() }}
                         style={{ marginTop: 4, padding: '3px 10px', borderRadius: 999, border: 'none', cursor: 'pointer',
-                          background: 'var(--brand)', color: '#fff', fontSize: 11, fontWeight: 700 }}>Recover →</button>
+                          background: 'var(--brand)', color: '#fff', fontSize: 12, fontWeight: 700 }}>Recover →</button>
                     )}
                   </div>
                 </div>
@@ -1459,11 +1459,11 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
                       <div style={{ fontSize: 'min(15px, 4.1vw)', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.25, overflowWrap: 'normal' }}>{c.label}</div>
                       <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
                         {ub && (
-                          <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 6,
+                          <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 6,
                             color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 14%, transparent)' }}>UB</span>
                         )}
                         {cctp && (
-                          <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 6,
+                          <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 6,
                             color: 'var(--success-text)', background: 'color-mix(in srgb, var(--success) 14%, transparent)' }}>CCTP</span>
                         )}
                       </div>

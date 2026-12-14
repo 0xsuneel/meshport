@@ -17,7 +17,7 @@ const field: CSSProperties = {
   borderRadius: 14, padding: '12px 14px', color: 'var(--text-primary)', fontSize: 14, fontFamily: 'inherit', boxSizing: 'border-box',
 }
 const label: CSSProperties = { fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600 }
-const hint: CSSProperties = { fontSize: 11.5, color: 'var(--text-muted)', margin: '5px 2px 0', lineHeight: 1.4 }
+const hint: CSSProperties = { fontSize: 12, color: 'var(--text-muted)', margin: '5px 2px 0', lineHeight: 1.4 }
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']
 const MAX_BYTES = 1024 * 1024
@@ -255,7 +255,7 @@ export function AdsAdminPage() {
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <p style={{ margin: 0, fontSize: 14, fontWeight: 650, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {r.title}
-                      <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 700, borderRadius: 999, padding: '2px 8px',
+                      <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 700, borderRadius: 999, padding: '2px 8px',
                         color: r.sponsor ? '#B45309' : 'var(--brand-text)', background: r.sponsor ? 'color-mix(in srgb, #F59E0B 16%, transparent)' : 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>
                         {r.sponsor ? 'Sponsored' : 'MeshPort'}
                       </span>

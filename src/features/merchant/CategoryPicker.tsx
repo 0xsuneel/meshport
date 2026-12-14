@@ -61,7 +61,7 @@ export function CategoryPicker({ value, onChange }: {
         <Tile icon={s.icon ?? m.icon} tint={m.tint} />
         <span className="flex-1 min-w-0">
           <span className="block text-[15px] font-semibold text-text-primary truncate">{s.label}</span>
-          <span className="block text-[12.5px] text-text-muted truncate">{showMain ? m.label : kindHint(s)}</span>
+          <span className="block text-[13px] text-text-muted truncate">{showMain ? m.label : kindHint(s)}</span>
         </span>
         <span className="size-[22px] rounded-full inline-flex items-center justify-center shrink-0"
           style={on ? { background: 'var(--brand)' } : { border: '2px solid var(--border)' }}>
@@ -76,14 +76,14 @@ export function CategoryPicker({ value, onChange }: {
     const m = mainById(open)
     return (
       <div className="flex flex-col gap-3">
-        <button type="button" onClick={() => setOpen(null)} className="self-start inline-flex items-center gap-1.5 min-h-[36px] text-[13.5px] font-semibold text-brand-text">
+        <button type="button" onClick={() => setOpen(null)} className="self-start inline-flex items-center gap-1.5 min-h-[36px] text-[14px] font-semibold text-brand-text">
           <ArrowLeft className="size-4" /> All categories
         </button>
         <div className="flex items-center gap-3 px-0.5">
           <Tile icon={m.icon} tint={m.tint} size={44} />
           <span>
             <span className="block text-[17px] font-bold text-text-primary">{m.label}</span>
-            <span className="block text-[12.5px] text-text-muted">{m.terms.customers} · {m.terms.stores} · {m.terms.orders}</span>
+            <span className="block text-[13px] text-text-muted">{m.terms.customers} · {m.terms.stores} · {m.terms.orders}</span>
           </span>
         </div>
         <div className={card} role="radiogroup" aria-label={m.label}>{subsOf(open).map(s => kindRow(s))}</div>
@@ -106,7 +106,7 @@ export function CategoryPicker({ value, onChange }: {
             return (
               <button key={id} type="button" onClick={() => onChange(id)} className="flex flex-col items-center gap-2 active:opacity-80">
                 <span className="rounded-[14px]" style={on ? { boxShadow: '0 0 0 2px var(--card), 0 0 0 4px var(--brand)' } : undefined}><Tile icon={s.icon} tint={m.tint} size={46} /></span>
-                <span className={`text-[12.5px] leading-tight ${on ? 'font-bold text-text-primary' : 'font-medium text-text-secondary'}`}>{SHORT[id]}</span>
+                <span className={`text-[13px] leading-tight ${on ? 'font-bold text-text-primary' : 'font-medium text-text-secondary'}`}>{SHORT[id]}</span>
               </button>
             )
           })}
@@ -121,7 +121,7 @@ export function CategoryPicker({ value, onChange }: {
                 <Tile icon={m.icon} tint={m.tint} />
                 <span className="flex-1 min-w-0">
                   <span className="block text-[15px] font-semibold text-text-primary truncate">{m.label}</span>
-                  <span className={`block text-[12.5px] truncate ${here ? 'text-brand-text font-semibold' : 'text-text-muted'}`}>{here ? `Selected: ${current!.label}` : mainHint(m)}</span>
+                  <span className={`block text-[13px] truncate ${here ? 'text-brand-text font-semibold' : 'text-text-muted'}`}>{here ? `Selected: ${current!.label}` : mainHint(m)}</span>
                 </span>
                 <ChevronRight className="size-4 text-text-muted shrink-0" />
               </button>

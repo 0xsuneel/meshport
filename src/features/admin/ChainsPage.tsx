@@ -107,11 +107,11 @@ function ChainCard({ e, settings, pending, toggle, reason }: {
         <Row key={r.label} sub>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: r.supported ? 'var(--text-primary)' : 'var(--text-secondary)' }}>{r.label}</div>
-            {r.note && <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>{r.note}</div>}
+            {r.note && <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>{r.note}</div>}
           </div>
           {r.key && r.supported
             ? <AdminToggle checked={!!settings[r.key]?.enabled} disabled={!!pending[r.key] || !settings[r.key]} onChange={next => toggle(r.key!, next)} />
-            : <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>{r.supported ? 'Always' : 'N/A'}</span>}
+            : <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>{r.supported ? 'Always' : 'N/A'}</span>}
         </Row>
       ))}
 
@@ -122,7 +122,7 @@ function ChainCard({ e, settings, pending, toggle, reason }: {
       )}
 
       {e.reason && !live && (
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
           Reason shown to users (optional - defaults to "Upgrading - coming soon")
           <input value={reason.draft(e.chainKey)} onChange={ev => reason.set(e.chainKey!, ev.target.value)} onBlur={() => reason.save(e.chainKey!)}
             placeholder="e.g. Bridge upgrading - back Thursday"

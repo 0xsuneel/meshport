@@ -79,12 +79,12 @@ export function SupportTicketsPage() {
             <AdminCard key={t.id} padding={14} onClick={() => openTicket(t)}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{t.subject}</span>
-                <span style={{ fontSize: 11, fontWeight: 600, color: STATUS_COLOR[t.status] }}>{t.status.replace('_', ' ')}</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: STATUS_COLOR[t.status] }}>{t.status.replace('_', ' ')}</span>
               </div>
               <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {t.message}
               </p>
-              <p style={{ margin: '6px 0 0', fontSize: 11, color: 'var(--text-muted)' }}>
+              <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--text-muted)' }}>
                 {t.username ? `${t.username}` : t.email || t.walletAddress || 'Unknown user'} · {new Date(t.createdAt).toLocaleString()}
               </p>
             </AdminCard>

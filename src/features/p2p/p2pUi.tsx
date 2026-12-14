@@ -57,7 +57,7 @@ export function MerchantLine({ name, verified, stats, compact, username }: { nam
     <div style={{ minWidth: 0 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
         <Avatar name={name} size={compact ? 18 : 22} username={username} />
-        <span style={{ fontSize: compact ? 12.5 : 13.5, fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+        <span style={{ fontSize: compact ? 13 : 14, fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
         {verified && <ShieldCheck size={13} color="var(--brand-text)" style={{ flexShrink: 0 }} aria-label="Verified trader" />}
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 3, fontSize: 12, color: 'var(--text-secondary)', flexWrap: 'wrap' }}>

@@ -42,6 +42,9 @@ export default {
       // `short:` is a variant below instead.
     },
     extend: {
+      // Type scale (14 Dec 2026): page titles at 22 (iOS Title 2 / Material
+      // Title L) instead of Tailwind's 20; the rest keep Tailwind's sizes.
+      fontSize: { xl: ['22px', { lineHeight: '28px' }] },
       colors: {
         // ── Live design tokens — resolve through CSS vars in src/index.css,
         // which switch value between the light/dark palettes via

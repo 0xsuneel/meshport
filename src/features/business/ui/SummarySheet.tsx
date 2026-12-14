@@ -52,7 +52,7 @@ export function SummarySheet({ open, value: v, timeZone, saving, hourLabel, week
             <X className="size-4.5" />
           </button>
         </div>
-        <p className="px-1 mb-3 text-[12.5px] text-text-muted">Sent to this phone, even with MeshPort closed · times in {timeZone.replace(/_/g, ' ')}{saving ? ' · Saving…' : ''}</p>
+        <p className="px-1 mb-3 text-[13px] text-text-muted">Sent to this phone, even with MeshPort closed · times in {timeZone.replace(/_/g, ' ')}{saving ? ' · Saving…' : ''}</p>
 
         <div className="rounded-2xl bg-surface soft-card divide-y divide-border overflow-hidden">
           <div>

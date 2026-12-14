@@ -127,7 +127,7 @@ export function RequestAmountForm({ open, isDesktop, header, hint, verb = 'Reque
           <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mt-1 flex-shrink-0" aria-label="Recent">
             {recentNotes.map(n => (
               <button key={n} type="button" onClick={() => setNote(n)}
-                className="shrink-0 h-8 px-3 rounded-full text-[12.5px] font-semibold border"
+                className="shrink-0 h-8 px-3 rounded-full text-[13px] font-semibold border"
                 style={note === n ? { background: 'var(--brand)', color: '#fff', borderColor: 'transparent' } : { background: 'var(--bg)', color: 'var(--text-secondary)', borderColor: 'var(--border)' }}>{n}</button>
             ))}
           </div>

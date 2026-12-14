@@ -68,7 +68,7 @@ function StatsPanel({ stats, onPick }: { stats: TxStats; onPick: (k: TxKind) => 
             <AdminCard key={k.key} padding={14} onClick={() => onPick(k.key)}>
               <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>{k.label}</div>
               <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text-primary)', marginTop: 4 }}>{c.total}</div>
-              <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 4, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 4, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {rate !== null && <span>{rate}% success</span>}
                 {c.failed > 0 && <span style={{ color: 'var(--danger-text)' }}>{c.failed} failed</span>}
                 {c.pending > 0 && <span style={{ color: 'var(--warning-text)' }}>{c.pending} pending</span>}
@@ -87,7 +87,7 @@ function StatsPanel({ stats, onPick }: { stats: TxStats; onPick: (k: TxKind) => 
               <span style={{ flex: '1 1 220px', minWidth: 0, color: 'var(--text-primary)' }}>{f.reason || 'No reason recorded'}</span>
               <span style={{ display: 'inline-flex', gap: 8, alignItems: 'baseline', marginLeft: 'auto' }}>
                 <Pill color="var(--text-secondary)">{KINDS.find(k => k.key === f.kind)?.label ?? f.kind}</Pill>
-                <span style={{ ...mono, fontSize: 11, color: 'var(--text-secondary)', wordBreak: 'break-all' }}>{f.code}</span>
+                <span style={{ ...mono, fontSize: 12, color: 'var(--text-secondary)', wordBreak: 'break-all' }}>{f.code}</span>
               </span>
             </div>
           ))}
@@ -177,7 +177,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
                 <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 700 }}>{failureText(r) || 'No reason was recorded'}</div>
-                  {r.metadata?.failure_code && <div style={{ ...mono, fontSize: 11, marginTop: 3 }}>code: {r.metadata.failure_code}</div>}
+                  {r.metadata?.failure_code && <div style={{ ...mono, fontSize: 12, marginTop: 3 }}>code: {r.metadata.failure_code}</div>}
                   {r.error && r.error !== failureText(r) && <div style={{ fontSize: 12, marginTop: 3, wordBreak: 'break-word' }}>{r.error}</div>}
                 </div>
               </div>
@@ -262,7 +262,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
 
             <details style={{ marginTop: 14 }}>
               <summary style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', cursor: 'pointer' }}>Raw record</summary>
-              <pre style={{ ...mono, fontSize: 11, whiteSpace: 'pre-wrap', wordBreak: 'break-all', color: 'var(--text-secondary)', marginTop: 8 }}>
+              <pre style={{ ...mono, fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-all', color: 'var(--text-secondary)', marginTop: 8 }}>
                 {JSON.stringify({ activity: r, intents: d.intents }, null, 2)}
               </pre>
             </details>

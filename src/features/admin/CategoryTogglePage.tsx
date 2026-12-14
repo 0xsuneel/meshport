@@ -95,7 +95,7 @@ export function CategoryTogglePage({ sections }: CategoryTogglePageProps) {
                   />
                   {row.feature === 'merchant_claim_all_cooldown' && row.enabled && (
                     <div style={{ margin: '6px 4px 0', padding: '10px 12px', background: 'var(--surface)', border: '1px dashed var(--border)', borderRadius: 14 }}>
-                      <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                      <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
                         Hours between a business's settles (default 6)
                       </label>
                       <input
@@ -113,7 +113,7 @@ export function CategoryTogglePage({ sections }: CategoryTogglePageProps) {
                   )}
                   {section.category === 'chains_claim' && !row.enabled && (
                     <div style={{ margin: '6px 4px 0', padding: '10px 12px', background: 'var(--surface)', border: '1px dashed var(--border)', borderRadius: 14 }}>
-                      <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                      <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
                         Reason shown to users (optional - defaults to "Upgrading - coming soon")
                       </label>
                       <input
@@ -128,7 +128,7 @@ export function CategoryTogglePage({ sections }: CategoryTogglePageProps) {
                         }}
                       />
                       {savingReason[row.feature] && (
-                        <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '4px 0 0' }}>Saving…</p>
+                        <p style={{ fontSize: 12, color: 'var(--text-secondary)', margin: '4px 0 0' }}>Saving…</p>
                       )}
                     </div>
                   )}

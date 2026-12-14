@@ -126,7 +126,7 @@ export function RefundSheet({
                   <button key={d.id} type="button" onClick={() => onDestination?.(d.id)} aria-pressed={destination === d.id}
                     className={`text-left rounded-2xl border px-3.5 py-3 min-h-[60px] transition-colors ${destination === d.id ? 'border-brand bg-brand/10' : 'border-border bg-surface'}`}>
                     <span className={`block text-sm font-semibold ${destination === d.id ? 'text-brand-text' : 'text-text-primary'}`}>{d.label}</span>
-                    <span className="block text-[11px] text-text-muted mt-0.5 leading-snug">{d.hint}</span>
+                    <span className="block text-[12px] text-text-muted mt-0.5 leading-snug">{d.hint}</span>
                   </button>
                 ))}
               </div>

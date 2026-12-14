@@ -141,10 +141,10 @@ export function MerchantApplicationsPage() {
                 <div style={{ flex: '1 1 220px', minWidth: 0 }}>
                   <p style={{ margin: 0, fontSize: 13, color: 'var(--text-primary)', fontWeight: 600, wordBreak: 'break-word' }}>
                     {r.reportedName || r.reportedUsername} · {REPORT_LABEL[r.reason] ?? r.reason}
-                    {r.flagged && <span style={{ marginLeft: 8, padding: '1px 8px', borderRadius: 10, fontSize: 11, background: 'var(--danger)', color: '#fff' }}>Review: {r.reporters30d} people in 30 days</span>}
+                    {r.flagged && <span style={{ marginLeft: 8, padding: '1px 8px', borderRadius: 10, fontSize: 12, background: 'var(--danger)', color: '#fff' }}>Review: {r.reporters30d} people in 30 days</span>}
                   </p>
                   {r.note && <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-primary)', wordBreak: 'break-word' }}>"{r.note}"</p>}
-                  <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--text-secondary)' }}>
+                  <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-secondary)' }}>
                     {r.reportedUsername}.arc{r.reportedIsBusiness ? ' (business)' : ''} · by {r.reporterUsername ? `${r.reporterUsername}.arc` : '-'} · {new Date(r.createdAt).toLocaleString()}
                   </p>
                 </div>
@@ -165,7 +165,7 @@ export function MerchantApplicationsPage() {
                   <p style={{ margin: 0, fontSize: 13, color: 'var(--text-primary)', fontWeight: 600, wordBreak: 'break-word' }}>
                     {c.currentName || c.approvedName || c.username} → {c.pendingName}
                   </p>
-                  <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--text-secondary)' }}>
+                  <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-secondary)' }}>
                     {c.username}.arc · approved as {c.approvedName ?? '-'} · {new Date(c.pendingSince).toLocaleString()}
                   </p>
                 </div>
@@ -193,7 +193,7 @@ export function MerchantApplicationsPage() {
                 </a>
                 <div style={{ flex: '1 1 160px', minWidth: 0 }}>
                   <p style={{ margin: 0, fontSize: 13, color: 'var(--text-primary)', fontWeight: 600, wordBreak: 'break-word' }}>{c.businessName ?? c.username} · {c.storeName}</p>
-                  <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--text-secondary)' }}>{c.username ? `${c.username}.arc · ` : ''}{new Date(c.pendingSince).toLocaleString()}</p>
+                  <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-secondary)' }}>{c.username ? `${c.username}.arc · ` : ''}{new Date(c.pendingSince).toLocaleString()}</p>
                 </div>
                 <button onClick={() => { void decideLogo(c, true) }} disabled={nameBusy === c.storeId + ':logo'}
                   style={{ padding: '8px 12px', borderRadius: 12, background: 'var(--success)', color: '#fff', fontSize: 12, fontWeight: 600, border: 'none', cursor: 'pointer' }}>Approve</button>
@@ -214,7 +214,7 @@ export function MerchantApplicationsPage() {
                   <p style={{ margin: 0, fontSize: 13, color: 'var(--text-primary)', fontWeight: 600, wordBreak: 'break-word' }}>
                     {c.businessName ?? c.username} · {c.pendingName}
                   </p>
-                  <p style={{ margin: '2px 0 0', fontSize: 11, color: 'var(--text-secondary)' }}>
+                  <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--text-secondary)' }}>
                     {c.username ? `${c.username}.arc · ` : ''}customers see now: {c.currentPublic ?? 'business name only'} · {new Date(c.pendingSince).toLocaleString()}
                   </p>
                 </div>
@@ -253,7 +253,7 @@ export function MerchantApplicationsPage() {
             <AdminCard key={a.id} padding={14} onClick={() => { setActive(a); setNote(a.reviewNote ?? ''); setError(null) }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                 <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>{a.businessName}</span>
-                <span style={{ fontSize: 11, fontWeight: 600, color: STATUS_COLOR[a.status], textTransform: 'capitalize' }}>{a.status}</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: STATUS_COLOR[a.status], textTransform: 'capitalize' }}>{a.status}</span>
               </div>
               <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--text-secondary)' }}>
                 {a.username ? `${a.username}` : 'Unknown user'}{a.businessType ? ` · ${categoryPath(a.businessType)}` : ''} · {new Date(a.createdAt).toLocaleString()}
@@ -304,7 +304,7 @@ export function MerchantApplicationsPage() {
                       <FileText size={16} color="var(--text-secondary)" />
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{BUSINESS_DOC_KINDS.find(k => k.id === d.kind)?.label ?? 'Document'}</span>
-                        <span style={{ display: 'block', fontSize: 11, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
+                        <span style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{d.name}</span>
                       </span>
                       <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--brand-text)' }}>Open</span>
                     </button>

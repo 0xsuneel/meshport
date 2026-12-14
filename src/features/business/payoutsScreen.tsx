@@ -187,7 +187,7 @@ export function PayoutsScreen({ open, onBack }: { open: boolean; onBack: () => v
           <>
             {next && (
               <div className="rounded-3xl bg-brand text-white p-4 flex flex-col gap-1">
-                <p className="text-[11px] uppercase tracking-wider opacity-80">{daysToDue(next)! < 0 ? 'Overdue' : daysToDue(next) === 0 ? 'Due today' : 'Due this week'}</p>
+                <p className="text-[12px] uppercase tracking-wider opacity-80">{daysToDue(next)! < 0 ? 'Overdue' : daysToDue(next) === 0 ? 'Due today' : 'Due this week'}</p>
                 <div className="flex items-end justify-between gap-3">
                   <p className="text-[28px] font-bold tabular-nums leading-tight">{money(due.reduce((s, x) => s + payoutTotal(x.p), 0))}</p>
                   <button type="button" onClick={() => startRun(next)} className="shrink-0 min-h-[44px] px-4 rounded-full bg-white/15 text-[13px] font-semibold active:bg-white/25">Pay now</button>
@@ -213,7 +213,7 @@ export function PayoutsScreen({ open, onBack }: { open: boolean; onBack: () => v
                       </button>
                       <div className="shrink-0 flex flex-col items-end gap-1">
                         <span className="text-[14px] font-semibold tabular-nums text-text-primary">{short(payoutTotal(p))}</span>
-                        <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${CHIP[chip.tone]}`}>{chip.text}</span>
+                        <span className={`px-2 py-0.5 rounded-full text-[12px] font-semibold ${CHIP[chip.tone]}`}>{chip.text}</span>
                       </div>
                       <button type="button" onClick={() => startRun(p)}
                         className="shrink-0 min-h-[44px] px-4 rounded-xl bg-brand text-white text-[13px] font-semibold active:opacity-90">Pay</button>
@@ -682,7 +682,7 @@ function PayeeRows({ rows, name, handle, state }: { rows: RunRow[]; name: (r: Ru
           </span>
           <span className="text-right shrink-0">
             <span className="block text-[14px] font-semibold tabular-nums text-text-primary">${Number(r.amount).toFixed(2)}</span>
-            <span className={`block text-[11px] font-semibold ${state === 'paid' ? 'text-success' : 'text-text-muted'}`}>{state === 'paid' ? '✓ Paid' : 'Sending…'}</span>
+            <span className={`block text-[12px] font-semibold ${state === 'paid' ? 'text-success' : 'text-text-muted'}`}>{state === 'paid' ? '✓ Paid' : 'Sending…'}</span>
           </span>
         </div>
       ))}

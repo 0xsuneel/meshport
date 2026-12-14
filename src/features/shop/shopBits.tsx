@@ -36,7 +36,7 @@ export function OfferPill({ o, full = false }: { o: ShopOfferPublic; full?: bool
   const K = KIND[o.kind] ?? KIND.offer
   const Icon = K.icon
   return (
-    <span className={`inline-flex items-start gap-1.5 rounded-xl px-2.5 py-1.5 text-[12.5px] font-semibold ${full ? 'w-full' : 'max-w-full'}`}
+    <span className={`inline-flex items-start gap-1.5 rounded-xl px-2.5 py-1.5 text-[13px] font-semibold ${full ? 'w-full' : 'max-w-full'}`}
       style={{ background: `var(--tile-${K.tint})`, color: `var(--tile-${K.tint}-ink)` }}>
       <Icon className="size-3.5 shrink-0 mt-0.5" aria-label={K.label} />
       <span className={full ? '' : 'truncate'}>{o.text}{full && o.endsAt ? <span className="font-normal opacity-75"> · till {new Date(o.endsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span> : null}</span>
@@ -52,7 +52,7 @@ export function ShopStrip({ username, storeId, className = '', align = 'center' 
   const href = `/shop/${encodeURIComponent(username)}${storeId ? `?store=${encodeURIComponent(storeId)}` : ''}`
   return (
     <div className={`flex flex-col ${align === 'start' ? 'items-start' : 'items-center'} gap-1.5 ${className}`}>
-      <Link to={href} className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-text-secondary active:opacity-70">
+      <Link to={href} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-text-secondary active:opacity-70">
         {x.rating.count > 0 && <><Star className="size-3.5 text-amber-500" fill="currentColor" strokeWidth={0} aria-hidden />{x.rating.avg.toFixed(1)} <span className="font-normal text-text-muted">({x.rating.count})</span><span className="text-text-muted">·</span></>}
         <span className="text-brand-text">View shop</span><ChevronRight className="size-3.5 text-brand-text" />
       </Link>
@@ -101,7 +101,7 @@ export function RateShopSheet({ open, onClose, username, shopName, initial, onSa
           <p className="text-[19px] font-bold text-text-primary truncate">Rate {shopName}</p>
           <button type="button" aria-label="Close" onClick={onClose} className="size-9 flex items-center justify-center rounded-xl text-text-muted"><X className="size-4.5" /></button>
         </div>
-        <p className="text-[12.5px] text-text-muted">Your username and stars show on the shop's page.</p>
+        <p className="text-[13px] text-text-muted">Your username and stars show on the shop's page.</p>
         <div role="radiogroup" aria-label="Stars" className="mt-4 flex justify-center gap-2">
           {[1, 2, 3, 4, 5].map(i => (
             <button key={i} type="button" role="radio" aria-checked={stars === i} aria-label={`${i} star${i === 1 ? '' : 's'}`} onClick={() => setStars(i)}
@@ -113,7 +113,7 @@ export function RateShopSheet({ open, onClose, username, shopName, initial, onSa
         <p className="mt-1 h-5 text-center text-[13px] font-semibold text-text-secondary">{words[stars]}</p>
         <textarea value={comment} onChange={e => setComment(e.target.value.slice(0, 280))} rows={3} placeholder="What was good, or what could be better? (optional)"
           aria-label="Comment" className="mt-3 w-full rounded-2xl bg-card border border-border px-4 py-3 text-sm text-text-primary ![font-size:max(var(--fs-field,0px),0.875rem)] focus:outline-none focus:ring-2 focus:ring-brand/40 resize-none" />
-        <p className="mt-1 text-right text-[11px] text-text-muted tabular-nums">{comment.length}/280</p>
+        <p className="mt-1 text-right text-[12px] text-text-muted tabular-nums">{comment.length}/280</p>
         <button type="button" disabled={!stars || busy} onClick={save}
           className="mt-3 min-h-[48px] rounded-2xl bg-brand text-white text-[15px] font-semibold disabled:opacity-40 inline-flex items-center justify-center gap-2">
           {busy && <Loader2 className="size-4 animate-spin" />}{initial ? 'Update review' : 'Post review'}
@@ -178,7 +178,7 @@ export function RateAfterPay({ username, shopName }: { username: string; shopNam
   if (mode === null || mode === 'skip') return null
   if (mode === 'rated' && !done) {
     return (
-      <div className="mt-3 flex items-center justify-center gap-1.5 text-[12.5px] text-text-muted">
+      <div className="mt-3 flex items-center justify-center gap-1.5 text-[13px] text-text-muted">
         You rated {shopName} <Stars value={mine?.stars ?? 0} size={12} />
         <button type="button" onClick={() => { setPick(0); setOpen(true) }} className="font-semibold text-brand-text px-1 py-1">Change</button>
         {sheet}

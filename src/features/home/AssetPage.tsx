@@ -132,7 +132,7 @@ export function AssetPage() {
             actions four across, like Home's Quick Actions. */}
         <div style={{ margin: '4px 20px 26px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
           <TokenLogo token={token} size={56} />
-          <span style={{ marginTop: 10, fontSize: 13.5, color: 'var(--text-secondary)' }}>{TOKENS[token].name}</span>
+          <span style={{ marginTop: 10, fontSize: 14, color: 'var(--text-secondary)' }}>{TOKENS[token].name}</span>
           <div style={{ marginTop: 6, fontSize: 40, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.1, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
             {hidden ? '••••' : usdStr}
           </div>

@@ -51,7 +51,7 @@ export function PaymentReceivedOverlay({
           <div className="relative w-full">
             {more > 0 && (
               <div className="flex justify-center mb-3">
-                <span className="rounded-full bg-surface px-3.5 py-1.5 text-[12.5px] font-bold text-brand-text shadow-lg">
+                <span className="rounded-full bg-surface px-3.5 py-1.5 text-[13px] font-bold text-brand-text shadow-lg">
                   +{more} more payment{more === 1 ? '' : 's'} waiting
                 </span>
               </div>
@@ -60,7 +60,7 @@ export function PaymentReceivedOverlay({
               {/* Brand band: what this is and where */}
               <div className="bg-brand text-white text-center px-5 pt-5 pb-11">
                 <p className="text-[14px] font-bold tracking-[0.04em] uppercase">Payment received</p>
-                <p className="text-[12.5px] opacity-85 mt-0.5 min-h-[1.2em]">{band || `on ${chainLabel}`}</p>
+                <p className="text-[13px] opacity-85 mt-0.5 min-h-[1.2em]">{band || `on ${chainLabel}`}</p>
               </div>
 
               <div className="flex flex-col items-center px-5 pb-5">
@@ -83,7 +83,7 @@ export function PaymentReceivedOverlay({
                 <p className="mt-2 text-[15px] text-text-secondary text-center">
                   from <span className="font-semibold text-text-primary">{from}</span>
                 </p>
-                <p className="mt-0.5 text-[12.5px] text-text-muted">Just now · on {chainLabel}</p>
+                <p className="mt-0.5 text-[13px] text-text-muted">Just now · on {chainLabel}</p>
 
                 {/* What the voice says - tap to hear it again */}
                 {spoken && (

@@ -47,7 +47,7 @@ export function PrivacySection() {
                 {KEEPS.map(k => (
                   <div key={k.title}>
                     <dt className="text-[17px] font-bold text-text-primary">{k.title}</dt>
-                    <dd className="mt-1 text-[15.5px] leading-relaxed text-text-secondary">{k.desc}</dd>
+                    <dd className="mt-1 text-[16px] leading-relaxed text-text-secondary">{k.desc}</dd>
                   </div>
                 ))}
               </dl>
@@ -59,8 +59,8 @@ export function PrivacySection() {
               <p className="text-[13px] font-bold uppercase tracking-wider text-brand-text">Never collected</p>
               <ul className="mt-5 grid gap-3 sm:grid-cols-2">
                 {NEVER.map(n => (
-                  <li key={n} className="flex items-start gap-2.5 text-[15.5px] leading-snug text-text-primary">
-                    <span aria-hidden className="mt-[3px] flex size-[18px] shrink-0 items-center justify-center rounded-full bg-danger/10 text-[11px] font-bold text-danger">✕</span>
+                  <li key={n} className="flex items-start gap-2.5 text-[16px] leading-snug text-text-primary">
+                    <span aria-hidden className="mt-[3px] flex size-[18px] shrink-0 items-center justify-center rounded-full bg-danger/10 text-[12px] font-bold text-danger">✕</span>
                     {n}
                   </li>
                 ))}

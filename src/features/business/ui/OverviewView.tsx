@@ -75,7 +75,7 @@ export function PaymentRow({ payment, onClick, withDay = false }: { payment: Pay
             counter", "Charge · Haircut". The description shortens; the time stays. */}
         <span className="flex items-center gap-1.5 text-xs text-text-muted min-w-0">
           {payment.via && (
-            <span className="shrink-0 text-[11px] font-bold px-1.5 py-px rounded-md" style={{ background: `var(--tile-${VIA_TINT[payment.via.kind]})`, color: `var(--tile-${VIA_TINT[payment.via.kind]}-ink)` }}>{payment.via.tag}</span>
+            <span className="shrink-0 text-[12px] font-bold px-1.5 py-px rounded-md" style={{ background: `var(--tile-${VIA_TINT[payment.via.kind]})`, color: `var(--tile-${VIA_TINT[payment.via.kind]}-ink)` }}>{payment.via.tag}</span>
           )}
           {(() => {
             const detail = payment.via ? payment.via.detail : [payment.chainLabel, payment.order].filter(Boolean).join(' · ')
@@ -86,7 +86,7 @@ export function PaymentRow({ payment, onClick, withDay = false }: { payment: Pay
       </span>
       <span className="shrink-0 text-right">
         <span className={`block text-sm font-semibold tabular-nums ${payment.status === 'refunded' ? 'text-text-muted line-through' : 'text-brand-text'}`}>+{payment.amount}</span>
-        {note && <span className={`block text-[11px] tabular-nums ${NOTE_TONE[note.tone]}`}>{note.text}</span>}
+        {note && <span className={`block text-[12px] tabular-nums ${NOTE_TONE[note.tone]}`}>{note.text}</span>}
       </span>
     </button>
   )

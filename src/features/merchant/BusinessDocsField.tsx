@@ -57,7 +57,7 @@ export function BusinessDocsField({ docs, onChange, onError }: {
               {d.path.endsWith('.pdf') ? <FileText className="w-4 h-4 shrink-0 text-text-secondary" /> : <ImageIcon className="w-4 h-4 shrink-0 text-text-secondary" />}
               <span className="flex-1 min-w-0">
                 <span className="block text-xs font-semibold text-text-primary">{kindLabel(d.kind)}</span>
-                <span className="block text-[11px] text-text-secondary truncate">{d.name}</span>
+                <span className="block text-[12px] text-text-secondary truncate">{d.name}</span>
               </span>
               <button type="button" onClick={() => remove(d)} aria-label={`Remove ${d.name}`}
                 className="w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-text-secondary active:bg-border/30">
@@ -74,7 +74,7 @@ export function BusinessDocsField({ docs, onChange, onError }: {
         <Plus className="w-4 h-4" />
         {uploading ? 'Uploading…' : full ? `Up to ${MAX_BUSINESS_DOCS} files` : `Add ${kindLabel(kind).toLowerCase()}`}
       </button>
-      <p className="text-[11px] text-text-secondary leading-relaxed">
+      <p className="text-[12px] text-text-secondary leading-relaxed">
         Photo or PDF, up to 5 MB each. Only MeshPort's review team can see these.
       </p>
     </div>

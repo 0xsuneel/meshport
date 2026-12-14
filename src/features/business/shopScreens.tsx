@@ -59,11 +59,11 @@ export function ReviewsScreen({ open, onBack, handle }: { open: boolean; onBack:
               <div className="text-center shrink-0 w-24">
                 <p className="text-[34px] font-bold leading-none text-text-primary tabular-nums">{shown.length ? avg.toFixed(1) : '–'}</p>
                 <Stars value={avg} size={12} className="mt-1" />
-                <p className="mt-0.5 text-[11.5px] text-text-muted">{shown.length} review{shown.length === 1 ? '' : 's'}</p>
+                <p className="mt-0.5 text-[12px] text-text-muted">{shown.length} review{shown.length === 1 ? '' : 's'}</p>
               </div>
               <div className="flex-1 flex flex-col gap-1">
                 {bars.map((n, i) => (
-                  <div key={i} className="flex items-center gap-2 text-[11px] text-text-muted tabular-nums">
+                  <div key={i} className="flex items-center gap-2 text-[12px] text-text-muted tabular-nums">
                     <span className="w-2">{5 - i}</span>
                     <span className="flex-1 h-1.5 rounded-full bg-border/60 overflow-hidden"><span className="block h-full rounded-full bg-amber-500" style={{ width: `${shown.length ? (n / shown.length) * 100 : 0}%` }} /></span>
                     <span className="w-5 text-right">{n}</span>
@@ -78,7 +78,7 @@ export function ReviewsScreen({ open, onBack, handle }: { open: boolean; onBack:
           </a>
         </div>
 
-        <p className="text-[12.5px] text-text-muted px-1">Only customers who paid you with MeshPort can rate you, once each. Your reply shows under their review. Report a review that's abusive or fake - it stays up until MeshPort checks it.</p>
+        <p className="text-[13px] text-text-muted px-1">Only customers who paid you with MeshPort can rate you, once each. Your reply shows under their review. Report a review that's abusive or fake - it stays up until MeshPort checks it.</p>
 
         <div className="flex gap-2" role="tablist" aria-label="Show">
           {([['all', 'All'], ['unanswered', 'No reply yet'], ['low', '1-2 stars']] as const).map(([id, label]) => (
@@ -91,7 +91,7 @@ export function ReviewsScreen({ open, onBack, handle }: { open: boolean; onBack:
           <div className={`${card} p-6 text-center`}>
             <Star className="size-8 mx-auto text-text-muted" />
             <p className="mt-2 text-[14px] font-semibold text-text-primary">{list.length ? 'Nothing here' : 'No reviews yet'}</p>
-            <p className="text-[12.5px] text-text-muted">{list.length ? 'Try another filter.' : 'After paying you, customers are asked to rate your shop.'}</p>
+            <p className="text-[13px] text-text-muted">{list.length ? 'Try another filter.' : 'After paying you, customers are asked to rate your shop.'}</p>
           </div>
         ) : (
           <ul className={`${card} divide-y divide-border overflow-hidden`}>
@@ -101,15 +101,15 @@ export function ReviewsScreen({ open, onBack, handle }: { open: boolean; onBack:
                   <Avatar name={r.username} size="sm" />
                   <div className="min-w-0 flex-1">
                     <p className="text-[14px] font-semibold text-text-primary truncate">{r.username}.arc</p>
-                    <p className="text-[11.5px] text-text-muted inline-flex items-center gap-1.5"><Stars value={r.stars} size={11} /> {dateText(r.at)}</p>
+                    <p className="text-[12px] text-text-muted inline-flex items-center gap-1.5"><Stars value={r.stars} size={11} /> {dateText(r.at)}</p>
                   </div>
-                  {r.hidden ? <span className="text-[11px] font-semibold text-danger">Hidden by MeshPort</span>
-                    : r.reported ? <span className="text-[11px] font-semibold text-warning">Reported</span> : null}
+                  {r.hidden ? <span className="text-[12px] font-semibold text-danger">Hidden by MeshPort</span>
+                    : r.reported ? <span className="text-[12px] font-semibold text-warning">Reported</span> : null}
                 </div>
-                {r.comment && <p className="mt-2 text-[13.5px] text-text-secondary whitespace-pre-line break-words">{r.comment}</p>}
+                {r.comment && <p className="mt-2 text-[14px] text-text-secondary whitespace-pre-line break-words">{r.comment}</p>}
                 {r.reply && replying !== r.id && (
                   <div className="mt-2 ml-2 pl-3 border-l-2 border-border">
-                    <p className="text-[11.5px] font-semibold text-text-muted">Your reply</p>
+                    <p className="text-[12px] font-semibold text-text-muted">Your reply</p>
                     <p className="text-[13px] text-text-secondary whitespace-pre-line break-words">{r.reply}</p>
                   </div>
                 )}
@@ -138,12 +138,12 @@ export function ReviewsScreen({ open, onBack, handle }: { open: boolean; onBack:
                 ) : (
                   <div className="mt-2.5 flex gap-2">
                     <button type="button" onClick={() => { setReplying(r.id); setReporting(null); setText(r.reply ?? '') }}
-                      className="min-h-[34px] px-3 rounded-full bg-brand/10 text-brand-text text-[12.5px] font-semibold inline-flex items-center gap-1.5">
+                      className="min-h-[34px] px-3 rounded-full bg-brand/10 text-brand-text text-[13px] font-semibold inline-flex items-center gap-1.5">
                       <MessageSquareReply className="size-3.5" /> {r.reply ? 'Edit reply' : 'Reply'}
                     </button>
                     {!r.reported && !r.hidden && (
                       <button type="button" onClick={() => { setReporting(r.id); setReplying(null) }}
-                        className="min-h-[34px] px-3 rounded-full border border-border text-text-muted text-[12.5px] font-semibold inline-flex items-center gap-1.5">
+                        className="min-h-[34px] px-3 rounded-full border border-border text-text-muted text-[13px] font-semibold inline-flex items-center gap-1.5">
                         <Flag className="size-3.5" /> Report
                       </button>
                     )}
@@ -218,7 +218,7 @@ export function OffersScreen({ open, onBack, stores }: { open: boolean; onBack: 
               <textarea autoFocus rows={2} value={draft.text} onChange={e => setDraft({ ...draft, text: e.target.value.slice(0, 140) })}
                 placeholder={KINDS.find(k => k.id === draft.kind)?.example}
                 className="w-full rounded-2xl bg-card border border-border px-4 py-3 text-sm text-text-primary ![font-size:max(var(--fs-field,0px),0.875rem)] focus:outline-none focus:ring-2 focus:ring-brand/40 resize-none" />
-              <span className="text-[11px] text-text-muted text-right tabular-nums">{draft.text.length}/140</span>
+              <span className="text-[12px] text-text-muted text-right tabular-nums">{draft.text.length}/140</span>
             </label>
             <div className="grid grid-cols-2 gap-2">
               <label className="flex flex-col gap-1.5"><span className="text-xs text-text-muted font-medium">Starts</span>
@@ -236,7 +236,7 @@ export function OffersScreen({ open, onBack, stores }: { open: boolean; onBack: 
                   {stores.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select></label>
             )}
-            {endErr && <p className="text-[12.5px] font-semibold text-danger">{endErr}</p>}
+            {endErr && <p className="text-[13px] font-semibold text-danger">{endErr}</p>}
             <p className="text-[12px] text-text-muted">Customers see it on your shop page and when they pay you - it's information only; any discount you give at the counter.</p>
             <button type="button" onClick={save} disabled={busy || draft.text.trim().length < 2 || !!endErr}
               className="min-h-[48px] rounded-2xl bg-brand text-white text-[15px] font-semibold disabled:opacity-40 inline-flex items-center justify-center gap-2">
@@ -253,7 +253,7 @@ export function OffersScreen({ open, onBack, stores }: { open: boolean; onBack: 
               <div className={`${card} p-6 text-center`}>
                 <Gift className="size-8 mx-auto text-text-muted" />
                 <p className="mt-2 text-[14px] font-semibold text-text-primary">Tell customers what's new</p>
-                <p className="text-[12.5px] text-text-muted">A weekend offer, a holiday notice or festival wishes - shown on your shop page and pay screen for the dates you pick. Up to 5 show at once.</p>
+                <p className="text-[13px] text-text-muted">A weekend offer, a holiday notice or festival wishes - shown on your shop page and pay screen for the dates you pick. Up to 5 show at once.</p>
               </div>
             ) : (
               <ul className={`${card} divide-y divide-border overflow-hidden`}>
@@ -275,20 +275,20 @@ export function OffersScreen({ open, onBack, stores }: { open: boolean; onBack: 
                       {st !== 'ended' ? (
                         <div className="mt-2.5 flex gap-2 pl-12">
                           <button type="button" onClick={() => act(() => setOfferPaused(o.id, !o.paused), o.paused ? 'Showing again' : 'Paused - customers no longer see it')}
-                            className="min-h-[34px] px-3 rounded-full border border-border text-[12.5px] font-semibold text-text-secondary inline-flex items-center gap-1.5">
+                            className="min-h-[34px] px-3 rounded-full border border-border text-[13px] font-semibold text-text-secondary inline-flex items-center gap-1.5">
                             {o.paused ? <><Play className="size-3.5" /> Resume</> : <><Pause className="size-3.5" /> Pause</>}
                           </button>
                           <button type="button" onClick={() => { if (armed === o.id) { setArmed(null); void act(() => deleteOffer(o.id), 'Deleted') } else setArmed(o.id) }}
-                            className={`min-h-[34px] px-3 rounded-full border text-[12.5px] font-semibold inline-flex items-center gap-1.5 ${armed === o.id ? 'bg-danger text-white border-transparent' : 'border-border text-danger'}`}>
+                            className={`min-h-[34px] px-3 rounded-full border text-[13px] font-semibold inline-flex items-center gap-1.5 ${armed === o.id ? 'bg-danger text-white border-transparent' : 'border-border text-danger'}`}>
                             <Trash2 className="size-3.5" /> {armed === o.id ? 'Tap again to delete' : 'Delete'}
                           </button>
                         </div>
                       ) : (
                         <div className="mt-2.5 flex gap-2 pl-12">
                           <button type="button" onClick={() => setDraft({ kind: o.kind, text: o.text, storeId: o.storeId, start: today, end: toLocalInput(new Date(Date.now() + 7 * 86_400_000).toISOString()) })}
-                            className="min-h-[34px] px-3 rounded-full border border-border text-[12.5px] font-semibold text-text-secondary">Post again</button>
+                            className="min-h-[34px] px-3 rounded-full border border-border text-[13px] font-semibold text-text-secondary">Post again</button>
                           <button type="button" onClick={() => void act(() => deleteOffer(o.id), 'Deleted')}
-                            className="min-h-[34px] px-3 rounded-full border border-border text-[12.5px] font-semibold text-danger">Delete</button>
+                            className="min-h-[34px] px-3 rounded-full border border-border text-[13px] font-semibold text-danger">Delete</button>
                         </div>
                       )}
                     </li>

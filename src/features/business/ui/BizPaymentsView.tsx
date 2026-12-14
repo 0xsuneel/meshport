@@ -157,11 +157,11 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
 
       {/* Totals for what's shown */}
       <div className="mx-4 mt-3 rounded-[20px] bg-card border border-card-border px-4 py-3 grid grid-cols-3 gap-2">
-        <div><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : shown.length}</p><p className="text-[11.5px] text-text-muted">Payments</p></div>
-        <div className="text-center"><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : usd(total)}</p><p className="text-[11.5px] text-text-muted">Received</p></div>
-        <div className="text-right"><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : usd(refunded)}</p><p className="text-[11.5px] text-text-muted">Refunded</p></div>
+        <div><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : shown.length}</p><p className="text-[12px] text-text-muted">Payments</p></div>
+        <div className="text-center"><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : usd(total)}</p><p className="text-[12px] text-text-muted">Received</p></div>
+        <div className="text-right"><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : usd(refunded)}</p><p className="text-[12px] text-text-muted">Refunded</p></div>
         {!loading && (charges > 0 || refunded > 0) && (
-          <p className="col-span-3 pt-2 mt-1 border-t border-border text-[12.5px] text-text-muted tabular-nums">
+          <p className="col-span-3 pt-2 mt-1 border-t border-border text-[13px] text-text-muted tabular-nums">
             {charges > 0 && <>Payment charges −{smallUsd(charges)} · </>}<b className="text-text-primary">Net {usd(net)}</b>
           </p>
         )}
@@ -190,14 +190,14 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
           <p className="text-xs text-text-muted mt-1">{payments.length === 0 ? 'Payments you take show up here' : 'Older payments are still here'}</p>
           {payments.length > 0 && filtered && (
             <button type="button" onClick={clearFilters}
-              className="mt-4 h-10 px-4 rounded-full text-[13.5px] font-semibold text-white bg-brand active:opacity-90">
+              className="mt-4 h-10 px-4 rounded-full text-[14px] font-semibold text-white bg-brand active:opacity-90">
               Show all {payments.length} payment{payments.length === 1 ? '' : 's'}
             </button>
           )}
         </div>
       ) : groups.map(([day, list]) => (
         <div key={day} className="mt-3">
-          <p className="px-5 mb-1.5 text-[11.5px] font-bold uppercase tracking-[0.06em] text-text-muted">{day}</p>
+          <p className="px-5 mb-1.5 text-[12px] font-bold uppercase tracking-[0.06em] text-text-muted">{day}</p>
           <div className="mx-4 rounded-[20px] bg-card border border-card-border overflow-hidden divide-y divide-border">
             {list.map(p => <PaymentRow key={p.id} payment={p} onClick={onPayment} />)}
           </div>
@@ -205,7 +205,7 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
       ))}
       {!loading && shown.length > limit && (
         <button type="button" onClick={() => setLimit(l => l + PAGE)}
-          className="mx-auto mt-4 h-10 px-5 rounded-full border border-border bg-card text-[13.5px] font-semibold text-brand-text">
+          className="mx-auto mt-4 h-10 px-5 rounded-full border border-border bg-card text-[14px] font-semibold text-brand-text">
           Show more · {shown.length - limit} older
         </button>
       )}

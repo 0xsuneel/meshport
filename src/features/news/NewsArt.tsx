@@ -72,7 +72,7 @@ export function NewsArt({ item, variant, children }: { item: NewsItem; variant: 
     </span>
   )
   const subEl = sub && (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: variant === 'hero' ? 13 : 10, fontWeight: 600,
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: variant === 'hero' ? 13 : 11, fontWeight: 600,
       color: 'rgba(255,255,255,0.85)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
       {live && <i style={{ width: 6, height: 6, borderRadius: '50%', background: '#FBBF24', flex: 'none', boxShadow: '0 0 0 3px rgba(251,191,36,0.25)' }} />}
       {sub}
@@ -103,7 +103,7 @@ export function NewsArt({ item, variant, children }: { item: NewsItem; variant: 
       {variant === 'stack' && (
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 6px' }}>
           {tileEl}
-          {subEl || <span style={{ fontSize: 11, fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>{title}</span>}
+          {subEl || <span style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.85)' }}>{title}</span>}
         </div>
       )}
       {variant === 'thumb' && (

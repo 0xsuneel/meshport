@@ -9,7 +9,7 @@ interface UsernameDisplayProps {
 }
 
 const sizeMap = {
-  xs:  { text: 'text-[11px]', badge: 'w-3.5 h-3.5', check: 'w-2 h-2',     gap: 'gap-1'   },
+  xs:  { text: 'text-[12px]', badge: 'w-3.5 h-3.5', check: 'w-2 h-2',     gap: 'gap-1'   },
   sm:  { text: 'text-xs',     badge: 'w-4 h-4',     check: 'w-2.5 h-2.5', gap: 'gap-1'   },
   md:  { text: 'text-sm',     badge: 'w-4 h-4',     check: 'w-2.5 h-2.5', gap: 'gap-1.5' },
   lg:  { text: 'text-base',   badge: 'w-5 h-5',     check: 'w-3 h-3',     gap: 'gap-1.5' },

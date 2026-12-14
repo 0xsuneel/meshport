@@ -45,9 +45,9 @@ export function SuccessPromo({ exclude, revealed = true, instant = false }: { ex
         <span style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
           <AdArt ad={ad} size={56} radius={16} />
           <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 11, fontWeight: 600, letterSpacing: '0.02em' }}>
+            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12, fontWeight: 600, letterSpacing: '0.02em' }}>
               <span style={{ color: ad.sponsor ? 'var(--text-muted)' : 'var(--brand-text)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ad.sponsor ? `Sponsored · ${ad.sponsor}` : 'From MeshPort'}</span>
-              {ad.sponsor && <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Ad</span>}
+              {ad.sponsor && <span style={{ flexShrink: 0, fontSize: 11, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--text-muted)' }}>Ad</span>}
             </span>
             <span style={{ fontSize: 16, fontWeight: 700, letterSpacing: '-0.2px', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ad.title}</span>
             {ad.body && <span style={{ fontSize: 13, lineHeight: 1.4, color: 'var(--text-secondary)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{ad.body}</span>}

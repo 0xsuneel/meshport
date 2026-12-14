@@ -123,7 +123,7 @@ export function ScratchGift({ watch = true, light = false }: { watch?: boolean; 
         aria-label={n ? `Rewards - ${n} scratch card${n === 1 ? '' : 's'} to scratch` : 'Rewards'} style={{ position: 'relative' }}>
         <Gift className={light ? 'w-5 h-5' : 'w-5 h-5 text-text-primary'} color={light ? '#fff' : undefined} />
         <span aria-hidden style={{ position: 'absolute', top: 0, right: -2, minWidth: 18, height: 18, padding: '0 5px', borderRadius: 9, background: '#E5484D', color: '#fff',
-          fontSize: 11, fontWeight: 800, lineHeight: '18px', textAlign: 'center', border: '2px solid var(--bg)', boxSizing: 'content-box',
+          fontSize: 12, fontWeight: 800, lineHeight: '18px', textAlign: 'center', border: '2px solid var(--bg)', boxSizing: 'content-box',
           transform: n > 0 ? 'scale(1)' : 'scale(0)', transition: 'transform .25s cubic-bezier(.3,1.6,.5,1)' }}>{n > 49 ? '50+' : n}</span>
       </button>
       {won && createPortal(

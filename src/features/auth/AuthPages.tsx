@@ -229,7 +229,7 @@ function AccountKindPicker({ onChoose }: { onChoose: (k: AccountKind) => void })
         <span className="block text-[13px] leading-snug text-text-secondary mt-0.5">{text}</span>
         <span className="flex flex-wrap gap-1.5 mt-2">
           {tags.map(t => (
-            <span key={t} className="text-[11px] font-semibold text-brand-text bg-brand/10 rounded-full px-2 py-0.5">{t}</span>
+            <span key={t} className="text-[12px] font-semibold text-brand-text bg-brand/10 rounded-full px-2 py-0.5">{t}</span>
           ))}
         </span>
       </span>

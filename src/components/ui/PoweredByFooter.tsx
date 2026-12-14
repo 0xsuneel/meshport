@@ -12,7 +12,7 @@ const H = 12
 
 export function PoweredByFooter({ style }: { style?: React.CSSProperties }) {
   const grey = 'var(--text-muted)'
-  const word: React.CSSProperties = { display: 'block', height: H, fontSize: 10.5, lineHeight: `${H}px`, fontWeight: 800, letterSpacing: '-0.15px', whiteSpace: 'nowrap' }
+  const word: React.CSSProperties = { display: 'block', height: H, fontSize: 11, lineHeight: `${H}px`, fontWeight: 800, letterSpacing: '-0.15px', whiteSpace: 'nowrap' }
   const sep = <span aria-hidden style={{ width: 1, height: 10, background: grey, opacity: 0.45, flex: 'none' }} />
   const box: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 3, height: H }
   return (

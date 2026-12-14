@@ -75,8 +75,8 @@ export function HistoryRow({ icon, title, sub, meta, right, onClick, flash, inPa
       {icon}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', ...oneLine }}>{title}</div>
-        {sub ? <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 1, ...oneLine }}>{sub}</div> : null}
-        {meta ? <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2, ...oneLine }}>{meta}</div> : null}
+        {sub ? <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 1, ...oneLine }}>{sub}</div> : null}
+        {meta ? <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2, ...oneLine }}>{meta}</div> : null}
       </div>
       {right != null && <div style={{ textAlign: 'right', flexShrink: 0, maxWidth: '42%' }}>{right}</div>}
     </div>

@@ -242,7 +242,7 @@ export function MerchantPayPage() {
         {isMerchantSelf && !closed && (
           <p className="text-center text-sm text-text-secondary">This is your own payment request. Share the link or QR with your customer.</p>
         )}
-        <p className="text-center text-[11px] text-text-secondary">Secured by MeshPort · payments are confirmed on-chain</p>
+        <p className="text-center text-[12px] text-text-secondary">Secured by MeshPort · payments are confirmed on-chain</p>
       </div>
     </div>
   )

@@ -228,12 +228,12 @@ export default function NearbyPage() {
               <p className="text-[16px] font-semibold text-text-primary truncate">{filter.label ? `${filter.label} near you` : 'Near you'}</p>
               {loading && <Loader2 className="size-4 animate-spin text-text-muted shrink-0" />}
             </div>
-            <p className="text-[12.5px] text-text-muted">
+            <p className="text-[13px] text-text-muted">
               {list === null ? 'Finding MeshPort places…' : `${shown.length} MeshPort place${shown.length === 1 ? '' : 's'}${others.length ? ` · ${others.length} not on MeshPort` : ' on the map'}${sheet === 'peek' && shown.length + others.length > 1 ? ' · drag up for all' : ''}`}
             </p>
 
             {rough && (
-              <div className="mt-3 rounded-2xl bg-warning/10 p-3 text-[12.5px] text-text-secondary flex gap-2.5">
+              <div className="mt-3 rounded-2xl bg-warning/10 p-3 text-[13px] text-text-secondary flex gap-2.5">
                 <LocateFixed className="size-4 mt-0.5 shrink-0 text-warning" />
                 <span className="flex-1 min-w-0">{rough}
                   <span className="mt-1.5 flex gap-4">
@@ -248,7 +248,7 @@ export default function NearbyPage() {
               <button type="button" onClick={() => void locate()} className="mt-3 w-full rounded-2xl border border-border p-3 flex items-center gap-3 text-left">
                 <span className="size-10 rounded-full bg-[#2f7cf6]/10 text-[#2f7cf6] flex items-center justify-center shrink-0"><LocateFixed className="size-5" /></span>
                 <span className="min-w-0"><span className="block text-[14px] font-semibold text-text-primary">Use my location</span>
-                  <span className="block text-[12.5px] text-text-muted">To find places nearest you. It stays on your phone.</span></span>
+                  <span className="block text-[13px] text-text-muted">To find places nearest you. It stays on your phone.</span></span>
               </button>
             )}
 
@@ -270,15 +270,15 @@ export default function NearbyPage() {
               <div className="py-6 text-center">
                 <MapPin className="size-7 mx-auto text-text-muted" />
                 <p className="mt-2 text-[14px] font-semibold text-text-primary">{filtering ? `No MeshPort ${filter.label?.toLowerCase()} here yet` : 'No MeshPort places here yet'}</p>
-                <p className="text-[12.5px] text-text-muted">{others.length ? `Other ${filter.label?.toLowerCase()} nearby are below.` : 'Move the map or zoom out, then tap Search this area.'}</p>
+                <p className="text-[13px] text-text-muted">{others.length ? `Other ${filter.label?.toLowerCase()} nearby are below.` : 'Move the map or zoom out, then tap Search this area.'}</p>
               </div>
             )}
 
             {filter.emergency && osmState === 'loading' && others.length === 0 && (
-              <p className="mt-4 flex items-center gap-2 text-[12.5px] text-text-muted"><Loader2 className="size-3.5 animate-spin" /> Looking for other {filter.label?.toLowerCase()} nearby…</p>
+              <p className="mt-4 flex items-center gap-2 text-[13px] text-text-muted"><Loader2 className="size-3.5 animate-spin" /> Looking for other {filter.label?.toLowerCase()} nearby…</p>
             )}
             {filter.emergency && osmState === 'failed' && others.length === 0 && (
-              <button type="button" onClick={() => load(viewRef.current)} className="mt-4 w-full text-left text-[12.5px] text-text-muted">
+              <button type="button" onClick={() => load(viewRef.current)} className="mt-4 w-full text-left text-[13px] text-text-muted">
                 Couldn't load other {filter.label?.toLowerCase()} nearby. <span className="font-semibold text-brand-text">Try again</span>
               </button>
             )}
@@ -287,7 +287,7 @@ export default function NearbyPage() {
               <>
                 <p className="mt-4 text-[12px] font-semibold uppercase tracking-wide text-text-muted">Not on MeshPort · {others.length}</p>
                 <ul className="divide-y divide-border">{others.slice(0, 60).map(p => <PlaceRow key={p.id} p={p} onOpen={() => select(p)} />)}</ul>
-                <p className="mt-2 text-[11.5px] text-text-muted">These are from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap</a> - check before you go, details may be out of date.</p>
+                <p className="mt-2 text-[12px] text-text-muted">These are from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap</a> - check before you go, details may be out of date.</p>
               </>
             )}
 
@@ -297,7 +297,7 @@ export default function NearbyPage() {
                 <span className="size-10 rounded-full bg-border/40 text-text-secondary flex items-center justify-center shrink-0"><ExternalLink className="size-4.5" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[14px] font-semibold text-text-primary">See every {filter.one} near you</span>
-                  <span className="block text-[12.5px] text-text-muted">Opens your maps app - includes places not on MeshPort</span>
+                  <span className="block text-[13px] text-text-muted">Opens your maps app - includes places not on MeshPort</span>
                 </span>
               </a>
             )}
@@ -320,16 +320,16 @@ function PlaceRow({ p, onOpen }: { p: NearbyPlace; onOpen: () => void }) {
           <CategoryIcon category={p.category} className="size-[18px]" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14.5px] font-semibold text-text-primary">{p.name}</span>
-          <span className="flex items-center gap-1 text-[12.5px] text-text-muted min-w-0">
+          <span className="block truncate text-[15px] font-semibold text-text-primary">{p.name}</span>
+          <span className="flex items-center gap-1 text-[13px] text-text-muted min-w-0">
             {p.meters != null && <span className="shrink-0 whitespace-nowrap font-semibold text-text-secondary">{p.approx ? '~' : ''}{distanceText(p.meters)} ·</span>}
             <span className="truncate">{categoryLabel(p.category)}</span>
             {p.rating.count > 0 && <span className="shrink-0 inline-flex items-center gap-0.5">· <Star className="size-3 text-amber-500" fill="currentColor" strokeWidth={0} />{p.rating.avg.toFixed(1)}</span>}
             {p.paid && <span className="shrink-0 font-semibold text-brand-text">· Paid here</span>}
           </span>
           {isOsm(p)
-            ? <span className="block text-[11.5px] text-text-muted">Not on MeshPort</span>
-            : <span className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] font-semibold text-brand-text"><MeshMark /> Accepts MeshPort</span>}
+            ? <span className="block text-[12px] text-text-muted">Not on MeshPort</span>
+            : <span className="mt-0.5 inline-flex items-center gap-1 text-[12px] font-semibold text-brand-text"><MeshMark /> Accepts MeshPort</span>}
         </span>
       </button>
       <a href={directionsUrl(p, p.name)} target="_blank" rel="noreferrer" aria-label={`Directions to ${p.name}`}
@@ -366,7 +366,7 @@ function PlaceCard({ p, me, branches, onClose, onPick }: { p: NearbyPlace; me: L
           {isOsm(p)
             ? <p className="mt-1.5 inline-flex items-center rounded-full bg-border/50 px-2 py-0.5 text-[12px] font-semibold text-text-secondary">Not on MeshPort</p>
             : <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-brand/10 px-2 py-0.5 text-[12px] font-semibold text-brand-text"><MeshMark /> Accepts MeshPort</p>}
-          {p.paid && <p className="mt-1 text-[12.5px] font-semibold text-brand-text flex items-center gap-1"><CheckCircle2 className="size-3.5" /> You've paid here before</p>}
+          {p.paid && <p className="mt-1 text-[13px] font-semibold text-brand-text flex items-center gap-1"><CheckCircle2 className="size-3.5" /> You've paid here before</p>}
         </div>
         <button type="button" onClick={onClose} aria-label="Close" className="size-9 shrink-0 rounded-full bg-border/40 flex items-center justify-center text-text-secondary"><X className="size-4.5" /></button>
       </div>
@@ -381,13 +381,13 @@ function PlaceCard({ p, me, branches, onClose, onPick }: { p: NearbyPlace; me: L
         <button type="button" onClick={copy} aria-label="Copy address" className="size-11 shrink-0 rounded-full border border-border flex items-center justify-center text-text-primary"><Copy className="size-4" /></button>
       </div>
 
-      <p className="mt-3 text-[13.5px] text-text-primary flex items-start gap-2">
+      <p className="mt-3 text-[14px] text-text-primary flex items-start gap-2">
         <MapPin className="size-4 mt-0.5 shrink-0 text-text-muted" />
         <span>{p.address ?? (p.approx ? 'Shows its area only - ask them for the exact spot' : 'On the map')}</span>
       </p>
 
       {isOsm(p) && (
-        <p className="mt-3 text-[11.5px] text-text-muted">From <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap</a> - check before you go, details may be out of date. Ask them if they take MeshPort.</p>
+        <p className="mt-3 text-[12px] text-text-muted">From <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap</a> - check before you go, details may be out of date. Ask them if they take MeshPort.</p>
       )}
 
       {near.length > 0 && (

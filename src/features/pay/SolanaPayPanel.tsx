@@ -117,7 +117,7 @@ export function SolanaPayPanel({ to, amount, code, orderNumber, label, onPaid }:
         </p>
       )}
       {code && (
-        <p className="text-[11px] text-text-muted text-center leading-snug">
+        <p className="text-[12px] text-text-muted text-center leading-snug">
           Pay from the QR or the button so the payment is linked to this order. A plain send to the address can still be matched by {label ?? 'the business'}.
         </p>
       )}

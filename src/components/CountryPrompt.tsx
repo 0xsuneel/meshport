@@ -86,7 +86,7 @@ export function CountryPrompt() {
   if (!ready) return null
   return (
     <P2PSheet open={open} onClose={() => setOpen(false)} title="Where do you live?" id="mp-country">
-      <p style={{ margin: '-6px 0 12px', fontSize: 13.5, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
+      <p style={{ margin: '-6px 0 12px', fontSize: 14, lineHeight: 1.5, color: 'var(--text-secondary)' }}>
         So MeshPort can show what's available where you are. Only you can see it, and you can change it in Profile.
       </p>
       <label style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 12, background: 'color-mix(in srgb, var(--text-primary) 6%, transparent)' }}>

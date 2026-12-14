@@ -99,7 +99,7 @@ function TokenRow({ token, label, balance, onPick }: { token: CctpxToken; label:
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 'min(15px, 4.1vw)', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.25, overflowWrap: 'normal' }}>{label}</div>
         <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-          <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 6,
+          <span style={{ fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 6,
             color: 'var(--success-text)', background: 'color-mix(in srgb, var(--success) 14%, transparent)' }}>CCTPx</span>
         </div>
       </div>

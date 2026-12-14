@@ -130,7 +130,7 @@ export function OrdersPage() {
                   <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                     {from}{to ? ` → ${to}` : ''} · {new Date(o.createdAt).toLocaleString()}
                   </span>
-                  <span style={{ fontSize: 11, fontWeight: 600, color: BUCKET_COLOR[bucket], whiteSpace: 'nowrap' }}>{STATUS_LABEL[requestStatus(o)]}</span>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: BUCKET_COLOR[bucket], whiteSpace: 'nowrap' }}>{STATUS_LABEL[requestStatus(o)]}</span>
                 </div>
               </AdminCard>
             )
