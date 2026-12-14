@@ -39,7 +39,7 @@ import { BusinessMoney } from '@/features/merchant/BusinessMoney'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore, useWalletStore, useUIStore } from '@/store'
 import { formatAmount, timeAgo, copyToClipboard, trimTrailingZeros } from '@/lib/utils'
-import { moveBreakdown, moveLabels, type MoveBreakdown } from '@/lib/moveFees'
+import { moveBreakdown, moveLabels, formatFee, formatMoveAmount, type MoveBreakdown } from '@/lib/moveFees'
 import { subscribeToWalletClaims, type Claim as ServerClaim } from '@/lib/claimService'
 import { useSettingsStore } from '@/store/settingsStore'
 import { explorerTxUrl, arcExplorerTxUrl, ARC_CHAIN_KEY } from '@/lib/chainExplorers'
@@ -1560,6 +1560,8 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
           const when = new Date(it.timestamp)
           const whenFull = `${when.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}, ${when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
           const money = (n: number) => itemMoneyUnit(it, n)
+          // Four places, so 0.9987 never reads as a rounded-up $1.00.
+          const flowMoney = (n: number) => sym === 'cirBTC' ? itemMoney(it, n) : `${sym === 'EURC' ? '€' : '$'}${formatMoveAmount(n)}`
           const detail: TxDetail = {
             title: kind === 'refund' ? 'Refund details' : kind === 'chainPay' ? 'Payment details' : kind === 'settle' ? 'Settlement details' : out ? 'Transfer details' : 'Bring details', status,
             amountLabel: kind === 'refund' ? 'Amount refunded' : kind === 'settle' ? 'Amount settled' : out ? 'Amount sent' : 'Amount received',
@@ -1571,9 +1573,15 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
             reason: it.error && status === 'failed' ? it.error : undefined,
             parties: kind === 'chainPay'
               ? [{ label: 'From', name: 'Customer', chain: chainName }, { ...you('To'), chain: chainName }]
+              // Cross-chain (14 Dec 2026): only the wallet addresses and their chains - no names.
               : out
-              ? [{ label: 'To', name: toSelf ? ownAccountName() : sentTo ? `${sentTo.slice(0, 6)}…${sentTo.slice(-4)}` : chainName, address: sentTo || undefined, chain: chainName }, you('From')]
-              : [{ label: 'From', name: ownAccountName(), chain: chainName }, you('To')],
+              ? [{ label: 'To', name: toSelf ? ownAccountName() : sentTo ? `${sentTo.slice(0, 6)}…${sentTo.slice(-4)}` : chainName, address: sentTo || undefined, chain: chainName, addressOnly: true }, { ...you('From'), addressOnly: true }]
+              : [{ label: 'From', name: ownAccountName(), address: walletAddress || undefined, chain: chainName, addressOnly: true }, { ...you('To'), addressOnly: true }],
+            flow: move && kind === 'move' ? {
+              sent: { label: moveLbl.sent, value: flowMoney(move.sent) },
+              got: { label: moveLbl.received, value: flowMoney(move.received) },
+              ...(move.fees > 0 ? { fee: sym === 'USDC' ? formatFee(move.fees) : flowMoney(move.fees) } : {}),
+            } : undefined,
             steps: kind === 'chainPay'
               ? [<>Paid on <b>{chainName}</b></>, <>Received by <b>{ownAccountName()}</b></>, it.chainReceipt === 'converted' ? <>Moved to <b>Arc</b></> : it.chainReceipt === 'converting' ? 'Moving to Arc' : <>Kept on <b>{chainName}</b> until you settle</>]
               : kind === 'refund' ? ['Move did not finish', <>Recovered by <b>{it.recoveredVia ? it.recoveredVia.toUpperCase() : 'MeshPort'}</b></>, <>Refunded on <b>Arc</b></>]
@@ -1590,8 +1598,10 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
             details: [
               { label: 'Status', value: chainReceiptLabel(it) ?? (status === 'success' ? 'Completed' : status === 'failed' ? 'Failed' : 'Processing'), tone: status === 'success' ? 'ok' : status === 'failed' ? 'bad' : undefined },
               ...(move ? [
-                { label: moveLbl.sent, value: money(move.sent) },
-                { label: moveLbl.received, value: money(move.received) },
+                ...(kind === 'move' ? [] : [
+                  { label: moveLbl.sent, value: money(move.sent) },
+                  { label: moveLbl.received, value: money(move.received) },
+                ]),
                 ...(move.meshportFee > 0 ? [{ label: 'MeshPort fee', value: money(move.meshportFee) }] : []),
                 ...(move.fees > 0 ? [{ label: isCctpx ? 'Fees paid' : netFeeLabel, value: money(isCctpx ? move.fees : move.networkFee) }] : []),
               ] : []),

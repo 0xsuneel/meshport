@@ -1229,9 +1229,15 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
       title: out ? 'Transfer details' : biz ? 'Settlement details' : 'Bring details', status: receiptStatus,
       amountLabel: out ? 'Amount sent' : biz ? 'Amount settled' : 'Amount received', amount: `${out ? '' : '+'}${amtOf(amount, tokenSymbol)}`, unit: tokenSymbol || 'USDC',
       pill: out ? { icon: 'hub', text: 'Transfer' } : biz ? { icon: 'hub', text: receiptStatus === 'success' ? 'Settled to Arc' : receiptStatus === 'failed' ? 'Settlement' : 'Settling to Arc' } : { icon: 'hub', text: 'Bring to Arc' }, reason: reasonNote ?? undefined,
+      // Cross-chain (14 Dec 2026): only the wallet addresses and their chains - no names.
       parties: out
-        ? [{ label: 'To', name: toName, handle: transferCpName || undefined, address: transferCp || undefined, chain: other }, youParty('From', 'Arc')]
-        : [{ label: 'From', name: ownAccountName(), address: counterparty || undefined, chain: other }, youParty('To', 'Arc')],
+        ? [{ label: 'To', name: toName, address: transferCp || undefined, chain: other, addressOnly: true }, { label: 'From', name: ownAccountName(), address: myAddr, chain: 'Arc', addressOnly: true }]
+        : [{ label: 'From', name: ownAccountName(), address: counterparty || myAddr, chain: other, addressOnly: true }, { label: 'To', name: ownAccountName(), address: myAddr, chain: 'Arc', addressOnly: true }],
+      flow: move ? {
+        sent: { label: moveLbl.sent, value: `${symOf(tokenSymbol)}${formatMoveAmount(move.sent)}` },
+        got: { label: moveLbl.received, value: `${symOf(tokenSymbol)}${formatMoveAmount(move.received)}` },
+        ...(move.fees > 0 ? { fee: formatFee(move.fees) } : {}),
+      } : undefined,
       steps: out
         ? ['Transfer approved', <>{isCctpx ? 'Sent' : 'Burned'} on <b>Arc</b></>, <>Confirmed by <b>Circle</b></>, <>Delivered on <b>{other}</b></>]
         : [biz ? 'Settlement approved' : 'Bridge approved', <>{isCctpx ? 'Sent' : 'Burned'} on <b>{other}</b></>, <>Confirmed by <b>Circle</b></>, <>{isCctpx ? 'Delivered' : 'Minted'} on <b>Arc</b></>],
@@ -1241,7 +1247,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
         ...(destinationTxHash ? [{ label: `Received on ${out ? other : 'Arc'}`, hash: destinationTxHash }] : []),
       ],
       detailsTitle: out ? 'Transfer details' : biz ? 'Settlement details' : 'Bring details',
-      details: [statusDetail, ...moveDetails,
+      details: [statusDetail, ...moveDetails.filter(r => r.label !== moveLbl.sent && r.label !== moveLbl.received),
         ...(sourceHref && txHash ? [{ label: out ? 'Arc explorer' : 'Source explorer', value: sourceLinkLabel.replace(/ ↗$/, ''), href: sourceHref }] : []),
         ...(destinationHref && destinationTxHash ? [{ label: out ? 'Destination explorer' : 'Arc explorer', value: destinationLinkLabel.replace(/ ↗$/, ''), href: destinationHref }] : []),
       ],

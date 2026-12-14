@@ -42,6 +42,9 @@ export interface TxParty {
   verified?: boolean
   /** A picture for the circle (a store's logo) instead of the person's photo. */
   photo?: string
+  /** A cross-chain move (14 Dec 2026): only the wallet address and its chain -
+   *  no name or username, the chain's logo in the circle. */
+  addressOnly?: boolean
   actions?: { label: string; onClick: () => void; busy?: boolean }[]
 }
 
@@ -59,6 +62,8 @@ export interface TxDetail {
   /** A swap: what was paid and what came back. */
   exchange?: { paid: string; got: string }
   parties?: TxParty[]
+  /** A cross-chain move: what left and what the receiver actually got, after fees. */
+  flow?: { sent: { label: string; value: string }; got: { label: string; value: string }; fee?: string }
   /** A bulk payment's people. */
   recipients?: { name: string; amount: string }[]
   steps: ReactNode[]
@@ -207,7 +212,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
   const parties = [...(d.parties ?? [])].sort((a, b) => (a.label === b.label ? 0 : a.label === 'From' ? -1 : 1))
   const cp = parties.find(p => !p.you && (incoming ? p.label === 'From' : p.label === 'To'))
     ?? parties.find(p => !p.you) ?? null
-  const cpChainOnly = !!cp?.chain && !cp.handle && !cp.photo && !!chainLogoByName(cp.chain)
+  const cpChainOnly = !!cp?.chain && (cp.addressOnly || (!cp.handle && !cp.photo)) && !!chainLogoByName(cp.chain)
   const heroName = d.exchange ? 'Swap'
     : d.recipients?.length ? d.title.replace(/ details$/i, '')
     : !cp ? d.title.replace(/ details$/i, '')
@@ -313,6 +318,26 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
             </div></Rv>
           )}
 
+          {/* A cross-chain move (14 Dec 2026): what left, and what the
+              receiver actually got once the network's fee came out. */}
+          {d.flow && (
+            <Rv i={1}>{tear}<div style={sec}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 8 }}>
+                {[d.flow.sent, d.flow.got].map((v, i) => (
+                  <div key={v.label} style={{ gridColumn: i ? 3 : 1, minWidth: 0, textAlign: i ? 'right' : 'left' }}>
+                    <small style={{ display: 'block', fontSize: 13, color: muted, fontWeight: 600 }}>{v.label}</small>
+                    <b style={{ display: 'block', fontSize: 17, fontWeight: 750, marginTop: 2, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums', color: i ? 'var(--success-text)' : undefined }}>{v.value}</b>
+                  </div>
+                ))}
+                <span style={{ gridColumn: 2, gridRow: 1, display: 'grid', justifyItems: 'center', gap: 3 }}>
+                  <span style={{ width: 30, height: 30, borderRadius: '50%', display: 'grid', placeItems: 'center', color: 'var(--brand-text)',
+                    background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}><ArrowDown size={15} strokeWidth={2.6} style={{ transform: 'rotate(-90deg)' }} /></span>
+                  {d.flow.fee && <small style={{ fontSize: 11.5, fontWeight: 600, color: muted, whiteSpace: 'nowrap' }}>Fee {d.flow.fee}</small>}
+                </span>
+              </div>
+            </div></Rv>
+          )}
+
           {(parties.length > 0 || !!d.recipients?.length) && (<>
             {tear}
             <div style={sec}>
@@ -333,10 +358,16 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                   <span aria-hidden style={{ position: 'relative', overflow: 'hidden', width: 38, height: 38, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 14,
                     color: p.you ? 'var(--warning-text)' : 'var(--brand-text)',
                     background: p.you ? 'color-mix(in srgb, var(--warning) 16%, transparent)' : 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>
-                    {initials(p.photo ? p.name : p.you ? ownAccountName() : p.handle || p.name)}
-                    {p.photo
-                      ? <img src={p.photo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', background: 'var(--surface)' }} />
-                      : <UserPhoto name={p.handle} />}
+                    {p.addressOnly && p.chain && chainLogoByName(p.chain)
+                      ? <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: '#FFFFFF', border: '1px solid var(--border)', boxSizing: 'border-box', display: 'grid', placeItems: 'center' }}>
+                          <img src={chainLogoByName(p.chain)!} alt="" width={26} height={26} />
+                        </span>
+                      : (<>
+                        {initials(p.photo ? p.name : p.you ? ownAccountName() : p.handle || p.name)}
+                        {p.photo
+                          ? <img src={p.photo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', background: 'var(--surface)' }} />
+                          : <UserPhoto name={p.handle} />}
+                      </>)}
                   </span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
@@ -352,15 +383,17 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                       )}
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 15.5, fontWeight: 750, letterSpacing: '-.2px', marginTop: 0, minWidth: 0 }}>
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flexShrink: 0, maxWidth: '60%' }}>{p.you ? ownAccountName() : p.name}</span>
+                      {p.addressOnly
+                        ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontVariantNumeric: 'tabular-nums' }}>{p.address ? short(p.address) : p.name}{p.address && <CopyBtn value={p.address} what="Address" />}</span>
+                        : <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flexShrink: 0, maxWidth: '60%' }}>{p.you ? ownAccountName() : p.name}</span>}
                       {/* Username beside the name (14 Dec 2026), one line not two. */}
-                      {p.handle && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, fontSize: 13, fontWeight: 500, letterSpacing: 0, color: muted }}>
+                      {p.handle && !p.addressOnly && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, fontSize: 13, fontWeight: 500, letterSpacing: 0, color: muted }}>
                         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.handle}</span><CopyBtn value={p.handle} what="Username" />
                       </span>}
                       {p.verified && <BadgeCheck size={18} color="#fff" fill="var(--success)" aria-label="Verified business" style={{ flexShrink: 0 }} />}
                       {p.tag && <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 6, color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)', flexShrink: 0 }}>{p.tag}</span>}
                     </div>
-                    {p.address && (
+                    {p.address && !p.addressOnly && (
                       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 12, rowGap: 2, fontSize: 13, color: muted, marginTop: 1 }}>
                         {p.address && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontVariantNumeric: 'tabular-nums' }}>
                           {short(p.address)}<CopyBtn value={p.address} what="Address" />
@@ -551,16 +584,10 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
           )}
           {/* No "For you" offers on a history card (19 Nov 2026) - only on success screens. */}
           </Rv>
+          {/* The footer sits under the receipt (14 Dec 2026), in the scroll - not pinned. */}
+          <PoweredByFooter style={{ padding: '18px 0 calc(var(--safe-bottom) + 6px)', opacity: 1 }} />
         </div>
       </div>
-  )
-
-  // The footer stays in view at the page's foot (14 Dec 2026) - not at the end
-  // of the scroll, where a long record pushed it out of sight.
-  const footer = (
-    <div style={{ flexShrink: 0, padding: '8px 0 calc(var(--safe-bottom) + 10px)', background: 'var(--bg)', borderTop: '1px solid var(--border)' }}>
-      <PoweredByFooter style={{ padding: 0, opacity: 1 }} />
-    </div>
   )
 
   if (desktop) return (
@@ -569,7 +596,6 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
         style={{ display: 'flex', flexDirection: 'column', maxHeight: 'min(88vh, 900px)', borderRadius: 30, overflow: 'hidden', background: 'var(--bg)', color: 'var(--text-primary)' }}>
         {deskHead}
         {body}
-        {footer}
       </div>
     </DesktopDialogFrame>
   )
@@ -580,7 +606,6 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
       style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'var(--bg)', display: 'flex', flexDirection: 'column', willChange: 'transform', color: 'var(--text-primary)' }}>
       {head}
       {body}
-      {footer}
     </motion.div>,
     document.body,
   )
