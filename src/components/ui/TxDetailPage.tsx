@@ -6,6 +6,7 @@
 // multichain transfers, bridges in, reward claims, bulk payments) and by a
 // chat's payment cards - so a payment looks the same from everywhere.
 import { useState, type ReactNode } from 'react'
+import { receiptFile } from '@/lib/receiptImage'
 import { StepDot, StepList, type StepState } from '@/components/ui/StepList'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
@@ -149,10 +150,31 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
       ...d.details.filter(r => typeof r.value === 'string' && !r.href).map(r => `${r.label}: ${r.value}`),
       ...d.details.filter(r => r.href).flatMap(r => ['', `${typeof r.value === 'string' ? r.value : r.label}:`, r.href!]),
     ].join('\n')
+    // The receipt as a picture (14 Dec 2026), with the text above - its
+    // explorer links stay tappable - as the message.
+    const strings = (v: unknown): v is string => typeof v === 'string'
+    const file = await receiptFile({
+      name: heroName, initials: initials(cp && !d.exchange && !d.recipients?.length ? (cp.you ? ownAccountName() : cp.handle || cp.name) : heroName),
+      line: `${kindText} · ${d.when}`, amount: d.amount, unit: d.unit, status: d.status, incoming,
+      parties: parties.map(p => ({ label: p.label, name: p.you ? ownAccountName() : p.name, handle: p.handle, address: p.address, chain: p.chain })),
+      rows: [
+        { label: d.whenLabel, value: d.when },
+        ...(d.reference ? [{ label: d.reference.label, value: d.reference.value }] : []),
+        ...d.hashes.map(h => ({ label: h.label, value: `${h.hash.slice(0, 6)}…${h.hash.slice(-4)}` })),
+        ...infoRows.filter(r => strings(r.value)).map(r => ({ label: r.label, value: r.value as string })),
+      ],
+      links: linkRows.map(r => ({ label: strings(r.value) ? r.value : r.label, href: r.href! })),
+    }, `meshport-receipt-${(d.hashes[0]?.hash ?? String(Date.now())).slice(2, 10)}.png`).catch(() => null)
     try {
+      if (file && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: d.title, text }); return }
       if (navigator.share) { await navigator.share({ title: d.title, text }); return }
+      // A computer: the picture to downloads, the text (with the links) to the clipboard.
+      if (file) {
+        const a = document.createElement('a'); a.download = file.name; a.href = URL.createObjectURL(file); a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+      }
       await navigator.clipboard.writeText(text)
-      useUIStore.getState().showToastMessage('Copied - paste it anywhere', 'success')
+      useUIStore.getState().showToastMessage(file ? 'Receipt saved - details and links copied' : 'Copied - paste it anywhere', 'success')
     } catch { /* share sheet closed */ }
   }
 
