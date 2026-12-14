@@ -6,7 +6,7 @@ import { NavIcon } from '@/components/layout/navIcons'
 import type { Ad } from '@/lib/ads'
 
 export const AD_TILE: Record<string, string> = {
-  hub: 'linear-gradient(135deg, #092A23, #1A5C4C)',
+  hub: 'linear-gradient(135deg, #0F3D32, #1A5C4C)',
   swap: 'linear-gradient(135deg, #2B5CE6, #5B8DEF)',
   p2p: 'linear-gradient(135deg, #C2410C, #F59E0B)',
   chat: 'linear-gradient(135deg, #0F766E, #14B8A6)',

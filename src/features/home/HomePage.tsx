@@ -1848,13 +1848,13 @@ function AvailableBalanceCard({
                 const size = digits >= 9 ? 21 : digits >= 8 ? 24 : digits >= 7 ? 26 : digits >= 6 ? 29 : 32
                 return (
                   <span style={{ flexShrink: 0, fontSize: `min(${size}px, 8.2vw)`, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.1, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-                    {balanceHidden ? '$••••••' : <>${whole}{cents ? <span style={{ fontSize: '0.58em', fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>.{cents}</span> : null}</>}
+                    {balanceHidden ? '$••••••' : <>${whole}{cents ? <span style={{ fontSize: '0.58em', fontWeight: 600, color: 'rgba(255,255,255,0.72)' }}>.{cents}</span> : null}</>}
                   </span>
                 )
               }}
             </AnimatedBalanceText>
             {trend || staleLabel || balanceHidden ? (
-              <span className={fade} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 12, fontWeight: 600, color: '#C4F7D2', fontVariantNumeric: 'tabular-nums' }}>
+              <span className={fade} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 12, fontWeight: 600, color: '#7CF0B8', fontVariantNumeric: 'tabular-nums' }}>
                 {balanceHidden ? '•••• · 7d' : staleLabel ? staleLabel
                   : flat ? 'No change · 7d' : <>{change > 0 ? '↗' : '↘'} {change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')} · 7d</>}
               </span>
@@ -1865,8 +1865,8 @@ function AvailableBalanceCard({
         </div>
         <button type="button" onClick={onReceive} className="mp-press"
           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 38, padding: '0 16px', borderRadius: 13, border: 'none', cursor: 'pointer', flexShrink: 0,
-            background: '#C4F7D2', color: '#092A23', font: 'inherit', fontSize: 13, fontWeight: 700 }}>
-          <ActionIcon name="receive" size={15} color="#092A23" />
+            background: '#7CF0B8', color: '#0F3D32', font: 'inherit', fontSize: 13, fontWeight: 700 }}>
+          <ActionIcon name="receive" size={15} color="#0F3D32" />
           Receive
         </button>
       </div>
@@ -2709,16 +2709,17 @@ export function HomePage() {
   const heroCardStyle: React.CSSProperties = {
     // 27 Nov: the same card as the rest of Home (no brand teal) - dark grey or white with the theme.
     // No shadow (2 Dec 2026): with one it looked like it floated over the band.
-    // 13 Dec 2026: a deep green card (#092A23, the user's pick), light and
-    // dark, with white text.
+    // 13 Dec 2026: a deep green card, light and dark (14 Dec: the brand fill,
+    // #0F3D32 light / #145C49 dark, so it shows on the dark page too),
+    // with white text.
     // 14 Dec 2026: a slim bar, the column's full width like the cards under it.
-    padding: '18px 4px 18px 0', background: '#092A23', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 18,
+    padding: '18px 4px 18px 0', background: 'var(--brand)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 18,
     overflow: 'hidden', minWidth: 0,
     display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxSizing: 'border-box',
     boxShadow: 'var(--hero-card-shadow, none)',
     // White text on the teal; the parts that were teal (mark, bar, dot) go white.
-    ['--text-primary' as string]: '#FFFFFF', ['--text-secondary' as string]: 'rgba(255,255,255,0.74)', ['--success-text' as string]: '#C4F7D2',
-    ['--hero-pay' as string]: '#FFFFFF', ['--glass-fill' as string]: '#092A23',
+    ['--text-primary' as string]: '#FFFFFF', ['--text-secondary' as string]: 'rgba(255,255,255,0.74)', ['--success-text' as string]: '#7CF0B8',
+    ['--hero-pay' as string]: '#FFFFFF', ['--glass-fill' as string]: 'var(--brand)',
     ['--hero-chip' as string]: 'rgba(255,255,255,0.14)', ['--hero-badge' as string]: 'rgba(255,255,255,0.16)',
     ['--skel-fill' as string]: 'rgba(255,255,255,0.14)', ['--skel-glow' as string]: 'rgba(255,255,255,0.18)',
   }

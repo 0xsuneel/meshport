@@ -15,7 +15,7 @@ import { useLayoutEffect } from 'react'
 type Entry = { hex: string }
 const stack: Entry[] = []
 
-const pageColor = () => document.documentElement.getAttribute('data-theme') === 'dark' ? '#000000' : '#F5F4F0'
+const pageColor = () => document.documentElement.getAttribute('data-theme') === 'dark' ? '#070B0A' : '#F6F8F7'
 
 /** Any CSS colour (vars, color-mix…) as #rrggbb, read back from a painted pixel. */
 function toHex(css: string): string | null {
@@ -55,7 +55,7 @@ function routeTint(): string | null {
   if (window.matchMedia('(min-width: 980px)').matches) return null
   if (BLACK_PATHS.has(shownPath)) return '#000000'
   if (!TEAL_PATHS.has(shownPath)) return null
-  return document.documentElement.getAttribute('data-theme') === 'dark' ? '#092a23' : '#092a23'
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? '#145C49' : '#0F3D32'
 }
 /** The page now on screen is `path`: the bar takes its colour at once. */
 export function showPathNow(path: string) {
