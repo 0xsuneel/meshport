@@ -237,11 +237,18 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
               the amount and where it stands. */}
           <div style={{ marginTop: 8, filter: 'drop-shadow(0 8px 16px rgba(0,0,0,0.07))' }}>
           <div style={{ background: 'var(--surface)', border: '1px solid var(--soft-edge)', borderBottom: 0, borderRadius: '22px 22px 0 0' }}>
-          <div style={{ textAlign: 'center', padding: '22px 14px 18px' }}>
+          {/* The top in the brand colour (14 Dec 2026), as on the success
+              screen: white text, lighter status colours that read on navy. */}
+          <div style={{ textAlign: 'center', padding: '22px 14px 20px', margin: '-1px -1px 0', borderRadius: '22px 22px 0 0', background: 'var(--hero-fill)', color: '#fff',
+            ['--text-primary' as string]: '#FFFFFF', ['--text-secondary' as string]: 'rgba(255,255,255,0.72)', ['--text-muted' as string]: 'rgba(255,255,255,0.55)',
+            ['--brand' as string]: '#FFFFFF', ['--brand-text' as string]: '#FFFFFF', ['--border' as string]: 'rgba(255,255,255,0.18)',
+            ['--success' as string]: '#7CF0B8', ['--success-text' as string]: '#7CF0B8', ['--warning' as string]: '#F5C065', ['--warning-text' as string]: '#F5C065',
+            ['--danger' as string]: '#FF8A8A', ['--danger-text' as string]: '#FF8A8A',
+            ['--surface' as string]: 'var(--hero-fill)', ['--bg' as string]: 'rgba(255,255,255,0.10)' } as React.CSSProperties}>
             <div style={{ position: 'relative', width: 76, height: 76, margin: '0 auto' }}>
               <span aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: '50%', overflow: 'hidden', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 26,
                 color: incoming ? 'var(--success-text)' : 'var(--brand-text)',
-                background: cpChainOnly ? 'var(--surface)' : incoming ? 'color-mix(in srgb, var(--success) 14%, transparent)' : 'color-mix(in srgb, var(--brand) 12%, transparent)',
+                background: cpChainOnly ? '#FFFFFF' : incoming ? 'color-mix(in srgb, var(--success) 14%, transparent)' : 'color-mix(in srgb, var(--brand) 12%, transparent)',
                 border: cpChainOnly ? '1px solid var(--border)' : 'none', boxSizing: 'border-box' }}>
                 {cpChainOnly ? <img src={chainLogoByName(cp!.chain!)!} alt="" width={52} height={52} />
                   : cp && !d.exchange && !d.recipients?.length ? (<>
@@ -254,7 +261,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
               </span>
               {(cpChainOnly || (cp && !d.exchange && !d.recipients?.length)) && (
                 <span aria-hidden style={{ position: 'absolute', right: -2, bottom: -2, width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center',
-                  background: `color-mix(in srgb, ${statusTone} 18%, var(--bg))`, boxShadow: '0 0 0 3px var(--surface)', color: statusTone }}>
+                  background: `color-mix(in srgb, ${statusTone} 22%, var(--hero-fill))`, boxShadow: '0 0 0 3px var(--hero-fill)', color: statusTone }}>
                   {d.status === 'pending' ? <Clock size={15} strokeWidth={2.6} />
                     : d.status === 'failed' ? <X size={15} strokeWidth={3} />
                     : <ArrowDown size={16} strokeWidth={2.8} style={{ transform: incoming ? 'rotate(45deg)' : 'rotate(-135deg)' }} />}
