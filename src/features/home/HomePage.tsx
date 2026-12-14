@@ -594,9 +594,10 @@ const TILE_GROUPS: { title: string; ids: string[] }[] = [
 ]
 // Home's Quick Actions: three of these, then More (13 Dec 2026: Multichain
 // moved under the balance card, so it's no longer one of Home's tiles).
-const HOME_TILE_COUNT = 8
+// 14 Dec 2026: seven picks; Updates is always the eighth tile on the phone.
+const HOME_TILE_COUNT = 7
 // 13 Dec 2026: Home shows eight tiles in a grid (the user's reference layout).
-const DEFAULT_HOME_TILES = ['insights', 'p2p', 'nearby', 'split', 'request', 'scan', 'rewards', 'help']
+const DEFAULT_HOME_TILES = ['insights', 'p2p', 'nearby', 'split', 'scan', 'rewards', 'help']
 const HOME_TILE_TONES: TileTone[] = ['peach', 'butter', 'mint', 'peach', 'mint', 'butter', 'butter', 'mint'] // Home's grid: by position
 const HOME_TILES_KEY = 'mp_home_tiles'
 // Staff mode (/business) opens ON TOP of Home - it slides in from the right
@@ -675,9 +676,11 @@ function QuickTile({ def, tone, height, onClick, dim, dot, locked, badge, disabl
 }
 
 // ── More Actions Sheet ────────────────────────────────────────────────────────
-function MoreSheet({ open, onClose, navigate, hasOngoingP2P, homeTiles, onSaveHomeTiles, updates }: {
+function MoreSheet({ open, onClose, navigate, hasOngoingP2P, homeTiles, onSaveHomeTiles, updates, editOnOpen }: {
   open: boolean; onClose: () => void; navigate: (p: string) => void; hasOngoingP2P?: boolean
   homeTiles: string[]; onSaveHomeTiles: (ids: string[]) => void
+  /** Opened from Quick Actions' Edit: start in the editor; Cancel closes the sheet. */
+  editOnOpen?: boolean
   /** Phone: the latest updates, at the top of the sheet (moved off Home, 12 Dec 2026). */
   updates?: ReactNode
 }) {
@@ -718,7 +721,7 @@ function MoreSheet({ open, onClose, navigate, hasOngoingP2P, homeTiles, onSaveHo
   // Edit Home: pick Home's three. Order is the order they're added.
   const [draft, setDraft] = useState<string[] | null>(null)
   const [draftNote, setDraftNote] = useState('')
-  useEffect(() => { if (!open) { setDraft(null); setDraftNote('') } }, [open])
+  useEffect(() => { if (!open) { setDraft(null); setDraftNote('') } else if (editOnOpen) setDraft(homeTiles) }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   const editing = draft !== null
   const addToHome = (id: string) => {
     if (!draft) return
@@ -737,7 +740,7 @@ function MoreSheet({ open, onClose, navigate, hasOngoingP2P, homeTiles, onSaveHo
   const content = (
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-        <span style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-0.3px', color: 'var(--text-primary)' }}>{editing ? 'Edit Home' : 'Quick actions'}</span>
+        <span style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-0.3px', color: 'var(--text-primary)' }}>{editing ? 'Edit Quick Actions' : 'Quick actions'}</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {editing
             ? pill('Reset', () => { setDraft(homeTilesFor(DEFAULT_HOME_TILES, business)); setDraftNote('') })
@@ -766,7 +769,7 @@ function MoreSheet({ open, onClose, navigate, hasOngoingP2P, homeTiles, onSaveHo
               onClick={() => { setDraft(draft.filter(x => x !== id)); setDraftNote('') }} />
           }))}
           <p style={{ margin: '8px 2px 0', minHeight: 18, fontSize: 13, fontWeight: draftNote ? 600 : 400, color: draftNote ? 'var(--danger-text)' : 'var(--text-secondary)' }}>
-            {draftNote || (draft.length < HOME_TILE_COUNT ? `Pick ${HOME_TILE_COUNT - draft.length} more to fill Home.` : 'Tap a tile above to swap it out.')}
+            {draftNote || (draft.length < HOME_TILE_COUNT ? `Pick ${HOME_TILE_COUNT - draft.length} more to fill Home.` : 'Tap a tile above to take it off, then add another below.')}
           </p>
         </div>
       )}
@@ -792,7 +795,7 @@ function MoreSheet({ open, onClose, navigate, hasOngoingP2P, homeTiles, onSaveHo
       })}
       {editing && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: 8, marginTop: 18 }}>
-          <button type="button" onClick={() => { setDraft(null); setDraftNote('') }} className="mp-press"
+          <button type="button" onClick={() => { if (editOnOpen) onClose(); else { setDraft(null); setDraftNote('') } }} className="mp-press"
             style={{ height: 48, borderRadius: 14, border: '1px solid var(--border)', background: 'var(--surface)', color: 'var(--text-primary)', font: 'inherit', fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
             Cancel
           </button>
@@ -1790,7 +1793,7 @@ function AnimatedBalanceText({ target, children }: { target: number; children: (
 }
 
 function AvailableBalanceCard({
-  portfolioTotal, balanceHidden, onToggleHidden, walletAddress, onReceive, fmt, cardRef, trend,
+  portfolioTotal, balanceHidden, onToggleHidden, walletAddress, fmt, cardRef, trend,
 }: {
   /** The 7-day change on the balance's own line ("+$63.17 · 7d"), for the compact Home card. */
   inlineTrend?: boolean
@@ -1798,8 +1801,6 @@ function AvailableBalanceCard({
   balanceHidden: boolean
   onToggleHidden: () => void
   walletAddress: string | null
-  /** The bar's Receive button. */
-  onReceive: () => void
   fmt: (n: number, symbol?: string) => string
   cardRef?: RefObject<HTMLDivElement>
   /** End-of-day balances, oldest first (the 7-day change). */
@@ -1813,6 +1814,14 @@ function AvailableBalanceCard({
   const staleLabel = useStaleBalanceLabel(walletAddress)
   const eyeStroke = 'var(--text-secondary)'
   const fade = useFirstShowFade()
+  const { showToastMessage } = useUIStore()
+  const [copied, setCopied] = useState(false)
+  const copyAddress = async () => {
+    if (!walletAddress) return
+    const ok = await copyToClipboard(walletAddress)
+    if (ok) { setCopied(true); window.setTimeout(() => setCopied(false), 1600) }
+    showToastMessage(ok ? 'Address copied' : 'Could not copy', ok ? 'success' : 'error')
+  }
   return (
     <BowedShapeCard background="var(--glass-fill)" cardRef={cardRef} flat>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -1863,12 +1872,19 @@ function AvailableBalanceCard({
             )}
           </div>
         </div>
-        <button type="button" onClick={onReceive} className="mp-press"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 38, padding: '0 16px', borderRadius: 13, border: 'none', cursor: 'pointer', flexShrink: 0,
-            background: '#7CF0B8', color: '#0F3D32', font: 'inherit', fontSize: 13, fontWeight: 700 }}>
-          <ActionIcon name="receive" size={15} color="#0F3D32" />
-          Receive
-        </button>
+        {/* 14 Dec 2026: the wallet address, tap to copy (Receive moved to the round buttons). */}
+        {walletAddress && (
+          <button type="button" onClick={copyAddress} className="mp-press" aria-label={copied ? 'Address copied' : `Copy wallet address ${walletAddress}`}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 38, padding: '0 12px', borderRadius: 13, cursor: 'pointer', flexShrink: 0,
+              background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.18)', color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600 }}>
+            <span style={copied ? { fontSize: 13 } : { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12.5, letterSpacing: '-0.2px' }}>
+              {copied ? 'Copied' : `${walletAddress.slice(0, 6)}…${walletAddress.slice(-4)}`}
+            </span>
+            {copied
+              ? <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7CF0B8" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              : <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7CF0B8" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>}
+          </button>
+        )}
       </div>
     </BowedShapeCard>
   )
@@ -1909,14 +1925,11 @@ function AssetListRow({ icon, fallbackColor, fallbackChar, name, value, amount, 
 // 14 Dec 2026: More is gone (every action is in Quick Actions now); Request
 // takes its place.
 const HERO_BUTTONS = [
-  { label: 'Pay',        path: '/pay',               icon: 'pay' as const },
-  { label: 'Swap',       path: '/swap',              icon: 'swap' as const },
-  { label: 'Multichain', path: '/multichain',        icon: 'hub' as const },
-  { label: 'Request',    path: '/receive?request=1', icon: 'receive' as const },
+  { label: 'Pay',        path: '/pay',        icon: 'pay' as const },
+  { label: 'Receive',    path: '/receive',    icon: 'receive' as const },
+  { label: 'Swap',       path: '/swap',       icon: 'swap' as const },
+  { label: 'Multichain', path: '/multichain', icon: 'hub' as const },
 ]
-// Phone Quick Actions (14 Dec 2026): every action, no View all. Swap,
-// Multichain and Request are the round buttons above, so they aren't repeated.
-const PHONE_TILES = ['insights', 'p2p', 'nearby', 'split', 'scan', 'rewards', 'help']
 
 // ── Feature promo banner ───────────────────────────────────────────────────
 // Auto-rotating promotion banners for MeshPort's features (rewards are
@@ -2703,7 +2716,7 @@ export function HomePage() {
   // Shop staff (invited by a business) also get Staff mode, which used to be
   // reached only from the More sheet. Same device flag the sheet keeps fresh.
   const isStaff = (() => { try { return !!walletAddress && localStorage.getItem(`mp_staff_of_${walletAddress.toLowerCase()}`) === '1' } catch { return false } })()
-  const phoneTileIds = [...PHONE_TILES.filter(id => homeTileAllowed(id, businessAccount)), ...(isStaff && !businessAccount && !accountLock.locked ? ['staff'] : [])]
+  const phoneTileIds = [...homeTileIds, ...(isStaff && !businessAccount && !accountLock.locked ? ['staff'] : [])]
   const tileView = useTileView()
   const saveHomeTileIds = useCallback((ids: string[]) => { setSavedHomeTiles(ids); saveHomeTiles(ids) }, [])
   const heroCardStyle: React.CSSProperties = {
@@ -4132,7 +4145,7 @@ export function HomePage() {
             <div style={{ ...heroCardStyle, marginTop: 16 }}>
               <AvailableBalanceCard
                 portfolioTotal={portfolioTotal} balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden}
-                walletAddress={walletAddress} onReceive={() => navigate('/receive')} fmt={fmt}
+                walletAddress={walletAddress} fmt={fmt}
                 trend={mobileBalanceTrend} inlineTrend
               />
             </div>
@@ -4171,6 +4184,12 @@ export function HomePage() {
             <section aria-label="Quick Actions">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.3px' }}>Quick Actions</span>
+                {/* 14 Dec 2026: pick the seven tiles (Updates stays last). */}
+                <button type="button" onClick={() => setShowMore(true)} aria-label="Edit Quick Actions" className="mp-press"
+                  style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0', font: 'inherit', fontSize: 14, fontWeight: 600, color: 'var(--brand-text)' }}>
+                  <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                  Edit
+                </button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
                 {phoneTileIds.map((id, i) => {
@@ -4488,7 +4507,7 @@ export function HomePage() {
       </div>
 
       {/* ── MORE ACTIONS SHEET ───────────────────────────────────────────────── */}
-      <MoreSheet open={showMore} onClose={() => setShowMore(false)} navigate={navigate} hasOngoingP2P={ongoingTradesCount > 0}
+      <MoreSheet open={showMore} onClose={() => setShowMore(false)} navigate={navigate} hasOngoingP2P={ongoingTradesCount > 0} editOnOpen
         homeTiles={homeTileIds} onSaveHomeTiles={saveHomeTileIds}
         updates={<MoreUpdates items={homeNews.items} loaded={homeNews.loaded} reconnects={homeNews.reconnects}
           onOpen={path => { setShowMore(false); navigate(path) }} />} />
