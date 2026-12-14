@@ -1897,12 +1897,17 @@ function AssetBox({ icon, fallbackColor, fallbackChar, name, value, amount, hidd
 
 
 // Round shortcuts under the balance bar (Receive is on the bar itself).
+// 14 Dec 2026: More is gone (every action is in Quick Actions now); Request
+// takes its place.
 const HERO_BUTTONS = [
-  { label: 'Pay',        path: '/pay',        icon: 'pay' as const },
-  { label: 'Swap',       path: '/swap',       icon: 'swap' as const },
-  { label: 'Multichain', path: '/multichain', icon: 'hub' as const },
-  { label: 'More',       path: '',            icon: 'more' as const },
+  { label: 'Pay',        path: '/pay',               icon: 'pay' as const },
+  { label: 'Swap',       path: '/swap',              icon: 'swap' as const },
+  { label: 'Multichain', path: '/multichain',        icon: 'hub' as const },
+  { label: 'Request',    path: '/receive?request=1', icon: 'receive' as const },
 ]
+// Phone Quick Actions (14 Dec 2026): every action, no View all. Swap,
+// Multichain and Request are the round buttons above, so they aren't repeated.
+const PHONE_TILES = ['insights', 'p2p', 'nearby', 'split', 'scan', 'rewards', 'help']
 
 // ── Feature promo banner ───────────────────────────────────────────────────
 // Auto-rotating promotion banners for MeshPort's features (rewards are
@@ -2685,6 +2690,11 @@ export function HomePage() {
   // Home's three quick action tiles - the person's pick (Edit Home), kept on this device.
   const [savedHomeTiles, setSavedHomeTiles] = useState(loadHomeTiles)
   const homeTileIds = homeTilesFor(savedHomeTiles, useBusinessTab())
+  // Phone Quick Actions: all of them (rewards stays personal-only, as before).
+  // Shop staff (invited by a business) also get Staff mode, which used to be
+  // reached only from the More sheet. Same device flag the sheet keeps fresh.
+  const isStaff = (() => { try { return !!walletAddress && localStorage.getItem(`mp_staff_of_${walletAddress.toLowerCase()}`) === '1' } catch { return false } })()
+  const phoneTileIds = [...PHONE_TILES.filter(id => homeTileAllowed(id, businessAccount)), ...(isStaff && !businessAccount && !accountLock.locked ? ['staff'] : [])]
   const tileView = useTileView()
   const saveHomeTileIds = useCallback((ids: string[]) => { setSavedHomeTiles(ids); saveHomeTiles(ids) }, [])
   const heroCardStyle: React.CSSProperties = {
@@ -2706,24 +2716,20 @@ export function HomePage() {
   const heroShortcuts = (
     // Under the balance bar (13 Dec 2026, the user's reference layout): round
     // shortcuts on a soft green, label under each. More opens the sheet.
-    // Spread edge to edge, so the outer circles line up with the cards' edges.
-    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 14 }}>
+    // 14 Dec 2026: smaller circles, one per column of the Quick Actions grid
+    // below (four equal columns), instead of spread edge to edge.
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10, marginTop: 14 }}>
       {HERO_BUTTONS.map(a => {
-        const isMore = a.icon === 'more'
-        const lockedBtn = !isMore && accountLock.locked && isLockedPath(a.path)
+        const lockedBtn = accountLock.locked && isLockedPath(a.path.split('?')[0])
         const label = a.icon === 'hub' ? tileView('hub').label.replace(/ Hub$/, '') : a.label
-        const dot = isMore && ongoingTradesCount > 0 && !homeTileIds.includes('p2p')
-        const newDot = isMore && !dot && homeNews.hasNew
         return (
-          <button key={a.label} type="button" aria-label={isMore && homeNews.hasNew ? 'More, new updates' : label}
-            onClick={() => { if (isMore) { setShowMore(true); homeNews.markSeen() } else navigate(a.path) }} className="mp-press"
-            style={{ minWidth: 52, maxWidth: '25%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
+          <button key={a.label} type="button" aria-label={label}
+            onClick={() => navigate(a.path)} className="mp-press"
+            style={{ minWidth: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, opacity: lockedBtn ? 0.45 : 1 }}>
-            <span style={{ position: 'relative', width: 52, height: 52, borderRadius: '50%', background: 'var(--tile-mint)', border: '1px solid var(--card-border)', boxSizing: 'border-box', display: 'grid', placeItems: 'center' }}>
-              <ActionIcon name={a.icon} size={22} color="var(--brand-text)" />
+            <span style={{ position: 'relative', width: 44, height: 44, borderRadius: '50%', background: 'var(--tile-mint)', border: '1px solid var(--card-border)', boxSizing: 'border-box', display: 'grid', placeItems: 'center' }}>
+              <ActionIcon name={a.icon} size={20} color="var(--brand-text)" />
               {lockedBtn && <LockBadge />}
-              {dot && <span aria-label="Open P2P trade" style={{ position: 'absolute', top: 0, right: 0, width: 11, height: 11, borderRadius: '50%', background: 'var(--danger)', border: '2px solid var(--bg)' }} />}
-              {newDot && <span aria-label="New updates" style={{ position: 'absolute', top: 0, right: 0, width: 11, height: 11, borderRadius: '50%', background: 'var(--accent)', border: '2px solid var(--bg)' }} />}
             </span>
             <span style={{ maxWidth: '100%', fontSize: 'min(12.5px, 3.2vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center',
               overflow: 'hidden', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{label}</span>
@@ -4148,11 +4154,9 @@ export function HomePage() {
             <section aria-label="Quick Actions">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.3px' }}>Quick Actions</span>
-                <button type="button" onClick={() => { setShowMore(true); homeNews.markSeen() }}
-                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13.5, fontWeight: 600, color: 'var(--brand-text)' }}>View all</button>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
-                {homeTileIds.map((id, i) => {
+                {phoneTileIds.map((id, i) => {
                   const def = tileView(id)
                   const locked = accountLock.locked && isLockedPath(def.path)
                   const tone = HOME_TILE_TONES[i % HOME_TILE_TONES.length]
@@ -4172,6 +4176,23 @@ export function HomePage() {
                     </button>
                   )
                 })}
+                {/* Updates (14 Dec 2026): Arc, Circle and MeshPort news, with a dot when there's something new. */}
+                {(() => {
+                  const tone = HOME_TILE_TONES[phoneTileIds.length % HOME_TILE_TONES.length]
+                  return (
+                    <button type="button" aria-label={homeNews.hasNew ? 'Updates, new' : 'Updates'} className="mp-press"
+                      onClick={() => { homeNews.markSeen(); navigate('/news') }}
+                      style={{ position: 'relative', minWidth: 0, minHeight: 76, borderRadius: 16, border: '1px solid var(--card-border)', background: 'var(--glass-fill)',
+                        boxShadow: 'var(--glass-card)', cursor: 'pointer', font: 'inherit', padding: '8px 4px', display: 'flex', flexDirection: 'column',
+                        alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                      <span style={{ position: 'relative', width: 34, height: 34, borderRadius: 11, background: `var(--tile-${tone})`, display: 'grid', placeItems: 'center' }}>
+                        <ActionIcon name="list" size={20} color={`var(--tile-${tone}-ink)`} />
+                      </span>
+                      <span style={{ maxWidth: '100%', fontSize: 'min(11.5px, 3vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center' }}>Updates</span>
+                      {homeNews.hasNew && <span aria-hidden="true" style={{ position: 'absolute', top: 6, right: 6, width: 9, height: 9, borderRadius: '50%', background: 'var(--accent)' }} />}
+                    </button>
+                  )
+                })()}
               </div>
             </section>
             <RecentPaidCard navigate={navigate} />
