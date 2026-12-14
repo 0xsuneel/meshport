@@ -564,12 +564,13 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
               </AnimatePresence>
             </>)}
             {linkRows.length > 0 && !inlineLink && (
-              <div style={{ display: 'grid', gridTemplateColumns: linkRows.length === 2 && linkRows.every(r => typeof r.value === 'string' && r.value.length <= 17) ? '1fr 1fr' : '1fr', gap: 8, padding: infoRows.length > 0 || d.steps.length > 0 ? '2px 0 16px' : '14px 0 16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: linkRows.length === 2 ? '1fr 1fr' : '1fr', gap: 8, padding: infoRows.length > 0 || d.steps.length > 0 ? '2px 0 16px' : '14px 0 16px' }}>
                 {linkRows.map((r, i) => (
                   <a key={`${r.href}-${i}`} href={r.href} target="_blank" rel="noopener noreferrer"
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '11px 10px', borderRadius: 14, fontSize: 13.5, fontWeight: 700, minWidth: 0,
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: linkRows.length === 2 ? 5 : 6, padding: linkRows.length === 2 ? '11px 6px' : '11px 10px', borderRadius: 14,
+                      fontSize: linkRows.length === 2 ? 13 : 13.5, fontWeight: 700, minWidth: 0, letterSpacing: linkRows.length === 2 ? '-0.1px' : undefined,
                       color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 10%, transparent)', textDecoration: 'none' }}>
-                    <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.value}</span><ExternalLink size={14} style={{ flexShrink: 0 }} />
+                    <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.value}</span><ExternalLink size={linkRows.length === 2 ? 13 : 14} style={{ flexShrink: 0 }} />
                   </a>
                 ))}
               </div>

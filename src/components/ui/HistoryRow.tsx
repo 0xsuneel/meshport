@@ -16,8 +16,30 @@ const TINT: Record<HistoryTone, string> = {
  * processing, a crossed circle when it failed, otherwise the action's icon
  * (green for money coming in, brand for the rest).
  */
-export function HistoryIcon({ tone, icon, size = 38 }: { tone: HistoryTone; icon?: ActionIconName | null; size?: number }) {
+export function HistoryIcon({ tone, icon, size = 38, logo }: { tone: HistoryTone; icon?: ActionIconName | null; size?: number; logo?: string | null }) {
   const tint = TINT[tone]
+  // A cross-chain row (15 Dec 2026): the other chain's logo, with a small
+  // badge for which way the money went (or its state) - as Activity's rows.
+  if (logo) {
+    const badge = tone === 'pending' || tone === 'attention' ? 'var(--warning-text)' : tone === 'failed' ? 'var(--danger-text)' : tone === 'in' ? 'var(--success-text)' : 'var(--brand-text)'
+    return (
+      <div style={{ position: 'relative', width: size, height: size, flexShrink: 0 }}>
+        <span style={{ width: size, height: size, borderRadius: '50%', display: 'grid', placeItems: 'center', overflow: 'hidden', boxSizing: 'border-box',
+          background: 'var(--surface)', border: '1px solid var(--border)' }}>
+          <img src={logo} alt="" width={Math.round(size * 0.74)} height={Math.round(size * 0.74)} decoding="async"
+            onError={e => { (e.currentTarget as HTMLImageElement).src = '/logos/chains/_fallback.svg' }} />
+        </span>
+        <span aria-hidden style={{ position: 'absolute', right: -3, bottom: -3, width: 18, height: 18, borderRadius: '50%', display: 'grid', placeItems: 'center',
+          background: `color-mix(in srgb, ${badge} 18%, var(--surface))`, boxShadow: '0 0 0 2px var(--surface)' }}>
+          {tone === 'pending' || tone === 'attention' ? <ActionIcon name="clock" size={11} color={badge} />
+            : tone === 'failed' ? <svg width="9" height="9" viewBox="0 0 10 10" fill="none"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke={badge} strokeWidth="1.8" strokeLinecap="round" /></svg>
+            : <svg width="10" height="10" viewBox="0 0 12 12" fill="none" style={{ transform: tone === 'in' ? undefined : 'rotate(180deg)' }}>
+                <path d="M9.5 2.5 3 9M3 4.2V9h4.8" stroke={badge} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>}
+        </span>
+      </div>
+    )
+  }
   return (
     <div style={{
       width: size, height: size, borderRadius: '50%', flexShrink: 0, position: 'relative',

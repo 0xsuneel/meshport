@@ -86,6 +86,10 @@ function TradeReceipt({ t, isBuyer, label, counterparty, counterpartyWallet, onO
       title: 'P2P details', status, amountLabel: isBuyer ? 'You bought' : 'You sold',
       amount: `${status === 'failed' ? '' : isBuyer ? '+' : ''}$${t.amountUsdc}`, unit: 'USDC',
       pill: { icon: 'p2p', text: `P2P · ${label}` },
+      // What was paid for what (15 Dec 2026), as a transfer's receipt shows it.
+      flow: status === 'failed' ? undefined : isBuyer
+        ? { sent: { label: 'You paid', value: `${currencySymbol(t.currency)}${t.amountFiat} ${t.currency}` }, got: { label: 'You got', value: `${t.amountUsdc} USDC` } }
+        : { sent: { label: 'You sold', value: `${t.amountUsdc} USDC` }, got: { label: 'You got', value: `${currencySymbol(t.currency)}${t.amountFiat} ${t.currency}` } },
       parties: [{ label: isBuyer ? 'From' : 'To', name: counterparty, address: counterpartyWallet || undefined }],
       steps: [isBuyer ? 'Trade opened' : 'Offer accepted', <>Paid <b>{currencySymbol(t.currency)}{t.amountFiat} {t.currency}</b></>, <>USDC {isBuyer ? 'released to you' : 'released from escrow'}</>],
       whenLabel: t.completedAt ? 'Completed at' : 'Opened at', when: fmtDate(t.completedAt || t.createdAt),

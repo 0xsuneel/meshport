@@ -76,6 +76,9 @@ const CHAIN_LABELS: Record<string, string> = {
 // the history of how these drifted apart and produced wrong links). Now
 // imports explorerTxUrl/arcExplorerTxUrl from that single shared source.
 
+/** "Ethereum Sepolia" → "Ethereum": short enough for a button. */
+export const shortChainName = (name: string) => name.replace(/\s+(Sepolia|Testnet|Fuji|Amoy|Devnet)$/i, '').trim() || name
+
 function chainLabel(raw?: string) {
   if (!raw) return ''
   // A chain the server couldn't name (an old record): never "Unknown" on screen.
@@ -1213,6 +1216,12 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
         : type === 'send' ? { icon: 'pay', text: 'Paid' } : { icon: 'receive', text: 'Received' },
       reason: reasonNote ?? undefined,
       parties: type === 'send' ? [them, youParty('From')] : [them, shopReceipt ? myStoreParty : youParty('To')],
+      // Like a transfer's receipt (15 Dec 2026): what left and what landed, with the fee.
+      flow: {
+        sent: { label: type === 'send' ? 'You paid' : `${theirName.length > 14 ? 'They' : theirName} paid`, value: amtOf(amount, tokenSymbol) },
+        got: { label: type === 'send' ? `${theirName.length > 14 ? 'They' : theirName} got` : 'You got', value: amtOf(amount, tokenSymbol) },
+        ...(anyFee ? { fee: String(anyFee.value) } : {}),
+      },
       steps: ['Payment approved',
         <>Payment made by <b>{type === 'send' ? ownAccountName() : theirLabel}</b></>,
         <>Payment received by <b>{type === 'send' ? theirLabel : shopReceipt ? myStoreName : ownAccountName()}</b></>],
@@ -1268,8 +1277,9 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
       ],
       detailsTitle: out ? 'Transfer details' : biz ? 'Settlement details' : 'Bring details',
       details: [statusDetail, ...moveDetails.filter(r => r.label !== moveLbl.sent && r.label !== moveLbl.received),
-        ...(sourceHref && txHash ? [{ label: out ? 'Arc explorer' : 'Source explorer', value: sourceLinkLabel.replace(/ ↗$/, ''), href: sourceHref }] : []),
-        ...(destinationHref && destinationTxHash ? [{ label: out ? 'Destination explorer' : 'Arc explorer', value: destinationLinkLabel.replace(/ ↗$/, ''), href: destinationHref }] : []),
+        // Side by side (15 Dec 2026): short names so both fit on one row.
+        ...(sourceHref && txHash ? [{ label: out ? 'Arc explorer' : 'Source explorer', value: out ? 'View on ArcScan' : `View on ${shortChainName(other)}`, href: sourceHref }] : []),
+        ...(destinationHref && destinationTxHash ? [{ label: out ? 'Destination explorer' : 'Arc explorer', value: out ? `View on ${shortChainName(other)}` : 'View on ArcScan', href: destinationHref }] : []),
       ],
       action: recoverAction,
       promo: out ? 'multichain' : true,

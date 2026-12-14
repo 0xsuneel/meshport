@@ -3,7 +3,7 @@ import { useStaggerIn } from '@/lib/staggerIn'
 import { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { HistoryIcon } from '@/components/ui/HistoryRow'
-import { CHAIN_LOGO_FILE, chainLogoSrc } from '@/lib/chainLogos'
+import { CHAIN_LOGO_FILE, chainLogoSrc, chainLogoByName } from '@/lib/chainLogos'
 import { enabledTransferDestinations } from '@/lib/transferDestinations'
 import { RecoveryPanel } from './MultichainRecoveryPage'
 // Transfer and claim forms render inline under the Hub's tabs (no page change).
@@ -1186,7 +1186,8 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
                   }}>
                   {/* Same icon as Activity: a spinning ring while it's processing. */}
                   <HistoryIcon tone={isRecovery ? 'attention' : isFailed ? 'failed' : isPending ? 'pending' : isClaim ? 'in' : 'out'}
-                    icon={isClaim ? 'receive' : 'hub'} />
+                    icon={isClaim ? 'receive' : 'hub'}
+                    logo={item.chain && !/^unknown$/i.test(item.chain) ? chainLogoSrc(item.chain) : chainLogoByName(item.chainLabel || '')} />
 
                   {/* Details */}
                   <div style={{ flex: 1, minWidth: 0 }}>
@@ -1556,6 +1557,7 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
         const sourceHref      = isRecoveredClaim ? null : isClaimItem ? externalExplorerUrl(it.sourceTxHash) : arcExplorerTxUrl(it.sourceTxHash)
         const destinationHref = isClaimItem ? arcExplorerTxUrl(it.destinationTxHash) : externalExplorerUrl(it.destinationTxHash)
         const chainName = it.chainLabel || it.chain || '-'
+        const shortChain = chainName.replace(/\s+(Sepolia|Testnet|Fuji|Amoy|Devnet)$/i, '').replace(/_/g, ' ').trim() || chainName
         const move = hubMove(lateArrived[it.id] ? { ...it, arrivedAmount: lateArrived[it.id].arrived, meshportFee: lateArrived[it.id].meshportFee || it.meshportFee } : it)
         const moveLbl = moveLabels(isClaimItem ? 'bring' : 'transfer', it.destinationAddress, walletAddress)
         const netFeeLabel = it.route === 'ub' ? 'Gateway fee' : 'Circle fee'
@@ -1625,8 +1627,8 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
               ] : []),
               ...(it.route ? [{ label: 'Route', value: it.route === 'ub' ? 'Unified Balance' : isCctpx ? 'Circle CCTPx' : 'CCTP' }] : []),
               ...(it.recoveredVia ? [{ label: 'Recovered', value: `Via ${it.recoveredVia.toUpperCase()}` }] : []),
-              ...(sourceHref && it.sourceTxHash ? [{ label: out ? 'Arc explorer' : 'Source explorer', value: out ? 'View on ArcScan' : `View on ${chainName}`, href: sourceHref }] : []),
-              ...(destinationHref && it.destinationTxHash ? [{ label: out ? 'Destination explorer' : 'Arc explorer', value: out ? `View on ${chainName}` : 'View on ArcScan', href: destinationHref }] : []),
+              ...(sourceHref && it.sourceTxHash ? [{ label: out ? 'Arc explorer' : 'Source explorer', value: out ? 'View on ArcScan' : `View on ${shortChain}`, href: sourceHref }] : []),
+              ...(destinationHref && it.destinationTxHash ? [{ label: out ? 'Destination explorer' : 'Arc explorer', value: out ? `View on ${shortChain}` : 'View on ArcScan', href: destinationHref }] : []),
             ],
             promo: out ? 'multichain' : true,
           }
