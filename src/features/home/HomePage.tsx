@@ -1817,8 +1817,8 @@ function AvailableBalanceCard({
     <BowedShapeCard background="var(--glass-fill)" cardRef={cardRef} flat>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
-            <ActionIcon name="wallet" size={14} color="var(--text-secondary)" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
+            <ActionIcon name="wallet" size={15} color="var(--text-secondary)" />
             Total Balance
             <button onClick={onToggleHidden} aria-label="Toggle balance visibility" className="mp-hit"
               style={{ width: 24, height: 22, margin: '-2px 0', borderRadius: '50%', background: 'transparent', border: 'none',
@@ -1838,16 +1838,16 @@ function AvailableBalanceCard({
               )}
             </button>
           </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 1, minWidth: 0, whiteSpace: 'nowrap' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4, minWidth: 0, whiteSpace: 'nowrap' }}>
             <AnimatedBalanceText target={portfolioTotal}>
               {(displayedBalance) => {
                 // fmt() gives "4,938.79", or "1,420" for a whole number (no
                 // decimal part - so no dangling "." is drawn). Large amounts shrink.
                 const [whole, cents] = fmt(displayedBalance).split('.')
                 const digits = whole.replace(/[^0-9]/g, '').length
-                const size = digits >= 9 ? 17 : digits >= 8 ? 19 : digits >= 7 ? 21 : digits >= 6 ? 22 : 24
+                const size = digits >= 9 ? 19 : digits >= 8 ? 21 : digits >= 7 ? 23 : digits >= 6 ? 25 : 28
                 return (
-                  <span style={{ flexShrink: 0, fontSize: `min(${size}px, 6.2vw)`, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.1, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
+                  <span style={{ flexShrink: 0, fontSize: `min(${size}px, 7vw)`, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.1, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
                     {balanceHidden ? '$••••••' : <>${whole}{cents ? <span style={{ fontSize: '0.58em', fontWeight: 600, color: 'rgba(255,255,255,0.6)' }}>.{cents}</span> : null}</>}
                   </span>
                 )
@@ -1864,7 +1864,7 @@ function AvailableBalanceCard({
           </div>
         </div>
         <button type="button" onClick={onReceive} className="mp-press"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, height: 34, padding: '0 14px', borderRadius: 12, border: 'none', cursor: 'pointer', flexShrink: 0,
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 38, padding: '0 16px', borderRadius: 13, border: 'none', cursor: 'pointer', flexShrink: 0,
             background: '#C4F7D2', color: '#092A23', font: 'inherit', fontSize: 13, fontWeight: 700 }}>
           <ActionIcon name="receive" size={15} color="#092A23" />
           Receive
@@ -1974,27 +1974,27 @@ function AdHero({ ad, idx, count, title, height, moved, swipe, onOpen }: {
       onClick={onOpen}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } }}
       style={{ position: 'relative', overflow: 'hidden', minHeight: height, borderRadius: 22, cursor: 'pointer', boxSizing: 'border-box',
-        background: 'var(--tile-mint)', padding: '18px 16px 22px' }}>
+        background: 'var(--tile-mint)', padding: '12px 14px 18px' }}>
       <div key={idx} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, animation: moved ? 'mpBannerIn 220ms var(--ease-out)' : undefined }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--brand-text)', minWidth: 0 }}>
             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
             {ad.sponsor && <span style={{ flexShrink: 0, fontSize: 10, fontWeight: 700, color: 'var(--text-secondary)', background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)', borderRadius: 5, padding: '1px 6px' }}>Sponsored</span>}
           </div>
-          <div style={{ marginTop: 4, fontSize: 17, fontWeight: 750, letterSpacing: '-0.4px', lineHeight: 1.22, color: 'var(--text-primary)', overflow: 'hidden',
+          <div style={{ marginTop: 2, fontSize: 15, fontWeight: 750, letterSpacing: '-0.3px', lineHeight: 1.2, color: 'var(--text-primary)', overflow: 'hidden',
             display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2 }}>{ad.body}</div>
-          <span style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 8, height: 34, padding: '0 5px 0 14px', borderRadius: 999,
-            background: 'var(--text-primary)', color: 'var(--bg)', fontSize: 13, fontWeight: 650 }}>
+          <span style={{ marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 6, height: 28, padding: '0 4px 0 12px', borderRadius: 999,
+            background: 'var(--text-primary)', color: 'var(--bg)', fontSize: 12, fontWeight: 650 }}>
             {isExternalAd(ad) ? 'Open' : 'Try now'}
-            <span style={{ width: 24, height: 24, borderRadius: '50%', background: 'var(--bg)', color: 'var(--text-primary)', display: 'grid', placeItems: 'center' }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            <span style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--bg)', color: 'var(--text-primary)', display: 'grid', placeItems: 'center' }}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </span>
           </span>
         </div>
-        <span aria-hidden style={{ flexShrink: 0, marginRight: 4 }}><AdArt ad={ad} size={84} radius={24} /></span>
+        <span aria-hidden style={{ flexShrink: 0, marginRight: 4 }}><AdArt ad={ad} size={64} radius={20} /></span>
       </div>
       {count > 1 && (
-        <span aria-hidden style={{ position: 'absolute', left: 16, bottom: 10, display: 'flex', gap: 4 }}>
+        <span aria-hidden style={{ position: 'absolute', left: 14, bottom: 7, display: 'flex', gap: 4 }}>
           {Array.from({ length: count }, (_, i) => <span key={i} style={{ width: 5, height: 5, borderRadius: 3, background: 'var(--text-primary)', opacity: 0.2 }} />)}
           <span style={{ position: 'absolute', top: 0, left: -4.5, width: 14, height: 5, borderRadius: 3, background: 'var(--brand-text)',
             transform: `translateX(${idx * 9}px)`, transition: 'transform 200ms var(--ease-out)' }} />
@@ -2703,7 +2703,7 @@ export function HomePage() {
     // 13 Dec 2026: a deep green card (#092A23, the user's pick), light and
     // dark, with white text.
     // 14 Dec 2026: a slim bar, the column's full width like the cards under it.
-    padding: '12px 4px 12px 0', background: '#092A23', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 18,
+    padding: '18px 4px 18px 0', background: '#092A23', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 18,
     overflow: 'hidden', minWidth: 0,
     display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxSizing: 'border-box',
     boxShadow: 'var(--hero-card-shadow, none)',
@@ -4111,7 +4111,7 @@ export function HomePage() {
           // banner, then a slim deep green balance bar with Receive, then round
           // Pay / Swap / Multichain / More shortcuts.
           <div style={{ position: 'relative', zIndex: 3, marginTop: 6 }}>
-            <FeatureBanner height={133} hero onOpen={path => navigate(path)} />
+            <FeatureBanner height={100} hero onOpen={path => navigate(path)} />
             <div style={{ ...heroCardStyle, marginTop: 16 }}>
               <AvailableBalanceCard
                 portfolioTotal={portfolioTotal} balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden}
