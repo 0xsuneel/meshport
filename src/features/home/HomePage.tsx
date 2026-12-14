@@ -1787,7 +1787,11 @@ function AnimatedBalanceText({ target, children }: { target: number; children: (
 // arrow above the address. The balance shown is Arc's; the menu's other
 // entry, Other chains, opens the Multichain Hub (balances on every chain).
 // The menu is portalled: the hero panel clips anything that hangs below it.
-function BalanceChainPicker() {
+function BalanceChainPicker({ arcTotal, otherTotal, otherLoading, hidden, fmt }: {
+  /** Arc balance (what the bar shows) and the other chains' total, in USD. */
+  arcTotal: number; otherTotal: number | null; otherLoading: boolean; hidden: boolean
+  fmt: (n: number) => string
+}) {
   const navigate = useNavigate()
   const btnRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -1820,6 +1824,8 @@ function BalanceChainPicker() {
   }, [open])
   const row: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '10px 12px', borderRadius: 11,
     background: 'none', border: 'none', font: 'inherit', fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', textAlign: 'left', cursor: 'pointer' }
+  const money = (n: number) => (hidden ? '$••••' : `$${fmt(n)}`)
+  const amt: React.CSSProperties = { display: 'block', marginTop: 1, fontSize: 13, fontWeight: 500, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }
   return (
     <>
       <button ref={btnRef} type="button" onClick={toggle} className="mp-press" aria-haspopup="menu" aria-expanded={open}
@@ -1834,11 +1840,14 @@ function BalanceChainPicker() {
       </button>
       {open && createPortal(
         <div ref={menuRef} role="menu" className="mp-fade-in"
-          style={{ position: 'fixed', top: at.top, right: at.right, zIndex: 60, minWidth: 210, padding: 6, borderRadius: 16,
+          style={{ position: 'fixed', top: at.top, right: at.right, zIndex: 60, minWidth: 230, padding: 6, borderRadius: 16,
             background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: '0 12px 32px -8px rgba(0,0,0,0.28)' }}>
           <button type="button" role="menuitemradio" aria-checked onClick={() => setAt(null)} style={row}>
             <img src="/logos/chains/arc.svg" alt="" width={26} height={26} style={{ borderRadius: '50%', flexShrink: 0 }} />
-            <span style={{ flex: 1 }}>Arc Balance</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: 'block' }}>Arc Balance</span>
+              <span style={amt}>{money(arcTotal)}</span>
+            </span>
             <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--brand-text)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
           </button>
           <div aria-hidden style={{ height: 1, background: 'var(--border)', margin: '2px 10px' }} />
@@ -1846,7 +1855,12 @@ function BalanceChainPicker() {
             <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--soft-tile)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
               <ActionIcon name="hub" size={15} color="var(--soft-ink)" />
             </span>
-            <span style={{ flex: 1 }}>Other chains balance</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: 'block' }}>Other chains balance</span>
+              {otherLoading && otherTotal == null
+                ? <span aria-label="Loading" className="mp-skel" style={{ display: 'block', width: 64, height: 12, marginTop: 4, borderRadius: 6 }} />
+                : <span style={amt}>{money(otherTotal ?? 0)}</span>}
+            </span>
             <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6"/></svg>
           </button>
         </div>,
@@ -1857,8 +1871,11 @@ function BalanceChainPicker() {
 }
 
 function AvailableBalanceCard({
-  portfolioTotal, balanceHidden, onToggleHidden, walletAddress, fmt, cardRef,
+  portfolioTotal, balanceHidden, onToggleHidden, walletAddress, fmt, cardRef, otherChainsTotal, otherChainsLoading,
 }: {
+  /** USDC on the user's other chains (the Arc Balance menu's second row). */
+  otherChainsTotal?: number | null
+  otherChainsLoading?: boolean
   portfolioTotal: number
   balanceHidden: boolean
   onToggleHidden: () => void
@@ -1929,7 +1946,7 @@ function AvailableBalanceCard({
             buttons), under the Arc Balance chain picker. */}
         {walletAddress && (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
-          <BalanceChainPicker />
+          <BalanceChainPicker arcTotal={portfolioTotal} otherTotal={otherChainsTotal ?? null} otherLoading={!!otherChainsLoading} hidden={balanceHidden} fmt={fmt} />
           <button type="button" onClick={copyAddress} className="mp-press" aria-label={copied ? 'Address copied' : `Copy wallet address ${walletAddress}`}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 38, padding: '0 12px', borderRadius: 13, cursor: 'pointer', flexShrink: 0,
               background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.18)', color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600 }}>
@@ -2423,11 +2440,11 @@ export function HomePage() {
   }, [walletAddress])
   const [btcPrice,       setBtcPrice]       = useState(() => lastKnownBtcPrice())
   const [eurcPrice,      setEurcPrice]      = useState(() => lastKnownEurcPrice())
-  // The all-chains total used to show on Home's Multichain Hub card (removed
-  // 13 Dec 2026); the scan still runs and keeps its state, nothing draws it here.
-  const [, setUnifiedBalance] = useState<number | null>(null)
+  // The all-chains total: shown in the balance bar's Arc Balance menu as
+  // "Other chains balance" (14 Dec 2026).
+  const [unifiedBalance, setUnifiedBalance] = useState<number | null>(null)
   // True until the first all-chains scan for this wallet has finished.
-  const [, setUnifiedLoading] = useState(true)
+  const [unifiedLoading, setUnifiedLoading] = useState(true)
   const unifiedLoadingRef = useRef(true)
   // Desktop Assets table's real 24h % change column - fetched alongside the
   // BTC price below. `null` per-token means "fetched, unavailable from any
@@ -4187,6 +4204,7 @@ export function HomePage() {
               <AvailableBalanceCard
                 portfolioTotal={portfolioTotal} balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden}
                 walletAddress={walletAddress} fmt={fmt}
+                otherChainsTotal={unifiedBalance} otherChainsLoading={unifiedLoading}
               />
             </div>
             {heroShortcuts}
