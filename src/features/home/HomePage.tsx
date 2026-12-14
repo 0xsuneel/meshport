@@ -1,4 +1,5 @@
 import { PinSheet } from '@/components/ui/PinSheet'
+import { useStatusBarTint } from '@/lib/statusBarTint'
 import { PhotoFill, UserPhoto } from '@/components/ui/PhotoFill'
 import { useBusinessTab, useHubLabel, useMerchant } from '@/lib/merchant'
 import { fetchBtcPriceUsd, lastKnownBtcPrice } from '@/lib/btcPrice'
@@ -664,8 +665,8 @@ function QuickTile({ def, onClick, dim, dot, locked, badge, disabled, ariaLabel 
     <button type="button" onClick={onClick} disabled={disabled} aria-label={ariaLabel ?? def.label} className="mp-press"
       style={{ minWidth: 0, background: 'none', border: 'none', cursor: disabled ? 'default' : 'pointer', font: 'inherit', padding: 0,
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, opacity: dim ? 0.45 : 1 }}>
-      <span style={{ position: 'relative', width: 50, height: 50, borderRadius: 16, background: 'var(--soft-tile)', display: 'grid', placeItems: 'center' }}>
-        <ActionIcon name={def.icon} size={23} color="var(--soft-ink)" />
+      <span style={{ position: 'relative', width: 54, height: 54, borderRadius: 17, background: 'var(--soft-tile)', display: 'grid', placeItems: 'center' }}>
+        <ActionIcon name={def.icon} size={26} color="var(--soft-ink)" />
         {dot && <span aria-label="Open P2P trade" style={{ position: 'absolute', top: -2, right: -2, width: 11, height: 11, borderRadius: '50%', background: 'var(--danger)', boxShadow: '0 0 0 2px var(--surface)' }} />}
         {badge && (
           <span aria-hidden style={{ position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: badge === 'on' ? 11 : 14, fontWeight: 700, lineHeight: 1,
@@ -3843,6 +3844,8 @@ export function HomePage() {
   // (white in light, black in dark), so the header uses the page's own colours.
   // The band styling is kept behind this flag in case it comes back.
   const onBand = false
+  // The status bar matches the top tint, so the tint runs up under the clock.
+  useStatusBarTint(isDesktop ? null : 'var(--home-tint)')
   // On the band (27 Nov, 8): search and bell share one darker-teal pill
   // (white icons, a thin divider between), so each button itself is bare.
   const headerChip: React.CSSProperties = onBand
@@ -3865,6 +3868,10 @@ export function HomePage() {
     }}>
       {/* The teal band that sat behind the header (27 Nov) was removed on
           13 Dec 2026: Home's top is the page colour in both themes. */}
+      {/* 14 Dec 2026: a soft brand tint at the top on phones, fading into the
+          page, so Home isn't plain grey (light) or plain black (dark). */}
+      {!isDesktop && <div aria-hidden style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 420, pointerEvents: 'none',
+        background: 'linear-gradient(180deg, var(--home-tint) 0px, var(--home-tint) 170px, var(--bg) 420px)' }} />}
 
       {/* ── HEADER - floating card, no border ─────────────────────────────── */}
       {/* Desktop: DesktopHeader already covers profile/search/notifications
@@ -3877,7 +3884,7 @@ export function HomePage() {
         // Frosted like the bottom nav (index.css, "Frosted bars"): the cards
         // that scroll under it turn into a soft blur of colour.
         // Phone: teal glass on the band, so the white greeting stays readable when scrolled.
-        ['--frost-tint' as string]: onBand ? 'var(--home-band-top)' : 'var(--bg)',
+        ['--frost-tint' as string]: onBand ? 'var(--home-band-top)' : isDesktop ? 'var(--bg)' : 'var(--home-tint)',
         paddingTop: 'calc(var(--safe-top) + var(--home-header-gap, 14px))',
         paddingBottom: 4, paddingLeft: 20, paddingRight: 20,
         boxSizing: 'border-box',
@@ -4219,8 +4226,8 @@ export function HomePage() {
                       }}
                       style={{ minWidth: 0, background: 'none', border: 'none', cursor: 'pointer', font: 'inherit', padding: 0, display: 'flex', flexDirection: 'column',
                         alignItems: 'center', gap: 7, opacity: locked ? 0.45 : 1 }}>
-                      <span style={{ position: 'relative', width: 50, height: 50, borderRadius: 16, background: 'var(--soft-tile)', display: 'grid', placeItems: 'center' }}>
-                        <ActionIcon name={isUpdates ? 'list' : isMore ? 'more' : def!.icon} size={23} color="var(--soft-ink)" />
+                      <span style={{ position: 'relative', width: 54, height: 54, borderRadius: 17, background: 'var(--soft-tile)', display: 'grid', placeItems: 'center' }}>
+                        <ActionIcon name={isUpdates ? 'list' : isMore ? 'more' : def!.icon} size={26} color="var(--soft-ink)" />
                         {locked && <LockBadge />}
                         {dot && <span aria-hidden style={{ position: 'absolute', top: -2, right: -2, width: 11, height: 11, borderRadius: '50%', background: id === 'p2p' ? 'var(--danger)' : 'var(--accent)', boxShadow: '0 0 0 2px var(--surface)' }} />}
                       </span>
