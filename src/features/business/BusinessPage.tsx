@@ -1056,20 +1056,20 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               address={walletAddress}
               third={{ value: stores.length > 1 ? money(today.onArc) : money(arcBalance), label: 'Ready to cash out', onClick: () => navigate('/biz/balance') }}
               sections={[
-                { id: 'accept', title: 'Accept payments', onViewAll: () => navigate('/biz/account'), items: [
+                { id: 'accept', title: 'Accept payments', items: [
                   { id: 'qr', icon: QrCode, label: 'Show QR', tint: 'mint', onClick: () => { setCollectStart('qr'); open('receive')() } },
                   { id: 'charge', icon: BadgeDollarSign, label: 'Charge', tint: 'butter', onClick: () => { setCollectStart('charge'); open('receive')() } },
                   { id: 'bill', icon: ReceiptText, label: 'Bill', tint: 'peach', onClick: () => { setCollectStart('bill'); open('receive')() } },
                   { id: 'link', icon: Link2, label: 'Pay links', tint: 'sky', onClick: open('links') },
                 ] },
-                { id: 'manage', title: 'Manage business', onViewAll: () => navigate('/biz/account'), items: [
+                { id: 'manage', title: 'Manage business', items: [
                   // Nothing that's already a tab below (Customers, Balance) - 28 Nov.
                   { id: 'credit', icon: BookOpen, label: 'Credit book', tint: 'sky', onClick: open('credit') },
                   { id: 'counters', icon: StoreIcon, label: 'Counters', tint: 'mint', onClick: open('counters') },
                   { id: 'staff', icon: Users, label: 'Staff', tint: 'butter', onClick: open('team') },
                   { id: 'reports', icon: BarChart2, label: 'Reports', tint: 'peach', onClick: open('reports') },
                 ] },
-                { id: 'money', title: 'Money', onViewAll: () => navigate('/biz/balance'), items: [
+                { id: 'money', title: 'Money', items: [
                   // One Pay (one person, a QR, or staff & suppliers at once) and Refund (28 Nov).
                   { id: 'cashout', icon: Banknote, label: 'Cash out', tint: 'mint', onClick: open('cashout') },
                   { id: 'pay', icon: Send, label: 'Pay', tint: 'butter', onClick: () => setPayChoice(true) },
