@@ -1974,7 +1974,7 @@ function AdHero({ ad, idx, count, title, height, moved, swipe, onOpen }: {
       onClick={onOpen}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } }}
       style={{ position: 'relative', overflow: 'hidden', minHeight: height, borderRadius: 22, cursor: 'pointer', boxSizing: 'border-box',
-        background: 'var(--tile-mint)', padding: '12px 14px 18px' }}>
+        background: 'var(--tile-mint)', padding: '13px 15px 19px' }}>
       <div key={idx} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, animation: moved ? 'mpBannerIn 220ms var(--ease-out)' : undefined }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--brand-text)', minWidth: 0 }}>
@@ -1983,7 +1983,7 @@ function AdHero({ ad, idx, count, title, height, moved, swipe, onOpen }: {
           </div>
           <div style={{ marginTop: 2, fontSize: 15, fontWeight: 750, letterSpacing: '-0.3px', lineHeight: 1.2, color: 'var(--text-primary)', overflow: 'hidden',
             display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 2 }}>{ad.body}</div>
-          <span style={{ marginTop: 8, display: 'inline-flex', alignItems: 'center', gap: 6, height: 28, padding: '0 4px 0 12px', borderRadius: 999,
+          <span style={{ marginTop: 9, display: 'inline-flex', alignItems: 'center', gap: 6, height: 30, padding: '0 5px 0 13px', borderRadius: 999,
             background: 'var(--text-primary)', color: 'var(--bg)', fontSize: 12, fontWeight: 650 }}>
             {isExternalAd(ad) ? 'Open' : 'Try now'}
             <span style={{ width: 20, height: 20, borderRadius: '50%', background: 'var(--bg)', color: 'var(--text-primary)', display: 'grid', placeItems: 'center' }}>
@@ -1991,7 +1991,7 @@ function AdHero({ ad, idx, count, title, height, moved, swipe, onOpen }: {
             </span>
           </span>
         </div>
-        <span aria-hidden style={{ flexShrink: 0, marginRight: 4 }}><AdArt ad={ad} size={64} radius={20} /></span>
+        <span aria-hidden style={{ flexShrink: 0, marginRight: 4 }}><AdArt ad={ad} size={66} radius={21} /></span>
       </div>
       {count > 1 && (
         <span aria-hidden style={{ position: 'absolute', left: 14, bottom: 7, display: 'flex', gap: 4 }}>
@@ -4111,7 +4111,7 @@ export function HomePage() {
           // banner, then a slim deep green balance bar with Receive, then round
           // Pay / Swap / Multichain / More shortcuts.
           <div style={{ position: 'relative', zIndex: 3, marginTop: 6 }}>
-            <FeatureBanner height={100} hero onOpen={path => navigate(path)} />
+            <FeatureBanner height={107} hero onOpen={path => navigate(path)} />
             <div style={{ ...heroCardStyle, marginTop: 16 }}>
               <AvailableBalanceCard
                 portfolioTotal={portfolioTotal} balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden}
