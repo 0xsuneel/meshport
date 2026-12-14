@@ -5,10 +5,10 @@
 // the explorer it can be checked on, then the scalloped till-roll edge.
 import { drawMark } from './qrLogo'
 
-const TEAL = '#303D50'
+const TEAL = '#18212D'
 const INK = '#1B1D1F'
 const MUTED = '#5B6168'
-const LINE = '#E3E8E6'
+const LINE = '#E2E7EE'
 const PAGE = '#EEF1F6'
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
 
@@ -157,7 +157,7 @@ export function drawReceiptImage(o: ReceiptImage): HTMLCanvasElement {
   })
   o.links.forEach(l => {
     y += 12
-    g.fillStyle = '#E8F1ED'; g.beginPath(); g.roundRect(X + IN, y, CW - 2 * IN, LINK - 14, 16); g.fill()
+    g.fillStyle = '#EEF1F6'; g.beginPath(); g.roundRect(X + IN, y, CW - 2 * IN, LINK - 14, 16); g.fill()
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = TEAL; g.font = `700 22px ${FONT}`
     g.fillText(fit(g, `${l.label}  ·  ${hostOf(l.href)}`, CW - 2 * IN - 30), W / 2, y + (LINK - 14) / 2 + 1)
     y += LINK - 12

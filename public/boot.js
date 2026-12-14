@@ -51,7 +51,7 @@
             var st = a && a.state;
             if (st && st.isAuthenticated && !st.isLocked && !st.passcodeLockEnabled
                 && (location.pathname === '/' || location.pathname === '') && window.innerWidth < 980) {
-              mtc.content = '#303D50';
+              mtc.content = '#18212D';
             }
           } catch (e2) { /* page colour */ }
           document.head.insertBefore(mtc, document.head.firstChild);
@@ -100,7 +100,7 @@
             });
           }
           var tc = document.createElement('meta');
-          tc.name = 'theme-color'; tc.content = '#303D50'; tc.id = 'mp-splash-theme';
+          tc.name = 'theme-color'; tc.content = '#18212D'; tc.id = 'mp-splash-theme';
           document.head.insertBefore(tc, document.head.firstChild);
         }
       } catch (e) {}
@@ -139,7 +139,7 @@
           '<div style="display:flex;flex-direction:column;align-items:center;gap:16px;padding:0 32px;text-align:center;">' +
             '<div style="color:' + fg + ';font-size:15px;font-weight:600;">Taking longer than usual to load</div>' +
             '<div style="color:' + muted + ';font-size:13px;line-height:1.5;">This can happen right after an update. Tap below to get the latest version.</div>' +
-            '<button id="mp-reload" style="background:#FFFFFF;color:#303D50;border:none;border-radius:14px;padding:12px 28px;font-size:14px;font-weight:700;cursor:pointer;">Reload</button>' +
+            '<button id="mp-reload" style="background:#FFFFFF;color:#18212D;border:none;border-radius:14px;padding:12px 28px;font-size:14px;font-weight:700;cursor:pointer;">Reload</button>' +
           '</div>';
         var rb = document.getElementById('mp-reload');
         if (rb) rb.addEventListener('click', function () { window.location.reload(); });
