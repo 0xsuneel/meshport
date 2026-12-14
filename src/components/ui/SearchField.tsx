@@ -3,7 +3,7 @@ import { useAutoFocus } from '@/hooks/useAutoFocus'
 
 // The one search box style used across the app (Home, Chats, in-conversation
 // search, Activity): a 44px pill in the card colour with a thin border, a
-// search icon, a round clear (✕) button once there's text, and a green focus
+// search icon, a round clear (✕) button once there's text, and a slate (brand) focus
 // ring while typing. 50px tall with a 20px icon (29 Nov). `rotate`: hints that
 // take turns while the box is empty - each slides up into place every few
 // seconds ("Search a name or username" → "Paste a wallet address" → …).
@@ -93,8 +93,8 @@ export function SearchField({ value, onChange, placeholder, autoFocus, onFocus, 
       ...(wrap ? { minHeight: 50, borderRadius: 25 } : { height: 50, minHeight: 50, borderRadius: 999 }),
       padding: `0 ${trailing ? 6 : 8}px 0 16px`, boxSizing: 'border-box', position: 'relative',
       background: 'var(--surface)',
-      border: `1px solid ${focused ? 'color-mix(in srgb, var(--success) 55%, transparent)' : 'var(--border)'}`,
-      boxShadow: focused ? '0 0 0 3px color-mix(in srgb, var(--success) 14%, transparent)' : 'none',
+      border: `1px solid ${focused ? 'color-mix(in srgb, var(--brand-text) 55%, transparent)' : 'var(--border)'}`,
+      boxShadow: focused ? '0 0 0 3px color-mix(in srgb, var(--brand-text) 18%, transparent)' : 'none',
       transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
     }}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" strokeWidth="2" strokeLinecap="round" aria-hidden style={{ flexShrink: 0 }}>
