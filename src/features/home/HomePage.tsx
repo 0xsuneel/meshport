@@ -3,13 +3,12 @@ import { PhotoFill, UserPhoto } from '@/components/ui/PhotoFill'
 import { useBusinessTab, useHubLabel, useMerchant } from '@/lib/merchant'
 import { fetchBtcPriceUsd, lastKnownBtcPrice } from '@/lib/btcPrice'
 import { fetchEurcPriceUsd, lastKnownEurcPrice } from '@/lib/eurcPrice'
-import { portfolioUsd, portfolioTrend } from '@/lib/portfolio'
-import type { BalanceTrend } from '@/lib/balanceTrend'
+import { portfolioUsd } from '@/lib/portfolio'
 import { loadAssetSlot, saveAssetSlot } from '@/lib/assetSlot'
 import { handBiometricPasscode } from '@/lib/biometricHandoff'
 import { prewarmCamera } from '@/lib/scannerPrewarm'
 import { isUbChain } from '@/lib/ubChains'
-import {useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject, type MutableRefObject, type ReactNode} from 'react'
+import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject, type MutableRefObject, type ReactNode} from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams, type NavigateFunction } from 'react-router-dom'
 import { Copy, Check, Users, Download, Share2, DollarSign, X, Fingerprint, ScanFace } from 'lucide-react'
@@ -1764,44 +1763,6 @@ function BowedShapeCard({
 // first moments' recalculation (prices / balances arriving) settle without
 // counting up - the count-up used to replay on every return. Only a real
 // change while Home is open counts up.
-// The balance graph waits for Activity: until it is in, the last graph this
-// device worked out for the wallet is drawn (no blink on a return to Home).
-const TREND_KEY = 'mp:homeTrend:'
-function readSavedTrend(addr: string | null | undefined): BalanceTrend | null {
-  if (!addr) return null
-  try {
-    const t = JSON.parse(localStorage.getItem(TREND_KEY + addr.toLowerCase()) || 'null')
-    return t && Array.isArray(t.values) && Array.isArray(t.labels) && typeof t.change === 'number' ? t : null
-  } catch { return null }
-}
-function saveTrend(addr: string, t: BalanceTrend): void {
-  try { localStorage.setItem(TREND_KEY + addr.toLowerCase(), JSON.stringify({ values: t.values, labels: t.labels, change: t.change })) } catch { /* private mode */ }
-}
-
-// Home balance graph (14 Dec 2026): the last 7 end-of-day balances as a soft
-// line under the address, with a dot on today. No figures - just the shape.
-function BalanceSparkline({ values, width, height = 30 }: { values: number[]; width: number; height?: number }) {
-  const id = useId().replace(/:/g, '')
-  if (values.length < 2 || width <= 0) return null
-  const mn = Math.min(...values), mx = Math.max(...values), pad = 4
-  const span = mx - mn
-  const pts = values.map((v, i) => [i / (values.length - 1) * width, span < 1e-9 ? height / 2 : pad + (1 - (v - mn) / span) * (height - pad * 2)])
-  let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`
-  for (let i = 1; i < pts.length; i++) {
-    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], cx = (x0 + x1) / 2
-    d += ` C${cx.toFixed(1)} ${y0.toFixed(1)} ${cx.toFixed(1)} ${y1.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`
-  }
-  const [lx, ly] = pts[pts.length - 1]
-  return (
-    <svg aria-hidden width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ display: 'block', overflow: 'visible' }}>
-      <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#A8B9D0" stopOpacity="0.42" /><stop offset="1" stopColor="#A8B9D0" stopOpacity="0" /></linearGradient></defs>
-      <path d={`${d} L${width} ${height} L0 ${height} Z`} fill={`url(#${id})`} />
-      <path d={d} fill="none" stroke="#C9D6E6" strokeWidth="2" strokeLinecap="round" />
-      <circle cx={lx} cy={ly} r="3.5" fill="#FFFFFF" />
-    </svg>
-  )
-}
-
 let lastShownBalance: number | null = null
 const SETTLE_MS = 1500
 function AnimatedBalanceText({ target, children }: { target: number; children: (displayed: number) => ReactNode }) {
@@ -1822,11 +1783,82 @@ function AnimatedBalanceText({ target, children }: { target: number; children: (
   return <>{children(displayed)}</>
 }
 
+// Home balance bar's chain picker (14 Dec 2026): "Arc Balance" with a down
+// arrow above the address. The balance shown is Arc's; the menu's other
+// entry, Other chains, opens the Multichain Hub (balances on every chain).
+// The menu is portalled: the hero panel clips anything that hangs below it.
+function BalanceChainPicker() {
+  const navigate = useNavigate()
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState<{ top: number; right: number } | null>(null)
+  const open = at !== null
+  const toggle = () => {
+    if (open) { setAt(null); return }
+    const r = btnRef.current?.getBoundingClientRect()
+    if (r) setAt({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) })
+  }
+  useEffect(() => {
+    if (!open) return
+    const close = (e: Event) => {
+      const t = e.target as Node
+      if (menuRef.current?.contains(t) || btnRef.current?.contains(t)) return
+      setAt(null)
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setAt(null) }
+    const shut = () => setAt(null)
+    document.addEventListener('pointerdown', close, true)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', shut, true)
+    window.addEventListener('resize', shut)
+    return () => {
+      document.removeEventListener('pointerdown', close, true)
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', shut, true)
+      window.removeEventListener('resize', shut)
+    }
+  }, [open])
+  const row: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '10px 12px', borderRadius: 11,
+    background: 'none', border: 'none', font: 'inherit', fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', textAlign: 'left', cursor: 'pointer' }
+  return (
+    <>
+      <button ref={btnRef} type="button" onClick={toggle} className="mp-press" aria-haspopup="menu" aria-expanded={open}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 26, padding: '0 6px 0 4px', borderRadius: 13, background: 'none', border: 'none',
+          color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+        <span style={{ width: 20, height: 20, borderRadius: '50%', background: '#FFFFFF', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+          <img src="/logos/chains/arc.svg" alt="" width={14} height={14} />
+        </span>
+        Arc Balance
+        <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#A8B9D0" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"
+          style={{ transition: 'transform .18s', transform: open ? 'rotate(180deg)' : 'none' }}><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      {open && createPortal(
+        <div ref={menuRef} role="menu" className="mp-fade-in"
+          style={{ position: 'fixed', top: at.top, right: at.right, zIndex: 60, minWidth: 210, padding: 6, borderRadius: 16,
+            background: 'var(--surface)', border: '1px solid var(--border)', boxShadow: '0 12px 32px -8px rgba(0,0,0,0.28)' }}>
+          <button type="button" role="menuitemradio" aria-checked onClick={() => setAt(null)} style={row}>
+            <img src="/logos/chains/arc.svg" alt="" width={26} height={26} style={{ borderRadius: '50%', flexShrink: 0 }} />
+            <span style={{ flex: 1 }}>Arc Balance</span>
+            <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--brand-text)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          </button>
+          <div aria-hidden style={{ height: 1, background: 'var(--border)', margin: '2px 10px' }} />
+          <button type="button" role="menuitem" onClick={() => { setAt(null); navigate('/multichain') }} style={row}>
+            <span style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--soft-tile)', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+              <ActionIcon name="hub" size={15} color="var(--soft-ink)" />
+            </span>
+            <span style={{ flex: 1 }}>Other chains balance</span>
+            <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+          </button>
+        </div>,
+        document.body,
+      )}
+    </>
+  )
+}
+
 function AvailableBalanceCard({
-  portfolioTotal, balanceHidden, onToggleHidden, walletAddress, fmt, cardRef, trend,
+  portfolioTotal, balanceHidden, onToggleHidden, walletAddress, fmt, cardRef,
 }: {
-  /** End-of-day balances, oldest first: drawn as the graph under the address. */
-  trend?: BalanceTrend | null
   portfolioTotal: number
   balanceHidden: boolean
   onToggleHidden: () => void
@@ -1838,17 +1870,6 @@ function AvailableBalanceCard({
   // "Total Balance" + eye; the balance with its cents dimmed and the 7-day
   // change beside it; Receive on the right.
   const staleLabel = useStaleBalanceLabel(walletAddress)
-  // The graph is as wide as the address button above it.
-  const chipRef = useRef<HTMLButtonElement>(null)
-  const [chipW, setChipW] = useState(0)
-  useLayoutEffect(() => {
-    const el = chipRef.current
-    if (!el) return
-    const measure = () => setChipW(w => (w === el.offsetWidth ? w : el.offsetWidth))
-    measure()
-    const ro = new ResizeObserver(measure); ro.observe(el)
-    return () => ro.disconnect()
-  }, [walletAddress])
   const eyeStroke = 'var(--text-secondary)'
   const { showToastMessage } = useUIStore()
   const [copied, setCopied] = useState(false)
@@ -1860,8 +1881,7 @@ function AvailableBalanceCard({
   }
   return (
     <BowedShapeCard background="var(--glass-fill)" cardRef={cardRef} flat>
-      {/* 14 Dec 2026: the address sits up at the top, the balance graph under it. */}
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <div style={{ minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>
             <ActionIcon name="wallet" size={15} color="var(--text-secondary)" />
@@ -1905,10 +1925,12 @@ function AvailableBalanceCard({
             ) : null}
           </div>
         </div>
-        {/* 14 Dec 2026: the wallet address, tap to copy (Receive moved to the round buttons). */}
+        {/* 14 Dec 2026: the wallet address, tap to copy (Receive moved to the round
+            buttons), under the Arc Balance chain picker. */}
         {walletAddress && (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 10, flexShrink: 0, marginTop: -4 }}>
-          <button ref={chipRef} type="button" onClick={copyAddress} className="mp-press" aria-label={copied ? 'Address copied' : `Copy wallet address ${walletAddress}`}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
+          <BalanceChainPicker />
+          <button type="button" onClick={copyAddress} className="mp-press" aria-label={copied ? 'Address copied' : `Copy wallet address ${walletAddress}`}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 38, padding: '0 12px', borderRadius: 13, cursor: 'pointer', flexShrink: 0,
               background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.18)', color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600 }}>
             <span style={copied ? { fontSize: 13 } : { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12.5, letterSpacing: '-0.2px' }}>
@@ -1918,7 +1940,6 @@ function AvailableBalanceCard({
               ? <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#A8B9D0" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
               : <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#A8B9D0" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>}
           </button>
-          {trend && !balanceHidden ? <div style={{ padding: '0 4px' }}><BalanceSparkline values={trend.values} width={Math.max(0, chipW - 8)} /></div> : null}
           </div>
         )}
       </div>
@@ -3725,18 +3746,6 @@ export function HomePage() {
     return () => { cancelled = true; if (t) clearTimeout(t); unsub?.() }
   }, [isDesktop, walletAddress, insightsPeriod])
 
-  // Mobile hero balance graph: the portfolio at the end of each of the last 7
-  // days - each asset's own amounts from Activity, valued at today's prices
-  // (lib/portfolio.ts). Until Activity is in, the last saved graph is drawn.
-  const liveBalanceTrend = useMemo(
-    () => (isDesktop || !homeActivityLoaded ? null
-      : portfolioTrend(homeRecentActivity, { USDC: balance, EURC: eurcBalance, cirBTC: cirBtcBalance }, { EURC: eurcPrice, cirBTC: btcPrice })),
-    [isDesktop, homeActivityLoaded, homeRecentActivity, balance, eurcBalance, cirBtcBalance, eurcPrice, btcPrice],
-  )
-  const savedBalanceTrend = useMemo(() => readSavedTrend(walletAddress), [walletAddress])
-  useEffect(() => { if (liveBalanceTrend && walletAddress) saveTrend(walletAddress, liveBalanceTrend) }, [liveBalanceTrend, walletAddress])
-  const mobileBalanceTrend = liveBalanceTrend ?? (isDesktop ? null : savedBalanceTrend)
-
   const todayChange = useMemo(() => {
     const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0)
     const net = homeRecentActivity
@@ -4177,7 +4186,7 @@ export function HomePage() {
             <div style={{ ...heroCardStyle, border: 'none', borderRadius: 0, padding: '20px 4px 46px 0' }}>
               <AvailableBalanceCard
                 portfolioTotal={portfolioTotal} balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden}
-                walletAddress={walletAddress} fmt={fmt} trend={mobileBalanceTrend}
+                walletAddress={walletAddress} fmt={fmt}
               />
             </div>
             {heroShortcuts}
