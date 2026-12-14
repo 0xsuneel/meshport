@@ -17,7 +17,6 @@ import { DesktopDialogFrame } from './DesktopDialogFrame'
 import { copyToClipboard } from '@/lib/utils'
 import { useUIStore } from '@/store'
 import type { PromoFeature } from './SuccessPromo'
-import { PoweredByFooter } from './PoweredByFooter'
 import { ActionIcon, type ActionIconName } from './ActionIcon'
 import { UserPhoto } from './PhotoFill'
 import { ownAccountName } from '@/lib/ownName'
@@ -143,7 +142,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
       'MeshPort receipt', '',
       `${d.amount}${d.unit ? ` ${d.unit}` : ''}`,
       `Status: ${d.status === 'success' ? 'Successful' : d.status === 'pending' ? 'Processing' : 'Failed'}`,
-      ...(d.parties ?? []).map(p => `${p.label}: ${p.you ? ownAccountName() : p.name}${p.handle ? ` (${p.handle})` : ''}${p.address ? ` ${p.address}` : ''}${p.chain ? ` on ${p.chain}` : ''}`),
+      ...parties.map(p => `${p.label}: ${p.you ? ownAccountName() : p.name}${p.handle ? ` (${p.handle})` : ''}${p.address ? ` ${p.address}` : ''}${p.chain ? ` on ${p.chain}` : ''}`),
       `${d.whenLabel}: ${d.when}`,
       ...d.hashes.map(h => `${h.label}: ${h.hash}`),
       ...d.details.filter(r => typeof r.value === 'string' && !r.href).map(r => `${r.label}: ${r.value}`),
@@ -179,7 +178,8 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
   // The counterpart the record is about: who paid you / whom you paid, or the
   // other chain for a bridge - shown big at the top, as in the history row.
   const incoming = /^\+/.test(d.amount.trim())
-  const parties = d.parties ?? []
+  // From always above To (14 Dec 2026), whatever order a record lists them in.
+  const parties = [...(d.parties ?? [])].sort((a, b) => (a.label === b.label ? 0 : a.label === 'From' ? -1 : 1))
   const cp = parties.find(p => !p.you && (incoming ? p.label === 'From' : p.label === 'To'))
     ?? parties.find(p => !p.you) ?? null
   const cpChainOnly = !!cp?.chain && !cp.handle && !cp.photo && !!chainLogoByName(cp.chain)
@@ -274,7 +274,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
 
           {(parties.length > 0 || !!d.recipients?.length) && (
             <div style={card}>
-            {(d.parties ?? []).map((p, k) => (
+            {parties.map((p, k) => (
               <Rv key={p.label} i={2 + k}>
                 {k > 0 && (
                   <div aria-hidden style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '10px 0' }}>
@@ -488,7 +488,6 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
           )}
           {/* No "For you" offers on a history card (19 Nov 2026) - only on success screens. */}
           </Rv>
-          <PoweredByFooter />
         </div>
       </div>
   )
