@@ -1859,14 +1859,16 @@ function AvailableBalanceCard({
               )}
             </button>
           </div>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4, minWidth: 0, whiteSpace: 'nowrap' }}>
+          {/* 14 Dec 2026: the 7-day change sits on its own line under the
+              balance, so a large balance ($10,000+) never cuts it off. */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 3, marginTop: 4, minWidth: 0, whiteSpace: 'nowrap' }}>
             <AnimatedBalanceText target={portfolioTotal}>
               {(displayedBalance) => {
                 // fmt() gives "4,938.79", or "1,420" for a whole number (no
                 // decimal part - so no dangling "." is drawn). Large amounts shrink.
                 const [whole, cents] = fmt(displayedBalance).split('.')
                 const digits = whole.replace(/[^0-9]/g, '').length
-                const size = digits >= 9 ? 21 : digits >= 8 ? 24 : digits >= 7 ? 26 : digits >= 6 ? 29 : 32
+                const size = digits >= 9 ? 20 : digits >= 8 ? 22 : digits >= 7 ? 24 : digits >= 6 ? 28 : 32
                 return (
                   <span style={{ flexShrink: 0, fontSize: `min(${size}px, 8.2vw)`, fontWeight: 700, letterSpacing: '-0.03em', lineHeight: 1.1, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
                     {balanceHidden ? '$••••••' : <>${whole}{cents ? <span style={{ fontSize: '0.58em', fontWeight: 600, color: 'rgba(255,255,255,0.72)' }}>.{cents}</span> : null}</>}
