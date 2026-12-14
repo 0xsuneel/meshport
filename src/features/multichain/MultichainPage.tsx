@@ -201,7 +201,7 @@ function itemMoneyUnit(item: ActivityItem, n: number): string {
 function hubMove(item: ActivityItem): MoveBreakdown | null {
   if (item.isRecovery || item.chainReceipt || item.status !== 'success') return null
   return item.type === 'transfer'
-    ? moveBreakdown('transfer', { amount: item.amount, arrivedAmount: item.arrivedAmount })
+    ? moveBreakdown('transfer', { amount: item.amount, arrivedAmount: item.arrivedAmount, meshportFee: item.meshportFee })
     : moveBreakdown('bring', { amount: item.amount, arrivedAmount: item.arrivedAmount, claimedAmount: item.claimedAmount, meshportFee: item.meshportFee })
 }
 
@@ -552,6 +552,22 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
   const [dbActivity, setDbActivity]       = useState<ActivityItem[]>([])
   const [loadingActivity, setLoadingActivity] = useState(true)
   const [selectedItem, setSelectedItem]   = useState<ActivityItem | null>(null)
+  // A finished Transfer saved without what arrived (14 Dec 2026): read it from
+  // Circle's record once and keep it on the row, so its receipt shows
+  // "Receiver got" and the fee.
+  const [lateArrived, setLateArrived] = useState<Record<string, { arrived: number; meshportFee: number }>>({})
+  useEffect(() => {
+    const it = selectedItem
+    if (!it || it.type !== 'transfer' || it.status !== 'success' || it.arrivedAmount != null || !it.sourceTxHash || !walletAddress) return
+    let live = true
+    const burn = it.sourceTxHash
+    import('@/lib/moveArrived').then(({ transferArrival }) => transferArrival(burn, walletAddress, it.tokenSymbol || 'USDC')).then(a => {
+      if (!a || !live) return
+      setLateArrived(m => ({ ...m, [it.id]: a }))
+      void import('@/lib/ActivityService').then(({ setActivityArrived }) => setActivityArrived(burn, walletAddress, a.arrived, a.meshportFee))
+    }).catch(() => {})
+    return () => { live = false }
+  }, [selectedItem, walletAddress])
   // The row last opened flashes once (same highlight as the main Activity).
   const [flashId, setFlashId]             = useState<string | null>(null)
   // Server-owned claims (Supabase `claims` table) - this is the ONLY source
@@ -800,6 +816,7 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
           amount:     item.amount ?? 0,
           // What the receiver got after Circle's / Gateway's fee (filled in by transfer-worker).
           arrivedAmount: item.arrivedAmount ?? undefined,
+          meshportFee: item.metadata?.meshport_fee != null ? Number(item.metadata.meshport_fee) : undefined,
           chain:      item.metadata?.destinationChain || item.destinationChain || item.metadata?.toChain || item.toChain || item.metadata?.sourceChain || item.sourceChain || '',
           chainLabel: (() => {
             const raw = item.metadata?.destinationChain || item.destinationChain || item.metadata?.toChain || item.toChain || item.metadata?.chain || item.chain || item.metadata?.sourceChain || item.sourceChain || ''
@@ -1538,7 +1555,7 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
         const sourceHref      = isRecoveredClaim ? null : isClaimItem ? externalExplorerUrl(it.sourceTxHash) : arcExplorerTxUrl(it.sourceTxHash)
         const destinationHref = isClaimItem ? arcExplorerTxUrl(it.destinationTxHash) : externalExplorerUrl(it.destinationTxHash)
         const chainName = it.chainLabel || it.chain || '-'
-        const move = hubMove(it)
+        const move = hubMove(lateArrived[it.id] ? { ...it, arrivedAmount: lateArrived[it.id].arrived, meshportFee: lateArrived[it.id].meshportFee || it.meshportFee } : it)
         const moveLbl = moveLabels(isClaimItem ? 'bring' : 'transfer', it.destinationAddress, walletAddress)
         const netFeeLabel = it.route === 'ub' ? 'Gateway fee' : 'Circle fee'
         const status = it.status === 'success' ? 'success' : it.status === 'failed' ? 'failed' : 'pending'

@@ -471,7 +471,8 @@ const paidOrderTitle = (md: any, number: string, received: boolean, short = fals
 export function activityMove(record: ActivityRecord): MoveBreakdown | null {
   const md: any = record.metadata || {}
   if (record.activityType === 'bridge') {
-    return moveBreakdown('transfer', { amount: record.amount, arrivedAmount: record.arrivedAmount, status: record.status })
+    return moveBreakdown('transfer', { amount: record.amount, arrivedAmount: record.arrivedAmount, status: record.status,
+      meshportFee: md.meshport_fee != null ? Number(md.meshport_fee) : null })
   }
   if (record.activityType === 'claim') {
     return moveBreakdown('bring', {
@@ -876,7 +877,23 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
     : ''
   const isSwapType = type === 'swap'
 
-  const move = activityMove(record)
+  // A finished Transfer saved without what arrived (14 Dec 2026): read it from
+  // Circle's record once and keep it on the row, so the receipt can show
+  // "Receiver got" and the fee.
+  const [late, setLate] = useState<{ arrived: number; meshportFee: number } | null>(null)
+  const myWallet = String((record as any).walletAddress || '')
+  const needsArrived = type === 'bridge' && status === 'completed' && record.arrivedAmount == null && !!txHash && !!myWallet
+  useEffect(() => {
+    if (!needsArrived) return
+    let live = true
+    import('@/lib/moveArrived').then(({ transferArrival }) => transferArrival(txHash, myWallet, tokenSymbol || 'USDC')).then(a => {
+      if (!a || !live) return
+      setLate(a)
+      void import('@/lib/ActivityService').then(({ setActivityArrived }) => setActivityArrived(txHash!, myWallet, a.arrived, a.meshportFee))
+    }).catch(() => {})
+    return () => { live = false }
+  }, [needsArrived, txHash, myWallet, tokenSymbol])
+  const move = activityMove(late ? { ...record, arrivedAmount: late.arrived, metadata: { ...(record.metadata ?? {}), ...(late.meshportFee > 0 ? { meshport_fee: late.meshportFee } : {}) } } : record)
   const moveLbl = moveLabels(isTransfer ? 'transfer' : 'bring', (record as any).counterpartyAddress, (record as any).walletAddress)
   // A payment to or from a business (order, bill, Shop QR): it has a receipt number.
   const isBusinessPayment = !!((metadata as any)?.merchantPayment || (metadata as any)?.merchantVia === 'shop_qr' || (metadata as any)?.merchantOrderKind)

@@ -46,8 +46,10 @@ export function moveBreakdown(kind: 'bring' | 'transfer', p: {
     if (arrived == null || arrived <= 0) return null
     const sent = num(p.amount)
     if (sent == null || arrived > sent + 0.000001) return null
-    const fees = micro(Math.max(0, sent - arrived))
-    return { sent, received: arrived, fees, meshportFee: 0, networkFee: fees }
+    // MeshPort's fee (router transfers) is paid on top of the amount sent.
+    const meshport = Math.max(0, num(p.meshportFee) ?? 0)
+    const network = micro(Math.max(0, sent - arrived))
+    return { sent: micro(sent + meshport), received: arrived, fees: micro(network + meshport), meshportFee: micro(meshport), networkFee: network }
   }
   // Bring: a completed row's amount is what arrived (Activity rewrites it on completion).
   const received = arrived ?? num(p.amount)

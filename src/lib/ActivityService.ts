@@ -330,6 +330,36 @@ export async function setActivityDestinationTx(txHash: string, walletAddress: st
 }
 
 /**
+ * Fills in what a Transfer's receiver actually got (arrived_amount) on a row
+ * that has none yet - never replaces one. From Circle's record of the burn
+ * (lib/moveArrived), so the receipt can show "Receiver got" and the fee.
+ */
+export async function setActivityArrived(txHash: string, walletAddress: string, arrived: number, meshportFee = 0): Promise<void> {
+  if (!(arrived > 0) || !txHash || !walletAddress) return
+  const SUPA_URL = (import.meta.env.VITE_SUPABASE_URL as string) || ''
+  try {
+    const { authHeaders } = await import('./chatService')
+    const where = `tx_hash=eq.${encodeURIComponent(txHash.toLowerCase())}&wallet_address=eq.${encodeURIComponent(walletAddress.toLowerCase())}&arrived_amount=is.null`
+    const headers = { ...(await authHeaders()), 'Content-Type': 'application/json' }
+    // MeshPort's fee goes in metadata, kept with what's there.
+    let metadata: Record<string, unknown> | undefined
+    if (meshportFee > 0) {
+      const cur = await fetch(`${SUPA_URL}/rest/v1/activity?${where}&select=metadata&limit=1`, { headers }).then(r => (r.ok ? r.json() : [])).catch(() => [])
+      if (!Array.isArray(cur) || !cur.length) return
+      metadata = { ...(cur[0]?.metadata ?? {}), meshport_fee: meshportFee }
+    }
+    await fetch(`${SUPA_URL}/rest/v1/activity?${where}`, {
+      method: 'PATCH',
+      headers: { ...headers, 'Prefer': 'return=minimal' },
+      body: JSON.stringify({ arrived_amount: arrived, ...(metadata ? { metadata } : {}) }),
+    })
+    invalidateActivityMirror(walletAddress)
+  } catch (e) {
+    console.error('[ActivityService] setActivityArrived failed:', txHash, e instanceof Error ? e.message : e)
+  }
+}
+
+/**
  * Whether ANY activity row already exists for this wallet under EITHER the
  * plain or `recv_`-prefixed form of a tx hash - i.e. "has this blockchain
  * transaction already been represented in this wallet's history, under any
@@ -534,6 +564,9 @@ export const Activity = {
       }
       const updated = res.ok ? await res.json() : []
       invalidateActivityMirror(p.walletAddress)
+      // What the receiver actually got, from Circle's record (14 Dec 2026) - for the receipt.
+      void import('./moveArrived').then(({ transferArrival }) => transferArrival(p.txHash, p.walletAddress))
+        .then(a => { if (a) return setActivityArrived(p.txHash, p.walletAddress, a.arrived, a.meshportFee) }).catch(() => {})
       if (!res.ok || !Array.isArray(updated) || updated.length === 0) {
         // Fallback: no existing row to finalize - record it fresh, same as
         // the pre-existing behavior this replaces.
