@@ -136,6 +136,8 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
   const d = detail
   const infoRows = d.details.filter(r => !r.href)
   const linkRows = d.details.filter(r => r.href)
+  // A single explorer link goes beside the details toggle (see below).
+  const inlineLink = linkRows.length === 1 && (infoRows.length > 0 || d.steps.length > 0) ? linkRows[0] : null
   const line = <div style={{ height: 1, background: 'var(--border)', margin: '18px 0' }} />
   const muted = 'var(--text-secondary)'
 
@@ -474,11 +476,22 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
 
             {/* Explorer links stay visible under the details toggle (19 Nov
                 2026); the details open above them and push them down. */}
+            {/* One explorer link sits beside the toggle (14 Dec 2026), so the
+                receipt fits one screen; more than one keep their own row below. */}
             {(infoRows.length > 0 || d.steps.length > 0) && (<>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: hasHashes ? 6 : 0, paddingBottom: inlineLink ? 8 : 0, borderTop: hasHashes ? '1px solid var(--border)' : 'none' }}>
               <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
-                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, color: 'var(--brand-text)', fontWeight: 700, fontSize: 15, padding: '14px 0 12px', marginTop: hasHashes ? 6 : 0, background: 'none', border: 0, borderTop: hasHashes ? '1px solid var(--border)' : 'none', cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-start', gap: 6, color: 'var(--brand-text)', fontWeight: 700, fontSize: 15, padding: '10px 0', background: 'none', border: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
                 {d.detailsTitle} <ChevronDown size={16} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
               </button>
+              {inlineLink && (
+                <a href={inlineLink.href} target="_blank" rel="noopener noreferrer"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '9px 14px', borderRadius: 999, fontSize: 13.5, fontWeight: 700, flexShrink: 0, maxWidth: '62%',
+                    color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 10%, transparent)', textDecoration: 'none' }}>
+                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{inlineLink.value}</span><ExternalLink size={14} style={{ flexShrink: 0 }} />
+                </a>
+              )}
+              </div>
               <AnimatePresence initial={false}>
               {open && (
                 <motion.div key="more" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
@@ -504,7 +517,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
               )}
               </AnimatePresence>
             </>)}
-            {linkRows.length > 0 && (
+            {linkRows.length > 0 && !inlineLink && (
               <div style={{ display: 'grid', gridTemplateColumns: linkRows.length === 2 && linkRows.every(r => typeof r.value === 'string' && r.value.length <= 17) ? '1fr 1fr' : '1fr', gap: 8, padding: infoRows.length > 0 || d.steps.length > 0 ? '2px 0 16px' : '14px 0 16px' }}>
                 {linkRows.map((r, i) => (
                   <a key={`${r.href}-${i}`} href={r.href} target="_blank" rel="noopener noreferrer"
