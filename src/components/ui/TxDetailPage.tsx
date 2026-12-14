@@ -134,6 +134,83 @@ function Rv({ i, children }: { i: number; children: ReactNode }) {
   )
 }
 
+/** "06:55 PM, 15 Dec 2026" - the time a receipt shows. */
+export const receiptWhen = (at: Date = new Date()) =>
+  `${at.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}, ${at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
+
+/** Who the receipt is about, as its band shows it (shared with Share). */
+function receiptHero(d: TxDetail) {
+  const incoming = /^\+/.test(d.amount.trim())
+  // From always above To (14 Dec 2026), whatever order a record lists them in.
+  const parties = [...(d.parties ?? [])].sort((a, b) => (a.label === b.label ? 0 : a.label === 'From' ? -1 : 1))
+  const cp = parties.find(p => !p.you && (incoming ? p.label === 'From' : p.label === 'To'))
+    ?? parties.find(p => !p.you) ?? null
+  const cpChainOnly = !!cp?.chain && (cp.addressOnly || (!cp.handle && !cp.photo)) && !!chainLogoByName(cp.chain)
+  const heroName = d.exchange ? 'Swap'
+    : d.recipients?.length ? d.title.replace(/ details$/i, '')
+    : !cp ? d.title.replace(/ details$/i, '')
+    : cpChainOnly ? `${cp.label} ${cp.chain}`
+    : cp.you ? ownAccountName() : cp.name
+  const kindText = d.pill ? (typeof d.pill === 'string' ? d.pill : d.pill.text) : d.amountLabel
+  return { incoming, parties, cp, cpChainOnly, heroName, kindText }
+}
+
+/**
+ * Shares a receipt (15 Dec 2026): the picture and the text the history
+ * receipt sends. Success screens call it with the same TxDetail, so a
+ * receipt shared right after paying matches one shared from history.
+ */
+export async function shareTxDetail(d: TxDetail) {
+  const { incoming, parties, cp, heroName, kindText } = receiptHero(d)
+  const infoRows = d.details.filter(r => !r.href)
+  const linkRows = d.details.filter(r => r.href)
+  const text = [
+    'MeshPort receipt', '',
+    `${d.amount}${d.unit ? ` ${d.unit}` : ''}`,
+    `Status: ${d.status === 'success' ? 'Successful' : d.status === 'pending' ? 'Processing' : 'Failed'}`,
+    ...parties.map(p => p.addressOnly
+      ? `${p.label}: ${p.address || p.name}${p.chain ? ` on ${p.chain}` : ''}`
+      : `${p.label}: ${p.you ? ownAccountName() : p.name}${p.handle ? ` (${p.handle})` : ''}${p.address ? ` ${p.address}` : ''}${p.chain ? ` on ${p.chain}` : ''}`),
+    ...(d.exchange ? [`You paid: ${d.exchange.paid}`, `You got: ${d.exchange.got}`, ...(d.exchange.fee ? [`Fee: ${d.exchange.fee}`] : [])] : []),
+    ...(d.flow ? [`${d.flow.sent.label}: ${d.flow.sent.value}`, `${d.flow.got.label}: ${d.flow.got.value}`, ...(d.flow.fee ? [`Fee: ${d.flow.fee}`] : [])] : []),
+    `${d.whenLabel}: ${d.when}`,
+    ...d.hashes.map(h => `${h.label}: ${h.hash}`),
+    ...d.details.filter(r => typeof r.value === 'string' && !r.href).map(r => `${r.label}: ${r.value}`),
+    ...d.details.filter(r => r.href).flatMap(r => ['', `${typeof r.value === 'string' ? r.value : r.label}:`, r.href!]),
+  ].join('\n')
+  // The receipt as a picture (14 Dec 2026), with the text above - its
+  // explorer links stay tappable - as the message.
+  const strings = (v: unknown): v is string => typeof v === 'string'
+  const file = await receiptFile({
+    name: heroName, initials: initials(cp && !d.exchange && !d.recipients?.length ? (cp.you ? ownAccountName() : cp.handle || cp.name) : heroName),
+    line: `${kindText} · ${d.when}`, amount: d.amount, unit: d.unit, status: d.status, incoming,
+    // A cross-chain move: only the wallet address and its chain, as on the page.
+    parties: parties.map(p => p.addressOnly
+      ? { label: p.label, name: p.address ? `${p.address.slice(0, 6)}…${p.address.slice(-4)}` : p.name, chain: p.chain, addressOnly: true }
+      : { label: p.label, name: p.you ? ownAccountName() : p.name, handle: p.handle, address: p.address, chain: p.chain }),
+    rows: [
+      ...(d.exchange ? [{ label: 'You paid', value: d.exchange.paid }, { label: 'You got', value: d.exchange.got }, ...(d.exchange.fee ? [{ label: 'Fee', value: d.exchange.fee }] : [])] : []),
+      ...(d.flow ? [d.flow.sent, d.flow.got, ...(d.flow.fee ? [{ label: 'Fee', value: d.flow.fee }] : [])] : []),
+      { label: d.whenLabel, value: d.when },
+      ...(d.reference ? [{ label: d.reference.label, value: d.reference.value }] : []),
+      ...d.hashes.map(h => ({ label: h.label, value: `${h.hash.slice(0, 6)}…${h.hash.slice(-4)}` })),
+      ...infoRows.filter(r => strings(r.value)).map(r => ({ label: r.label, value: r.value as string })),
+    ],
+    links: linkRows.map(r => ({ label: strings(r.value) ? r.value : r.label, href: r.href! })),
+  }, `meshport-receipt-${(d.hashes[0]?.hash ?? String(Date.now())).slice(2, 10)}.png`).catch(() => null)
+  try {
+    if (file && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: d.title, text }); return }
+    if (navigator.share) { await navigator.share({ title: d.title, text }); return }
+    // A computer: the picture to downloads, the text (with the links) to the clipboard.
+    if (file) {
+      const a = document.createElement('a'); a.download = file.name; a.href = URL.createObjectURL(file); a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+    }
+    await navigator.clipboard.writeText(text)
+    useUIStore.getState().showToastMessage(file ? 'Receipt saved - details and links copied' : 'Copied - paste it anywhere', 'success')
+  } catch { /* share sheet closed */ }
+}
+
 export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: () => void }) {
   useBackLayer(true, onClose)
   // Phones: a page that slides in. Computers: the app's centred popup (as before).
@@ -147,53 +224,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
   const line = <div style={{ height: 1, background: 'var(--border)', margin: '18px 0' }} />
   const muted = 'var(--text-secondary)'
 
-  const share = async () => {
-    const text = [
-      'MeshPort receipt', '',
-      `${d.amount}${d.unit ? ` ${d.unit}` : ''}`,
-      `Status: ${d.status === 'success' ? 'Successful' : d.status === 'pending' ? 'Processing' : 'Failed'}`,
-      ...parties.map(p => p.addressOnly
-        ? `${p.label}: ${p.address || p.name}${p.chain ? ` on ${p.chain}` : ''}`
-        : `${p.label}: ${p.you ? ownAccountName() : p.name}${p.handle ? ` (${p.handle})` : ''}${p.address ? ` ${p.address}` : ''}${p.chain ? ` on ${p.chain}` : ''}`),
-      ...(d.exchange ? [`You paid: ${d.exchange.paid}`, `You got: ${d.exchange.got}`, ...(d.exchange.fee ? [`Fee: ${d.exchange.fee}`] : [])] : []),
-      ...(d.flow ? [`${d.flow.sent.label}: ${d.flow.sent.value}`, `${d.flow.got.label}: ${d.flow.got.value}`, ...(d.flow.fee ? [`Fee: ${d.flow.fee}`] : [])] : []),
-      `${d.whenLabel}: ${d.when}`,
-      ...d.hashes.map(h => `${h.label}: ${h.hash}`),
-      ...d.details.filter(r => typeof r.value === 'string' && !r.href).map(r => `${r.label}: ${r.value}`),
-      ...d.details.filter(r => r.href).flatMap(r => ['', `${typeof r.value === 'string' ? r.value : r.label}:`, r.href!]),
-    ].join('\n')
-    // The receipt as a picture (14 Dec 2026), with the text above - its
-    // explorer links stay tappable - as the message.
-    const strings = (v: unknown): v is string => typeof v === 'string'
-    const file = await receiptFile({
-      name: heroName, initials: initials(cp && !d.exchange && !d.recipients?.length ? (cp.you ? ownAccountName() : cp.handle || cp.name) : heroName),
-      line: `${kindText} · ${d.when}`, amount: d.amount, unit: d.unit, status: d.status, incoming,
-      // A cross-chain move: only the wallet address and its chain, as on the page.
-      parties: parties.map(p => p.addressOnly
-        ? { label: p.label, name: p.address ? `${p.address.slice(0, 6)}…${p.address.slice(-4)}` : p.name, chain: p.chain, addressOnly: true }
-        : { label: p.label, name: p.you ? ownAccountName() : p.name, handle: p.handle, address: p.address, chain: p.chain }),
-      rows: [
-        ...(d.exchange ? [{ label: 'You paid', value: d.exchange.paid }, { label: 'You got', value: d.exchange.got }, ...(d.exchange.fee ? [{ label: 'Fee', value: d.exchange.fee }] : [])] : []),
-        ...(d.flow ? [d.flow.sent, d.flow.got, ...(d.flow.fee ? [{ label: 'Fee', value: d.flow.fee }] : [])] : []),
-        { label: d.whenLabel, value: d.when },
-        ...(d.reference ? [{ label: d.reference.label, value: d.reference.value }] : []),
-        ...d.hashes.map(h => ({ label: h.label, value: `${h.hash.slice(0, 6)}…${h.hash.slice(-4)}` })),
-        ...infoRows.filter(r => strings(r.value)).map(r => ({ label: r.label, value: r.value as string })),
-      ],
-      links: linkRows.map(r => ({ label: strings(r.value) ? r.value : r.label, href: r.href! })),
-    }, `meshport-receipt-${(d.hashes[0]?.hash ?? String(Date.now())).slice(2, 10)}.png`).catch(() => null)
-    try {
-      if (file && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: d.title, text }); return }
-      if (navigator.share) { await navigator.share({ title: d.title, text }); return }
-      // A computer: the picture to downloads, the text (with the links) to the clipboard.
-      if (file) {
-        const a = document.createElement('a'); a.download = file.name; a.href = URL.createObjectURL(file); a.click()
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-      }
-      await navigator.clipboard.writeText(text)
-      useUIStore.getState().showToastMessage(file ? 'Receipt saved - details and links copied' : 'Copied - paste it anywhere', 'success')
-    } catch { /* share sheet closed */ }
-  }
+  const share = () => shareTxDetail(d)
 
   // The steps it went through, in the app's one checklist: done when it went through; the
   // second step is where a failed one stopped or a pending one is now.
@@ -217,18 +248,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
   )
   // The counterpart the record is about: who paid you / whom you paid, or the
   // other chain for a bridge - shown big at the top, as in the history row.
-  const incoming = /^\+/.test(d.amount.trim())
-  // From always above To (14 Dec 2026), whatever order a record lists them in.
-  const parties = [...(d.parties ?? [])].sort((a, b) => (a.label === b.label ? 0 : a.label === 'From' ? -1 : 1))
-  const cp = parties.find(p => !p.you && (incoming ? p.label === 'From' : p.label === 'To'))
-    ?? parties.find(p => !p.you) ?? null
-  const cpChainOnly = !!cp?.chain && (cp.addressOnly || (!cp.handle && !cp.photo)) && !!chainLogoByName(cp.chain)
-  const heroName = d.exchange ? 'Swap'
-    : d.recipients?.length ? d.title.replace(/ details$/i, '')
-    : !cp ? d.title.replace(/ details$/i, '')
-    : cpChainOnly ? `${cp.label} ${cp.chain}`
-    : cp.you ? ownAccountName() : cp.name
-  const kindText = d.pill ? (typeof d.pill === 'string' ? d.pill : d.pill.text) : d.amountLabel
+  const { incoming, parties, cp, cpChainOnly, heroName, kindText } = receiptHero(d)
   const kindIcon: ActionIconName = d.exchange ? 'swap' : d.recipients?.length ? 'bulk' : d.pill && typeof d.pill !== 'string' ? d.pill.icon : incoming ? 'receive' : 'pay'
   const statusTone = d.status === 'success' ? 'var(--success-text)' : d.status === 'pending' ? 'var(--warning-text)' : 'var(--danger-text)'
   const statusBase = d.status === 'success' ? 'var(--success)' : d.status === 'pending' ? 'var(--warning)' : 'var(--danger)'

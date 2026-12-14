@@ -14,6 +14,7 @@ import { useKeypadLift, KEYPAD_SPRING } from '@/hooks/useKeypadLift'
 import { TravelingCheckmark } from '@/components/ui/TravelingCheckmark'
 import { SuccessFlash } from '@/components/ui/SuccessFlash'
 import { SuccessReceipt, ReceiptAmount } from '@/components/ui/SuccessReceipt'
+import { shareTxDetail, receiptWhen } from '@/components/ui/TxDetailPage'
 import { FlashAuthIcon } from '@/components/ui/FlashAuthIcon'
 import {
   ArrowLeft, QrCode, CheckCircle, XCircle, AlertCircle, Clock,
@@ -3862,6 +3863,35 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
               {successPhase === 'collapsed' && (
               <div style={{ margin: '0 -12px', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
                 <SuccessReceipt promo="multichain" page={{ gift: <ScratchGift />, chip: 'Sent',
+                  // Share sends the same receipt as the transfer's history card (15 Dec 2026).
+                  onShare: () => {
+                    const other = chain.name.replace(/\s+(Sepolia|Testnet|Fuji|Amoy|Devnet)$/i, '').trim() || chain.name
+                    const toSelf = chain.sdk === 'Solana_Devnet' ? address === mySolanaAddress : address.toLowerCase() === (senderAddress ?? '').toLowerCase()
+                    const sent = `${tokenChar}${fmtTok(successInfo?.sentAmount || numAmount)}`
+                    const got = `${tokenChar}${fmtTok(successInfo?.receiverGets || 0)}`
+                    const fees = successInfo?.totalFees ?? feeEstimate.totalFee
+                    return shareTxDetail({
+                      title: 'Transfer details', status: 'success', amountLabel: 'Amount sent', amount: sent, unit: tokenSym,
+                      pill: { icon: 'hub', text: 'Transfer' },
+                      parties: [
+                        { label: 'To', name: '', address: address || undefined, chain: other, addressOnly: true },
+                        { label: 'From', name: '', address: senderAddress || undefined, chain: 'Arc', addressOnly: true },
+                      ],
+                      flow: { sent: { label: 'You transferred', value: sent }, got: { label: toSelf ? 'You received' : 'Receiver got', value: got },
+                        ...(fees > 0 ? { fee: `$${trimTrailingZeros(fees.toFixed(4))}` } : {}) },
+                      steps: [], whenLabel: 'Sent at', when: receiptWhen(),
+                      hashes: [
+                        ...(sourceHash ? [{ label: 'Sent on Arc', hash: sourceHash }] : []),
+                        ...(destMintHash ? [{ label: `Received on ${other}`, hash: destMintHash }] : []),
+                      ],
+                      detailsTitle: 'Transfer details',
+                      details: [
+                        { label: 'Status', value: 'Completed', tone: 'ok' },
+                        ...(sourceHref && sourceHash ? [{ label: 'Arc explorer', value: 'View on ArcScan', href: sourceHref }] : []),
+                        ...(destHref && destMintHash ? [{ label: 'Destination explorer', value: `View on ${other}`, href: destHref }] : []),
+                      ],
+                    })
+                  },
                   hero: { amount: <ReceiptAmount value={`${tokenChar}${fmtTok(successInfo?.sentAmount || numAmount)}`} unit={tokenSym} />, line: <>Moved from Arc to {chain.name}</> } }}
                   style={{ height: 'auto', flex: 1, minHeight: 0 }}
                   actions={[

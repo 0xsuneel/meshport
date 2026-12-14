@@ -32,7 +32,7 @@ import { readPeople, writePeople } from '@/lib/peopleCache'
 import { Search, ArrowLeft, Paperclip, Image, File, X, ArrowUpRight, ArrowDownLeft, CheckCircle, Loader2, Trash2, Archive, ArchiveRestore, MessageCirclePlus, Users, UserPlus, Receipt, BadgeCheck } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
-import { TxDetailPage, type TxParty } from '@/components/ui/TxDetailPage'
+import { TxDetailPage, shareTxDetail, receiptWhen, type TxParty } from '@/components/ui/TxDetailPage'
 import { Avatar } from '@/components/ui/Avatar'
 import { UsernameDisplay } from '@/components/ui/UsernameDisplay'
 import { SuccessFlash } from '@/components/ui/SuccessFlash'
@@ -4528,6 +4528,31 @@ export function ChatConversationPage() {
                   // The success page's layout (18 Nov 2026), in the pay sheet / drawer:
                   // the band, then the card with who was paid and the amount.
                   page={{
+                    // Share sends the same receipt as the payment's history card (15 Dec 2026).
+                    onShare: () => {
+                      const money = `${payToken === 'USDC' ? '$' : payToken === 'EURC' ? '€' : ''}${formatAmount(parseFloat(payAmount) || 0, chatPayTokenDecimals(payToken))}`
+                      const theirName = otherUser?.display_name || (recipientClean ? recipientClean.charAt(0).toUpperCase() + recipientClean.slice(1) : 'They')
+                      const fee = payEstimatedFee > 0 ? `$${formatAmount(payEstimatedFee, 4)}` : undefined
+                      const me = useAuthStore.getState()
+                      return shareTxDetail({
+                        title: 'Payment details', status: payPending ? 'pending' : 'success', amountLabel: 'Amount', amount: money, unit: payToken,
+                        pill: { icon: 'chat', text: 'Paid' },
+                        parties: [
+                          { label: 'To', name: theirName, handle: toLabel, address: (otherUser as { wallet_address?: string } | null)?.wallet_address || undefined },
+                          { label: 'From', name: 'You', you: true, handle: user?.username ? `${String(user.username).replace(/\.arc$/i, '')}.arc` : undefined, address: me.walletAddress || undefined },
+                        ],
+                        flow: { sent: { label: 'You paid', value: money }, got: { label: `${theirName.length > 14 ? 'They' : theirName} got`, value: money }, ...(fee ? { fee } : {}) },
+                        steps: [], whenLabel: 'Paid at', when: receiptWhen(),
+                        hashes: payTxHash ? [{ label: 'Transaction hash', hash: payTxHash }] : [],
+                        detailsTitle: 'Payment details',
+                        details: [
+                          { label: 'Status', value: payPending ? 'Processing' : 'Completed', tone: payPending ? undefined : 'ok' },
+                          { label: 'Network', value: 'Arc Testnet' },
+                          ...(fee ? [{ label: 'Network fee', value: fee }] : []),
+                          ...(payTxHash ? [{ label: 'Explorer', value: 'View on ArcScan', href: arcExplorerTxUrl(payTxHash) }] : []),
+                        ],
+                      })
+                    },
                     title: payPending ? 'Payment submitted' : 'Payment successful', gift: <ScratchGift light />,
                     chip: payPending ? 'On its way' : 'Paid',
                     hero: { amount: <ReceiptAmount value={`${payToken === 'USDC' ? '$' : payToken === 'EURC' ? '€' : ''}${formatAmount(parseFloat(payAmount) || 0, chatPayTokenDecimals(payToken))}`} unit={payToken} />, line: null },

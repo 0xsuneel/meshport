@@ -42,6 +42,7 @@ import { TravelingCheckmark } from '@/components/ui/TravelingCheckmark'
 import { SuccessFlash } from '@/components/ui/SuccessFlash'
 import { FlashAuthIcon } from '@/components/ui/FlashAuthIcon'
 import { SuccessReceipt, ReceiptAmount } from '@/components/ui/SuccessReceipt'
+import { shareTxDetail, receiptWhen } from '@/components/ui/TxDetailPage'
 import { DesktopHistoryPanel, DesktopHistoryEmpty, DesktopHistorySkeleton } from '@/components/ui/DesktopHistoryPanel'
 import { ActivityRow, DetailSheet } from '@/features/activity/ActivityPage'
 import { useReturnFlash } from '@/hooks/useReturnFlash'
@@ -1809,6 +1810,31 @@ export function PaySendPage() {
               const amountLabel = `${formatAmount(numAmount, tokenDisplayDecimals(token))} ${token}`
               return (
                 <SuccessReceipt promo page={{
+                  // Share sends the same receipt as this payment's history card (15 Dec 2026).
+                  onShare: () => {
+                    const money = `${tokenSymbolChar(token)}${formatAmount(numAmount, tokenDisplayDecimals(token))}`
+                    const theirName = recipient.isUsername ? (recipient.displayName || recipient.display.replace(/\.arc$/i, '')) : midShortenAddress(recipient.walletAddress)
+                    const fee = estimatedFee > 0 ? `$${formatAmount(estimatedFee, 4)}` : undefined
+                    const myAddr = useAuthStore.getState().walletAddress || senderStoredAddress || undefined
+                    return shareTxDetail({
+                      title: 'Payment details', status: payPending ? 'pending' : 'success', amountLabel: 'Amount', amount: money, unit: token,
+                      pill: { icon: 'pay', text: 'Paid' },
+                      parties: [
+                        { label: 'To', name: theirName, handle: recipient.isUsername ? recipient.display : undefined, address: recipient.walletAddress || undefined },
+                        { label: 'From', name: 'You', you: true, handle: user?.username ? `${String(user.username).replace(/\.arc$/i, '')}.arc` : undefined, address: myAddr },
+                      ],
+                      flow: { sent: { label: 'You paid', value: money }, got: { label: `${theirName.length > 14 ? 'They' : theirName} got`, value: money }, ...(fee ? { fee } : {}) },
+                      steps: [], whenLabel: 'Paid at', when: receiptWhen(),
+                      hashes: txHash ? [{ label: 'Transaction hash', hash: txHash }] : [],
+                      detailsTitle: 'Payment details',
+                      details: [
+                        { label: 'Status', value: payPending ? 'Processing' : 'Completed', tone: payPending ? undefined : 'ok' },
+                        { label: 'Network', value: 'Arc Testnet' },
+                        ...(fee ? [{ label: 'Network fee', value: fee }] : []),
+                        ...(txHash ? [{ label: 'Explorer', value: 'View on ArcScan', href: arcExplorerTxUrl(txHash) }] : []),
+                      ],
+                    })
+                  },
                   title: payPending ? 'Payment submitted' : 'Payment successful',
                   gift: <ScratchGift />,
                   hero: {

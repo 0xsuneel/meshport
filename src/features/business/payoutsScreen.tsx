@@ -13,6 +13,7 @@ import { Trash2, Users, CalendarClock, Check, ChevronRight, AlertCircle, Loader2
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { SuccessReceipt, ReceiptAmount } from '@/components/ui/SuccessReceipt'
+import { shareTxDetail, receiptWhen } from '@/components/ui/TxDetailPage'
 import { ARC_EXPLORER } from '@/lib/chainExplorers'
 import { useAuthStore, useUIStore, useWalletStore } from '@/store'
 import { Avatar } from '@/components/ui/Avatar'
@@ -357,6 +358,22 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
     return (
       <SuccessReceipt promo page={{
         title: 'Payment successful', chip: 'Paid', onBack,
+        // Share sends the same receipt as the payout's history card (15 Dec 2026).
+        onShare: () => shareTxDetail({
+          title: 'Payment details', status: 'success', amountLabel: `Total paid · ${people(d.paid.length)}`,
+          amount: `$${d.total.toFixed(2)}`, unit: 'USDC',
+          pill: { icon: 'bulk', text: initial.salary ? 'Staff payment' : 'Bulk payment' },
+          recipients: d.paid.map(r => ({ name: name(r), amount: `$${Number(r.amount || 0).toFixed(2)}` })),
+          steps: [], whenLabel: 'Paid at', when: receiptWhen(new Date(d.at)),
+          hashes: hash ? [{ label: 'Transaction hash', hash }] : [],
+          detailsTitle: 'Payment details',
+          details: [
+            { label: 'Status', value: 'Completed', tone: 'ok' },
+            { label: 'Purpose', value: initial.name },
+            { label: 'Network', value: 'Arc Testnet' },
+            ...(hash ? [{ label: 'Explorer', value: 'View on ArcScan', href: `${ARC_EXPLORER}/tx/${hash}` }] : []),
+          ],
+        }),
         hero: { amount: <ReceiptAmount value={`-${d.total.toFixed(2)}`} unit="USDC" />, line: `Paid ${people(d.paid.length)} · ${initial.name}` },
         sections: (
           <div className="flex flex-col gap-2" style={{ marginTop: 12 }}>

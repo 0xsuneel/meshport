@@ -29,6 +29,7 @@ import { useKeypadLift, KEYPAD_SPRING } from '@/hooks/useKeypadLift'
 import { TravelingCheckmark } from '@/components/ui/TravelingCheckmark'
 import { SuccessFlash } from '@/components/ui/SuccessFlash'
 import { SuccessReceipt, ReceiptAmount } from '@/components/ui/SuccessReceipt'
+import { shareTxDetail, receiptWhen } from '@/components/ui/TxDetailPage'
 import { ChainScanner } from '@/components/ui/ChainScanner'
 import { FlashAuthIcon } from '@/components/ui/FlashAuthIcon'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -2556,6 +2557,36 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
                 return (
                 <div style={{ margin: pushScreens ? 0 : '0 -12px', height: '100%' }}>
                 <SuccessReceipt promo="multichain" page={{ chip: 'Arrived',
+                  // Share sends the same receipt as the bring's history card (15 Dec 2026).
+                  onShare: () => {
+                    const sym = coin === 'USDC' ? '$' : coin === 'EURC' ? '€' : ''
+                    const other = fromLabel.replace(/\s+(Sepolia|Testnet|Fuji|Amoy|Devnet)$/i, '').trim() || fromLabel
+                    const feeTotal = hasFees ? fees.meshport + (fees.final ? fees.circle : 0) : 0
+                    const got = `${sym}${fmtCoin(displayTotal)}`
+                    const first = chainProgress[0]
+                    return shareTxDetail({
+                      title: 'Bring details', status: 'success', amountLabel: 'Amount received', amount: `+${got}`, unit: coin,
+                      pill: { icon: 'hub', text: 'Bring to Arc' },
+                      parties: [
+                        { label: 'From', name: '', address: walletAddress || undefined, chain: other, addressOnly: true },
+                        { label: 'To', name: '', address: walletAddress || undefined, chain: 'Arc', addressOnly: true },
+                      ],
+                      flow: { sent: { label: 'You brought', value: `${sym}${fmtCoin(displayTotal + feeTotal)}` }, got: { label: 'You received', value: got },
+                        ...(feeTotal > 0 ? { fee: token ? `${fmtCoin(feeTotal)} ${coin}` : `$${trimTrailingZeros(feeTotal.toFixed(4))}` } : {}) },
+                      steps: [], whenLabel: 'Bridged at', when: receiptWhen(),
+                      hashes: chainProgress.flatMap(p => [
+                        ...(p.txHash ? [{ label: `Sent on ${getMeta(p.chainId).label}`, hash: p.txHash }] : []),
+                        ...(p.mintTxHash ? [{ label: 'Received on Arc', hash: p.mintTxHash }] : []),
+                      ]),
+                      detailsTitle: 'Bring details',
+                      details: [
+                        { label: 'Status', value: 'Completed', tone: 'ok' },
+                        ...(chainProgress.length === 1 && first?.txHash && explorerTxUrl(first.chainId, first.txHash) ? [{ label: 'Source explorer', value: `View on ${other}`, href: explorerTxUrl(first.chainId, first.txHash)! }] : []),
+                        ...(chainProgress.length === 1 && first?.mintTxHash && arcExplorerTxUrl(first.mintTxHash) ? [{ label: 'Arc explorer', value: 'View on ArcScan', href: arcExplorerTxUrl(first.mintTxHash)! }] : []),
+                        ...(chainProgress.length !== 1 ? links.map(l => ({ label: 'Explorer', value: l.title, href: l.href })) : []),
+                      ],
+                    })
+                  },
                   hero: { amount: <ReceiptAmount value={`${coin === 'USDC' ? '$' : coin === 'EURC' ? '€' : ''}${fmtCoin(displayTotal)}`} unit={coin} />, line: <>From {fromLabel}, now in your Arc wallet</> } }}
                   actions={[
                     { label: 'Done', onClick: () => navigate('/multichain'), primary: true },
