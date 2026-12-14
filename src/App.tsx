@@ -53,6 +53,7 @@ const ChatListPage          = lazyRetry(() => import('./features/chat/ChatPage')
 const ChatConversationPage  = lazyRetry(() => import('./features/chat/ChatPage').then(m => ({ default: m.ChatConversationPage })), 'ChatConversationPage')
 const ActivityPage          = lazyRetry(() => import('./features/activity/ActivityPage').then(m => ({ default: m.ActivityPage })), 'ActivityPage')
 const TransactionDetailPage = lazyRetry(() => import('./features/activity/TransactionDetail').then(m => ({ default: m.TransactionDetailPage })), 'TransactionDetailPage')
+const MorePage              = lazyRetry(() => import('./features/more/MorePage').then(m => ({ default: m.MorePage })), 'MorePage')
 const InsightsPage          = lazyRetry(() => import('./features/insights/InsightsRoute').then(m => ({ default: m.InsightsRoute })), 'InsightsPage')
 const BusinessPage          = lazyRetry(() => import('./features/business/BusinessPage').then(m => ({ default: m.BusinessPage })), 'BusinessPage')
 const RewardsPage           = lazyRetry(() => import('./features/rewards/RewardsPage').then(m => ({ default: m.RewardsPage })), 'RewardsPage')
@@ -533,6 +534,7 @@ const router = createBrowserRouter([
           { path: 'merchant', element: <MerchantApplyPage /> },
         ],
       },
+      { path: 'more',                       element: <MorePage /> },
       { path: 'insights',                   element: <Unlocked title="Insights"><InsightsPage /></Unlocked> },
       { path: 'pay',                        element: <Unlocked title="Pay"><FeatureGate feature="pay_send_enabled"><PaySendPage /></FeatureGate></Unlocked> },
       { path: 'pay-send',                   element: <RenamedPathRedirect from="/pay-send" to="/pay" /> },

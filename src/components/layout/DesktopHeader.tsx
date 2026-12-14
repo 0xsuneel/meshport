@@ -12,7 +12,7 @@ import { CONTROL_MOTION } from '@/lib/motion'
 import { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Search, Bell, HelpCircle, Loader2, Sun, Moon } from 'lucide-react'
+import { Search, Bell, HelpCircle, Loader2, Sun, Moon, QrCode, ScanLine } from 'lucide-react'
 import { useAuthStore, useNotificationStore, useUIStore } from '@/store'
 import { useThemeStore, resolveTheme } from '@/store/themeStore'
 import { switchTheme } from '@/lib/themeTransition'
@@ -321,6 +321,33 @@ export function DesktopHeader() {
       </div>
 
       <div style={{ flex: 1 }} />
+
+      {/* New UI (Dec 2026): the two everyday actions sit in the top bar on
+          every page - My QR (receive) and Scan QR (pay, the primary one). */}
+      {!businessAccount && !locked && (
+        <>
+          <button type="button" onClick={() => navigate('/receive')}
+            className="desktop-header-btn text-mp-body"
+            style={{
+              height: 40, padding: '0 14px', borderRadius: 20, flexShrink: 0,
+              display: 'flex', alignItems: 'center', gap: 7,
+              background: 'var(--surface)', border: '1px solid var(--border)',
+              color: 'var(--brand-text)', fontWeight: 600, cursor: 'pointer',
+            }}>
+            <QrCode size={17} aria-hidden="true" />My QR
+          </button>
+          <button type="button" onClick={() => navigate('/scanner')}
+            className="text-mp-body"
+            style={{
+              height: 40, padding: '0 16px', borderRadius: 20, flexShrink: 0,
+              display: 'flex', alignItems: 'center', gap: 7,
+              background: 'var(--brand)', border: 0,
+              color: 'var(--nav-active-fg)', fontWeight: 600, cursor: 'pointer',
+            }}>
+            <ScanLine size={17} aria-hidden="true" />Scan QR
+          </button>
+        </>
+      )}
 
       <motion.button
         onClick={() => switchTheme(isDark ? 'light' : 'dark')}

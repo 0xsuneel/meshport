@@ -9,28 +9,33 @@ import { useBizTerms } from '@/lib/businessCategories'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { isSettingsPath } from './SettingsDesktopSplit'
 import { NavIcon, type NavIconName } from './navIcons'
-import { ActionIcon, type ActionIconName } from '@/components/ui/ActionIcon'
+import { BarChart3, Split, HelpCircle } from 'lucide-react'
 import { HomeIcon, ChatsIcon, RewardsIcon, ActivityIcon, BusinessIcon, PaymentsIcon, CustomersIcon, AccountIcon, BalanceIcon, getActiveTabId } from './BottomNav'
 import { useChatUnreadStore, useP2PTradesCountStore } from '@/store'
 import { useHubLabel, useBusinessTab } from '@/lib/merchant'
 import { useAccountLock, isLockedPath } from '@/lib/accountLock'
 import { ArcStudioBadge } from '@/components/ui/ArcStudioBadge'
 
-const items = [
-  { id: 'home',             label: 'Home',                path: '/' },
-  { id: 'pay-send',             label: 'Pay',                 path: '/pay' },
-  { id: 'receive',          label: 'Receive',             path: '/receive' },
-  { id: 'swap',             label: 'Swap',                path: '/swap' },
-  { id: 'chat',             label: 'Chats',               path: '/chat' },
-  { id: 'multichain',       label: 'Multichain Hub',      path: '/multichain' },
-  { id: 'p2p',              label: 'P2P',                 path: '/p2p' },
-  { id: 'rewards',          label: 'Rewards',             path: '/rewards' },
-  { id: 'activity',         label: 'Activity',            path: '/activity' },
-  { id: 'settings',         label: 'Settings',            path: '/profile' },
+// New UI (Dec 2026, docs/UI_REDESIGN_PLAN.md): grouped like the preview -
+// Menu / Explore / Account. Send, Receive and Swap are actions, not places:
+// they live on Home's balance card and in the top bar, not here.
+type SideItem = { id: string; label: string; path: string; group?: string }
+const items: SideItem[] = [
+  { id: 'home',       label: 'Home',           path: '/',             group: 'Menu' },
+  { id: 'activity',   label: 'Activity',       path: '/activity',     group: 'Menu' },
+  { id: 'chat',       label: 'Chat & Pay',     path: '/chat',         group: 'Menu' },
+  { id: 'insights',   label: 'Insights',       path: '/insights',     group: 'Menu' },
+  { id: 'multichain', label: 'Multichain Hub', path: '/multichain',   group: 'Explore' },
+  { id: 'p2p',        label: 'P2P market',     path: '/p2p',          group: 'Explore' },
+  { id: 'splits',     label: 'Split bills',    path: '/splits',       group: 'Explore' },
+  { id: 'rewards',    label: 'Rewards',        path: '/rewards',      group: 'Explore' },
+  { id: 'more',       label: 'More services',  path: '/more',         group: 'Explore' },
+  { id: 'settings',   label: 'Settings',       path: '/profile',      group: 'Account' },
+  { id: 'help',       label: 'Help & support', path: '/help-support', group: 'Account' },
 ]
 // A business account (27 Nov): the business app's own sections, like the
 // phone's business tabs - Home, Payments, Balance, Customers, Chats, Account.
-const businessItems = [
+const businessItems: SideItem[] = [
   { id: 'home',      label: 'Home',      path: '/' },
   { id: 'payments',  label: 'Payments',  path: '/biz/payments' },
   { id: 'balance',   label: 'Balance',   path: '/biz/balance' },
@@ -42,16 +47,15 @@ const businessItems = [
 // Home, Chats, Rewards, Activity, Settings: same outline icons as the phone bar (navIcons.tsx).
 const sideIcon = (name: NavIconName) => ({ active }: { active: boolean }) =>
   <NavIcon name={name} size={22} color={active ? 'var(--nav-active-fg)' : 'var(--nav-idle)'} />
-// Money/feature rows: the same icons as Home's buttons and the More sheet.
-const actIcon = (name: ActionIconName) => ({ active }: { active: boolean }) =>
-  <ActionIcon name={name} size={22} color={active ? 'var(--nav-active-fg)' : 'var(--nav-idle)'} />
-const PayIcon = actIcon('pay')
-const ReceiveIcon = actIcon('receive')
-const SwapIcon = actIcon('swap')
-const BulkPayIcon = actIcon('bulk')
-const P2PIcon = actIcon('p2p')
-const MultichainHubIcon = actIcon('hub')
+const P2PIcon = sideIcon('p2p')
+const MultichainHubIcon = sideIcon('multichain')
 const SettingsIcon = sideIcon('settings')
+const MoreIcon = sideIcon('more')
+const lucideIcon = (Icon: typeof Split) => ({ active }: { active: boolean }) =>
+  <Icon size={22} strokeWidth={1.7} color={active ? 'var(--nav-active-fg)' : 'var(--nav-idle)'} aria-hidden="true" />
+const InsightsIcon = lucideIcon(BarChart3)
+const SplitIcon = lucideIcon(Split)
+const HelpIcon = lucideIcon(HelpCircle)
 export function DesktopSidebar() {
   const hub = useHubLabel()
   const businessTab = useBusinessTab()
@@ -63,7 +67,15 @@ export function DesktopSidebar() {
   const location = useLocation()
   const navigate = useNavigate()
   // Every Settings page (Security, Appearance, About…) keeps Settings highlighted.
-  const activeId = isSettingsPath(location.pathname.replace(/\/$/, '')) ? 'settings' : getActiveTabId(location.pathname, navItems)
+  const path = location.pathname.replace(/\/$/, '')
+  const activeId = path === '/help-support' ? 'help' : isSettingsPath(path) ? 'settings' : getActiveTabId(location.pathname, navItems)
+  // Consecutive items of one group share a heading (business items have none).
+  const sections: { group?: string; items: SideItem[] }[] = []
+  for (const it of navItems) {
+    const last = sections[sections.length - 1]
+    if (last && last.group === it.group) last.items.push(it)
+    else sections.push({ group: it.group, items: [it] })
+  }
   const unreadChats = useChatUnreadStore(s => s.unreadChats)
 
   // Ongoing P2P trades count - the red dot on the P2P nav item.
@@ -101,8 +113,13 @@ export function DesktopSidebar() {
         <span style={{ fontSize: 17, fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.3px' }}>MeshPort</span>
       </div>
 
-      <nav style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 16 }}>
-        {navItems.map(item => {
+      <nav aria-label="Main" style={{ display: 'flex', flexDirection: 'column', gap: 18, marginBottom: 16 }}>
+        {sections.map(sec => (
+        <div key={sec.group ?? 'main'} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        {sec.group && (
+          <div className="text-mp-cap" style={{ fontWeight: 600, color: 'var(--text-muted)', letterSpacing: '0.06em', textTransform: 'uppercase', padding: '0 12px 6px' }}>{sec.group}</div>
+        )}
+        {sec.items.map(item => {
           const active = activeId === item.id
           const showChatBadge = item.id === 'chat' && unreadChats > 0
           const showP2PBadge = item.id === 'p2p' && ongoingP2PCount > 0
@@ -110,6 +127,7 @@ export function DesktopSidebar() {
             <button
               key={item.id}
               onClick={() => navigate(item.path)}
+              aria-current={active ? 'page' : undefined}
               className={!active ? 'sidebar-nav-item' : undefined}
               style={{
                 display: 'flex', alignItems: 'center', gap: 12,
@@ -117,17 +135,17 @@ export function DesktopSidebar() {
                 border: 'none',
                 background: active ? 'var(--nav-active-bg)' : 'var(--sb-hover-bg, transparent)',
                 color: active ? 'var(--nav-active-fg)' : 'var(--nav-idle)',
-                fontSize: 14, fontWeight: active ? 700 : 500,
+                fontSize: 15, fontWeight: active ? 600 : 500,
                 textAlign: 'left', width: '100%', position: 'relative',
                 transition: 'background-color 150ms ease, color 150ms ease',
               }}
             >
               <span style={{ display: 'flex', flexShrink: 0 }}>
                 {item.id === 'home'             && <HomeIcon active={active} />}
-                {item.id === 'pay-send'             && <PayIcon active={active} />}
-                {item.id === 'receive'          && <ReceiveIcon active={active} />}
-                {item.id === 'swap'             && <SwapIcon active={active} />}
-                {item.id === 'bulk-payout'      && <BulkPayIcon active={active} />}
+                {item.id === 'insights'         && <InsightsIcon active={active} />}
+                {item.id === 'splits'           && <SplitIcon active={active} />}
+                {item.id === 'more'             && <MoreIcon active={active} />}
+                {item.id === 'help'             && <HelpIcon active={active} />}
                 {item.id === 'p2p'              && <P2PIcon active={active} />}
                 {item.id === 'multichain'       && <MultichainHubIcon active={active} />}
                 {item.id === 'chat'             && <ChatsIcon active={active} />}
@@ -162,6 +180,8 @@ export function DesktopSidebar() {
             </button>
           )
         })}
+        </div>
+        ))}
       </nav>
 
       {/* Arc Studio badge - pinned to the bottom, left-aligned (desktop only) */}

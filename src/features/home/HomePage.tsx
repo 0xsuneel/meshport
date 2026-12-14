@@ -48,6 +48,7 @@ import type { BalanceTrend } from '@/lib/balanceTrend'
 // self-transfer "Self" labeling) instead of a second, drifting copy of
 // the same logic via the older activityLabel() map.
 import { ActivityRow, DetailSheet } from '@/features/activity/ActivityPage'
+import { DesktopHome } from './DesktopHome'
 import { useReturnFlash } from '@/hooks/useReturnFlash'
 import { SearchField } from '@/components/ui/SearchField'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -3789,9 +3790,37 @@ export function HomePage() {
   // order when the user signed in / out with Home open (React then throws).
   if (!user) return null
 
+
   const displayName = user.displayName || username || (user.username || '').replace(/\.arc$/, '') || 'User'
   const shortAddr = walletAddress ? walletAddress.slice(0, 6) + '...' + walletAddress.slice(-6) : ''
   const arcHandle = (username || '').replace(/\.arc$/, '') + '.arc'
+
+  // New UI (Dec 2026): a personal account's desktop Home is DesktopHome,
+  // built from the kit. This page keeps every effect and piece of data; only
+  // the drawing moves. Business accounts and phones keep the layout below.
+  if (isDesktop && !businessAccount) {
+    return (
+      <DesktopHome
+        firstName={displayName.trim().split(/\s+/)[0] || 'there'}
+        handle={username ? arcHandle : null}
+        portfolioTotal={portfolioTotal} holdings={holdings} prices={prices}
+        hidden={balanceHidden} onToggleHidden={toggleBalanceHidden} fmt={fmt}
+        records={homeRecentActivity} loaded={homeActivityLoaded} locked={accountLock.locked}
+        onCopyHandle={async () => {
+          const ok = await copyToClipboard(arcHandle)
+          showToastMessage(ok ? 'Username copied' : 'Could not copy username', ok ? 'success' : 'error')
+        }}
+        onSelectActivity={r => { recentFlash.opened(); setSelectedActivity(r) }}>
+        <StuckPaymentsBanner />
+        <DueRemindersPopup enabled />
+        <AnimatePresence>
+          {selectedActivity && (
+            <DetailSheet key={selectedActivity.id} record={selectedActivity} onClose={() => { recentFlash.closed(selectedActivity.id); setSelectedActivity(null) }} />
+          )}
+        </AnimatePresence>
+      </DesktopHome>
+    )
+  }
   // 13 Dec 2026: no teal band on Home any more - the top follows the theme
   // (white in light, black in dark), so the header uses the page's own colours.
   // The band styling is kept behind this flag in case it comes back.
