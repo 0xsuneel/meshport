@@ -590,13 +590,14 @@ const TILE_DEFS: Record<string, TileDef> = {
 }
 const TILE_GROUPS: { title: string; ids: string[] }[] = [
   { title: 'Move money', ids: ['split', 'hub', 'p2p', 'request', 'scan', 'swap'] },
-  { title: 'More', ids: ['nearby', 'rewards', 'insights', 'staff', 'help'] },
+  { title: 'More', ids: ['nearby', 'rewards', 'insights', 'staff', 'help'] }, // Home calls this one Explore
 ]
 // Home's Quick Actions: three of these, then More (13 Dec 2026: Multichain
 // moved under the balance card, so it's no longer one of Home's tiles).
-const HOME_TILE_COUNT = 8
-// 13 Dec 2026: Home shows eight tiles in a grid (the user's reference layout).
-const DEFAULT_HOME_TILES = ['insights', 'p2p', 'nearby', 'split', 'request', 'scan', 'rewards', 'help']
+const HOME_TILE_COUNT = 6
+// 14 Dec 2026: Home shows six tiles in section cards (Move money, Explore),
+// none that Home already has elsewhere (see homeTileAllowed).
+const DEFAULT_HOME_TILES = ['split', 'p2p', 'request', 'insights', 'nearby', 'help']
 const HOME_TILE_TONES: TileTone[] = ['peach', 'butter', 'mint', 'peach', 'mint', 'butter', 'butter', 'mint'] // Home's grid: by position
 const HOME_TILES_KEY = 'mp_home_tiles'
 // Staff mode (/business) opens ON TOP of Home - it slides in from the right
@@ -605,7 +606,9 @@ function openAction(navigate: (to: string, opts?: { state?: unknown }) => void, 
   navigate(path, path === '/business' ? { state: { navForward: true } } : undefined)
 }
 // Staff mode comes and goes with an invite - never one of Home's three.
-const homeTileAllowed = (id: string, business: boolean) => id in TILE_DEFS && id !== 'staff' && id !== 'hub' && !(business && id === 'rewards')
+// Never one already on Home: Multichain and Swap are round shortcuts; Rewards
+// and Scan are bottom tabs (a business has no Scan tab, so it keeps Scan QR).
+const homeTileAllowed = (id: string, business: boolean) => id in TILE_DEFS && id !== 'staff' && id !== 'hub' && id !== 'swap' && id !== 'rewards' && !(!business && id === 'scan')
 
 function loadHomeTiles(): string[] {
   try {
@@ -614,7 +617,7 @@ function loadHomeTiles(): string[] {
     const v = Array.isArray(raw) ? raw.map(id => id === 'bulk' ? 'split' : id) : raw
     // Saves of three or four tiles (before 13 Dec 2026) are kept; homeTilesFor
     // drops Multichain and keeps the first three of the rest.
-    if (Array.isArray(v) && v.length >= 3 && v.length <= HOME_TILE_COUNT && new Set(v).size === v.length && v.every(id => typeof id === 'string' && id in TILE_DEFS)) return v
+    if (Array.isArray(v) && v.length >= 3 && v.length <= 8 && new Set(v).size === v.length && v.every(id => typeof id === 'string' && id in TILE_DEFS)) return v
   } catch { /* none saved */ }
   return DEFAULT_HOME_TILES
 }
@@ -2692,9 +2695,7 @@ export function HomePage() {
     // No shadow (2 Dec 2026): with one it looked like it floated over the band.
     // 13 Dec 2026: a deep green card (#092A23, the user's pick), light and
     // dark, with white text.
-    // 13 Dec 2026 (the user's reference layout): a slim bar, 92% of the
-    // column's width and centred.
-    width: '92%', marginInline: 'auto',
+    // 14 Dec 2026: a slim bar, the column's full width like the cards under it.
     padding: '12px 4px 12px 0', background: '#092A23', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 18,
     overflow: 'hidden', minWidth: 0,
     display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxSizing: 'border-box',
@@ -2708,7 +2709,8 @@ export function HomePage() {
   const heroShortcuts = (
     // Under the balance bar (13 Dec 2026, the user's reference layout): round
     // shortcuts on a soft green, label under each. More opens the sheet.
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', marginTop: 14 }}>
+    // Spread edge to edge, so the outer circles line up with the cards' edges.
+    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 14 }}>
       {HERO_BUTTONS.map(a => {
         const isMore = a.icon === 'more'
         const lockedBtn = !isMore && accountLock.locked && isLockedPath(a.path)
@@ -2718,7 +2720,7 @@ export function HomePage() {
         return (
           <button key={a.label} type="button" aria-label={isMore && homeNews.hasNew ? 'More, new updates' : label}
             onClick={() => { if (isMore) { setShowMore(true); homeNews.markSeen() } else navigate(a.path) }} className="mp-press"
-            style={{ minWidth: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
+            style={{ minWidth: 52, maxWidth: '25%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, opacity: lockedBtn ? 0.45 : 1 }}>
             <span style={{ position: 'relative', width: 52, height: 52, borderRadius: '50%', background: 'var(--tile-mint)', border: '1px solid var(--card-border)', boxSizing: 'border-box', display: 'grid', placeItems: 'center' }}>
               <ActionIcon name={a.icon} size={22} color="var(--brand-text)" />
@@ -4143,38 +4145,38 @@ export function HomePage() {
           </>
         ) : (
           <>
-            {/* 13 Dec 2026 (the user's reference layout): Quick Actions as a grid
-                of Home's eight tiles, View all opens the sheet; Recent paid under it.
-                The promo banner moved to the top. */}
-            <section aria-label="Quick Actions">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.3px' }}>Quick Actions</span>
-                <button type="button" onClick={() => { setShowMore(true); homeNews.markSeen() }}
-                  style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13.5, fontWeight: 600, color: 'var(--brand-text)' }}>View all</button>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
-                {homeTileIds.map((id, i) => {
-                  const def = tileView(id)
-                  const locked = accountLock.locked && isLockedPath(def.path)
-                  const tone = HOME_TILE_TONES[i % HOME_TILE_TONES.length]
-                  return (
-                    <button key={id} type="button" aria-label={def.label} className="mp-press"
-                      onClick={() => { if (def.path === '/scanner') prewarmCamera(); openAction(navigate, def.path) }}
-                      style={{ position: 'relative', minWidth: 0, minHeight: 76, borderRadius: 16, border: '1px solid var(--card-border)', background: 'var(--glass-fill)',
-                        boxShadow: 'var(--glass-card)', cursor: 'pointer', font: 'inherit', padding: '8px 4px', display: 'flex', flexDirection: 'column',
-                        alignItems: 'center', justifyContent: 'center', gap: 6, opacity: locked ? 0.45 : 1 }}>
-                      <span style={{ position: 'relative', width: 34, height: 34, borderRadius: 11, background: `var(--tile-${tone})`, display: 'grid', placeItems: 'center' }}>
-                        <ActionIcon name={def.icon} size={20} color={`var(--tile-${tone}-ink)`} />
-                        {locked && <LockBadge />}
-                      </span>
-                      <span style={{ maxWidth: '100%', fontSize: 'min(11.5px, 3vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center',
-                        overflow: 'hidden', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{def.label.replace(/ Hub$/, '')}</span>
-                      {id === 'p2p' && ongoingTradesCount > 0 && <span aria-label="Open P2P trade" style={{ position: 'absolute', top: 6, right: 6, width: 9, height: 9, borderRadius: '50%', background: 'var(--danger)' }} />}
-                    </button>
-                  )
-                })}
-              </div>
-            </section>
+            {/* 14 Dec 2026 (the user's reference): Home's actions in section
+                cards - a title, then plain icons with their names, four across. */}
+            {[{ title: 'Move money', ids: TILE_GROUPS[0].ids }, { title: 'Explore', ids: TILE_GROUPS[1].ids }].map(g => {
+              const ids = homeTileIds.filter(id => g.ids.includes(id))
+              if (!ids.length) return null
+              return (
+                <section key={g.title} aria-label={g.title} style={{ background: 'var(--glass-fill)', border: '1px solid var(--card-border)', boxShadow: 'var(--glass-card)',
+                  borderRadius: 22, padding: '16px 8px 14px' }}>
+                  <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.3px', margin: '0 8px 14px' }}>{g.title}</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', rowGap: 14 }}>
+                    {ids.map(id => {
+                      const def = tileView(id)
+                      const locked = accountLock.locked && isLockedPath(def.path)
+                      return (
+                        <button key={id} type="button" aria-label={def.label} className="mp-press"
+                          onClick={() => { if (def.path === '/scanner') prewarmCamera(); openAction(navigate, def.path) }}
+                          style={{ minWidth: 0, background: 'none', border: 'none', padding: '0 2px', cursor: 'pointer', font: 'inherit',
+                            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, opacity: locked ? 0.45 : 1 }}>
+                          <span style={{ position: 'relative', width: 34, height: 34, display: 'grid', placeItems: 'center' }}>
+                            <ActionIcon name={def.icon} size={28} color="var(--brand-text)" />
+                            {locked && <LockBadge />}
+                            {id === 'p2p' && ongoingTradesCount > 0 && <span aria-label="Open P2P trade" style={{ position: 'absolute', top: -2, right: -4, width: 10, height: 10, borderRadius: '50%', background: 'var(--danger)', border: '2px solid var(--glass-fill)' }} />}
+                          </span>
+                          <span style={{ maxWidth: '100%', fontSize: 'min(13px, 3.3vw)', fontWeight: 500, lineHeight: 1.2, color: 'var(--text-primary)', textAlign: 'center',
+                            overflow: 'hidden', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{def.label.replace(/ Hub$/, '')}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </section>
+              )
+            })}
             <RecentPaidCard navigate={navigate} />
           </>
         ))}
