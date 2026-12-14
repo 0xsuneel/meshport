@@ -2692,9 +2692,7 @@ export function HomePage() {
     // No shadow (2 Dec 2026): with one it looked like it floated over the band.
     // 13 Dec 2026: a deep green card (#092A23, the user's pick), light and
     // dark, with white text.
-    // 13 Dec 2026 (the user's reference layout): a slim bar, 92% of the
-    // column's width and centred.
-    width: '92%', marginInline: 'auto',
+    // 14 Dec 2026: a slim bar, the column's full width like the cards under it.
     padding: '12px 4px 12px 0', background: '#092A23', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 18,
     overflow: 'hidden', minWidth: 0,
     display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxSizing: 'border-box',
@@ -2708,7 +2706,8 @@ export function HomePage() {
   const heroShortcuts = (
     // Under the balance bar (13 Dec 2026, the user's reference layout): round
     // shortcuts on a soft green, label under each. More opens the sheet.
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', marginTop: 14 }}>
+    // Spread edge to edge, so the outer circles line up with the cards' edges.
+    <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 14 }}>
       {HERO_BUTTONS.map(a => {
         const isMore = a.icon === 'more'
         const lockedBtn = !isMore && accountLock.locked && isLockedPath(a.path)
@@ -2718,7 +2717,7 @@ export function HomePage() {
         return (
           <button key={a.label} type="button" aria-label={isMore && homeNews.hasNew ? 'More, new updates' : label}
             onClick={() => { if (isMore) { setShowMore(true); homeNews.markSeen() } else navigate(a.path) }} className="mp-press"
-            style={{ minWidth: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
+            style={{ minWidth: 52, maxWidth: '25%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, opacity: lockedBtn ? 0.45 : 1 }}>
             <span style={{ position: 'relative', width: 52, height: 52, borderRadius: '50%', background: 'var(--tile-mint)', border: '1px solid var(--card-border)', boxSizing: 'border-box', display: 'grid', placeItems: 'center' }}>
               <ActionIcon name={a.icon} size={22} color="var(--brand-text)" />
