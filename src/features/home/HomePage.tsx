@@ -1948,8 +1948,8 @@ function AvailableBalanceCard({
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
           <BalanceChainPicker arcTotal={portfolioTotal} otherTotal={otherChainsTotal ?? null} otherLoading={!!otherChainsLoading} hidden={balanceHidden} fmt={fmt} />
           <button type="button" onClick={copyAddress} className="mp-press" aria-label={copied ? 'Address copied' : `Copy wallet address ${walletAddress}`}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 38, padding: '0 12px', borderRadius: 13, cursor: 'pointer', flexShrink: 0,
-              background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.18)', color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600 }}>
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 30, padding: '0 6px', borderRadius: 10, cursor: 'pointer', flexShrink: 0,
+              background: 'none', border: 'none', color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600 }}>
             <span style={copied ? { fontSize: 13 } : { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12.5, letterSpacing: '-0.2px' }}>
               {copied ? 'Copied' : `${walletAddress.slice(0, 6)}…${walletAddress.slice(-4)}`}
             </span>
