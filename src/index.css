@@ -910,6 +910,10 @@ html[data-theme="dark"] { --skel-glow: rgba(255, 255, 255, 0.07); }
 :root[data-theme="light"] img[src$="/logos/chains/sonic.svg"] { filter: brightness(0.18); }
 :root[data-theme="light"] img[src$="/logos/chains/codex.svg"],
 :root[data-theme="light"] img[src$="/logos/chains/xdc.svg"] { filter: brightness(0.62) saturate(1.8); }
+/* Dark mode (14 Dec 2026): Edge's black mark vanished on the dark cards and
+   Arc's deep purple was faint - lift both. */
+:root[data-theme="dark"] img[src$="/logos/chains/edge.svg"] { filter: invert(1); }
+:root[data-theme="dark"] img[src$="/logos/chains/arc.svg"] { filter: brightness(2.1) saturate(0.85); }
 
 /* Business → print a sticker, statement or receipt: only the .print-root
    that PrintArea mounts on <body> is printed. */
