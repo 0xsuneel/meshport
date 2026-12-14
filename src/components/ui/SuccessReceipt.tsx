@@ -232,7 +232,7 @@ export function SuccessReceipt({
   // The success page on a phone: the status bar in the band's top colour, so
   // the band runs up under the clock (19 Nov 2026) - not a white strip.
   useStatusBarTint(page && !page.person && !desktop && !fill
-    ? (status === 'success' ? 'color-mix(in srgb, var(--hero-fill) 70%, #A8B9D0)' : HEADER_BG[status]) : null)
+    ? (status === 'success' ? 'var(--hero-fill)' : HEADER_BG[status]) : null)
   const ownCheck = useRef<HTMLDivElement | null>(null)
   const setCheck = useCallback((el: HTMLDivElement | null) => {
     ownCheck.current = el
@@ -455,8 +455,11 @@ export function SuccessReceipt({
     // who was paid, a torn line, the rows, the explorer - then "For you", and
     // Done inset at the foot. History records (a person) keep the layout below.
     if (!person) {
-      const top = status === 'success' ? 'color-mix(in srgb, var(--brand) 70%, #A8B9D0)' : HEADER_BG[status]
-      const band = `linear-gradient(180deg, ${top} 0%, ${status === 'success' ? 'var(--brand)' : HEADER_BG[status]} 58%, color-mix(in srgb, ${status === 'success' ? 'var(--brand)' : HEADER_BG[status]} 72%, black) 100%)`
+      // Success (14 Dec 2026): one solid brand colour, the balance card's, with
+      // no lighter top - it read as a different colour from the brand.
+      const top = status === 'success' ? 'var(--brand)' : HEADER_BG[status]
+      const band = status === 'success' ? 'var(--brand)'
+        : `linear-gradient(180deg, ${top} 0%, ${HEADER_BG[status]} 58%, color-mix(in srgb, ${HEADER_BG[status]} 72%, black) 100%)`
       const hasHead = !!(page.title || page.onBack)
       const giftNode = page.gift ?? gift
       const payee = page.payee
