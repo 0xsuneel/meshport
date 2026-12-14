@@ -9,7 +9,7 @@ import { useState, type ReactNode } from 'react'
 import { StepDot, StepList, type StepState } from '@/components/ui/StepList'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ArrowLeft, BadgeCheck, Check, ChevronDown, Clock, Copy, ExternalLink, Share2, X, Zap } from 'lucide-react'
+import { ArrowDown, ArrowLeft, BadgeCheck, Check, ChevronDown, Clock, Copy, ExternalLink, Share2, X, Zap } from 'lucide-react'
 import { useBackLayer } from '@/lib/backLayers'
 import { DESKTOP_QUERY, EASE_OUT, PAGE_TRANSITION } from '@/lib/motion'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -21,6 +21,7 @@ import { PoweredByFooter } from './PoweredByFooter'
 import { ActionIcon, type ActionIconName } from './ActionIcon'
 import { UserPhoto } from './PhotoFill'
 import { ownAccountName } from '@/lib/ownName'
+import { chainLogoByName } from '@/lib/chainLogos'
 
 export interface TxParty {
   label: 'From' | 'To'
@@ -270,38 +271,24 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
             {d.reason && <div style={{ marginTop: 12 }}>{d.reason}</div>}
             </Rv>
 
+            {/* From → To (14 Dec 2026): each person a row with their photo on the
+                left, joined by an arrow - one compact block instead of two tall ones. */}
             {(d.parties ?? []).map((p, k) => (
               <Rv key={p.label} i={2 + k}>
-                {/* Straight under the band: space, not a divider. */}
-                {k === 0 && !d.exchange && !d.note && !d.reason ? <div style={{ height: 18 }} /> : line}
-                <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 13, fontWeight: 700, color: muted }}>{p.label}</div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 19, fontWeight: 800, letterSpacing: '-.3px', marginTop: 4, minWidth: 0 }}>
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.you ? ownAccountName() : p.name}</span>
-                      {p.verified && <BadgeCheck size={19} color="#fff" fill="var(--success)" aria-label="Verified business" style={{ flexShrink: 0 }} />}
-                      {p.tag && <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 6, color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)', flexShrink: 0 }}>{p.tag}</span>}
-                    </div>
-                    {p.chain && (
-                      <div style={{ marginTop: 5 }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, padding: '3px 9px', borderRadius: 999, background: 'color-mix(in srgb, var(--text-primary) 7%, transparent)' }}>
-                          <i style={{ width: 9, height: 9, borderRadius: '50%', background: 'var(--brand)', display: 'inline-block' }} />{p.chain}
-                        </span>
-                      </div>
-                    )}
-                    {p.handle && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, color: muted, marginTop: 5 }}>
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.handle}</span><CopyBtn value={p.handle} what="Username" />
-                      </div>
-                    )}
-                    {p.address && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, color: muted, marginTop: 4 }}>
-                        <span>{short(p.address)}</span><CopyBtn value={p.address} what="Address" />
-                      </div>
-                    )}
-                    {p.sub && <div style={{ fontSize: 14, color: muted, marginTop: 4 }}>{p.sub}</div>}
+                {k === 0 && (!d.exchange && !d.note && !d.reason ? <div style={{ height: 18 }} /> : line)}
+                {k > 0 && (
+                  <div aria-hidden style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '10px 0' }}>
+                    <span style={{ width: 46, display: 'grid', placeItems: 'center', flex: 'none' }}>
+                      <span style={{ width: 24, height: 24, borderRadius: '50%', display: 'grid', placeItems: 'center', color: 'var(--brand-text)',
+                        background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>
+                        <ArrowDown size={14} strokeWidth={2.6} />
+                      </span>
+                    </span>
+                    <span style={{ flex: 1, height: 1, background: 'var(--border)' }} />
                   </div>
-                  <span aria-hidden style={{ position: 'relative', overflow: 'hidden', width: 50, height: 50, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 17,
+                )}
+                <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
+                  <span aria-hidden style={{ position: 'relative', overflow: 'hidden', width: 46, height: 46, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 16,
                     color: p.you ? 'var(--warning-text)' : 'var(--brand-text)',
                     background: p.you ? 'color-mix(in srgb, var(--warning) 16%, transparent)' : 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>
                     {initials(p.photo ? p.name : p.you ? ownAccountName() : p.handle || p.name)}
@@ -309,10 +296,40 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                       ? <img src={p.photo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', background: 'var(--surface)' }} />
                       : <UserPhoto name={p.handle} />}
                   </span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <span style={{ fontSize: 13, fontWeight: 600, color: muted }}>{p.label}</span>
+                      {p.chain && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, padding: '3px 9px', borderRadius: 999, flexShrink: 0,
+                          background: 'color-mix(in srgb, var(--text-primary) 7%, transparent)' }}>
+                          {chainLogoByName(p.chain)
+                            ? <img src={chainLogoByName(p.chain)!} alt="" width={14} height={14} style={{ borderRadius: 4 }} />
+                            : <i style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--brand-text)', display: 'inline-block' }} />}
+                          {p.chain}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 17, fontWeight: 750, letterSpacing: '-.2px', marginTop: 2, minWidth: 0 }}>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.you ? ownAccountName() : p.name}</span>
+                      {p.verified && <BadgeCheck size={18} color="#fff" fill="var(--success)" aria-label="Verified business" style={{ flexShrink: 0 }} />}
+                      {p.tag && <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 6, color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)', flexShrink: 0 }}>{p.tag}</span>}
+                    </div>
+                    {(p.handle || p.address) && (
+                      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 12, rowGap: 4, fontSize: 13.5, color: muted, marginTop: 5 }}>
+                        {p.handle && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.handle}</span><CopyBtn value={p.handle} what="Username" />
+                        </span>}
+                        {p.address && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontVariantNumeric: 'tabular-nums' }}>
+                          {short(p.address)}<CopyBtn value={p.address} what="Address" />
+                        </span>}
+                      </div>
+                    )}
+                    {p.sub && <div style={{ fontSize: 13.5, color: muted, marginTop: 4 }}>{p.sub}</div>}
+                  </div>
                 </div>
                 {/* The buttons side by side across the card, never stacked. */}
                 {!!p.actions?.length && (
-                  <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                  <div style={{ display: 'flex', gap: 8, marginTop: 12, marginLeft: 58 }}>
                     {p.actions.map(a => (
                       <button key={a.label} type="button" onClick={a.onClick} disabled={a.busy}
                         style={{ flex: '1 1 0', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', padding: '8px 6px', borderRadius: 999, border: '1.5px solid var(--brand)', background: 'transparent', color: 'var(--brand-text)',
@@ -375,15 +392,17 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                 ))}
               </div>
             ) : (
-            <div style={{ fontSize: 14, lineHeight: 1.9 }}>
-              {d.hashes.map(h => (
-                <div key={`${h.label}:${h.hash}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ color: muted }}>{h.label}</span> {short(h.hash)} <CopyBtn value={h.hash} what="Transaction hash" />
+            <div>
+              {d.hashes.map((h, i) => (
+                <div key={`${h.label}:${h.hash}`} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', fontSize: 14, borderTop: i ? '1px solid var(--border)' : 'none' }}>
+                  <span style={{ flex: 1, minWidth: 0, color: muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.label}</span>
+                  <span style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{short(h.hash)}</span>
+                  <CopyBtn value={h.hash} what="Transaction hash" />
                   {h.href && (
                     <a href={h.href} target="_blank" rel="noopener noreferrer" aria-label={`Open ${h.label} on the explorer`}
-                      style={{ display: 'inline-grid', placeItems: 'center', width: 30, height: 30, borderRadius: 8, color: 'var(--brand-text)',
-                        background: 'color-mix(in srgb, var(--brand) 10%, transparent)', flex: 'none' }}>
-                      <ExternalLink size={14} />
+                      style={{ display: 'inline-grid', placeItems: 'center', width: 24, height: 24, borderRadius: 7, color: 'var(--brand-text)',
+                        background: 'color-mix(in srgb, var(--brand) 12%, transparent)', flex: 'none' }}>
+                      <ExternalLink size={13} />
                     </a>
                   )}
                 </div>
@@ -395,7 +414,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                 2026); the details open above them and push them down. */}
             {(infoRows.length > 0 || d.steps.length > 0) && (<>
               <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
-                style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--brand-text)', fontWeight: 700, fontSize: 15, padding: '14px 0 12px', background: 'none', border: 0, cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, color: 'var(--brand-text)', fontWeight: 700, fontSize: 15, padding: '14px 0 12px', marginTop: 6, background: 'none', border: 0, borderTop: '1px solid var(--border)', cursor: 'pointer', fontFamily: 'inherit' }}>
                 {d.detailsTitle} <ChevronDown size={16} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
               </button>
               <AnimatePresence initial={false}>
@@ -424,12 +443,12 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
               </AnimatePresence>
             </>)}
             {linkRows.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: infoRows.length > 0 || d.steps.length > 0 ? '2px 0 16px' : '14px 0 16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: linkRows.length === 2 && linkRows.every(r => typeof r.value === 'string' && r.value.length <= 17) ? '1fr 1fr' : '1fr', gap: 8, padding: infoRows.length > 0 || d.steps.length > 0 ? '2px 0 16px' : '14px 0 16px' }}>
                 {linkRows.map((r, i) => (
                   <a key={`${r.href}-${i}`} href={r.href} target="_blank" rel="noopener noreferrer"
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, padding: '11px 12px', borderRadius: 14, fontSize: 14, fontWeight: 700,
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '11px 10px', borderRadius: 14, fontSize: 13.5, fontWeight: 700, minWidth: 0,
                       color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 10%, transparent)', textDecoration: 'none' }}>
-                    {r.value}<ExternalLink size={15} />
+                    <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.value}</span><ExternalLink size={14} style={{ flexShrink: 0 }} />
                   </a>
                 ))}
               </div>
