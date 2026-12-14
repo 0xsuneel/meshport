@@ -161,28 +161,34 @@ function receiptHero(d: TxDetail) {
  * receipt shared right after paying matches one shared from history.
  */
 export async function shareTxDetail(d: TxDetail) {
-  const { incoming, parties, cp, heroName, kindText } = receiptHero(d)
-  const infoRows = d.details.filter(r => !r.href)
-  const linkRows = d.details.filter(r => r.href)
+  const { incoming, parties, cp, cpChainOnly, heroName, kindText } = receiptHero(d)
+  // Short (15 Dec 2026: the long one was hard to read): what happened, the
+  // amounts, the time and one explorer link - no hashes or extra rows.
+  const statusWord = d.status === 'success' ? 'Completed' : d.status === 'pending' ? 'Processing' : 'Failed'
+  const who = cp && !cpChainOnly && !d.exchange && !d.recipients?.length && !cp.you
+    ? `${cp.name}${cp.handle ? ` (${cp.handle})` : ''}`
+    : heroName
+  const moved = d.exchange
+    ? `You paid ${d.exchange.paid} → You got ${d.exchange.got}${d.exchange.fee ? ` · Fee ${d.exchange.fee}` : ''}`
+    : d.flow
+    ? `${d.flow.sent.label} ${d.flow.sent.value} → ${d.flow.got.label} ${d.flow.got.value}${d.flow.fee ? ` · Fee ${d.flow.fee}` : ''}`
+    : d.recipients?.length ? `Paid ${d.recipients.length} ${d.recipients.length === 1 ? 'person' : 'people'}` : ''
+  // The one link: where the money landed (the last explorer link).
+  const links = d.details.filter(r => r.href)
+  const link = links[links.length - 1]
   const text = [
-    'MeshPort receipt', '',
-    `${d.amount}${d.unit ? ` ${d.unit}` : ''}`,
-    `Status: ${d.status === 'success' ? 'Successful' : d.status === 'pending' ? 'Processing' : 'Failed'}`,
-    ...parties.map(p => p.addressOnly
-      ? `${p.label}: ${p.address || p.name}${p.chain ? ` on ${p.chain}` : ''}`
-      : `${p.label}: ${p.you ? ownAccountName() : p.name}${p.handle ? ` (${p.handle})` : ''}${p.address ? ` ${p.address}` : ''}${p.chain ? ` on ${p.chain}` : ''}`),
-    ...(d.exchange ? [`You paid: ${d.exchange.paid}`, `You got: ${d.exchange.got}`, ...(d.exchange.fee ? [`Fee: ${d.exchange.fee}`] : [])] : []),
-    ...(d.flow ? [`${d.flow.sent.label}: ${d.flow.sent.value}`, `${d.flow.got.label}: ${d.flow.got.value}`, ...(d.flow.fee ? [`Fee: ${d.flow.fee}`] : [])] : []),
-    `${d.whenLabel}: ${d.when}`,
-    ...d.hashes.map(h => `${h.label}: ${h.hash}`),
-    ...d.details.filter(r => typeof r.value === 'string' && !r.href).map(r => `${r.label}: ${r.value}`),
-    ...d.details.filter(r => r.href).flatMap(r => ['', `${typeof r.value === 'string' ? r.value : r.label}:`, r.href!]),
+    'MeshPort receipt',
+    `${d.amount}${d.unit ? ` ${d.unit}` : ''} · ${statusWord}`,
+    `${kindText} · ${who}`,
+    ...(moved ? [moved] : []),
+    d.when,
+    ...(link ? ['', `View: ${link.href}`] : []),
   ].join('\n')
-  // The receipt as a picture (14 Dec 2026), with the text above - its
-  // explorer links stay tappable - as the message.
+  // The receipt as a picture, with the short text as the message.
   const strings = (v: unknown): v is string => typeof v === 'string'
   const file = await receiptFile({
-    name: heroName, initials: initials(cp && !d.exchange && !d.recipients?.length ? (cp.you ? ownAccountName() : cp.handle || cp.name) : heroName),
+    name: heroName,
+    initials: cpChainOnly && cp?.chain ? cp.chain.charAt(0).toUpperCase() : initials(cp && !d.exchange && !d.recipients?.length ? (cp.you ? ownAccountName() : cp.handle || cp.name) : heroName),
     line: `${kindText} · ${d.when}`, amount: d.amount, unit: d.unit, status: d.status, incoming,
     // A cross-chain move: only the wallet address and its chain, as on the page.
     parties: parties.map(p => p.addressOnly
@@ -191,12 +197,10 @@ export async function shareTxDetail(d: TxDetail) {
     rows: [
       ...(d.exchange ? [{ label: 'You paid', value: d.exchange.paid }, { label: 'You got', value: d.exchange.got }, ...(d.exchange.fee ? [{ label: 'Fee', value: d.exchange.fee }] : [])] : []),
       ...(d.flow ? [d.flow.sent, d.flow.got, ...(d.flow.fee ? [{ label: 'Fee', value: d.flow.fee }] : [])] : []),
-      { label: d.whenLabel, value: d.when },
+      ...(d.recipients?.length ? d.recipients.slice(0, 6).map(r => ({ label: r.name, value: r.amount })) : []),
       ...(d.reference ? [{ label: d.reference.label, value: d.reference.value }] : []),
-      ...d.hashes.map(h => ({ label: h.label, value: `${h.hash.slice(0, 6)}…${h.hash.slice(-4)}` })),
-      ...infoRows.filter(r => strings(r.value)).map(r => ({ label: r.label, value: r.value as string })),
     ],
-    links: linkRows.map(r => ({ label: strings(r.value) ? r.value : r.label, href: r.href! })),
+    links: link ? [{ label: strings(link.value) ? link.value : link.label, href: link.href! }] : [],
   }, `meshport-receipt-${(d.hashes[0]?.hash ?? String(Date.now())).slice(2, 10)}.png`).catch(() => null)
   try {
     if (file && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: d.title, text }); return }
