@@ -577,10 +577,10 @@ type TileTone = 'peach' | 'mint' | 'butter'
 type TileDef = { id: string; label: string; sub: string; path: string; icon: Parameters<typeof ActionIcon>[0]['name']; tone: TileTone }
 const TILE_DEFS: Record<string, TileDef> = {
   // Bulk Pay is for business accounts (Pay staff & suppliers, 29 Nov); a personal account splits a bill.
-  split:    { id: 'split',    label: 'Split',          sub: 'Share a bill',    path: '/splits',            icon: 'bulk',     tone: 'peach' },
+  split:    { id: 'split',    label: 'Split',          sub: 'Share a bill',    path: '/splits',            icon: 'split',     tone: 'peach' },
   hub:      { id: 'hub',      label: 'Multichain Hub', sub: 'All your chains', path: '/multichain',        icon: 'hub',      tone: 'mint' },
   p2p:      { id: 'p2p',      label: 'P2P',            sub: 'Buy & sell USDC', path: '/p2p',               icon: 'p2p',      tone: 'butter' },
-  request:  { id: 'request',  label: 'Request',        sub: 'Ask for money',   path: '/receive?request=1', icon: 'tag',      tone: 'mint' },
+  request:  { id: 'request',  label: 'Request',        sub: 'Ask for money',   path: '/receive?request=1', icon: 'request',      tone: 'mint' },
   scan:     { id: 'scan',     label: 'Scan QR',        sub: 'Pay a code',      path: '/scanner',           icon: 'qr',       tone: 'butter' },
   swap:     { id: 'swap',     label: 'Swap',           sub: 'USDC ⇄ EURC',     path: '/swap',              icon: 'swap',     tone: 'peach' },
   rewards:  { id: 'rewards',  label: 'Rewards',        sub: 'Earn points',     path: '/rewards',           icon: 'rewards',  tone: 'butter' },
