@@ -17,6 +17,7 @@ import { DesktopDialogFrame } from './DesktopDialogFrame'
 import { copyToClipboard } from '@/lib/utils'
 import { useUIStore } from '@/store'
 import type { PromoFeature } from './SuccessPromo'
+import { PoweredByFooter } from './PoweredByFooter'
 import { ActionIcon, type ActionIconName } from './ActionIcon'
 import { UserPhoto } from './PhotoFill'
 import { ownAccountName } from '@/lib/ownName'
@@ -200,7 +201,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
   const sectionTitle = (t: string) => <div style={{ fontSize: 13, fontWeight: 700, color: muted, marginBottom: 12, letterSpacing: '.2px' }}>{t}</div>
 
   const body = (
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '6px 16px calc(var(--safe-bottom) + 20px)' }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '6px 16px 16px' }}>
         <div style={{ maxWidth: 480, margin: '0 auto' }}>
           {/* The top (14 Dec 2026): the same parts as the history row, large -
               who / which chain with the direction badge, the name, kind and time,
@@ -492,12 +493,21 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
       </div>
   )
 
+  // The footer stays in view at the page's foot (14 Dec 2026) - not at the end
+  // of the scroll, where a long record pushed it out of sight.
+  const footer = (
+    <div style={{ flexShrink: 0, padding: '8px 0 calc(var(--safe-bottom) + 10px)', background: 'var(--bg)', borderTop: '1px solid var(--border)' }}>
+      <PoweredByFooter style={{ padding: 0, opacity: 1 }} />
+    </div>
+  )
+
   if (desktop) return (
     <DesktopDialogFrame onClose={onClose} maxWidth={440} zIndex={1000} backClose={false} bare>
       <div role="dialog" aria-label={d.title} onMouseDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}
         style={{ display: 'flex', flexDirection: 'column', maxHeight: 'min(88vh, 900px)', borderRadius: 30, overflow: 'hidden', background: 'var(--bg)', color: 'var(--text-primary)' }}>
         {deskHead}
         {body}
+        {footer}
       </div>
     </DesktopDialogFrame>
   )
@@ -508,6 +518,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
       style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'var(--bg)', display: 'flex', flexDirection: 'column', willChange: 'transform', color: 'var(--text-primary)' }}>
       {head}
       {body}
+      {footer}
     </motion.div>,
     document.body,
   )
