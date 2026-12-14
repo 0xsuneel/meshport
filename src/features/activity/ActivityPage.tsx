@@ -521,7 +521,7 @@ const initialsOf = (s: string) => {
 // Activity row (14 Dec 2026): who it was with (photo, initials or the
 // chain's logo) with a small direction badge; the name in bold and
 // "Received · Today, 11:34 AM" under it; the amount with its token below.
-export function ActivityRow({ record, onSelect, flash, inPanel, isFirst, textScale = 1 }: {
+export function ActivityRow({ record, onSelect, flash, inPanel, isFirst, textScale = 1, timeOnly = false }: {
   record: ActivityRecord; isFirst: boolean; isLast: boolean; onSelect: () => void
   /** The row whose details were just closed - flashes once. */
   flash?: boolean
@@ -531,6 +531,8 @@ export function ActivityRow({ record, onSelect, flash, inPanel, isFirst, textSca
   textScale?: number
   /** Kept for callers: the name is always bold now. */
   boldTitle?: boolean
+  /** Under a "Today" / "Yesterday" heading: the row shows just the time. */
+  timeOnly?: boolean
 }) {
   const {
     metadata, amount, tokenSymbol, createdAt,
@@ -639,7 +641,7 @@ export function ActivityRow({ record, onSelect, flash, inPanel, isFirst, textSca
         <div style={{ fontSize: fs(16), fontWeight: 650, letterSpacing: '-0.2px', color: 'var(--text-primary)', ...oneLine }}>{name}</div>
         <div style={{ marginTop: 3, fontSize: fs(13.5), color: 'var(--text-secondary)', ...oneLine }}>
           {notDone && <span style={{ color: statusColor, fontWeight: 600 }}>{statusLabel} · </span>}
-          {kind ? `${kind} · ` : ''}{rowWhen(createdAt)}
+          {kind ? `${kind} · ` : ''}{timeOnly ? rowWhen(createdAt).replace(/^(Today|Yesterday), /, '') : rowWhen(createdAt)}
         </div>
         {isRecovery ? (
           <div style={{ fontSize: fs(12), color: 'var(--warning-text)', marginTop: 2, ...oneLine }}>Tap to finish it in Recover</div>
@@ -657,6 +659,21 @@ export function ActivityRow({ record, onSelect, flash, inPanel, isFirst, textSca
         <div style={{ marginTop: 3, fontSize: fs(13.5), color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{token}</div>
       </div>
     </div>
+  )
+}
+
+// A day of history (14 Dec 2026): the day's name, then its rows on one card
+// (the same card as Home's Recent activity).
+export const HISTORY_CARD: React.CSSProperties = {
+  background: 'var(--surface)', borderRadius: 22, border: '1px solid var(--border)', overflow: 'hidden',
+  boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 6px 18px -10px rgba(0,0,0,0.18)', padding: '4px 0',
+}
+export function HistoryDay({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <section style={{ marginTop: 18 }}>
+      <h3 data-stagger style={{ margin: '0 4px 10px', fontSize: 15, fontWeight: 700, letterSpacing: '-0.2px', color: 'var(--text-primary)' }}>{label}</h3>
+      <div style={HISTORY_CARD}>{children}</div>
+    </section>
   )
 }
 
@@ -1628,15 +1645,14 @@ export function ActivityPage() {
   ) : (
     <div>
             {!showEarned && !loading && groups.map(group => (
-              <div key={group.label} className="px-4 mb-4">
-                <p data-stagger className="text-xs font-bold text-text-secondary mb-2 mt-4 px-1">{group.label}</p>
-                <div>
+              <div key={group.label} className="px-4">
+                <HistoryDay label={group.label}>
                   {group.items.map((item, i, arr) => (
-                    <ActivityRow key={item.id} record={item}
+                    <ActivityRow key={item.id} record={item} inPanel timeOnly
                       isFirst={i === 0} isLast={i === arr.length - 1}
                       onSelect={() => openDetail(item)} flash={item.id === flashId} />
                   ))}
-                </div>
+                </HistoryDay>
               </div>
             ))}
           </div>

@@ -5,7 +5,7 @@ import { AnimatePresence } from 'framer-motion'
 import { useAuthStore, useWalletStore } from '@/store'
 import { formatAmount, trimTrailingZeros } from '@/lib/utils'
 import { type ActivityRecord } from '@/lib/ActivityService'
-import { ActivityRow, DetailSheet, recordMovesToken } from '@/features/activity/ActivityPage'
+import { ActivityRow, DetailSheet, HISTORY_CARD, recordMovesToken } from '@/features/activity/ActivityPage'
 import { type ActionIconName } from '@/components/ui/ActionIcon'
 import { QuickIcon } from '@/components/ui/QuickIcon'
 import { loadAssetSlot } from '@/lib/assetSlot'
@@ -149,7 +149,7 @@ export function AssetPage() {
 
         {/* History */}
         <div style={{ padding: '0 20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
             <span style={{ fontSize: 17, fontWeight: 700, color: 'var(--text-primary)' }}>History</span>
             {history && history.length > 0 && (
               <button onClick={() => navigate(`/activity?token=${token}`)}
@@ -170,10 +170,14 @@ export function AssetPage() {
             ))
           ) : history.length === 0 ? (
             <div style={{ padding: '36px 0', textAlign: 'center', color: 'var(--text-secondary)', fontSize: 14 }}>No {token} transactions yet</div>
-          ) : history.slice(0, RECENT).map((item, i, list) => (
-            <ActivityRow key={item.id || i} record={item} isFirst={i === 0} isLast={i === list.length - 1}
-              onSelect={() => { setFlashId(null); setSelected(item) }} flash={!!item.id && item.id === flashId} />
-          ))}
+          ) : (
+            <div style={HISTORY_CARD}>
+              {history.slice(0, RECENT).map((item, i, list) => (
+                <ActivityRow key={item.id || i} record={item} inPanel isFirst={i === 0} isLast={i === list.length - 1}
+                  onSelect={() => { setFlashId(null); setSelected(item) }} flash={!!item.id && item.id === flashId} />
+              ))}
+            </div>
+          )}
         </div>
       </div>
       <AnimatePresence>

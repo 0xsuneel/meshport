@@ -17,7 +17,7 @@ import { fetchActivity, resolveCounterpartyNames, type ActivityRecord } from '@/
 import { DesktopDialogFrame } from '@/components/ui/DesktopDialogFrame'
 import { SkeletonCards } from '@/components/ui/Skeleton'
 import { UserPhoto } from '@/components/ui/PhotoFill'
-import { ActivityRow, DetailSheet, dedupeAndSortActivityRecords, groupByDate } from './ActivityPage'
+import { ActivityRow, DetailSheet, HistoryDay, dedupeAndSortActivityRecords, groupByDate } from './ActivityPage'
 
 /** True inside a person's history: their payments' cards don't offer History again. */
 export const InPersonHistory = createContext(false)
@@ -93,11 +93,12 @@ export function PersonHistory({ who, onClose }: { who: HistoryWith; onClose: () 
                 {failed ? 'Could not load the history. Check your connection and try again.' : 'No payments with them yet.'}
               </p>
             ) : groupByDate(records).map(g => (
-              <div key={g.label}>
-                <div data-stagger style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-secondary)', margin: '16px 20px 4px' }}>{g.label}</div>
-                {g.items.map((r, i) => (
-                  <ActivityRow key={r.id} record={r} isFirst={i === 0} isLast={i === g.items.length - 1} onSelect={() => setOpen(r)} />
-                ))}
+              <div key={g.label} style={{ padding: '0 16px' }}>
+                <HistoryDay label={g.label}>
+                  {g.items.map((r, i) => (
+                    <ActivityRow key={r.id} record={r} inPanel timeOnly isFirst={i === 0} isLast={i === g.items.length - 1} onSelect={() => setOpen(r)} />
+                  ))}
+                </HistoryDay>
               </div>
             ))}
         </div>

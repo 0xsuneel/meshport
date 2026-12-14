@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { ArrowUpRight } from 'lucide-react'
 import { fetchActivity, type ActivityRecord } from '@/lib/ActivityService'
-import { ActivityRow, DetailSheet, groupByDate } from '@/features/activity/ActivityPage'
+import { ActivityRow, DetailSheet, HistoryDay, groupByDate } from '@/features/activity/ActivityPage'
 import { Skeleton } from './ui'
 
 const LIMIT = 60
@@ -74,11 +74,12 @@ export default function PaidOutView({ walletAddress }: { walletAddress: string |
             </span>
           </div>
           {groups.map(group => (
-            <div key={group.label} className="px-4 mb-2">
-              <p className="text-xs font-bold text-text-secondary mb-2 mt-4 px-1">{group.label}</p>
-              {group.items.map((item, i, arr) => (
-                <ActivityRow key={item.id} record={item} isFirst={i === 0} isLast={i === arr.length - 1} onSelect={() => setSelected(item)} />
-              ))}
+            <div key={group.label} className="px-4">
+              <HistoryDay label={group.label}>
+                {group.items.map((item, i, arr) => (
+                  <ActivityRow key={item.id} record={item} inPanel timeOnly isFirst={i === 0} isLast={i === arr.length - 1} onSelect={() => setSelected(item)} />
+                ))}
+              </HistoryDay>
             </div>
           ))}
         </>
