@@ -151,7 +151,10 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
       'MeshPort receipt', '',
       `${d.amount}${d.unit ? ` ${d.unit}` : ''}`,
       `Status: ${d.status === 'success' ? 'Successful' : d.status === 'pending' ? 'Processing' : 'Failed'}`,
-      ...parties.map(p => `${p.label}: ${p.you ? ownAccountName() : p.name}${p.handle ? ` (${p.handle})` : ''}${p.address ? ` ${p.address}` : ''}${p.chain ? ` on ${p.chain}` : ''}`),
+      ...parties.map(p => p.addressOnly
+        ? `${p.label}: ${p.address || p.name}${p.chain ? ` on ${p.chain}` : ''}`
+        : `${p.label}: ${p.you ? ownAccountName() : p.name}${p.handle ? ` (${p.handle})` : ''}${p.address ? ` ${p.address}` : ''}${p.chain ? ` on ${p.chain}` : ''}`),
+      ...(d.flow ? [`${d.flow.sent.label}: ${d.flow.sent.value}`, `${d.flow.got.label}: ${d.flow.got.value}`, ...(d.flow.fee ? [`Fee: ${d.flow.fee}`] : [])] : []),
       `${d.whenLabel}: ${d.when}`,
       ...d.hashes.map(h => `${h.label}: ${h.hash}`),
       ...d.details.filter(r => typeof r.value === 'string' && !r.href).map(r => `${r.label}: ${r.value}`),
@@ -163,8 +166,12 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
     const file = await receiptFile({
       name: heroName, initials: initials(cp && !d.exchange && !d.recipients?.length ? (cp.you ? ownAccountName() : cp.handle || cp.name) : heroName),
       line: `${kindText} · ${d.when}`, amount: d.amount, unit: d.unit, status: d.status, incoming,
-      parties: parties.map(p => ({ label: p.label, name: p.you ? ownAccountName() : p.name, handle: p.handle, address: p.address, chain: p.chain })),
+      // A cross-chain move: only the wallet address and its chain, as on the page.
+      parties: parties.map(p => p.addressOnly
+        ? { label: p.label, name: p.address ? `${p.address.slice(0, 6)}…${p.address.slice(-4)}` : p.name, chain: p.chain, addressOnly: true }
+        : { label: p.label, name: p.you ? ownAccountName() : p.name, handle: p.handle, address: p.address, chain: p.chain }),
       rows: [
+        ...(d.flow ? [d.flow.sent, d.flow.got, ...(d.flow.fee ? [{ label: 'Fee', value: d.flow.fee }] : [])] : []),
         { label: d.whenLabel, value: d.when },
         ...(d.reference ? [{ label: d.reference.label, value: d.reference.value }] : []),
         ...d.hashes.map(h => ({ label: h.label, value: `${h.hash.slice(0, 6)}…${h.hash.slice(-4)}` })),

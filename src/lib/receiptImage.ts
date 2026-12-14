@@ -23,7 +23,8 @@ export type ReceiptImage = {
   unit?: string
   status: 'success' | 'pending' | 'failed'
   incoming: boolean
-  parties: { label: string; name: string; handle?: string; address?: string; chain?: string }[]
+  /** addressOnly: a cross-chain move - `name` is the short address, the circle shows the chain's initial. */
+  parties: { label: string; name: string; handle?: string; address?: string; chain?: string; addressOnly?: boolean }[]
   rows: { label: string; value: string }[]
   /** Explorer links (the share's text carries the full addresses). */
   links: { label: string; href: string }[]
@@ -135,7 +136,7 @@ export function drawReceiptImage(o: ReceiptImage): HTMLCanvasElement {
         g.strokeStyle = LINE; g.lineWidth = 2; g.beginPath(); g.moveTo(X + IN + 92, y + ARROW / 2 - 4); g.lineTo(X + CW - IN, y + ARROW / 2 - 4); g.stroke()
         y += ARROW
       }
-      const letters = p.name.trim().split(/\s+/).slice(0, 2).map(w => w[0] ?? '').join('').toUpperCase() || '?'
+      const letters = (p.addressOnly ? (p.chain ?? '').charAt(0) : p.name.trim().split(/\s+/).slice(0, 2).map(w => w[0] ?? '').join('')).toUpperCase() || '?'
       avatar(X + IN + 34, y + 44, 34, letters, 24)
       const tx = X + IN + 92, tw = X + CW - IN - tx
       g.textAlign = 'left'; g.textBaseline = 'alphabetic'
