@@ -1199,7 +1199,8 @@ html.mp-theme-curtain::view-transition-new(root) { animation: mpThemeCurtain 0.5
   --hero-dock:  #2A313B;
   --soft-tile:  #2A2E35;
   --soft-ink:   #A8B9D0;
-  --hero-fill:  #18212D;
+  /* Lifted from the palette's #18212D so the card reads as navy, not grey, on the black page. */
+  --hero-fill:  #24344D;
   --hero-ink: #E6ECF4;  --hero-ink-2: #B4C0D0;  --hero-up: #A8B9D0;
   --hero-btn: #262D37;  --hero-btn-ink: #DCE4EE;  --hero-btn-line: #333C48;  --hero-pay: #33445A;
   --home-band-top: #18212D;
