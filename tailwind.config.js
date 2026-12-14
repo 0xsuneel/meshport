@@ -123,22 +123,7 @@ export default {
       fontFamily: {
         sans: ['Geist Variable', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
-      // New UI scale (docs/UI_REDESIGN_PLAN.md): the only type sizes and
-      // corner radii redesigned screens use. Prefixed `mp-` so they never
-      // collide with Tailwind's own text-sm / rounded-lg.
-      fontSize: {
-        'mp-cap':     ['12px', { lineHeight: '16px' }],
-        'mp-sm':      ['13px', { lineHeight: '18px' }],
-        'mp-body':    ['15px', { lineHeight: '20px' }],
-        'mp-title':   ['17px', { lineHeight: '22px' }],
-        'mp-h2':      ['22px', { lineHeight: '28px' }],
-        'mp-h1':      ['32px', { lineHeight: '38px' }],
-        'mp-display': ['44px', { lineHeight: '50px' }],
-      },
       borderRadius: {
-        'mp-ctl':  '10px',
-        'mp-row':  '16px',
-        'mp-card': '20px',
         '2xl': '1rem',
         '3xl': '1.5rem',
         '4xl': '2rem',

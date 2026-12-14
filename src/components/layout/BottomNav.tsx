@@ -26,7 +26,6 @@ export const HomeIcon = navIcon('home')
 export const ChatsIcon = navIcon('chat')
 export const RewardsIcon = navIcon('rewards')
 export const ActivityIcon = navIcon('activity')
-export const MoreIcon = navIcon('more')
 export const BusinessIcon = ({ active, filled }: NavIconProps) =>
   <Store size={filled === undefined ? 22 : 24} strokeWidth={active ? 2.3 : 1.8} color={colorOf(active, filled)} />
 // Option A (8 Nov): a scan-frame mark (four corners and a line) - reads as
@@ -56,13 +55,12 @@ const ScannerIcon = () => (
 
 const tabs = [
   { id: 'home',     label: 'Home',     path: '/' },
-  { id: 'chat',     label: 'Chat',     path: '/chat' },
+  { id: 'chat',     label: 'Chats',    path: '/chat' },
   { id: 'scanner',  label: 'Scan',     path: '/scanner' },
+  { id: 'rewards',  label: 'Rewards',  path: '/rewards' },
   { id: 'activity', label: 'Activity', path: '/activity' },
-  // New UI (Dec 2026): Rewards, Hub, P2P, Split, Insights and Settings live
-  // under More instead of Rewards holding a permanent tab.
-  { id: 'more',     label: 'More',     path: '/more' },
 ]
+// Merchants: Business takes Rewards' place. Everyone else keeps Rewards.
 // A business account's app is the business (27 Nov): Home (the business
 // home, with Show QR / Charge / Bill), Payments, Balance (every token on
 // Arc and what's arriving from other networks), Customers (with chats) and
@@ -191,7 +189,7 @@ export function BottomNav() {
   }, [user?.id, setUnreadChats])
 
   // Tab root paths - back button on any of these goes to Home (or exits if already Home)
-  const TAB_ROOTS = ['/', '/chat', '/scanner', '/more', '/rewards', '/business', '/activity', '/biz/payments', '/biz/balance', '/biz/customers', '/biz/account']
+  const TAB_ROOTS = ['/', '/chat', '/scanner', '/rewards', '/business', '/activity', '/biz/payments', '/biz/balance', '/biz/customers', '/biz/account']
 
   useEffect(() => {
     const isTabRoot = TAB_ROOTS.includes(location.pathname)
@@ -308,7 +306,6 @@ export function BottomNav() {
                       {tab.id === 'rewards'  && <RewardsIcon active={isActive} filled />}
                       {tab.id === 'business' && <BusinessIcon active={isActive} filled />}
                       {tab.id === 'activity' && <ActivityIcon active={isActive} filled />}
-                      {tab.id === 'more'     && <MoreIcon active={isActive} filled />}
                       {tab.id === 'payments' && <PaymentsIcon active={isActive} filled />}
                       {tab.id === 'customers' && <CustomersIcon active={isActive} filled />}
                       {tab.id === 'balance' && <BalanceIcon active={isActive} filled />}
