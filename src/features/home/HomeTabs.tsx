@@ -17,7 +17,7 @@ import { LockBadge } from '@/components/LockedFeature'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { timeAgo } from '@/lib/utils'
 
-const FACE = 44
+const FACE = 52
 const UPDATES_SEEN_KEY = 'mp_updates_seen'
 const cardStyle = { background: 'var(--glass-fill)', border: '1px solid var(--card-border)', borderRadius: 20, boxShadow: 'var(--glass-card)' } as const
 const headingStyle = { fontSize: 18, fontWeight: 700, letterSpacing: '-0.3px', color: 'var(--text-primary)', marginBottom: 10 } as const
@@ -56,8 +56,8 @@ function Face({ c, i }: { c: RecentContact; i: number }) {
   )
 }
 
-const cell = { minWidth: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5 } as const
-const cellLabel = { maxWidth: '100%', fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const
+const cell = { minWidth: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7 } as const
+const cellLabel = { maxWidth: '100%', fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } as const
 
 function PayAgainRow({ navigate }: { navigate: NavigateFunction }) {
   const walletAddress = useAuthStore(s => s.walletAddress)
@@ -92,17 +92,18 @@ function PayAgainRow({ navigate }: { navigate: NavigateFunction }) {
       </div>
     )
   }
-  if (shown.length === 0) {
-    return (
-      <button type="button" onClick={() => navigate('/pay')} className="mp-press"
-        style={{ width: '100%', height: 62, border: 'none', background: 'none', cursor: 'pointer', font: 'inherit', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-        <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>No one yet</span>
-        <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--brand-text)' }}>Pay someone ›</span>
-      </button>
-    )
-  }
+  // "+ New" first (14 Dec 2026, the user's reference), then the last people paid.
+  const newBtn = (
+    <button type="button" className="mp-press" aria-label="Pay someone new" style={cell} onClick={() => navigate('/pay', { state: { returnTo: '/' } })}>
+      <span style={{ width: FACE, height: FACE, borderRadius: '50%', border: '1.5px dashed var(--brand-text)', background: 'var(--tile-mint)', boxSizing: 'border-box', display: 'grid', placeItems: 'center', color: 'var(--brand-text)' }}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+      </span>
+      <span style={cellLabel}>New</span>
+    </button>
+  )
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
+      {newBtn}
       {shown.slice(0, 4).map((c, i) => (
         <button key={c.wallet_address} type="button" className="mp-press" aria-label={`Pay ${recentShortName(c)}`} style={cell}
           onClick={() => navigate(`/pay?to=${encodeURIComponent(recentSendTarget(c))}`, { state: { returnTo: '/' } })}>
@@ -110,14 +111,9 @@ function PayAgainRow({ navigate }: { navigate: NavigateFunction }) {
           <span style={cellLabel}>{recentShortName(c)}</span>
         </button>
       ))}
-      {Array.from({ length: Math.max(0, 4 - shown.length) }, (_, i) => <span key={`gap-${i}`} />)}
-      {/* View all: a round button at the right end of the row. */}
-      <button type="button" className="mp-press" style={cell} onClick={() => navigate('/recent-paid', { state: { from: '/' } })}>
-        <span style={{ width: FACE, height: FACE, borderRadius: '50%', background: 'color-mix(in srgb, var(--text-primary) 6%, transparent)', boxShadow: 'inset 0 0 0 1px var(--border)', display: 'grid', placeItems: 'center', color: 'var(--text-primary)' }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
-        </span>
-        <span style={cellLabel}>View all</span>
-      </button>
+      {shown.length === 0 && (
+        <span style={{ gridColumn: '2 / span 4', alignSelf: 'center', paddingLeft: 8, fontSize: 13, color: 'var(--text-secondary)' }}>People you pay show up here</span>
+      )}
     </div>
   )
 }
@@ -220,12 +216,18 @@ export function HomeQuickActions({ actions, columns = 5 }: { actions: ReactNode;
 
 /** Recent paid: a heading, then a card - the last four people you paid, View all on the right. */
 export function RecentPaidCard({ navigate }: { navigate: NavigateFunction }) {
+  // A titled card like Quick Actions (14 Dec 2026): "Pay again", View all on the right.
   return (
-    <section aria-label="Recent paid">
-      <div style={headingStyle}>Recent paid</div>
-      <div style={{ ...cardStyle, padding: '12px 6px' }}>
-        <PayAgainRow navigate={navigate} />
+    <section aria-label="Pay again" style={{ background: 'var(--surface)', borderRadius: 22, border: '1px solid var(--border)',
+      boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 6px 18px -10px rgba(0,0,0,0.18)', padding: '16px 6px 14px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '0 12px 14px' }}>
+        <span style={{ ...headingStyle, marginBottom: 0 }}>Pay again</span>
+        <button type="button" className="mp-press" onClick={() => navigate('/recent-paid', { state: { from: '/' } })}
+          style={{ background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer', font: 'inherit', fontSize: 14, fontWeight: 600, color: 'var(--brand-text)' }}>
+          View all
+        </button>
       </div>
+      <PayAgainRow navigate={navigate} />
     </section>
   )
 }

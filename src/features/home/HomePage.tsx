@@ -2744,11 +2744,10 @@ export function HomePage() {
     boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 6px 18px -10px rgba(0,0,0,0.18)', padding: '4px 0',
   }
   const heroShortcuts = (
-    // Under the balance bar (13 Dec 2026, the user's reference layout): round
-    // shortcuts on a soft green, label under each. More opens the sheet.
-    // 14 Dec 2026: smaller circles, one per column of the Quick Actions grid
-    // below (four equal columns), instead of spread edge to edge.
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10, marginTop: 14 }}>
+    // Docked on the balance card's foot (14 Dec 2026, the user's reference):
+    // the circles sit half on the green, half on the white, so the card and
+    // its actions read as one piece.
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, padding: '0 6px 14px', marginTop: -28, position: 'relative' }}>
       {HERO_BUTTONS.map(a => {
         const lockedBtn = accountLock.locked && isLockedPath(a.path.split('?')[0])
         const label = a.icon === 'hub' ? tileView('hub').label.replace(/ Hub$/, '') : a.label
@@ -2756,8 +2755,8 @@ export function HomePage() {
           <button key={a.label} type="button" aria-label={label}
             onClick={() => navigate(a.path)} className="mp-press"
             style={{ minWidth: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
-              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, opacity: lockedBtn ? 0.45 : 1 }}>
-            <span style={{ position: 'relative', width: 52, height: 52, borderRadius: '50%', background: 'var(--tile-mint)', border: '1px solid var(--card-border)', boxSizing: 'border-box', display: 'grid', placeItems: 'center' }}>
+              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, opacity: lockedBtn ? 0.45 : 1 }}>
+            <span style={{ position: 'relative', width: 56, height: 56, borderRadius: '50%', background: 'var(--hero-dock, var(--tile-mint))', boxShadow: '0 0 0 4px var(--surface), 0 4px 10px -4px rgba(0,0,0,0.25)', display: 'grid', placeItems: 'center' }}>
               <ActionIcon name={a.icon} size={23} color="var(--brand-text)" />
               {lockedBtn && <LockBadge />}
             </span>
@@ -4140,9 +4139,8 @@ export function HomePage() {
           // Mobile top (13 Dec 2026, the user's reference layout): the promo
           // banner, then a slim deep green balance bar with Receive, then round
           // Pay / Swap / Multichain / More shortcuts.
-          <div style={{ position: 'relative', zIndex: 3, marginTop: 6 }}>
-            <FeatureBanner height={107} hero onOpen={path => navigate(path)} />
-            <div style={{ ...heroCardStyle, marginTop: 16 }}>
+          <div style={{ position: 'relative', zIndex: 3, marginTop: 6, ...phoneListCard, padding: 0 }}>
+            <div style={{ ...heroCardStyle, border: 'none', borderRadius: 0, padding: '20px 4px 46px 0' }}>
               <AvailableBalanceCard
                 portfolioTotal={portfolioTotal} balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden}
                 walletAddress={walletAddress} fmt={fmt}
@@ -4181,8 +4179,8 @@ export function HomePage() {
             {/* 13 Dec 2026 (the user's reference layout): Quick Actions as a grid
                 of Home's eight tiles, View all opens the sheet; Recent paid under it.
                 The promo banner moved to the top. */}
-            <section aria-label="Quick Actions">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <section aria-label="Quick Actions" style={{ ...phoneListCard, padding: '16px 12px 14px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 6px 14px' }}>
                 <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.3px' }}>Quick Actions</span>
                 {/* 14 Dec 2026: pick the seven tiles (Updates stays last). */}
                 <button type="button" onClick={() => setShowMore(true)} aria-label="Edit Quick Actions" className="mp-press"
@@ -4191,47 +4189,37 @@ export function HomePage() {
                   Edit
                 </button>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
-                {phoneTileIds.map((id, i) => {
-                  const def = tileView(id)
-                  const locked = accountLock.locked && isLockedPath(def.path)
-                  const tone = HOME_TILE_TONES[i % HOME_TILE_TONES.length]
+              {/* One colour for every action (14 Dec 2026): a mint tile, the brand green icon. */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', rowGap: 16, columnGap: 4 }}>
+                {[...phoneTileIds.map(id => ({ id, def: tileView(id) })), { id: '__updates', def: null }].map(({ id, def }) => {
+                  const isUpdates = !def
+                  const locked = !!def && accountLock.locked && isLockedPath(def.path)
+                  const label = isUpdates ? 'Updates' : def!.label.replace(/ Hub$/, '')
+                  const dot = isUpdates ? homeNews.hasNew : id === 'p2p' && ongoingTradesCount > 0
                   return (
-                    <button key={id} type="button" aria-label={def.label} className="mp-press"
-                      onClick={() => { if (def.path === '/scanner') prewarmCamera(); openAction(navigate, def.path) }}
-                      style={{ position: 'relative', minWidth: 0, minHeight: 76, borderRadius: 16, border: '1px solid var(--card-border)', background: 'var(--glass-fill)',
-                        boxShadow: 'var(--glass-card)', cursor: 'pointer', font: 'inherit', padding: '8px 4px', display: 'flex', flexDirection: 'column',
-                        alignItems: 'center', justifyContent: 'center', gap: 6, opacity: locked ? 0.45 : 1 }}>
-                      <span style={{ position: 'relative', width: 34, height: 34, borderRadius: 11, background: `var(--tile-${tone})`, display: 'grid', placeItems: 'center' }}>
-                        <ActionIcon name={def.icon} size={20} color={`var(--tile-${tone}-ink)`} />
+                    <button key={id} type="button" aria-label={isUpdates && homeNews.hasNew ? 'Updates, new' : label} className="mp-press"
+                      onClick={() => {
+                        if (isUpdates) { homeNews.markSeen(); navigate('/news'); return }
+                        if (def!.path === '/scanner') prewarmCamera()
+                        openAction(navigate, def!.path)
+                      }}
+                      style={{ minWidth: 0, background: 'none', border: 'none', cursor: 'pointer', font: 'inherit', padding: 0, display: 'flex', flexDirection: 'column',
+                        alignItems: 'center', gap: 7, opacity: locked ? 0.45 : 1 }}>
+                      <span style={{ position: 'relative', width: 50, height: 50, borderRadius: 16, background: 'var(--tile-mint)', display: 'grid', placeItems: 'center' }}>
+                        <ActionIcon name={isUpdates ? 'list' : def!.icon} size={23} color="var(--brand-text)" />
                         {locked && <LockBadge />}
+                        {dot && <span aria-hidden style={{ position: 'absolute', top: -2, right: -2, width: 11, height: 11, borderRadius: '50%', background: id === 'p2p' ? 'var(--danger)' : 'var(--accent)', boxShadow: '0 0 0 2px var(--surface)' }} />}
                       </span>
-                      <span style={{ maxWidth: '100%', fontSize: 'min(12px, 3.1vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center',
-                        overflow: 'hidden', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{def.label.replace(/ Hub$/, '')}</span>
-                      {id === 'p2p' && ongoingTradesCount > 0 && <span aria-label="Open P2P trade" style={{ position: 'absolute', top: 6, right: 6, width: 9, height: 9, borderRadius: '50%', background: 'var(--danger)' }} />}
+                      <span style={{ maxWidth: '100%', fontSize: 'min(12.5px, 3.2vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center',
+                        overflow: 'hidden', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{label}</span>
                     </button>
                   )
                 })}
-                {/* Updates (14 Dec 2026): Arc, Circle and MeshPort news, with a dot when there's something new. */}
-                {(() => {
-                  const tone = HOME_TILE_TONES[phoneTileIds.length % HOME_TILE_TONES.length]
-                  return (
-                    <button type="button" aria-label={homeNews.hasNew ? 'Updates, new' : 'Updates'} className="mp-press"
-                      onClick={() => { homeNews.markSeen(); navigate('/news') }}
-                      style={{ position: 'relative', minWidth: 0, minHeight: 76, borderRadius: 16, border: '1px solid var(--card-border)', background: 'var(--glass-fill)',
-                        boxShadow: 'var(--glass-card)', cursor: 'pointer', font: 'inherit', padding: '8px 4px', display: 'flex', flexDirection: 'column',
-                        alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                      <span style={{ position: 'relative', width: 34, height: 34, borderRadius: 11, background: `var(--tile-${tone})`, display: 'grid', placeItems: 'center' }}>
-                        <ActionIcon name="list" size={20} color={`var(--tile-${tone}-ink)`} />
-                      </span>
-                      <span style={{ maxWidth: '100%', fontSize: 'min(12px, 3.1vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center' }}>Updates</span>
-                      {homeNews.hasNew && <span aria-hidden="true" style={{ position: 'absolute', top: 6, right: 6, width: 9, height: 9, borderRadius: '50%', background: 'var(--accent)' }} />}
-                    </button>
-                  )
-                })()}
               </div>
             </section>
             <RecentPaidCard navigate={navigate} />
+            {/* The sponsored banner sits under the actions (14 Dec 2026): the balance comes first. */}
+            <FeatureBanner height={107} hero onOpen={path => navigate(path)} />
           </>
         ))}
 
