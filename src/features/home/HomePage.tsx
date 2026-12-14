@@ -1874,23 +1874,26 @@ function AvailableBalanceCard({
   )
 }
 
-// Phone Home's asset box: icon + name, the value, the coin amount; taps to the coin's page.
-function AssetBox({ icon, fallbackColor, fallbackChar, name, value, amount, hidden, onClick }: {
+// Phone Home's asset row (14 Dec 2026): the same list look as Recent activity -
+// coin icon, name and coin amount on the left, the value on the right; taps to
+// the coin's page.
+function AssetListRow({ icon, fallbackColor, fallbackChar, name, value, amount, hidden, onClick }: {
   icon: string; fallbackColor: string; fallbackChar: string; name: string; value: string; amount: string; hidden: boolean; onClick: () => void
 }) {
   const [ok, setOk] = useState(true)
+  const oneLine: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }
   return (
     <button type="button" onClick={onClick} className="mp-press" aria-label={`${name}: ${hidden ? 'hidden' : value}`}
-      style={{ minWidth: 0, textAlign: 'left', padding: '9px 10px', borderRadius: 18, border: '1px solid var(--card-border)', background: 'var(--glass-fill)',
-        boxShadow: 'var(--glass-card)', cursor: 'pointer', font: 'inherit', color: 'var(--text-primary)' }}>
-      <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        {ok
-          ? <img src={icon} alt="" width={22} height={22} decoding="async" onError={() => setOk(false)} style={{ borderRadius: '50%', flexShrink: 0 }} />
-          : <span style={{ width: 22, height: 22, borderRadius: '50%', background: fallbackColor, color: '#fff', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 800, flexShrink: 0 }}>{fallbackChar}</span>}
-        <span style={{ fontSize: 11.25, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
+      style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', textAlign: 'left', background: 'none', border: 'none',
+        cursor: 'pointer', font: 'inherit', color: 'var(--text-primary)' }}>
+      {ok
+        ? <img src={icon} alt="" width={38} height={38} decoding="async" onError={() => setOk(false)} style={{ borderRadius: '50%', flexShrink: 0 }} />
+        : <span style={{ width: 38, height: 38, borderRadius: '50%', background: fallbackColor, color: '#fff', display: 'grid', placeItems: 'center', fontSize: 15, fontWeight: 800, flexShrink: 0 }}>{fallbackChar}</span>}
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: 'block', fontSize: 12.6, fontWeight: 700, ...oneLine }}>{name}</span>
+        <span style={{ display: 'block', marginTop: 2, fontSize: 9.9, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums', ...oneLine }}>{hidden ? '••••' : amount}</span>
       </span>
-      <span style={{ display: 'block', marginTop: 5, fontSize: 14.5, fontWeight: 750, letterSpacing: '-0.3px', lineHeight: 1.15, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}>{hidden ? '••••' : value}</span>
-      <span style={{ display: 'block', fontSize: 10, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}>{hidden ? '••••' : amount}</span>
+      <span style={{ flexShrink: 0, fontSize: 12.6, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{hidden ? '••••' : value}</span>
     </button>
   )
 }
@@ -4263,7 +4266,8 @@ export function HomePage() {
           </div>
         </div>
         ) : (
-          // Phone (27 Nov): the three assets as boxes, then Recent activity
+          // Phone (27 Nov): the three assets (14 Dec 2026: a list card like Recent
+          // activity, not boxes), then Recent activity
           // (your last 3 transactions) right under them, in place of Pay again.
           <>
           <div>
@@ -4274,12 +4278,12 @@ export function HomePage() {
                 Faucet
               </button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
-              <AssetBox icon="/logos/tokens/usdc.png" fallbackColor="var(--usdc-icon)" fallbackChar="$" name="USDC"
+            <div style={{ background: 'var(--glass-fill)', borderRadius: 22, border: '1px solid var(--card-border)', overflow: 'hidden', boxShadow: 'var(--glass-card)', padding: '2px 0' }}>
+              <AssetListRow icon="/logos/tokens/usdc.png" fallbackColor="var(--usdc-icon)" fallbackChar="$" name="USDC"
                 value={`$${fmt(balance)}`} amount={`${fmt(balance)} USDC`} hidden={balanceHidden} onClick={() => navigate('/asset/USDC')} />
-              <AssetBox icon="/logos/tokens/eurc.png" fallbackColor="var(--usdc-icon)" fallbackChar="€" name="EURC"
+              <AssetListRow icon="/logos/tokens/eurc.png" fallbackColor="var(--usdc-icon)" fallbackChar="€" name="EURC"
                 value={`$${fmt(eurcBalance * eurcPrice)}`} amount={`${fmt(eurcBalance)} EURC`} hidden={balanceHidden} onClick={() => navigate('/asset/EURC')} />
-              <AssetBox icon="/logos/tokens/cirbtc.png" fallbackColor="#F7931A" fallbackChar="₿" name="cirBTC"
+              <AssetListRow icon="/logos/tokens/cirbtc.png" fallbackColor="#F7931A" fallbackChar="₿" name="cirBTC"
                 value={cirBtcBalance > 0 && btcPrice === 0 ? 'Fetching...' : `$${trimTrailingZeros((cirBtcBalance * btcPrice).toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`} amount={`${cirBtcBalance > 0 ? trimTrailingZeros(cirBtcBalance < 0.0001 ? cirBtcBalance.toFixed(8) : cirBtcBalance.toFixed(6)) : '0'} cirBTC`} hidden={balanceHidden} onClick={() => navigate('/asset/cirBTC')} />
             </div>
           </div>
