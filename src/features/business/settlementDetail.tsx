@@ -31,10 +31,17 @@ export function settlementDetail(c: Claim, me: { handle?: string; address?: stri
     title: 'Settlement details', status: ok ? 'success' : failed ? 'failed' : 'pending',
     amountLabel: 'Amount settled', amount: `+$${exact(amount)}`, unit: 'USDC',
     pill: { icon: 'hub', text: ok ? 'Settled to Arc' : failed ? 'Settlement' : 'Settling to Arc' },
+    // Cross-chain, as a transfer's receipt (15 Dec 2026): the two addresses
+    // and their chains, then what left and what landed, with the fee.
     parties: [
-      { label: 'From', name: ownAccountName(), address: c.walletAddress || undefined, chain: other },
-      { label: 'To', name: 'You', you: true, handle: me.handle, address: me.address, chain: 'Arc' },
+      { label: 'From', name: ownAccountName(), address: c.walletAddress || me.address, chain: other, addressOnly: true },
+      { label: 'To', name: ownAccountName(), address: me.address, chain: 'Arc', addressOnly: true },
     ],
+    flow: !failed ? {
+      sent: { label: 'Sent', value: `$${exact(c.amount)}` },
+      got: { label: ok ? 'Arrived' : 'Arriving', value: `$${exact(amount)}` },
+      ...(fee && fee > 0 ? { fee: `$${exact(fee)}` } : {}),
+    } : undefined,
     steps: ['Settlement approved', <>Sent on <b>{other}</b></>, <>Confirmed by <b>Circle</b></>, <>Delivered on <b>Arc</b></>],
     whenLabel: 'Settled at', when,
     hashes: uniqueHashes([
@@ -44,9 +51,6 @@ export function settlementDetail(c: Claim, me: { handle?: string; address?: stri
     detailsTitle: 'Settlement details',
     details: [
       { label: 'Status', value: ok ? 'Completed' : failed ? 'Failed' : 'Processing', tone: ok ? 'ok' : failed ? 'bad' : undefined },
-      { label: 'Sent', value: `$${exact(c.amount)} USDC` },
-      ...(c.arrivedAmount != null ? [{ label: 'Received', value: `$${exact(c.arrivedAmount)} USDC` }] : []),
-      ...(fee && fee > 0 ? [{ label: 'Fees paid', value: `$${exact(fee)} USDC` }] : []),
       ...(c.meshportFee ? [{ label: 'MeshPort fee', value: `$${exact(c.meshportFee)} USDC` }] : []),
     ],
     promo: false,

@@ -688,6 +688,13 @@ function MerchantPaymentReceipt({ p, orderNumber, note, onViewOrder, onClose }: 
         { label: 'From', name: fromName, handle, address: p.from || undefined, ...(onArc ? {} : { chain: chainName }) },
         { label: 'To', name: 'You', you: true, handle: myHandle, address: me.walletAddress || undefined },
       ],
+      // What the customer paid and what the business keeps, after MeshPort's
+      // payment charges (15 Dec 2026), as on every other receipt.
+      flow: {
+        sent: { label: `${fromName.length > 14 ? 'Customer' : fromName} paid`, value: `$${formatAmount(p.amount)}` },
+        got: { label: arriving ? 'You get' : 'You got', value: `$${formatAmount(Math.max(0, p.amount - (p.fee ?? 0)))}` },
+        ...(p.fee && p.fee > 0 ? { fee: `$${formatAmount(p.fee)}` } : {}),
+      },
       steps: [
         <>Paid by <b>{handle || short(p.from)}</b>{onArc ? null : <> on <b>{chainName}</b></>}</>,
         arriving ? paymentStageLabel(p) : <>Received by <b>{ownAccountName()}</b></>,

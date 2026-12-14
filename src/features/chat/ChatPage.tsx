@@ -1632,6 +1632,7 @@ function ChatPaymentReceipt({ msg, sent, peer, onClose }: { msg: any; sent: bool
           finally { setFindingWallet(false) }
         } },
       ] }
+    const peerShort = String(peer || '').length > 14 ? 'They' : String(peer || 'They')
     const st = msg.payment_status === 'failed' ? 'failed' as const : msg.payment_status === 'pending' ? 'pending' as const : 'success' as const
     return (<>
       <TxDetailPage onClose={onClose} detail={{
@@ -1640,6 +1641,11 @@ function ChatPaymentReceipt({ msg, sent, peer, onClose }: { msg: any; sent: bool
         pill: payTag?.kind === 'shop' ? { icon: 'qr', text: sent ? 'Shop payment' : shopReceivedTitle() }
           : isOrder ? { icon: 'list', text: payTag?.kind ? orderTitle(payTag.kind, payTag.number, sent ? { paid: true } : { received: true }) : 'Order payment' } : { icon: 'chat', text: sent ? 'Paid' : 'Received' },
         parties: [them, me],
+        // What left and what landed, as on every payment receipt (15 Dec 2026).
+        ...(st !== 'failed' ? { flow: {
+          sent: { label: sent ? 'You paid' : `${peerShort} paid`, value: `${sym}${formatAmount(msg.payment_amount || 0, chatPayTokenDecimals(token))}` },
+          got: { label: sent ? `${peerShort} got` : 'You got', value: `${sym}${formatAmount(msg.payment_amount || 0, chatPayTokenDecimals(token))}` },
+        } } : {}),
         steps: ['Payment approved',
           <>Payment made by <b>{sent ? 'you' : peer}</b></>,
           <>Payment received by <b>{sent ? peer : 'you'}</b></>],

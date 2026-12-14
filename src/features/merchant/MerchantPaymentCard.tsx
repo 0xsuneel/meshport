@@ -318,6 +318,11 @@ export function BillReceipt({ v, isMine, isBill, loading, canPay, onPay, onClose
     amount: `$${formatAmount(paid || closed ? v.amount : (due || v.amount))}`, unit: v.currency || 'USDC',
     pill: { icon: orderKind === 'shop' ? 'qr' : 'list', text: orderTitle(orderKind, number, { paid, received: paid && isMine, business: v.merchantName }) },
     parties: customer.label === 'From' ? [customer, business] : [business, customer],
+    // Paid: what the customer paid and what the business got (15 Dec 2026).
+    flow: paid ? {
+      sent: { label: isMine ? 'Customer paid' : 'You paid', value: `$${formatAmount(v.received > 0 ? v.received : v.amount)}` },
+      got: { label: isMine ? 'You got' : 'Business got', value: `$${formatAmount(v.received > 0 ? v.received : v.amount)}` },
+    } : undefined,
     steps: [],
     whenLabel: paid ? (isMine ? 'Received at' : 'Paid at') : 'Created at', when: whenFull,
     hashes: hash ? [{ label: 'Transaction hash', hash }] : [],

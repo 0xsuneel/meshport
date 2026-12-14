@@ -1316,6 +1316,12 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
         : isP2PRefund ? (kind === 'admin_cancelled_offer' ? 'Cancelled by admin' : 'Sell order cancelled') : 'P2P purchase' },
       reason: reasonNote ?? undefined,
       parties: isP2PSellOrder ? [escrow, youParty('From')] : [escrow, youParty('To')],
+      // What moved where (15 Dec 2026), as every receipt shows it.
+      flow: receiptStatus === 'failed' ? undefined : isP2PSellOrder
+        ? { sent: { label: 'You locked', value: amtOf(amount, tokenSymbol) }, got: { label: 'In escrow', value: amtOf(amount, tokenSymbol) } }
+        : isP2PRefund
+        ? { sent: { label: 'From escrow', value: amtOf(amount, tokenSymbol) }, got: { label: 'You got back', value: amtOf(amount, tokenSymbol) } }
+        : { sent: { label: 'Seller released', value: amtOf(amount, tokenSymbol) }, got: { label: 'You got', value: amtOf(amount, tokenSymbol) } },
       steps: isP2PSellOrder
         ? [topUp ? 'Top-up approved' : 'Sell order created', <>USDC locked in <b>escrow</b></>, 'Waiting for buyers']
         : isP2PRefund
@@ -1335,6 +1341,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
       amount: amtOf(amount, tokenSymbol), unit: tokenSymbol || 'USDC', note: noteText || undefined,
       pill: { icon: 'wallet', text: 'To yourself' }, reason: reasonNote ?? undefined,
       parties: [youParty('From'), youParty('To')],
+      flow: { sent: { label: 'You sent', value: amtOf(amount, tokenSymbol) }, got: { label: 'You got', value: amtOf(amount, tokenSymbol) }, ...(anyFee ? { fee: String(anyFee.value) } : {}) },
       steps: ['Payment approved', <>Sent from <b>{ownAccountName()}</b></>, <>Received by <b>{ownAccountName()}</b></>],
       whenLabel: type === 'send' ? 'Paid at' : 'Received at', when: whenFull,
       hashes: txHash ? [{ label: 'Transaction hash', hash: txHash }] : [],
