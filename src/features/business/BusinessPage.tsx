@@ -108,6 +108,8 @@ const bizCache = new Map<string, { raw: MerchantPayment[]; intents: MerchantInte
 
 /** Business accounts get their Business tab; staff of a business get staff mode. */
 export type BusinessRoot = 'home' | 'payments' | 'balance' | 'customers' | 'account'
+// Screens a business that isn't approved yet can still open.
+const LOCKED_OPEN = new Set<ScreenId>(['profile', 'help', 'appsettings'])
 const ROOT_SCREEN: Partial<Record<BusinessRoot, ScreenId>> = { customers: 'customers', account: 'tools' }
 
 /** Manage orders / money: a pushed page - or, on the Payments tab, the page itself. */
@@ -567,14 +569,15 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     prevScreen.current = screen
   }, [screen, refreshArc])
   // Until MeshPort approves the business, only the apply banner, the
-  // application (Business profile) and Help are open.
+  // application (Business profile), Help and App settings (log out,
+  // security, appearance) are open.
   const locked = !isMerchant
   // Labels follow the business's category (a café has guests, a freelancer invoices).
   const terms = useBizTerms()
   useEffect(() => {
     if (!locked) return
     if (tab !== 'overview' && root !== 'payments') setTab('overview')
-    if (stack.some(id => id !== 'profile' && id !== 'help' && id !== rootScreen)) setStack(rootScreen ? [rootScreen] : [])
+    if (stack.some(id => !LOCKED_OPEN.has(id) && id !== rootScreen)) setStack(rootScreen ? [rootScreen] : [])
   }, [locked, tab, stack, root, rootScreen])
   // A link while Business is already open (search from the desktop header).
   const lastSearch = useRef(location.search)
