@@ -141,12 +141,12 @@ export function AssetPage() {
           {/* Four slots wide always (same size as Home's); three are centred. */}
           <div style={{ alignSelf: 'stretch', display: 'grid', gridTemplateColumns: `repeat(${actions.length}, calc((100% - 18px) / 4))`, justifyContent: 'center', gap: 6, marginTop: 24 }}>
             {actions.map(a => (
-              // Home's round action buttons (14 Dec 2026), 10% smaller: 48px circles.
+              // Home's round action buttons with its ring (14 Dec 2026): 50px circles.
               <button key={a.label} type="button" aria-label={a.label} onClick={() => navigate(a.path)} className="mp-press"
                 style={{ minWidth: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
                   display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7 }}>
-                <span style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--hero-dock)', boxShadow: '0 4px 10px -5px rgba(0,0,0,0.25)', display: 'grid', placeItems: 'center' }}>
-                  <ActionIcon name={a.icon} size={20} color="var(--soft-ink)" />
+                <span style={{ width: 50, height: 50, borderRadius: '50%', background: 'var(--hero-dock)', boxShadow: '0 0 0 4px var(--surface), 0 0 0 5px var(--border), 0 4px 10px -4px rgba(0,0,0,0.25)', display: 'grid', placeItems: 'center' }}>
+                  <ActionIcon name={a.icon} size={21} color="var(--soft-ink)" />
                 </span>
                 <span style={{ maxWidth: '100%', fontSize: 'min(12.5px, 3.2vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center',
                   overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.label}</span>
