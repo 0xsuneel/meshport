@@ -194,10 +194,17 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
   const statusTone = d.status === 'success' ? 'var(--success-text)' : d.status === 'pending' ? 'var(--warning-text)' : 'var(--danger-text)'
   const statusBase = d.status === 'success' ? 'var(--success)' : d.status === 'pending' ? 'var(--warning)' : 'var(--danger)'
   const hasHashes = !!(d.hashGroups?.length || d.hashes.length > 0)
-  const card: React.CSSProperties = {
-    background: 'var(--surface)', borderRadius: 22, border: '1px solid var(--border)', overflow: 'hidden',
-    boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 6px 18px -10px rgba(0,0,0,0.18)', padding: '16px 18px', marginTop: 14,
-  }
+  // A receipt (14 Dec 2026): one ticket - the top, then each part below a
+  // torn line (the success receipt's: notches at both edges, dashes between),
+  // ending in a scalloped edge like a till roll.
+  const sec: React.CSSProperties = { padding: '14px 18px 16px' }
+  const tear = (
+    <div aria-hidden style={{ position: 'relative', height: 18 }}>
+      <span style={{ position: 'absolute', left: 18, right: 18, top: '50%', borderTop: '2px dashed var(--border)' }} />
+      <span style={{ position: 'absolute', top: 0, left: -10, width: 18, height: 18, borderRadius: '50%', background: 'var(--bg)', boxShadow: 'inset -1px 0 0 var(--soft-edge)' }} />
+      <span style={{ position: 'absolute', top: 0, right: -10, width: 18, height: 18, borderRadius: '50%', background: 'var(--bg)', boxShadow: 'inset 1px 0 0 var(--soft-edge)' }} />
+    </div>
+  )
   const sectionTitle = (t: string) => <div style={{ fontSize: 13, fontWeight: 700, color: muted, marginBottom: 12, letterSpacing: '.2px' }}>{t}</div>
 
   const body = (
@@ -206,7 +213,9 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
           {/* The top (14 Dec 2026): the same parts as the history row, large -
               who / which chain with the direction badge, the name, kind and time,
               the amount and where it stands. */}
-          <div style={{ textAlign: 'center', padding: '14px 8px 4px' }}>
+          <div style={{ marginTop: 8, filter: 'drop-shadow(0 8px 16px rgba(0,0,0,0.07))' }}>
+          <div style={{ background: 'var(--surface)', border: '1px solid var(--soft-edge)', borderBottom: 0, borderRadius: '22px 22px 0 0' }}>
+          <div style={{ textAlign: 'center', padding: '22px 14px 18px' }}>
             <div style={{ position: 'relative', width: 76, height: 76, margin: '0 auto' }}>
               <span aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: '50%', overflow: 'hidden', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 26,
                 color: incoming ? 'var(--success-text)' : 'var(--brand-text)',
@@ -223,7 +232,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
               </span>
               {(cpChainOnly || (cp && !d.exchange && !d.recipients?.length)) && (
                 <span aria-hidden style={{ position: 'absolute', right: -2, bottom: -2, width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center',
-                  background: `color-mix(in srgb, ${statusTone} 18%, var(--bg))`, boxShadow: '0 0 0 3px var(--bg)', color: statusTone }}>
+                  background: `color-mix(in srgb, ${statusTone} 18%, var(--bg))`, boxShadow: '0 0 0 3px var(--surface)', color: statusTone }}>
                   {d.status === 'pending' ? <Clock size={15} strokeWidth={2.6} />
                     : d.status === 'failed' ? <X size={15} strokeWidth={3} />
                     : <ArrowDown size={16} strokeWidth={2.8} style={{ transform: incoming ? 'rotate(45deg)' : 'rotate(-135deg)' }} />}
@@ -251,7 +260,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
             </div>
             {d.note && (
               <div style={{ marginTop: 14 }}>
-                <span style={{ display: 'inline-block', padding: '9px 14px', borderRadius: '16px 16px 16px 4px', background: 'var(--surface)', border: '1px solid var(--border)', fontSize: 14, fontWeight: 600, maxWidth: '100%', overflowWrap: 'anywhere' }}>“{d.note}”</span>
+                <span style={{ display: 'inline-block', padding: '9px 14px', borderRadius: '16px 16px 16px 4px', background: 'var(--bg)', border: '1px solid var(--border)', fontSize: 14, fontWeight: 600, maxWidth: '100%', overflowWrap: 'anywhere' }}>“{d.note}”</span>
               </div>
             )}
             {d.reason && <div style={{ marginTop: 12, textAlign: 'left' }}>{d.reason}</div>}
@@ -259,7 +268,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
 
           {/* A swap: what went in and what came back. */}
           {d.exchange && (
-            <Rv i={1}><div style={card}>
+            <Rv i={1}>{tear}<div style={sec}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 8 }}>
                 {[['You paid', d.exchange.paid], ['You got', d.exchange.got]].map(([k, v], i) => (
                   <div key={k} style={{ gridColumn: i ? 3 : 1, minWidth: 0, textAlign: i ? 'right' : 'left' }}>
@@ -273,8 +282,9 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
             </div></Rv>
           )}
 
-          {(parties.length > 0 || !!d.recipients?.length) && (
-            <div style={card}>
+          {(parties.length > 0 || !!d.recipients?.length) && (<>
+            {tear}
+            <div style={sec}>
             {parties.map((p, k) => (
               <Rv key={p.label} i={2 + k}>
                 {k > 0 && (
@@ -355,10 +365,11 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
             </Rv>)}
 
             </div>
-          )}
+          </>)}
 
           <Rv i={2 + Math.max(parties.length, d.recipients?.length ? 1 : 0)}>
-          <div style={{ ...card, paddingBottom: 4 }}>
+          {tear}
+          <div style={{ ...sec, paddingBottom: 4 }}>
             {sectionTitle('Transaction')}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 0 9px', fontSize: 14, borderBottom: hasHashes || d.reference ? '1px solid var(--border)' : 'none' }}>
               <span style={{ flex: 1, color: muted }}>{d.whenLabel}</span>
@@ -473,6 +484,10 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
             {infoRows.length === 0 && d.steps.length === 0 && linkRows.length === 0 && <div style={{ height: 10 }} />}
           </div>
           </Rv>
+          </div>
+          {/* The till-roll edge: a row of half circles in the ticket's colour. */}
+          <div aria-hidden style={{ height: 9, margin: '0 1px', background: 'radial-gradient(circle at 8px 0, var(--surface) 8px, transparent 8.6px) 0 0 / 16px 9px repeat-x' }} />
+          </div>
 
           <Rv i={4 + (d.parties?.length ?? 0)}>
           {d.action && (
