@@ -3,7 +3,7 @@ import { PhotoFill, UserPhoto } from '@/components/ui/PhotoFill'
 import { useBusinessTab, useHubLabel, useMerchant } from '@/lib/merchant'
 import { fetchBtcPriceUsd, lastKnownBtcPrice } from '@/lib/btcPrice'
 import { fetchEurcPriceUsd, lastKnownEurcPrice } from '@/lib/eurcPrice'
-import { portfolioUsd, portfolioTrend } from '@/lib/portfolio'
+import { portfolioUsd } from '@/lib/portfolio'
 import { loadAssetSlot, saveAssetSlot } from '@/lib/assetSlot'
 import { handBiometricPasscode } from '@/lib/biometricHandoff'
 import { prewarmCamera } from '@/lib/scannerPrewarm'
@@ -41,7 +41,6 @@ import { onReconnect, isSlowNetwork, noteRequestTime, whenNetworkOk } from '@/li
 import { markBalanceRead, useStaleBalanceLabel } from '@/lib/balanceFreshness'
 import { useSettingsStore, useFeatureEnabled } from '@/store/settingsStore'
 import { activitySign, type ActivityRecord } from '@/lib/ActivityService'
-import type { BalanceTrend } from '@/lib/balanceTrend'
 // Reused so the desktop "Recent Activity" panel shows the exact same
 // title wording as the Activity page itself (Paid to / Received from /
 // Bring from / Transfer to / P2P Sell Order Cancelled, including
@@ -1764,26 +1763,6 @@ function BowedShapeCard({
 // first moments' recalculation (prices / balances arriving) settle without
 // counting up - the count-up used to replay on every return. Only a real
 // change while Home is open counts up.
-// The 7-day change arrives after the balance (it waits for Activity), so the
-// first time it shows this session it fades in rather than pops; never again
-// on a refresh or a return to Home.
-const TREND_KEY = 'mp:homeTrend:'
-function readSavedTrend(addr: string | null | undefined): BalanceTrend | null {
-  if (!addr) return null
-  try {
-    const t = JSON.parse(localStorage.getItem(TREND_KEY + addr.toLowerCase()) || 'null')
-    return t && Array.isArray(t.values) && Array.isArray(t.labels) && typeof t.change === 'number' ? t : null
-  } catch { return null }
-}
-function saveTrend(addr: string, t: BalanceTrend): void {
-  try { localStorage.setItem(TREND_KEY + addr.toLowerCase(), JSON.stringify({ values: t.values, labels: t.labels, change: t.change })) } catch { /* private mode */ }
-}
-let barsShown = false
-function useFirstShowFade(): string | undefined {
-  const [fade] = useState(() => !barsShown)
-  useEffect(() => { barsShown = true }, [])
-  return fade ? 'mp-fade-in' : undefined
-}
 let lastShownBalance: number | null = null
 const SETTLE_MS = 1500
 function AnimatedBalanceText({ target, children }: { target: number; children: (displayed: number) => ReactNode }) {
@@ -1805,27 +1784,20 @@ function AnimatedBalanceText({ target, children }: { target: number; children: (
 }
 
 function AvailableBalanceCard({
-  portfolioTotal, balanceHidden, onToggleHidden, walletAddress, fmt, cardRef, trend,
+  portfolioTotal, balanceHidden, onToggleHidden, walletAddress, fmt, cardRef,
 }: {
-  /** The 7-day change on the balance's own line ("+$63.17 · 7d"), for the compact Home card. */
-  inlineTrend?: boolean
   portfolioTotal: number
   balanceHidden: boolean
   onToggleHidden: () => void
   walletAddress: string | null
   fmt: (n: number, symbol?: string) => string
   cardRef?: RefObject<HTMLDivElement>
-  /** End-of-day balances, oldest first (the 7-day change). */
-  trend?: BalanceTrend | null
 }) {
   // Home balance bar (13 Dec 2026, the user's reference layout): wallet icon,
   // "Total Balance" + eye; the balance with its cents dimmed and the 7-day
   // change beside it; Receive on the right.
-  const change = trend?.change ?? 0
-  const flat = !trend || Math.abs(change) < 0.005
   const staleLabel = useStaleBalanceLabel(walletAddress)
   const eyeStroke = 'var(--text-secondary)'
-  const fade = useFirstShowFade()
   const { showToastMessage } = useUIStore()
   const [copied, setCopied] = useState(false)
   const copyAddress = async () => {
@@ -1859,9 +1831,8 @@ function AvailableBalanceCard({
               )}
             </button>
           </div>
-          {/* 14 Dec 2026: the 7-day change sits on its own line under the
-              balance, so a large balance ($10,000+) never cuts it off. */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 3, marginTop: 4, minWidth: 0, whiteSpace: 'nowrap' }}>
+          {/* 14 Dec 2026: no 7-day change - just the balance (it shrinks for large amounts). */}
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4, minWidth: 0, whiteSpace: 'nowrap' }}>
             <AnimatedBalanceText target={portfolioTotal}>
               {(displayedBalance) => {
                 // fmt() gives "4,938.79", or "1,420" for a whole number (no
@@ -1876,14 +1847,9 @@ function AvailableBalanceCard({
                 )
               }}
             </AnimatedBalanceText>
-            {trend || staleLabel || balanceHidden ? (
-              <span className={fade} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 12, fontWeight: 600, color: '#A8B9D0', fontVariantNumeric: 'tabular-nums' }}>
-                {balanceHidden ? '•••• · 7d' : staleLabel ? staleLabel
-                  : flat ? 'No change · 7d' : <>{change > 0 ? '↗' : '↘'} {change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')} · 7d</>}
-              </span>
-            ) : (
-              <span aria-label="Loading the 7-day change" className="mp-skel" style={{ display: 'inline-block', width: 70, height: 12, borderRadius: 6, flexShrink: 0 }} />
-            )}
+            {staleLabel && !balanceHidden ? (
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 12, fontWeight: 600, color: '#A8B9D0' }}>{staleLabel}</span>
+            ) : null}
           </div>
         </div>
         {/* 14 Dec 2026: the wallet address, tap to copy (Receive moved to the round buttons). */}
@@ -3703,22 +3669,6 @@ export function HomePage() {
     return () => { cancelled = true; if (t) clearTimeout(t); unsub?.() }
   }, [isDesktop, walletAddress, insightsPeriod])
 
-  // Mobile hero 7-day change: the portfolio at the end of each of the last 7 days -
-  // each asset's own amounts from Activity (a swap moves value between
-  // assets), valued at today's prices (lib/portfolio.ts). Nothing is drawn
-  // until the Activity has loaded (no flat-then-jump).
-  const liveBalanceTrend = useMemo(
-    () => (isDesktop || !homeActivityLoaded ? null
-      : portfolioTrend(homeRecentActivity, { USDC: balance, EURC: eurcBalance, cirBTC: cirBtcBalance }, { EURC: eurcPrice, cirBTC: btcPrice })),
-    [isDesktop, homeActivityLoaded, homeRecentActivity, balance, eurcBalance, cirBtcBalance, eurcPrice, btcPrice],
-  )
-  // Until this visit's Activity is in, show the last 7-day change this device
-  // worked out for this wallet - the pill used to blink from a loading bar to
-  // the figure on every return to Home (6 Dec 2026).
-  const savedBalanceTrend = useMemo(() => readSavedTrend(walletAddress), [walletAddress])
-  useEffect(() => { if (liveBalanceTrend && walletAddress) saveTrend(walletAddress, liveBalanceTrend) }, [liveBalanceTrend, walletAddress])
-  const mobileBalanceTrend = liveBalanceTrend ?? (isDesktop ? null : savedBalanceTrend)
-
   const todayChange = useMemo(() => {
     const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0)
     const net = homeRecentActivity
@@ -4160,7 +4110,6 @@ export function HomePage() {
               <AvailableBalanceCard
                 portfolioTotal={portfolioTotal} balanceHidden={balanceHidden} onToggleHidden={toggleBalanceHidden}
                 walletAddress={walletAddress} fmt={fmt}
-                trend={mobileBalanceTrend} inlineTrend
               />
             </div>
             {heroShortcuts}
