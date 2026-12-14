@@ -1160,3 +1160,80 @@ html.mp-theme-curtain::view-transition-new(root) { animation: mpThemeCurtain 0.5
 }
 .mp-nav-pill-in { animation: mpNavPillIn 200ms cubic-bezier(0.2, 0, 0, 1) both; }
 @media (prefers-reduced-motion: reduce) { .mp-nav-pill-in { animation: none; } }
+
+/* ── Slate palette (14 Dec 2026) ─────────────────────────────────────────────
+   The app's colours moved from brand green to slate blue. Light: #F4F6F9 page,
+   white cards, #303D50 accent, #1D1D1F text. Dark: black page, #1C1C1E cards,
+   #A8B9D0 accent (as text, icons and tints; buttons keep a deeper slate so
+   their white text stays readable), white text. The balance card is #18212D in
+   both. Status colours (success, warning, danger) are unchanged. These come
+   last, so they win over the green values above. */
+:root, :root[data-theme="dark"] {
+  --brand:          #33445A;
+  --mesh-loader:    #A8B9D0;
+  --brand-text:     #A8B9D0;
+  --brand-text-rgb: 168 185 208;
+  --header:         #18212D;
+  --header-subtext: #C9D3E0;
+  --accent:         #A8B9D0;
+  --accent-text:    #A8B9D0;
+  --text-primary:   #FFFFFF;
+  --text-secondary: #AEAEB2;
+  --text-muted:     #8E8E93;
+  --bg:             #000000;
+  --surface:        #1C1C1E;
+  --card:           #1C1C1E;
+  --border:         #2C2C2E;
+  --link:           #A8B9D0;
+  --brand-rgb: 51 68 90;        --header-rgb: 24 33 45;  --header-subtext-rgb: 201 211 224;
+  --accent-rgb: 168 185 208;    --accent-text-rgb: 168 185 208;
+  --text-primary-rgb: 255 255 255; --text-secondary-rgb: 174 174 178; --text-muted-rgb: 142 142 147;
+  --bg-rgb: 0 0 0; --surface-rgb: 28 28 30; --card-rgb: 28 28 30; --border-rgb: 44 44 46;
+  --link-rgb: 168 185 208;
+  --soft-edge:  #2C2C2E;
+  --soft-well:  #1C1C1E;
+  --glass-fill: #1C1C1E;
+  --glass-edge: #2C2C2E;
+  --card-soft:  inset 0 1px 0 rgba(255,255,255,0.05), 0 0 0 1px #2C2C2E;
+  --tile-mint:  #262D37;  --tile-mint-ink: #A8B9D0;
+  --hero-dock:  #2A313B;
+  --soft-tile:  #2A2E35;
+  --soft-ink:   #A8B9D0;
+  --hero-fill:  #18212D;
+  --hero-ink: #E6ECF4;  --hero-ink-2: #B4C0D0;  --hero-up: #A8B9D0;
+  --hero-btn: #262D37;  --hero-btn-ink: #DCE4EE;  --hero-btn-line: #333C48;  --hero-pay: #33445A;
+  --home-band-top: #18212D;
+}
+:root[data-theme="light"] {
+  --brand:          #303D50;
+  --mesh-loader:    #303D50;
+  --brand-text:     #303D50;
+  --brand-text-rgb: 48 61 80;
+  --header:         #18212D;
+  --header-subtext: #C9D3E0;
+  --accent:         #303D50;
+  --accent-text:    #303D50;
+  --text-primary:   #1D1D1F;
+  --bg:             #F4F6F9;
+  --surface:        #FFFFFF;
+  --card:           #FFFFFF;
+  --border:         #E2E7EE;
+  --link:           #303D50;
+  --brand-rgb: 48 61 80;        --header-rgb: 24 33 45;  --header-subtext-rgb: 201 211 224;
+  --accent-rgb: 48 61 80;       --accent-text-rgb: 48 61 80;
+  --text-primary-rgb: 29 29 31;
+  --bg-rgb: 244 246 249; --surface-rgb: 255 255 255; --card-rgb: 255 255 255; --border-rgb: 226 231 238;
+  --link-rgb: 48 61 80;
+  --soft-raise: inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 14px -6px rgba(24,33,45,0.45);
+  --soft-well:  #ECEFF4;
+  --glass-raise: inset 0 1px 0 rgba(255,255,255,0.25), 0 1px 2px rgba(24,33,45,0.25), 0 8px 16px -8px rgba(24,33,45,0.5);
+  --tile-mint:  #E6EAF1;  --tile-mint-ink: #303D50;
+  --hero-dock:  #E6EAF1;
+  --soft-tile:  #E6EAF1;
+  --soft-ink:   #303D50;
+  --hero-fill:  #18212D;
+  --hero-ink: #303D50;  --hero-ink-2: #56627A;  --hero-up: #303D50;
+  --hero-btn: #EEF1F6;  --hero-btn-ink: #303D50;  --hero-btn-line: #DCE2EA;  --hero-pay: #303D50;
+  --hero-card-shadow: 0 10px 24px rgba(24,33,45,0.25);
+  --home-band-top: #18212D;
+}

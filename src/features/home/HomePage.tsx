@@ -1873,7 +1873,7 @@ function AvailableBalanceCard({
               }}
             </AnimatedBalanceText>
             {trend || staleLabel || balanceHidden ? (
-              <span className={fade} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 12, fontWeight: 600, color: '#7CF0B8', fontVariantNumeric: 'tabular-nums' }}>
+              <span className={fade} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 12, fontWeight: 600, color: '#A8B9D0', fontVariantNumeric: 'tabular-nums' }}>
                 {balanceHidden ? '•••• · 7d' : staleLabel ? staleLabel
                   : flat ? 'No change · 7d' : <>{change > 0 ? '↗' : '↘'} {change > 0 ? '+' : '−'}${fmt(Math.abs(change)).replace(/^\$/, '')} · 7d</>}
               </span>
@@ -1891,8 +1891,8 @@ function AvailableBalanceCard({
               {copied ? 'Copied' : `${walletAddress.slice(0, 6)}…${walletAddress.slice(-4)}`}
             </span>
             {copied
-              ? <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7CF0B8" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-              : <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7CF0B8" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>}
+              ? <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#A8B9D0" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              : <svg aria-hidden width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#A8B9D0" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>}
           </button>
         )}
       </div>
