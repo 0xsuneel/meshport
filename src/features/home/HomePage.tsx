@@ -579,7 +579,7 @@ const TILE_DEFS: Record<string, TileDef> = {
   split:    { id: 'split',    label: 'Split',          sub: 'Share a bill',    path: '/splits',            icon: 'bulk',     tone: 'peach' },
   hub:      { id: 'hub',      label: 'Multichain Hub', sub: 'All your chains', path: '/multichain',        icon: 'hub',      tone: 'mint' },
   p2p:      { id: 'p2p',      label: 'P2P',            sub: 'Buy & sell USDC', path: '/p2p',               icon: 'p2p',      tone: 'butter' },
-  request:  { id: 'request',  label: 'Request',        sub: 'Ask for money',   path: '/receive?request=1', icon: 'receive',  tone: 'mint' },
+  request:  { id: 'request',  label: 'Request',        sub: 'Ask for money',   path: '/receive?request=1', icon: 'tag',      tone: 'mint' },
   scan:     { id: 'scan',     label: 'Scan QR',        sub: 'Pay a code',      path: '/scanner',           icon: 'qr',       tone: 'butter' },
   swap:     { id: 'swap',     label: 'Swap',           sub: 'USDC ⇄ EURC',     path: '/swap',              icon: 'swap',     tone: 'peach' },
   rewards:  { id: 'rewards',  label: 'Rewards',        sub: 'Earn points',     path: '/rewards',           icon: 'rewards',  tone: 'butter' },
@@ -587,9 +587,13 @@ const TILE_DEFS: Record<string, TileDef> = {
   staff:    { id: 'staff',    label: 'Staff mode',     sub: 'Your shop',       path: '/business',          icon: 'clock',    tone: 'mint' },
   help:     { id: 'help',     label: 'Help',           sub: 'Get support',     path: '/help-support',      icon: 'chat',     tone: 'mint' },
   nearby:   { id: 'nearby',   label: 'Nearby',         sub: 'Shops on a map',  path: '/nearby',            icon: 'nearby',   tone: 'butter' },
+  // 14 Dec 2026: more for Home's grid, in place of what Home already shows.
+  bring:    { id: 'bring',    label: 'Bring funds',    sub: 'From other chains', path: '/multichain?tab=bring', icon: 'wallet',   tone: 'mint' },
+  recover:  { id: 'recover',  label: 'Recover',        sub: 'Finish a move',   path: '/multichain-recovery', icon: 'recover', tone: 'peach' },
+  requests: { id: 'requests', label: 'My requests',    sub: 'Asked & owed',    path: '/receive/requests',  icon: 'archive',  tone: 'butter' },
 }
 const TILE_GROUPS: { title: string; ids: string[] }[] = [
-  { title: 'Move money', ids: ['split', 'hub', 'p2p', 'request', 'scan', 'swap'] },
+  { title: 'Move money', ids: ['split', 'hub', 'bring', 'recover', 'p2p', 'request', 'requests', 'scan', 'swap'] },
   { title: 'More', ids: ['nearby', 'rewards', 'insights', 'staff', 'help'] },
 ]
 // Home's Quick Actions: three of these, then More (13 Dec 2026: Multichain
@@ -597,7 +601,10 @@ const TILE_GROUPS: { title: string; ids: string[] }[] = [
 // 14 Dec 2026: seven picks; Updates is always the eighth tile on the phone.
 const HOME_TILE_COUNT = 7
 // 13 Dec 2026: Home shows eight tiles in a grid (the user's reference layout).
-const DEFAULT_HOME_TILES = ['insights', 'p2p', 'nearby', 'split', 'scan', 'rewards', 'help']
+// 14 Dec 2026: nothing Home already has - Scan QR and Rewards are in the bottom
+// bar, Pay / Receive / Swap / Multichain on the balance card.
+const DEFAULT_HOME_TILES = ['insights', 'p2p', 'nearby', 'split', 'request', 'bring', 'help']
+const ON_HOME_ALREADY = new Set(['scan', 'rewards', 'swap', 'hub'])
 const HOME_TILE_TONES: TileTone[] = ['peach', 'butter', 'mint', 'peach', 'mint', 'butter', 'butter', 'mint'] // Home's grid: by position
 const HOME_TILES_KEY = 'mp_home_tiles'
 // Staff mode (/business) opens ON TOP of Home - it slides in from the right
@@ -606,7 +613,7 @@ function openAction(navigate: (to: string, opts?: { state?: unknown }) => void, 
   navigate(path, path === '/business' ? { state: { navForward: true } } : undefined)
 }
 // Staff mode comes and goes with an invite - never one of Home's three.
-const homeTileAllowed = (id: string, business: boolean) => id in TILE_DEFS && id !== 'staff' && id !== 'hub' && !(business && id === 'rewards')
+const homeTileAllowed = (id: string, business: boolean) => id in TILE_DEFS && id !== 'staff' && !ON_HOME_ALREADY.has(id) && !(business && id === 'rewards')
 
 function loadHomeTiles(): string[] {
   try {
