@@ -1785,7 +1785,7 @@ function AnimatedBalanceText({ target, children }: { target: number; children: (
 
 // Home balance bar's chain picker (14 Dec 2026): "Arc Balance" with a down
 // arrow above the address. The balance shown is Arc's; the menu's other
-// entry, Other chains, opens the Multichain Hub (balances on every chain).
+// entry, External chains, opens the Multichain Hub (balances on every chain).
 // The menu is portalled: the hero panel clips anything that hangs below it.
 function BalanceChainPicker({ arcTotal, otherTotal, otherLoading, hidden, fmt }: {
   /** Arc balance (what the bar shows) and the other chains' total, in USD. */
@@ -1856,7 +1856,7 @@ function BalanceChainPicker({ arcTotal, otherTotal, otherLoading, hidden, fmt }:
               <ActionIcon name="hub" size={15} color="var(--soft-ink)" />
             </span>
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: 'block' }}>Other chains balance</span>
+              <span style={{ display: 'block' }}>External chains</span>
               {otherLoading && otherTotal == null
                 ? <span aria-label="Loading" className="mp-skel" style={{ display: 'block', width: 64, height: 12, marginTop: 4, borderRadius: 6 }} />
                 : <span style={amt}>{money(otherTotal ?? 0)}</span>}
@@ -2441,7 +2441,7 @@ export function HomePage() {
   const [btcPrice,       setBtcPrice]       = useState(() => lastKnownBtcPrice())
   const [eurcPrice,      setEurcPrice]      = useState(() => lastKnownEurcPrice())
   // The all-chains total: shown in the balance bar's Arc Balance menu as
-  // "Other chains balance" (14 Dec 2026).
+  // "External chains" (14 Dec 2026).
   const [unifiedBalance, setUnifiedBalance] = useState<number | null>(null)
   // True until the first all-chains scan for this wallet has finished.
   const [unifiedLoading, setUnifiedLoading] = useState(true)
