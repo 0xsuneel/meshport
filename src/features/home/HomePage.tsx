@@ -1950,7 +1950,7 @@ function AvailableBalanceCard({
           <button type="button" onClick={copyAddress} className="mp-press" aria-label={copied ? 'Address copied' : `Copy wallet address ${walletAddress}`}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 7, height: 30, padding: '0 6px', borderRadius: 10, cursor: 'pointer', flexShrink: 0,
               background: 'none', border: 'none', color: '#FFFFFF', font: 'inherit', fontSize: 13, fontWeight: 600 }}>
-            <span style={copied ? { fontSize: 13 } : { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12.5, letterSpacing: '-0.2px' }}>
+            <span style={copied ? { fontSize: 13 } : { fontSize: 13, fontVariantNumeric: 'tabular-nums' }}>
               {copied ? 'Copied' : `${walletAddress.slice(0, 6)}…${walletAddress.slice(-4)}`}
             </span>
             {copied
