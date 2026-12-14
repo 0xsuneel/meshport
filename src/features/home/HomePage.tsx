@@ -1834,7 +1834,7 @@ function BalanceChainPicker({ arcTotal, otherTotal, otherLoading, hidden, fmt }:
         <span style={{ width: 20, height: 20, borderRadius: '50%', background: '#FFFFFF', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
           <img src="/logos/chains/arc.svg" alt="" width={14} height={14} />
         </span>
-        Arc
+        Arc Testnet
         <svg aria-hidden width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#A8B9D0" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"
           style={{ transition: 'transform .18s', transform: open ? 'rotate(180deg)' : 'none' }}><path d="m6 9 6 6 6-6"/></svg>
       </button>
@@ -1845,7 +1845,7 @@ function BalanceChainPicker({ arcTotal, otherTotal, otherLoading, hidden, fmt }:
           <button type="button" role="menuitemradio" aria-checked onClick={() => setAt(null)} style={row}>
             <img src="/logos/chains/arc.svg" alt="" width={26} height={26} style={{ borderRadius: '50%', flexShrink: 0 }} />
             <span style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ display: 'block' }}>Arc</span>
+              <span style={{ display: 'block' }}>Arc Testnet</span>
               <span style={amt}>{money(arcTotal)}</span>
             </span>
             <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--brand-text)" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
