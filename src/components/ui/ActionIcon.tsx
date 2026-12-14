@@ -6,7 +6,7 @@ import { useId } from 'react'
 // is mask content: white = ink, black = cut-out. The mask paints one rect in
 // `color`, so the icon takes any colour, cut-outs show the background.
 export type ActionIconName = 'pay' | 'receive' | 'swap' | 'more' | 'bulk' | 'hub' | 'p2p' | 'rewards' | 'insights' | 'clock' | 'chat' | 'qr' | 'list' | 'wallet' | 'recover' | 'transfer' | 'split' | 'request'
-  | 'search' | 'mute' | 'archive' | 'block' | 'report' | 'tag' | 'nearby'
+  | 'search' | 'mute' | 'archive' | 'block' | 'report' | 'tag' | 'nearby' | 'save'
 
 // Static markup written here (never user data).
 const GLYPHS: Record<ActionIconName, string> = {
@@ -22,6 +22,7 @@ const GLYPHS: Record<ActionIconName, string> = {
   clock: "<circle cx=\"12\" cy=\"12\" r=\"9.4\" fill=\"#fff\"/><path d=\"M12 6.8v5.4l3.6 2.2\" fill=\"none\" stroke=\"#000\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/>",
   qr: "<rect x=\"3\" y=\"3\" width=\"8\" height=\"8\" rx=\"2\" fill=\"#fff\"/><rect x=\"13\" y=\"3\" width=\"8\" height=\"8\" rx=\"2\" fill=\"#fff\"/><rect x=\"3\" y=\"13\" width=\"8\" height=\"8\" rx=\"2\" fill=\"#fff\"/><rect x=\"5.6\" y=\"5.6\" width=\"2.8\" height=\"2.8\" rx=\".6\" fill=\"#000\"/><rect x=\"15.6\" y=\"5.6\" width=\"2.8\" height=\"2.8\" rx=\".6\" fill=\"#000\"/><rect x=\"5.6\" y=\"15.6\" width=\"2.8\" height=\"2.8\" rx=\".6\" fill=\"#000\"/><rect x=\"13\" y=\"13\" width=\"3.4\" height=\"3.4\" rx=\".9\" fill=\"#fff\"/><rect x=\"17.6\" y=\"17.6\" width=\"3.4\" height=\"3.4\" rx=\".9\" fill=\"#fff\"/><rect x=\"17.6\" y=\"13\" width=\"3.4\" height=\"3.4\" rx=\".9\" fill=\"#fff\"/><rect x=\"13\" y=\"17.6\" width=\"3.4\" height=\"3.4\" rx=\".9\" fill=\"#fff\"/>",
   list: "<rect x=\"2.8\" y=\"3.6\" width=\"4.6\" height=\"4.6\" rx=\"1.4\" fill=\"#fff\"/><rect x=\"2.8\" y=\"9.7\" width=\"4.6\" height=\"4.6\" rx=\"1.4\" fill=\"#fff\"/><rect x=\"2.8\" y=\"15.8\" width=\"4.6\" height=\"4.6\" rx=\"1.4\" fill=\"#fff\"/><rect x=\"9.6\" y=\"4.6\" width=\"11.6\" height=\"2.6\" rx=\"1.3\" fill=\"#fff\"/><rect x=\"9.6\" y=\"10.7\" width=\"11.6\" height=\"2.6\" rx=\"1.3\" fill=\"#fff\"/><rect x=\"9.6\" y=\"16.8\" width=\"8\" height=\"2.6\" rx=\"1.3\" fill=\"#fff\"/>",
+  save: "<circle cx=\"12\" cy=\"5.4\" r=\"3.2\" fill=\"#fff\"/><rect x=\"2.6\" y=\"10\" width=\"18.8\" height=\"11.2\" rx=\"3.4\" fill=\"#fff\"/><rect x=\"7.6\" y=\"12.4\" width=\"8.8\" height=\"2.2\" rx=\"1.1\" fill=\"#000\"/>",
   wallet: "<path d=\"M5.4 6.2 15.2 3.1c1.1-.35 2.2.45 2.2 1.6v1.5\" fill=\"none\" stroke=\"#fff\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"/><rect x=\"2.4\" y=\"6\" width=\"19.2\" height=\"14.6\" rx=\"3.2\" fill=\"#fff\"/><rect x=\"13.6\" y=\"10.2\" width=\"8\" height=\"6\" rx=\"2.2\" fill=\"#000\"/><circle cx=\"16.8\" cy=\"13.2\" r=\"1.3\" fill=\"#fff\"/>",
   // Recover (Multichain Hub): a circular arrow turning back.
   transfer: "<path d=\"M10.8 4.4H6.6a3 3 0 0 0-3 3v9.2a3 3 0 0 0 3 3h4.2\" fill=\"none\" stroke=\"#fff\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2.4\"/><path d=\"M9.4 12h8\" fill=\"none\" stroke=\"#fff\" stroke-linecap=\"round\" stroke-width=\"2.4\"/><path d=\"M15.2 6.6 21 12l-5.8 5.4z\" fill=\"#fff\" stroke=\"#fff\" stroke-linejoin=\"round\" stroke-width=\"1.4\"/>",

@@ -54,6 +54,7 @@ const ChatConversationPage  = lazyRetry(() => import('./features/chat/ChatPage')
 const ActivityPage          = lazyRetry(() => import('./features/activity/ActivityPage').then(m => ({ default: m.ActivityPage })), 'ActivityPage')
 const TransactionDetailPage = lazyRetry(() => import('./features/activity/TransactionDetail').then(m => ({ default: m.TransactionDetailPage })), 'TransactionDetailPage')
 const InsightsPage          = lazyRetry(() => import('./features/insights/InsightsRoute').then(m => ({ default: m.InsightsRoute })), 'InsightsPage')
+const SavePage              = lazyRetry(() => import('./features/save/SavePage').then(m => ({ default: m.SavePage })), 'SavePage')
 const BusinessPage          = lazyRetry(() => import('./features/business/BusinessPage').then(m => ({ default: m.BusinessPage })), 'BusinessPage')
 const RewardsPage           = lazyRetry(() => import('./features/rewards/RewardsPage').then(m => ({ default: m.RewardsPage })), 'RewardsPage')
 const AssetPage             = lazyRetry(() => import('./features/home/AssetPage').then(m => ({ default: m.AssetPage })), 'AssetPage')
@@ -578,6 +579,7 @@ const router = createBrowserRouter([
       { path: 'p2p/my-offers',              element: <Unlocked title="P2P"><P2PMyOffersPage /></Unlocked> },
       { path: 'p2p/my-trades',              element: <Unlocked title="P2P"><P2PMyTradesPage /></Unlocked> },
       { path: 'p2p/history',                element: <Unlocked title="P2P"><P2PHistoryPage /></Unlocked> },
+      { path: 'save',                        element: <Unlocked title="Save"><SavePage /></Unlocked> },
       { path: 'swap',                        element: <Unlocked title="Swap"><FeatureGate feature="swap_enabled"><SwapPage /></FeatureGate></Unlocked> },
       { path: 'activity/:id',               element: <TransactionDetailPage /> },
     ],

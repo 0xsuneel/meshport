@@ -582,6 +582,7 @@ const TILE_DEFS: Record<string, TileDef> = {
   request:  { id: 'request',  label: 'Request',        sub: 'Ask for money',   path: '/receive?request=1', icon: 'request',      tone: 'mint' },
   scan:     { id: 'scan',     label: 'Scan QR',        sub: 'Pay a code',      path: '/scanner',           icon: 'qr',       tone: 'butter' },
   swap:     { id: 'swap',     label: 'Swap',           sub: 'USDC ⇄ EURC',     path: '/swap',              icon: 'swap',     tone: 'peach' },
+  save:     { id: 'save',     label: 'Save',           sub: 'Pots & Earn',     path: '/save',              icon: 'save',     tone: 'mint' },
   rewards:  { id: 'rewards',  label: 'Rewards',        sub: 'Earn points',     path: '/rewards',           icon: 'rewards',  tone: 'butter' },
   insights: { id: 'insights', label: 'Insights',       sub: 'Where it went',   path: '/insights',          icon: 'insights', tone: 'peach' },
   staff:    { id: 'staff',    label: 'Staff mode',     sub: 'Your shop',       path: '/business',          icon: 'clock',    tone: 'mint' },
@@ -595,7 +596,7 @@ const TILE_DEFS: Record<string, TileDef> = {
 }
 const TILE_GROUPS: { title: string; ids: string[] }[] = [
   { title: 'Move money', ids: ['split', 'hub', 'bring', 'transfer', 'recover', 'p2p', 'request', 'requests', 'scan', 'swap'] },
-  { title: 'More', ids: ['nearby', 'rewards', 'insights', 'staff', 'help'] },
+  { title: 'More', ids: ['save', 'nearby', 'rewards', 'insights', 'staff', 'help'] },
 ]
 // Home's Quick Actions: three of these, then More (13 Dec 2026: Multichain
 // moved under the balance card, so it's no longer one of Home's tiles).
