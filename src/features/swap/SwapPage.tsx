@@ -82,6 +82,8 @@ interface SwapRecord {
   timestamp:  number
   status:     'success' | 'failed'
   explorerUrl?: string
+  /** The fee as quoted ("~0.0035 USDC"); older swaps don't have it. */
+  fee?: string
 }
 
 // History is now stored in Supabase activity table (no localStorage)
@@ -222,7 +224,7 @@ function HistoryDetail({ r, onClose }: { r: SwapRecord; onClose: () => void }) {
     <TxDetailPage onClose={onClose} detail={{
       title: 'Swap details', status: ok ? 'success' : 'failed', amountLabel: got ? 'You got' : 'You paid',
       amount: got ? `${sym(tOut.id)}${aOut}` : `${sym(tIn.id)}${aIn}`, unit: got ? tOut.id : tIn.id,
-      exchange: got ? { paid: fmtIn, got: fmtOut } : undefined,
+      exchange: got ? { paid: fmtIn, got: fmtOut, ...(r.fee ? { fee: r.fee.replace(/^~/, '') } : {}) } : undefined,
       pill: { icon: 'swap', text: 'Swap' }, reason: ok ? undefined : `The swap to ${tOut.id} did not complete`,
       steps: ['Swap approved', <>Sent <b>{fmtIn}</b></>, got ? <>Received <b>{fmtOut}</b></> : <>Receive <b>{tOut.id}</b></>],
       whenLabel: 'Swapped at', when: whenFull,
@@ -684,6 +686,7 @@ export function SwapPage() {
           timestamp:  new Date(r.createdAt).getTime(),
           status:     r.status === 'completed' ? 'success' : r.status as any,
           explorerUrl: r.explorerUrl,
+          fee:        typeof r.metadata?.fee === 'string' ? r.metadata.fee : undefined,
         }))
         setHistory(mapped)
       }).catch(() => setHistoryLoaded(true))
@@ -813,6 +816,7 @@ export function SwapPage() {
       tokenIn: tokenInId, tokenOut: tokenOutId, amountIn: amountInStr, slippageBps: slippage,
       attemptId: extraParams?.attemptId, intentId: extraParams?.intentId,
       minAmountOut: extraParams?.minAmountOut,
+      fee: extraParams?.fee,
       onProgress: extraParams?.onProgress,
     }))
     swapRunningRef.current = running
@@ -1108,6 +1112,9 @@ export function SwapPage() {
     const decimalsInVal = tokenIn.decimals
     const amountInAtomic = BigInt(Math.round(amt * Math.pow(10, decimalsInVal))).toString()
     const minOut = estimate?.stopLimit?.amount ?? null
+    // The fee shown on Review, kept with the swap for its receipt.
+    const feeText = swapFeesText(estimate?.fees ?? [])
+    const quotedFee = feeText !== '0' ? feeText : undefined
     const expectedOut = estimate?.estimatedOutput?.amount ?? null
     const toAtomicOrNull = (v: string | null, decimals: number) => {
       if (v == null) return null
@@ -1164,6 +1171,7 @@ export function SwapPage() {
         // The minimum shown on Review ("At least …") is the one enforced -
         // as a decimal amount (App Kit converts it to base units itself).
         minAmountOut: toDecimalMinOrNull(minOut, tokenOut.decimals),
+        fee: quotedFee,
       })
       const hash   = result?.txHash ?? ''
       const aOut   = result?.amountOut || estimate?.estimatedOutput?.amount || '0'
@@ -1199,6 +1207,7 @@ export function SwapPage() {
         timestamp:   Date.now(),
         status:      'success',
         explorerUrl: hash ? `${ARC_EXPLORER}/tx/${hash}` : '',
+        fee:         quotedFee,
       }
       // BUG FIX (2026-09-03): this used to be unguarded, unlike every other
       // post-swap step below it (notifications, the Activity write, balance
@@ -1260,6 +1269,7 @@ export function SwapPage() {
             tokenIn:   tokenIn.id,
             tokenOut:  tokenOut.id,
             status:    'completed',
+            fee:       quotedFee,
           }).catch(() => {})
         }).catch(() => {})
       }

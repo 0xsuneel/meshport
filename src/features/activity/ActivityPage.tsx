@@ -1210,7 +1210,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
     txDetail = {
       title: 'Swap details', status: receiptStatus, amountLabel: got ? 'You got' : 'You paid',
       amount: got ? `${symOf(tOut)}${aOut}` : `${symOf(tIn)}${aIn}`, unit: got ? tOut : tIn,
-      exchange: got ? { paid: `${aIn} ${tIn}`, got: `${aOut} ${tOut}` } : undefined,
+      exchange: got ? { paid: `${aIn} ${tIn}`, got: `${aOut} ${tOut}`, ...(typeof metadata.fee === 'string' && metadata.fee ? { fee: String(metadata.fee).replace(/^~/, '') } : {}) } : undefined,
       pill: { icon: 'swap', text: 'Swap' }, reason: reasonNote ?? undefined,
       steps: ['Swap approved', <>Sent <b>{aIn} {tIn}</b></>, got ? <>Received <b>{aOut} {tOut}</b></> : <>Receive <b>{tOut || 'the other coin'}</b></>],
       whenLabel: 'Swapped at', when: whenFull,

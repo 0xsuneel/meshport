@@ -60,7 +60,8 @@ export interface TxDetail {
    *  line ("Settled in 1.2s on Arc") and gets the lightning mark. */
   pill?: string | { icon: ActionIconName; text: string }
   /** A swap: what was paid and what came back. */
-  exchange?: { paid: string; got: string }
+  /** A swap: what went in, what came back, and its fee ("~0.0035 USDC") when known. */
+  exchange?: { paid: string; got: string; fee?: string }
   parties?: TxParty[]
   /** A cross-chain move: what left and what the receiver actually got, after fees. */
   flow?: { sent: { label: string; value: string }; got: { label: string; value: string }; fee?: string }
@@ -154,6 +155,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
       ...parties.map(p => p.addressOnly
         ? `${p.label}: ${p.address || p.name}${p.chain ? ` on ${p.chain}` : ''}`
         : `${p.label}: ${p.you ? ownAccountName() : p.name}${p.handle ? ` (${p.handle})` : ''}${p.address ? ` ${p.address}` : ''}${p.chain ? ` on ${p.chain}` : ''}`),
+      ...(d.exchange ? [`You paid: ${d.exchange.paid}`, `You got: ${d.exchange.got}`, ...(d.exchange.fee ? [`Fee: ${d.exchange.fee}`] : [])] : []),
       ...(d.flow ? [`${d.flow.sent.label}: ${d.flow.sent.value}`, `${d.flow.got.label}: ${d.flow.got.value}`, ...(d.flow.fee ? [`Fee: ${d.flow.fee}`] : [])] : []),
       `${d.whenLabel}: ${d.when}`,
       ...d.hashes.map(h => `${h.label}: ${h.hash}`),
@@ -171,6 +173,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
         ? { label: p.label, name: p.address ? `${p.address.slice(0, 6)}…${p.address.slice(-4)}` : p.name, chain: p.chain, addressOnly: true }
         : { label: p.label, name: p.you ? ownAccountName() : p.name, handle: p.handle, address: p.address, chain: p.chain }),
       rows: [
+        ...(d.exchange ? [{ label: 'You paid', value: d.exchange.paid }, { label: 'You got', value: d.exchange.got }, ...(d.exchange.fee ? [{ label: 'Fee', value: d.exchange.fee }] : [])] : []),
         ...(d.flow ? [d.flow.sent, d.flow.got, ...(d.flow.fee ? [{ label: 'Fee', value: d.flow.fee }] : [])] : []),
         { label: d.whenLabel, value: d.when },
         ...(d.reference ? [{ label: d.reference.label, value: d.reference.value }] : []),
@@ -319,8 +322,11 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                     <b style={{ display: 'block', fontSize: 17, fontWeight: 750, marginTop: 2, overflowWrap: 'anywhere', color: i ? 'var(--success-text)' : undefined }}>{v}</b>
                   </div>
                 ))}
-                <span style={{ gridColumn: 2, gridRow: 1, width: 30, height: 30, borderRadius: '50%', display: 'grid', placeItems: 'center',
-                  color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}><ActionIcon name="swap" size={16} color="var(--brand-text)" /></span>
+                <span style={{ gridColumn: 2, gridRow: 1, display: 'grid', justifyItems: 'center', gap: 3 }}>
+                  <span style={{ width: 30, height: 30, borderRadius: '50%', display: 'grid', placeItems: 'center',
+                    color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}><ActionIcon name="swap" size={16} color="var(--brand-text)" /></span>
+                </span>
+                {d.exchange.fee && <small style={{ gridColumn: '1 / -1', textAlign: 'center', fontSize: 12.5, fontWeight: 600, color: muted }}>Fee {d.exchange.fee}</small>}
               </div>
             </div></Rv>
           )}
@@ -339,8 +345,8 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                 <span style={{ gridColumn: 2, gridRow: 1, display: 'grid', justifyItems: 'center', gap: 3 }}>
                   <span style={{ width: 30, height: 30, borderRadius: '50%', display: 'grid', placeItems: 'center', color: 'var(--brand-text)',
                     background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}><ArrowDown size={15} strokeWidth={2.6} style={{ transform: 'rotate(-90deg)' }} /></span>
-                  {d.flow.fee && <small style={{ fontSize: 11.5, fontWeight: 600, color: muted, whiteSpace: 'nowrap' }}>Fee {d.flow.fee}</small>}
                 </span>
+                {d.flow.fee && <small style={{ gridColumn: '1 / -1', textAlign: 'center', fontSize: 12.5, fontWeight: 600, color: muted }}>Fee {d.flow.fee}</small>}
               </div>
             </div></Rv>
           )}

@@ -583,6 +583,8 @@ type ExecuteSwapParams = {
    * for at least 2,012,965 EURC - "no route").
    */
   minAmountOut?: string | null
+  /** The quoted fee shown on Review (e.g. "~0.0035 USDC"), kept on the swap's Activity row for its receipt. */
+  fee?: string
   /** Real on-chain progress for the checklist - see SwapProgress above. */
   onProgress?: (p: SwapProgress) => void
 }
@@ -737,7 +739,7 @@ async function runSwap(params: ExecuteSwapParams, run: SwapRun): Promise<SwapOut
     void import('./swapActivityOutbox').then(({ enqueueSwapActivity, flushSwapActivityOutbox }) => {
       enqueueSwapActivity({
         walletAddress: params.walletAddress, txHash, amountIn: parsedAmt, amountOut,
-        tokenIn: params.tokenIn, tokenOut: params.tokenOut,
+        tokenIn: params.tokenIn, tokenOut: params.tokenOut, ...(params.fee ? { fee: params.fee } : {}),
       })
       return flushSwapActivityOutbox(params.walletAddress)
     }).catch(() => {})

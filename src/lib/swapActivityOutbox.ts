@@ -16,6 +16,8 @@ export type PendingSwapActivity = {
   amountOut: number
   tokenIn: string
   tokenOut: string
+  /** The swap's fee as quoted, e.g. "~0.0035 USDC" (shown on its receipt). */
+  fee?: string
   queuedAt: number
   attempts: number
 }
@@ -78,7 +80,7 @@ export function flushSwapActivityOutbox(walletAddress: string | null | undefined
         ok = await Activity.swap({
           walletAddress: item.walletAddress, txHash: item.txHash,
           amountIn: item.amountIn, amountOut: item.amountOut,
-          tokenIn: item.tokenIn, tokenOut: item.tokenOut, status: 'completed',
+          tokenIn: item.tokenIn, tokenOut: item.tokenOut, status: 'completed', ...(item.fee ? { fee: item.fee } : {}),
         })
       } catch { ok = false }
       const cur = load()

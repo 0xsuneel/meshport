@@ -1577,7 +1577,7 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
               : out
               ? [{ label: 'To', name: toSelf ? ownAccountName() : sentTo ? `${sentTo.slice(0, 6)}…${sentTo.slice(-4)}` : chainName, address: sentTo || undefined, chain: chainName, addressOnly: true }, { ...you('From'), addressOnly: true }]
               : [{ label: 'From', name: ownAccountName(), address: walletAddress || undefined, chain: chainName, addressOnly: true }, { ...you('To'), addressOnly: true }],
-            flow: move && kind === 'move' ? {
+            flow: move && (kind === 'move' || kind === 'settle') ? {
               sent: { label: moveLbl.sent, value: flowMoney(move.sent) },
               got: { label: moveLbl.received, value: flowMoney(move.received) },
               ...(move.fees > 0 ? { fee: sym === 'USDC' ? formatFee(move.fees) : flowMoney(move.fees) } : {}),
@@ -1598,7 +1598,7 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
             details: [
               { label: 'Status', value: chainReceiptLabel(it) ?? (status === 'success' ? 'Completed' : status === 'failed' ? 'Failed' : 'Processing'), tone: status === 'success' ? 'ok' : status === 'failed' ? 'bad' : undefined },
               ...(move ? [
-                ...(kind === 'move' ? [] : [
+                ...(kind === 'move' || kind === 'settle' ? [] : [
                   { label: moveLbl.sent, value: money(move.sent) },
                   { label: moveLbl.received, value: money(move.received) },
                 ]),

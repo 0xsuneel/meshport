@@ -457,6 +457,8 @@ export const Activity = {
     walletAddress: string; userId?: string; txHash: string
     amountIn: number; amountOut: number
     tokenIn: string; tokenOut: string; status: ActivityStatus
+    /** The fee as quoted, e.g. "~0.0035 USDC" - shown on the swap's receipt. */
+    fee?: string
   }) => saveActivity({
     walletAddress: p.walletAddress,
     userId:        p.userId,
@@ -466,7 +468,7 @@ export const Activity = {
     tokenSymbol:   p.tokenIn,
     status:        p.status,
     explorerUrl:   p.txHash ? explorerUrl(p.txHash) : undefined,
-    metadata:      { tokenIn: p.tokenIn, tokenOut: p.tokenOut, amountIn: p.amountIn, amountOut: p.amountOut },
+    metadata:      { tokenIn: p.tokenIn, tokenOut: p.tokenOut, amountIn: p.amountIn, amountOut: p.amountOut, ...(p.fee ? { fee: p.fee } : {}) },
   }),
 
   bridge: (p: {
