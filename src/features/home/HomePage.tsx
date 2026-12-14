@@ -590,11 +590,12 @@ const TILE_DEFS: Record<string, TileDef> = {
   nearby:   { id: 'nearby',   label: 'Nearby',         sub: 'Shops on a map',  path: '/nearby',            icon: 'nearby',   tone: 'butter' },
   // 14 Dec 2026: more for Home's grid, in place of what Home already shows.
   bring:    { id: 'bring',    label: 'Bring funds',    sub: 'From other chains', path: '/multichain?tab=bring', icon: 'wallet',   tone: 'mint' },
+  transfer: { id: 'transfer', label: 'Transfer',       sub: 'To other chains', path: '/multichain?tab=transfer', icon: 'transfer', tone: 'peach' },
   recover:  { id: 'recover',  label: 'Recover',        sub: 'Finish a move',   path: '/multichain-recovery', icon: 'recover', tone: 'peach' },
   requests: { id: 'requests', label: 'My requests',    sub: 'Asked & owed',    path: '/receive/requests',  icon: 'archive',  tone: 'butter' },
 }
 const TILE_GROUPS: { title: string; ids: string[] }[] = [
-  { title: 'Move money', ids: ['split', 'hub', 'bring', 'recover', 'p2p', 'request', 'requests', 'scan', 'swap'] },
+  { title: 'Move money', ids: ['split', 'hub', 'bring', 'transfer', 'recover', 'p2p', 'request', 'requests', 'scan', 'swap'] },
   { title: 'More', ids: ['nearby', 'rewards', 'insights', 'staff', 'help'] },
 ]
 // Home's Quick Actions: three of these, then More (13 Dec 2026: Multichain
