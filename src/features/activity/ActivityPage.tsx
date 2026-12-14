@@ -1,5 +1,7 @@
 import { DESKTOP_QUERY } from '@/lib/motion'
-import { PhotoFill, UserPhoto } from '@/components/ui/PhotoFill'
+import { PhotoFill, UserPhoto, usernameOf } from '@/components/ui/PhotoFill'
+import { useUserAvatars, displayNameOf } from '@/lib/userAvatars'
+import { chainLogoByName } from '@/lib/chainLogos'
 import { categoryLabel } from '@/lib/businessCategories'
 import { useStaggerIn } from '@/lib/staggerIn'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -485,121 +487,175 @@ export function activityMove(record: ActivityRecord): MoveBreakdown | null {
 export const networkFeeLabel = (record: ActivityRecord) =>
   (record.metadata as any)?.route === 'ub' ? 'Gateway fee' : 'Circle fee'
 
-export function ActivityRow({ record, onSelect, flash, inPanel, textScale = 1, boldTitle = false }: {
+// "Today, 11:34 AM" / "Yesterday, 9:02 PM" / "12 Dec, 11:34 AM" / "12 Dec 2025".
+export function rowWhen(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const now = new Date()
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const diff = Math.round((day(now) - day(d)) / 86400000)
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  if (diff === 0) return `Today, ${time}`
+  if (diff === 1) return `Yesterday, ${time}`
+  if (d.getFullYear() !== now.getFullYear()) return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${time}`
+}
+
+const CURRENCY_SIGN: Record<string, string> = { USDC: '$', USD: '$', EURC: '€' }
+
+/** "$1.00" style for dollar / euro coins; other tokens keep formatAmt. */
+function rowMoney(value: number | string, token: string): { sign: string; text: string } {
+  const sign = CURRENCY_SIGN[token.toUpperCase()] ?? ''
+  const n = Math.abs(Number(value))
+  if (sign && Number.isFinite(n) && n >= 0.01) {
+    return { sign, text: n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
+  }
+  return { sign, text: formatAmt(Math.abs(Number(value)) || 0, token) }
+}
+
+const initialsOf = (s: string) => {
+  const words = s.replace(/\.arc$/i, '').split(/[\s._-]+/).filter(Boolean)
+  return ((words[0]?.[0] ?? '') + (words.length > 1 ? words[1][0] : words[0]?.[1] ?? '')).toUpperCase() || '?'
+}
+
+// Activity row (14 Dec 2026): who it was with (photo, initials or the
+// chain's logo) with a small direction badge; the name in bold and
+// "Received · Today, 11:34 AM" under it; the amount with its token below.
+export function ActivityRow({ record, onSelect, flash, inPanel, isFirst, textScale = 1 }: {
   record: ActivityRecord; isFirst: boolean; isLast: boolean; onSelect: () => void
   /** The row whose details were just closed - flashes once. */
   flash?: boolean
-  /** Inside a desktop history panel (16px sides, like Swap's). */
+  /** Inside a card or panel (16px sides). */
   inPanel?: boolean
-  /** Text size factor (Home's Recent activity: 0.9). */
-  /** Home's Recent activity: the title in bold. */
-  boldTitle?: boolean
+  /** Text size factor. */
   textScale?: number
+  /** Kept for callers: the name is always bold now. */
+  boldTitle?: boolean
 }) {
   const {
     metadata, amount, tokenSymbol, createdAt,
-    isClaim, isReceive, isSwap, isBulkReceived, isP2PCredit,
+    isClaim, isTransfer, isSend, isReceive, isSwap, isBulkReceived, isP2PCredit,
     isPending, isFailed, isRecovery, reason,
     statusColor, statusLabel, chain, subtitle, title, amountColor, amountPrefix,
   } = deriveActivityRow(record)
-
   const rowIcon = activityRowIcon(record)
   const oneLine: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }
+  const fs = (n: number) => n * textScale
+
+  const incoming = isClaim || isReceive || isBulkReceived || isP2PCredit
+  const settled = isClaim && /^Settl/.test(title)
+  // A plain payment to / from a person: the person is the headline.
+  const plainPay = (isSend && title === 'Paid to') || (isReceive && title === 'Received from')
+  const rawUser: string = plainPay ? (metadata.toUsername || metadata.fromUsername || '') : ''
+  const isSystem = !!SYSTEM_LABELS[rawUser]
+  const user = isSystem ? null : usernameOf(rawUser)
+  useUserAvatars([user]) // re-renders once the name and photo are known
+  const person = plainPay && subtitle !== 'Self' && !isSystem && !!user
+
+  const name = person ? (displayNameOf(user) || subtitle)
+    : plainPay ? subtitle || title
+    : isBulkReceived ? subtitle.replace(/^from /, '') || title
+    : (isSend || isReceive) && subtitle ? subtitle
+    : settled ? title
+    : isClaim ? `From ${chain || 'other chain'}`
+    : isTransfer ? `To ${chain || 'other chain'}`
+    : title
+  const kind = plainPay || isBulkReceived ? (incoming ? 'Received' : 'Paid')
+    : (isSend || isReceive) && subtitle ? title
+    : settled ? subtitle
+    : isClaim || isTransfer ? 'Bridge'
+    : isSwap ? `${metadata.tokenIn || tokenSymbol || 'USDC'} → ${metadata.tokenOut || '?'}`
+    : subtitle
+  const notDone = isPending || isFailed || isRecovery
+
+  const chainLogo = (isClaim || isTransfer) && !settled ? chainLogoByName(chain) : null
+  const tint = isPending || isRecovery ? 'color-mix(in srgb, var(--warning) 14%, transparent)'
+    : isFailed ? 'color-mix(in srgb, var(--danger) 12%, transparent)'
+    : incoming ? 'color-mix(in srgb, var(--success) 14%, transparent)'
+    : 'color-mix(in srgb, var(--brand) 12%, transparent)'
+  const iconColor = incoming ? 'var(--success-text)' : 'var(--brand-text)'
+  // Badge on a photo / chain logo: which way the money went (or its state).
+  const badgeColor = isPending || isRecovery ? 'var(--warning-text)' : isFailed ? 'var(--danger-text)' : iconColor
+
+  // The amount: "+$1.00" over "USDC"; a swap shows what came in.
+  const swapIn = isSwap && !isFailed
+  const token = String(swapIn ? (metadata.tokenOut || '?') : (tokenSymbol || 'USDC'))
+  const money = rowMoney(swapIn ? (metadata.amountOut ?? 0) : amount, token)
+  const prefix = swapIn ? '+' : amountPrefix === '-' ? '−' : amountPrefix
+  const color = swapIn ? 'var(--success-text)' : amountColor
+
+  const circle: React.CSSProperties = { width: 46, height: 46, borderRadius: '50%', display: 'grid', placeItems: 'center', position: 'relative', overflow: 'hidden', boxSizing: 'border-box' }
 
   return (
     <div {...pressable(onSelect)} data-activity-id={record.id} className={flash ? 'mp-last-opened' : undefined} style={{
-      // A clean list: no card or divider lines, rows sit on the page.
-      display: 'flex', alignItems: 'center', gap: 12, padding: inPanel ? '11px 16px' : '11px 4px',
-      cursor: 'pointer',
+      position: 'relative', display: 'flex', alignItems: 'center', gap: 14, padding: inPanel ? '14px 16px' : '14px 4px', cursor: 'pointer',
     }}>
-      {/* Icon */}
-      <div style={{
-        width: 38, height: 38, borderRadius: '50%', flexShrink: 0,
-        background: isPending || isRecovery ? 'color-mix(in srgb, var(--warning) 12%, transparent)' : isFailed ? 'color-mix(in srgb, var(--danger) 10%, transparent)' : (isClaim || isReceive || isBulkReceived || isP2PCredit) ? 'color-mix(in srgb, var(--success) 10%, transparent)' : 'color-mix(in srgb, var(--brand) 10%, transparent)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative',
-      }}>
-        {isPending ? (
-          // Still processing: a clock from the same icon family, in the status colour.
-          <ActionIcon name="clock" size={18} color="var(--warning)" />
-        ) : isFailed && !isRecovery ? (
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-label="Failed">
-            <circle cx="8" cy="8" r="6.2" stroke="var(--danger)" strokeWidth="1.4"/>
-            <path d="M6.2 6.2l3.6 3.6M9.8 6.2l-3.6 3.6" stroke="var(--danger)" strokeWidth="1.4" strokeLinecap="round"/>
-          </svg>
-        ) : rowIcon ? (
-          <ActionIcon name={rowIcon} size={18}
-            color={(isClaim || isReceive || isBulkReceived || isP2PCredit) ? 'var(--success)' : 'var(--brand-text)'} />
+      {!isFirst && <span aria-hidden style={{ position: 'absolute', top: 0, left: inPanel ? 16 : 4, right: inPanel ? 16 : 4, height: 1, background: 'var(--border)' }} />}
+
+      <div style={{ position: 'relative', width: 46, height: 46, flexShrink: 0 }}>
+        {person ? (
+          <span style={{ ...circle, background: tint, color: iconColor, fontSize: 16, fontWeight: 700 }}>
+            {initialsOf(name)}
+            <UserPhoto name={user} />
+          </span>
+        ) : chainLogo ? (
+          <span style={{ ...circle, background: 'var(--surface)', border: '1px solid var(--border)' }}>
+            <img src={chainLogo} alt="" width={34} height={34} decoding="async" />
+          </span>
         ) : (
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <path d="M2 8h12M10 5l3 3-3 3" stroke="var(--brand-text)" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-          </svg>
+          <span style={{ ...circle, background: tint }}>
+            {isPending ? <ActionIcon name="clock" size={20} color="var(--warning-text)" />
+              : isFailed && !isRecovery ? (
+                <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-label="Failed">
+                  <circle cx="8" cy="8" r="6.2" stroke="var(--danger-text)" strokeWidth="1.4"/>
+                  <path d="M6.2 6.2l3.6 3.6M9.8 6.2l-3.6 3.6" stroke="var(--danger-text)" strokeWidth="1.4" strokeLinecap="round"/>
+                </svg>
+              ) : rowIcon ? <ActionIcon name={rowIcon} size={20} color={iconColor} />
+              : (
+                <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
+                  <path d="M2 8h12M10 5l3 3-3 3" stroke={iconColor} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              )}
+          </span>
         )}
-        {isPending && (
-          <div style={{
-            position: 'absolute', inset: -2, borderRadius: '50%',
-            border: '2px solid color-mix(in srgb, var(--warning) 30%, transparent)', borderTop: '2px solid var(--warning)',
-            animation: 'spin 0.8s linear infinite',
-          }}/>
+        {(person || chainLogo) && (
+          <span aria-hidden style={{
+            position: 'absolute', right: -3, bottom: -3, width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center',
+            background: `color-mix(in srgb, ${badgeColor} 18%, var(--surface))`, boxShadow: '0 0 0 2px var(--surface)',
+          }}>
+            {isPending ? <ActionIcon name="clock" size={12} color={badgeColor} />
+              : isFailed && !isRecovery ? (
+                <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke={badgeColor} strokeWidth="1.8" strokeLinecap="round"/></svg>
+              ) : (
+                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" style={{ transform: incoming ? undefined : 'rotate(180deg)' }}>
+                  <path d="M9.5 2.5 3 9M3 4.2V9h4.8" stroke={badgeColor} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              )}
+          </span>
         )}
       </div>
 
-      {/* Details */}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 15 * textScale, fontWeight: boldTitle ? 700 : 600, color: 'var(--text-primary)', ...oneLine }}>{title}</div>
-        {subtitle ? (
-          <div style={{ fontSize: 13 * textScale, fontWeight: 500, color: 'var(--text-secondary)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {subtitle}
-          </div>
-        ) : null}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2, ...oneLine }}>
-          <span style={{ fontSize: 12 * textScale, color: statusColor, fontWeight: 600, flexShrink: 0 }}>{statusLabel}</span>
-          {/* BUG FIX: claim rows already show the source chain as the
-              subtitle right above ("Bring from" / "Linea") - showing it
-              again here duplicated the chain name on the same card, and
-              the two ended up visually overlapping on narrow screens.
-              Every other row type doesn't repeat itself this way (their
-              subtitle is the counterparty/swap pair/etc., not the chain),
-              so this only needed to be suppressed for claims specifically. */}
-          {/* BUG FIX: swap rows already show a long "X USDC → Y EURC"
-              subtitle right above - adding "· Arc ·" into the meta line
-              here on top of that pushed the line onto a second row on
-              narrow screens, wrapping the timestamp underneath and right
-              on top of the row below it. Every swap on this app happens on
-              Arc anyway (there's no cross-chain swap), so the chain label
-              wasn't adding information here, just length. */}
-          {(chain && !isClaim && !isSwap) ? <><span style={{ fontSize: 12 * textScale, color: 'var(--text-muted)' }}>·</span><span style={{ fontSize: 12 * textScale, color: 'var(--text-secondary)', fontWeight: 500 }}>{chain}</span></> : null}
-          <span style={{ fontSize: 12 * textScale, color: 'var(--text-secondary)', fontWeight: 500, flexShrink: 0 }}>· {timeAgo(createdAt)}</span>
+        <div style={{ fontSize: fs(16), fontWeight: 650, letterSpacing: '-0.2px', color: 'var(--text-primary)', ...oneLine }}>{name}</div>
+        <div style={{ marginTop: 3, fontSize: fs(13.5), color: 'var(--text-secondary)', ...oneLine }}>
+          {notDone && <span style={{ color: statusColor, fontWeight: 600 }}>{statusLabel} · </span>}
+          {kind ? `${kind} · ` : ''}{rowWhen(createdAt)}
         </div>
-        {/* Why it failed - one line here, the full sentence in the receipt. */}
         {isRecovery ? (
-          <div style={{ fontSize: 12 * textScale, color: 'var(--warning-text)', marginTop: 2, ...oneLine }}>Tap to finish it in Recover</div>
+          <div style={{ fontSize: fs(12), color: 'var(--warning-text)', marginTop: 2, ...oneLine }}>Tap to finish it in Recover</div>
         ) : reason ? (
-          <div style={{ fontSize: 12 * textScale, color: 'var(--danger-text)', marginTop: 2, ...oneLine }} title={reason}>{reason}</div>
+          <div style={{ fontSize: fs(12), color: 'var(--danger-text)', marginTop: 2, ...oneLine }} title={reason}>{reason}</div>
         ) : null}
       </div>
 
-      {/* Amount */}
-      {isSwap && !isFailed ? (
-        <div style={{ textAlign: 'right', flexShrink: 0 }}>
-          <div style={{ fontSize: 12 * textScale, fontWeight: 600, color: 'var(--text-secondary)' }}>
-            -{formatAmt(metadata.amountIn ?? amount, metadata.tokenIn || tokenSymbol)} {metadata.tokenIn || tokenSymbol || 'USDC'}
-          </div>
-          <div style={{ fontSize: 15 * textScale, fontWeight: 700, color: 'var(--success-text)', marginTop: 2 }}>
-            +{formatAmt(metadata.amountOut ?? 0, metadata.tokenOut)} {metadata.tokenOut || '?'}
-          </div>
+      {/* Never cut short: the name beside it shortens instead. */}
+      <div style={{ textAlign: 'right', flex: '0 1 auto', minWidth: 'min-content' }}>
+        <div style={{ fontSize: fs(16), fontWeight: 650, letterSpacing: '-0.2px', color, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums',
+          textDecoration: isFailed && !isRecovery ? 'line-through' : undefined }}>
+          {prefix}{money.sign}{money.text}
         </div>
-      ) : (
-        // The amount is never cut short ("+1234567.89 U…" used to happen on a
-        // small phone): it keeps its full width and the name beside it
-        // shortens instead. Only if even that can't fit, the token moves under
-        // the number - the number itself never breaks.
-        <div style={{ textAlign: 'right', flex: '0 1 auto', minWidth: 'min-content' }}>
-          <div style={{ fontSize: 15 * textScale, fontWeight: 700, color: amountColor, textDecoration: isFailed && !isRecovery ? 'line-through' : undefined }}>
-            <span style={{ whiteSpace: 'nowrap' }}>{amountPrefix}{formatAmt(isSwap ? (metadata.amountIn ?? amount) : amount, isSwap ? (metadata.tokenIn || tokenSymbol) : tokenSymbol)}</span>{' '}
-            <span style={{ whiteSpace: 'nowrap' }}>{(isSwap ? metadata.tokenIn : null) || tokenSymbol || 'USDC'}</span>
-          </div>
-        </div>
-      )}
+        <div style={{ marginTop: 3, fontSize: fs(13.5), color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{token}</div>
+      </div>
     </div>
   )
 }

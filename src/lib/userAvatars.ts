@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 
 const known = new Map<string, string | null>() // username → photo (null: none)
+const displayNames = new Map<string, string>() // username → display name
 const asking = new Map<string, Promise<void>>()
 
 const norm = (u: string) => u.toLowerCase().replace(/\.arc$/, '').trim()
@@ -14,9 +15,13 @@ async function fetchAvatars(names: string[]): Promise<void> {
   const run = (async () => {
     for (let i = 0; i < todo.length; i += 100) {
       const part = todo.slice(i, i + 100)
-      const { data, error } = await supabase.from('users').select('username, avatar_url').in('username', part)
+      const { data, error } = await supabase.from('users').select('username, avatar_url, display_name').in('username', part)
       if (error) return // not stored: asked again next time
       const got = new Map((data ?? []).map((r: any) => [norm(String(r.username)), r.avatar_url ?? null] as const))
+      for (const r of data ?? []) {
+        const dn = String((r as any).display_name ?? '').trim()
+        if (dn) displayNames.set(norm(String((r as any).username)), dn)
+      }
       for (const n of part) known.set(n, got.get(n) ?? null)
     }
   })().finally(() => { for (const n of todo) asking.delete(n) })
@@ -27,6 +32,11 @@ async function fetchAvatars(names: string[]): Promise<void> {
 /** The photo kept for this username, if it has been looked up. */
 export function avatarOf(username: string | null | undefined): string | null {
   return username ? known.get(norm(username)) ?? null : null
+}
+
+/** The display name kept for this username ("Priya Sharma"), if looked up. */
+export function displayNameOf(username: string | null | undefined): string | null {
+  return username ? displayNames.get(norm(username)) ?? null : null
 }
 
 /**

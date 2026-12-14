@@ -4346,11 +4346,8 @@ export function HomePage() {
                   <button type="button" onClick={() => navigate('/pay')} style={{ marginTop: 4, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13, fontWeight: 700, color: 'var(--brand-text)' }}>Pay someone ›</button>
                 </div>
               ) : homeRecentActivity.slice(0, 3).map((r, i, list) => (
-                <div key={r.id} style={{ position: 'relative' }}>
-                  {i > 0 && <span aria-hidden style={{ position: 'absolute', top: 0, left: 66, right: 16, height: 1, background: 'var(--border)' }} />}
-                  <ActivityRow record={r} isFirst={i === 0} isLast={i === list.length - 1} inPanel
-                    onSelect={() => { recentFlash.opened(); setSelectedActivity(r) }} flash={r.id === recentFlash.flashId} boldTitle />
-                </div>
+                <ActivityRow key={r.id} record={r} isFirst={i === 0} isLast={i === list.length - 1} inPanel
+                  onSelect={() => { recentFlash.opened(); setSelectedActivity(r) }} flash={r.id === recentFlash.flashId} />
               ))}
             </div>
           </div>
