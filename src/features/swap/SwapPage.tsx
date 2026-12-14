@@ -15,7 +15,7 @@ import { DesktopTwoColumn } from '@/components/layout/DesktopTwoColumn'
 import { AmountField } from '@/components/ui/AmountField'
 import { TransactionComplete } from '@/components/ui/TransactionComplete'
 import { SuccessReceipt, ReceiptAmount } from '@/components/ui/SuccessReceipt'
-import { TxDetailPage } from '@/components/ui/TxDetailPage'
+import { TxDetailPage, shareTxDetail, receiptWhen } from '@/components/ui/TxDetailPage'
 import { TravelingCheckmark } from '@/components/ui/TravelingCheckmark'
 import { SuccessFlash } from '@/components/ui/SuccessFlash'
 import { ScreenPush } from '@/components/ui/ScreenPush'
@@ -1962,7 +1962,27 @@ export function SwapPage() {
           const fmtOut = `${trimTrailingZeros(outNum.toFixed(swapTokenDecimals(tokenOut.id)))} ${tokenOut.id}`
           return (
           <motion.div key="done" initial={false} style={isDesktop ? { margin: '-16px -16px 0' } : { margin: '-16px -16px -32px', flex: 1, display: 'flex', flexDirection: 'column' }}>
-            <SuccessReceipt promo="swap" page={{ title: 'Swap successful', gift: <ScratchGift />, noShare: true, chip: 'Swapped',
+            <SuccessReceipt promo="swap" page={{ title: 'Swap successful', gift: <ScratchGift />, chip: 'Swapped',
+              // Share sends the same short receipt as the swap's history card (15 Dec 2026).
+              onShare: () => {
+                const sym = (t: string) => t === 'USDC' ? '$' : t === 'EURC' ? '€' : ''
+                const outAmt = trimTrailingZeros(outNum.toFixed(swapTokenDecimals(tokenOut.id)))
+                const fee = swapFeeText && swapFeeText !== '-' ? String(swapFeeText).replace(/^~/, '') : undefined
+                return shareTxDetail({
+                  title: 'Swap details', status: 'success', amountLabel: 'You got', amount: `${sym(tokenOut.id)}${outAmt}`, unit: tokenOut.id,
+                  exchange: { paid: fmtIn, got: fmtOut, ...(fee ? { fee } : {}) },
+                  pill: { icon: 'swap', text: 'Swap' },
+                  steps: [], whenLabel: 'Swapped at', when: receiptWhen(),
+                  hashes: txHash ? [{ label: 'Transaction hash', hash: txHash }] : [],
+                  detailsTitle: 'Swap details',
+                  details: [
+                    { label: 'Status', value: 'Completed', tone: 'ok' },
+                    ...(inNum > 0 && outNum > 0 ? [{ label: 'Rate', value: `1 ${tokenIn.id} = ${trimTrailingZeros((outNum / inNum).toFixed(4))} ${tokenOut.id}` }] : []),
+                    { label: 'Network', value: 'Arc Testnet' },
+                    ...(txHash ? [{ label: 'Explorer', value: 'View on ArcScan', href: `${ARC_EXPLORER}/tx/${txHash}` }] : []),
+                  ],
+                })
+              },
               hero: { amount: <ReceiptAmount value={`+${trimTrailingZeros(outNum.toFixed(swapTokenDecimals(tokenOut.id)))}`} unit={tokenOut.id} />, line: `Swapped from ${fmtIn} on Arc` } }}
               style={isDesktop ? undefined : { height: 'auto', flex: 1 }}
               title="Swap Successful!"
