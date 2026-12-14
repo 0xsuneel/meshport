@@ -1877,23 +1877,29 @@ function AvailableBalanceCard({
 // Phone Home's asset row (14 Dec 2026): the same list look as Recent activity -
 // coin icon, name and coin amount on the left, the value on the right; taps to
 // the coin's page.
-function AssetListRow({ icon, fallbackColor, fallbackChar, name, value, amount, hidden, onClick }: {
-  icon: string; fallbackColor: string; fallbackChar: string; name: string; value: string; amount: string; hidden: boolean; onClick: () => void
+function AssetListRow({ icon, fallbackColor, fallbackChar, name, value, amount, price, hidden, divider, onClick }: {
+  icon: string; fallbackColor: string; fallbackChar: string; name: string; value: string; amount: string
+  /** The coin's price, under the value ("$1.08"); blank while unknown. */
+  price?: string; hidden: boolean; divider?: boolean; onClick: () => void
 }) {
   const [ok, setOk] = useState(true)
   const oneLine: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }
   return (
     <button type="button" onClick={onClick} className="mp-press" aria-label={`${name}: ${hidden ? 'hidden' : value}`}
-      style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '11px 16px', textAlign: 'left', background: 'none', border: 'none',
+      style={{ position: 'relative', width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '13px 16px', textAlign: 'left', background: 'none', border: 'none',
         cursor: 'pointer', font: 'inherit', color: 'var(--text-primary)' }}>
+      {divider && <span aria-hidden style={{ position: 'absolute', top: 0, left: 68, right: 16, height: 1, background: 'var(--border)' }} />}
       {ok
-        ? <img src={icon} alt="" width={38} height={38} decoding="async" onError={() => setOk(false)} style={{ borderRadius: '50%', flexShrink: 0 }} />
-        : <span style={{ width: 38, height: 38, borderRadius: '50%', background: fallbackColor, color: '#fff', display: 'grid', placeItems: 'center', fontSize: 15, fontWeight: 800, flexShrink: 0 }}>{fallbackChar}</span>}
+        ? <img src={icon} alt="" width={40} height={40} decoding="async" onError={() => setOk(false)} style={{ borderRadius: '50%', flexShrink: 0 }} />
+        : <span style={{ width: 40, height: 40, borderRadius: '50%', background: fallbackColor, color: '#fff', display: 'grid', placeItems: 'center', fontSize: 16, fontWeight: 800, flexShrink: 0 }}>{fallbackChar}</span>}
       <span style={{ flex: 1, minWidth: 0 }}>
-        <span style={{ display: 'block', fontSize: 12.6, fontWeight: 700, ...oneLine }}>{name}</span>
-        <span style={{ display: 'block', marginTop: 2, fontSize: 9.9, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums', ...oneLine }}>{hidden ? '••••' : amount}</span>
+        <span style={{ display: 'block', fontSize: 15, fontWeight: 700, letterSpacing: '-0.2px', ...oneLine }}>{name}</span>
+        <span style={{ display: 'block', marginTop: 2, fontSize: 12, fontWeight: 500, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums', ...oneLine }}>{hidden ? '••••' : amount}</span>
       </span>
-      <span style={{ flexShrink: 0, fontSize: 12.6, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{hidden ? '••••' : value}</span>
+      <span style={{ flexShrink: 0, textAlign: 'right' }}>
+        <span style={{ display: 'block', fontSize: 15, fontWeight: 750, letterSpacing: '-0.2px', fontVariantNumeric: 'tabular-nums' }}>{hidden ? '••••' : value}</span>
+        {price ? <span style={{ display: 'block', marginTop: 2, fontSize: 11.5, fontWeight: 500, color: 'var(--text-muted)', fontVariantNumeric: 'tabular-nums' }}>{price}</span> : null}
+      </span>
     </button>
   )
 }
@@ -2715,6 +2721,13 @@ export function HomePage() {
     ['--hero-pay' as string]: '#FFFFFF', ['--glass-fill' as string]: '#092A23',
     ['--hero-chip' as string]: 'rgba(255,255,255,0.14)', ['--hero-badge' as string]: 'rgba(255,255,255,0.16)',
     ['--skel-fill' as string]: 'rgba(255,255,255,0.14)', ['--skel-glow' as string]: 'rgba(255,255,255,0.18)',
+  }
+  // Phone Home's list cards (Assets, Recent activity; 14 Dec 2026): a solid
+  // card with a soft shadow and hairlines between rows, so they don't wash
+  // into the page.
+  const phoneListCard: React.CSSProperties = {
+    background: 'var(--surface)', borderRadius: 22, border: '1px solid var(--border)', overflow: 'hidden',
+    boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 6px 18px -10px rgba(0,0,0,0.18)', padding: '4px 0',
   }
   const heroShortcuts = (
     // Under the balance bar (13 Dec 2026, the user's reference layout): round
@@ -4278,12 +4291,13 @@ export function HomePage() {
                 Faucet
               </button>
             </div>
-            <div style={{ background: 'var(--glass-fill)', borderRadius: 22, border: '1px solid var(--card-border)', overflow: 'hidden', boxShadow: 'var(--glass-card)', padding: '2px 0' }}>
-              <AssetListRow icon="/logos/tokens/usdc.png" fallbackColor="var(--usdc-icon)" fallbackChar="$" name="USDC"
+            <div style={phoneListCard}>
+              <AssetListRow icon="/logos/tokens/usdc.png" fallbackColor="var(--usdc-icon)" fallbackChar="$" name="USDC" price="$1.00"
                 value={`$${fmt(balance)}`} amount={`${fmt(balance)} USDC`} hidden={balanceHidden} onClick={() => navigate('/asset/USDC')} />
-              <AssetListRow icon="/logos/tokens/eurc.png" fallbackColor="var(--usdc-icon)" fallbackChar="€" name="EURC"
+              <AssetListRow icon="/logos/tokens/eurc.png" fallbackColor="var(--usdc-icon)" fallbackChar="€" name="EURC" divider price={eurcPrice > 0 ? `$${eurcPrice.toFixed(2)}` : undefined}
                 value={`$${fmt(eurcBalance * eurcPrice)}`} amount={`${fmt(eurcBalance)} EURC`} hidden={balanceHidden} onClick={() => navigate('/asset/EURC')} />
-              <AssetListRow icon="/logos/tokens/cirbtc.png" fallbackColor="#F7931A" fallbackChar="₿" name="cirBTC"
+              <AssetListRow icon="/logos/tokens/cirbtc.png" fallbackColor="#F7931A" fallbackChar="₿" name="cirBTC" divider
+                price={btcPrice > 0 ? `$${Math.round(btcPrice).toLocaleString('en-US')}` : undefined}
                 value={cirBtcBalance > 0 && btcPrice === 0 ? 'Fetching...' : `$${trimTrailingZeros((cirBtcBalance * btcPrice).toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`} amount={`${cirBtcBalance > 0 ? trimTrailingZeros(cirBtcBalance < 0.0001 ? cirBtcBalance.toFixed(8) : cirBtcBalance.toFixed(6)) : '0'} cirBTC`} hidden={balanceHidden} onClick={() => navigate('/asset/cirBTC')} />
             </div>
           </div>
@@ -4292,7 +4306,7 @@ export function HomePage() {
               <span style={{ fontSize: 17, fontWeight: 700, letterSpacing: '-0.3px' }}>Recent activity</span>
               <button type="button" onClick={() => navigate('/activity')} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 13.5, fontWeight: 500, color: 'var(--brand-text)' }}>View all ›</button>
             </div>
-            <div style={{ background: 'var(--glass-fill)', borderRadius: 22, border: '1px solid var(--card-border)', overflow: 'hidden', boxShadow: 'var(--glass-card)', padding: '2px 0' }}>
+            <div style={phoneListCard}>
               {!homeActivityLoaded ? (
                 <div role="status" aria-busy="true" aria-label="Loading recent activity">
                   {[0, 1, 2].map(i => (
@@ -4312,8 +4326,11 @@ export function HomePage() {
                   <button type="button" onClick={() => navigate('/pay')} style={{ marginTop: 4, background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 12.5, fontWeight: 700, color: 'var(--brand-text)' }}>Pay someone ›</button>
                 </div>
               ) : homeRecentActivity.slice(0, 3).map((r, i, list) => (
-                <ActivityRow key={r.id} record={r} isFirst={i === 0} isLast={i === list.length - 1}
-                  onSelect={() => { recentFlash.opened(); setSelectedActivity(r) }} flash={r.id === recentFlash.flashId} textScale={0.9} boldTitle />
+                <div key={r.id} style={{ position: 'relative' }}>
+                  {i > 0 && <span aria-hidden style={{ position: 'absolute', top: 0, left: 66, right: 16, height: 1, background: 'var(--border)' }} />}
+                  <ActivityRow record={r} isFirst={i === 0} isLast={i === list.length - 1} inPanel
+                    onSelect={() => { recentFlash.opened(); setSelectedActivity(r) }} flash={r.id === recentFlash.flashId} boldTitle />
+                </div>
               ))}
             </div>
           </div>
