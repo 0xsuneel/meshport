@@ -2055,6 +2055,7 @@ export function PaySendPage() {
           label: 'Paying', name: recipient.displayName || recipient.display,
           detail: shopLine ?? (recipient.display && recipient.display !== recipient.displayName ? recipient.display : undefined),
           amount: `${tokenSymbolChar(token)}${formatAmount(numAmount, tokenDisplayDecimals(token))}`, unit: token,
+          photo: recipientLivePhoto || recipient.avatarUrl,
         } : undefined}
         bioVerb="Pay"
         anchor={desktopColumnRef.current}

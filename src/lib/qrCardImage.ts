@@ -39,7 +39,7 @@ export async function drawQrCardImage(o: QrCardImage): Promise<HTMLCanvasElement
   const c = document.createElement('canvas'); c.width = W; c.height = H
   const g = c.getContext('2d')
   if (!g) throw new Error('No 2D canvas')
-  g.fillStyle = '#EEF3F3'; g.fillRect(0, 0, W, H)
+  g.fillStyle = '#EEF1F6'; g.fillRect(0, 0, W, H)
 
   // Card
   g.save()
@@ -68,7 +68,7 @@ export async function drawQrCardImage(o: QrCardImage): Promise<HTMLCanvasElement
 
   // QR on its white tile (a light ring marks the tile's edge)
   const tx = (W - tile) / 2
-  g.strokeStyle = '#E3E8E8'; g.lineWidth = 2; g.beginPath(); g.roundRect(tx, y, tile, tile, 28); g.stroke()
+  g.strokeStyle = '#E2E7EE'; g.lineWidth = 2; g.beginPath(); g.roundRect(tx, y, tile, tile, 28); g.stroke()
   g.drawImage(qr, tx + 20, y + 20)
   y += tile + 30
 

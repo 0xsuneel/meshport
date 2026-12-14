@@ -263,7 +263,7 @@ function MyQrCard({ walletAddress, username, scrollContainerRef }: { walletAddre
     const canvas = canvasRef.current
     drawMeshportQr(canvas, qrData, 232)
       .then(() => {
-        // The scan's "not printed yet" copy: the same code in faint teal on
+        // The scan's "not printed yet" copy: the same code in faint slate (the brand) on
         // a clear background.
         const ghost = ghostRef.current, src = canvas.getContext('2d')
         if (ghost && src) {
@@ -272,7 +272,7 @@ function MyQrCard({ walletAddress, username, scrollContainerRef }: { walletAddre
           const img = src.getImageData(0, 0, canvas.width, canvas.height), d = img.data
           for (let i = 0; i < d.length; i += 4) {
             const dark = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 < 160
-            d[i] = 83; d[i + 1] = 198; d[i + 2] = 188; d[i + 3] = dark ? 80 : 0
+            d[i] = 48; d[i + 1] = 61; d[i + 2] = 80; d[i + 3] = dark ? 60 : 0
           }
           ghost.getContext('2d')?.putImageData(img, 0, 0)
         }
@@ -408,11 +408,12 @@ function MyQrCard({ walletAddress, username, scrollContainerRef }: { walletAddre
           <div style={{ position: 'relative', lineHeight: 0, opacity: qrReady ? 1 : 0, transition: 'opacity 0.2s ease-out' }}>
             <canvas ref={canvasRef} style={{ display: 'block' }} />
             {/* Not printed yet: a white cover (the code's own background) with
-                the faint teal copy, sliding down off the code as the line
+                the faint copy clipped inside it (14 Dec 2026: unclipped, the copy
+                stayed over the finished code and tinted it), sliding down off the code as the line
                 passes. The copy slides back up by the same amount, so it
                 stays put. Rest state: slid away. */}
             <div aria-hidden style={{ position: 'absolute', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>
-              <div ref={coverRef} className="mp-qr-cover" style={{ position: 'absolute', inset: 0, background: '#ffffff', transform: 'translateY(100%)', willChange: 'transform' }}>
+              <div ref={coverRef} className="mp-qr-cover" style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#ffffff', transform: 'translateY(100%)', willChange: 'transform' }}>
                 <canvas ref={ghostRef} className="mp-qr-ghost" style={{ position: 'absolute', left: 0, top: 0, display: 'block', transform: 'translateY(-100%)', willChange: 'transform' }} />
               </div>
             </div>

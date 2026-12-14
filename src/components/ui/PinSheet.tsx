@@ -8,7 +8,7 @@
 // keypad, so it's still an explicit "are you sure" step.
 import { useHideFloating } from '@/lib/floatingHide'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { UserPhoto, usernameOf } from './PhotoFill'
+import { PhotoFill, UserPhoto, usernameOf } from './PhotoFill'
 import { AnimatePresence } from 'framer-motion'
 import { ActionSheet } from './ActionSheet'
 import { DesktopTransactionAuthDialog } from './DesktopTransactionAuthDialog'
@@ -44,7 +44,9 @@ export interface PinSheetProps {
   /** Phone: what it's for and how much, as a card under the title (in place
    *  of the subtitle), so it's in view before the fingerprint.
    *  `label` heads it: "Paying", "Swapping", "Transferring to", "Claiming"... */
-  card?: { label: string; name: string; detail?: string; amount: string; unit?: string }
+  card?: { label: string; name: string; detail?: string; amount: string; unit?: string
+    /** Their photo when the page already has it; else it's looked up from the username. */
+    photo?: string | null }
   /** Inside a panel (the chat) instead of over the whole app. */
   inPanel?: boolean
   /** Phone / browser Back closes it (default). Off where the page already
@@ -144,13 +146,13 @@ export function PinSheet(p: PinSheetProps) {
   )
 }
 
-function SummaryCard({ label, name, detail, amount, unit }: NonNullable<PinSheetProps['card']>) {
+function SummaryCard({ label, name, detail, amount, unit, photo }: NonNullable<PinSheetProps['card']>) {
   return (
     <div className="mt-4 flex items-center gap-3 rounded-[18px] bg-bg px-4 py-3.5 text-left">
       <div className="relative w-11 h-11 rounded-full flex items-center justify-center shrink-0 text-[18px] font-extrabold text-brand-text"
         style={{ background: 'color-mix(in srgb, var(--brand) 16%, transparent)' }}>
         {name.trim().charAt(0).toUpperCase() || '?'}
-        <UserPhoto name={usernameOf(detail) ? detail : name} />
+        {photo ? <PhotoFill src={photo} /> : <UserPhoto name={usernameOf(detail) ? detail : name} />}
       </div>
       <div className="flex-1 min-w-0">
         <p className="text-[13px] text-text-secondary">{label}</p>
