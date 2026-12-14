@@ -36,6 +36,8 @@ import { useThemeStore, resolveTheme, type ThemeMode } from '@/store/themeStore'
 import { switchTheme } from '@/lib/themeTransition'
 import { Avatar } from '@/components/ui/Avatar'
 import { timeAgo } from '@/lib/utils'
+import { ActionIcon, type ActionIconName } from '@/components/ui/ActionIcon'
+import { chainLogoByName } from '@/lib/chainLogos'
 import { biometricLabel, removeBiometric, type PendingBiometricRegistration } from '@/lib/biometric'
 import { markP2PNotificationRead, markAllP2PNotificationsReadOnServer, P2P_TYPES } from '@/lib/p2pNotifications'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -725,6 +727,39 @@ export function EditProfilePage() {
 }
 
 // ─── Notifications ─────────────────────────────────────────────────────────────
+// The app's own glyphs for the common kinds (the rest keep their icon).
+const NOTIF_GLYPH: Record<string, ActionIconName> = {
+  payment_received: 'receive', swap_complete: 'swap', reward_earned: 'rewards', admin_broadcast: 'chat',
+  merchant_payment_received: 'receive', merchant_chain_payment: 'receive', merchant_order_paid: 'receive',
+  business_daily_summary: 'insights', funds_released: 'wallet', merchant_funds_moved: 'transfer', merchant_ledger_credited: 'wallet',
+  buy_order_placed: 'tag', sell_order_placed: 'tag', merchant_refund: 'recover', merchant_refund_sent: 'recover', refund_completed: 'recover',
+}
+/** "Bring from Arbitrum" / "… arrived on Arc from Arbitrum": that chain's logo. */
+function notifChainLogo(n: AppNotification): string | null {
+  const m = `${n.title} ${n.body}`.match(/from ([A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+)?)/)
+  return m ? chainLogoByName(m[1]) : null
+}
+/** "2:50 PM" - the time on rows under a day heading (the day is the heading). */
+function clockTime(ts: string): string {
+  const d = new Date(ts)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+}
+/** Today / Yesterday / "12 Dec", newest first (the list is already sorted). */
+function groupByDay(list: AppNotification[]): { label: string; items: AppNotification[] }[] {
+  const out: { label: string; items: AppNotification[] }[] = []
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const today = day(new Date())
+  for (const n of list) {
+    const d = new Date(n.timestamp)
+    const diff = Number.isNaN(d.getTime()) ? 99 : Math.round((today - day(d)) / 86400000)
+    const label = diff <= 0 ? 'Today' : diff === 1 ? 'Yesterday'
+      : Number.isNaN(d.getTime()) ? 'Earlier' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) })
+    const last = out[out.length - 1]
+    if (last && last.label === label) last.items.push(n); else out.push({ label, items: [n] })
+  }
+  return out
+}
+
 export function NotificationsPage({ embedded, onClose }: { embedded?: boolean; onClose?: () => void } = {}) {
   const isDesktop = useMediaQuery('(min-width: 980px)')
   const navigate = useNavigate()
@@ -857,14 +892,14 @@ export function NotificationsPage({ embedded, onClose }: { embedded?: boolean; o
         <div className="flex items-center gap-2">
           {unreadCount > 0 && (
             <button onClick={handleMarkAllRead}
-              className="text-xs font-medium text-brand-text bg-brand/10 border border-brand/20 rounded-lg px-3 py-1.5 hover:bg-brand/15 transition-colors">
+              className="text-[13px] font-semibold text-brand-text px-2 py-1.5 rounded-lg hover:bg-[rgb(var(--text-primary-rgb)/0.06)] transition-colors">
               Mark all read
             </button>
           )}
           {notifications.length > 0 && (
             <button onClick={clearAll}
-              className="text-xs font-medium text-danger bg-danger/10 border border-danger/20 rounded-lg px-3 py-1.5 hover:bg-danger/15 transition-colors">
-              Clear
+              className="text-[13px] font-semibold text-text-secondary px-2 py-1.5 rounded-lg hover:bg-[rgb(var(--text-primary-rgb)/0.06)] transition-colors">
+              Clear all
             </button>
           )}
           {embedded && (
@@ -876,35 +911,53 @@ export function NotificationsPage({ embedded, onClose }: { embedded?: boolean; o
         </div>
       </div>
 
-      {/* Notification list */}
-      <div className={embedded ? 'px-4 py-3 space-y-2 max-h-[60vh] overflow-y-auto' : 'px-4 space-y-2'}>
-        {notifications.map(n => {
-          const cfg = typeConfig[n.type] || defaultConfig
-          return (
-            <button key={n.id} onClick={() => handleNotifTap(n)}
-              className={`w-full p-4 rounded-2xl border text-left transition active:scale-[.98] ${
-                n.isRead
-                  ? 'bg-surface soft-card'
-                  : 'bg-brand/5 border-brand/20 hover:border-brand/35'
-              }`}>
-              <div className="flex items-start gap-3">
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${cfg.bg}`}>
-                  {cfg.icon}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className={`text-sm font-semibold ${n.isRead ? 'text-text-secondary' : 'text-text-primary'}`}>{n.title}</p>
-                    <span className="text-[12px] text-text-muted flex-shrink-0">{relTime(n.timestamp)}</span>
-                  </div>
-                  <p className="text-xs text-text-secondary mt-0.5 leading-relaxed">{n.body}</p>
-                </div>
-                {!n.isRead && (
-                  <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${cfg.dot}`} />
-                )}
-              </div>
-            </button>
-          )
-        })}
+      {/* Notification list (14 Dec 2026): grouped by day, one card per day
+          with thin lines between rows, like Activity. Round icons in the
+          Home tile colours (the chain's logo for money brought in from
+          another chain); an unread one has a dot by its time. */}
+      <div className={embedded ? 'px-4 py-3 max-h-[60vh] overflow-y-auto' : 'px-4'}>
+        {groupByDay(notifications).map(({ label, items }) => (
+          <section key={label} className="mb-4">
+            <h2 className="text-[13px] font-semibold text-text-secondary px-1 mb-2">{label}</h2>
+            <div className="bg-surface soft-card rounded-[20px] overflow-hidden">
+              {items.map((n, i) => {
+                const cfg = typeConfig[n.type] || defaultConfig
+                const glyph = NOTIF_GLYPH[n.type]
+                const chainLogo = /bring|arrived on arc/i.test(`${n.title} ${n.body}`) ? notifChainLogo(n) : null
+                const danger = cfg.bg.includes('danger')
+                return (
+                  <button key={n.id} onClick={() => handleNotifTap(n)}
+                    className="relative w-full flex items-center gap-3 px-4 py-3.5 text-left transition-colors active:bg-[rgb(var(--text-primary-rgb)/0.05)]">
+                    {i > 0 && <span aria-hidden style={{ position: 'absolute', top: 0, left: 72, right: 16, height: 1, background: 'var(--border)' }} />}
+                    <span className="relative flex-shrink-0 grid place-items-center rounded-full"
+                      style={{ width: 44, height: 44, background: chainLogo ? '#FFFFFF' : danger ? 'color-mix(in srgb, var(--danger) 14%, transparent)' : 'var(--soft-tile)',
+                        color: danger ? 'var(--danger-text)' : 'var(--soft-ink)', border: chainLogo ? '1px solid var(--border)' : undefined }}>
+                      {chainLogo
+                        ? <img src={chainLogo} alt="" width={30} height={30} style={{ borderRadius: '50%' }} />
+                        : glyph ? <ActionIcon name={glyph} size={20} color={danger ? 'var(--danger-text)' : 'var(--soft-ink)'} /> : cfg.icon}
+                      {chainLogo && (
+                        <span aria-hidden className="absolute grid place-items-center rounded-full"
+                          style={{ right: -3, bottom: -3, width: 18, height: 18, background: 'var(--surface)', boxShadow: '0 0 0 2px var(--surface)' }}>
+                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="var(--success-text)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M17 7 7 17M7 8v9h9"/></svg>
+                        </span>
+                      )}
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className={`text-[15px] truncate text-text-primary ${n.isRead ? 'font-semibold' : 'font-bold'}`}>{n.title}</span>
+                        <span className="flex items-center gap-1.5 flex-shrink-0">
+                          {!n.isRead && <span aria-label="Unread" className="w-2 h-2 rounded-full" style={{ background: 'var(--brand-text)' }} />}
+                          <span className="text-[12px] text-text-secondary">{label === 'Today' ? relTime(n.timestamp) : clockTime(n.timestamp)}</span>
+                        </span>
+                      </span>
+                      <span className="block text-[13px] text-text-secondary mt-0.5 leading-snug">{n.body}</span>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+        ))}
 
         {notifications.length === 0 && (
           <div className="text-center py-20 text-text-secondary">
