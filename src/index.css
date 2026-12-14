@@ -1203,6 +1203,9 @@ html.mp-theme-curtain::view-transition-new(root) { animation: mpThemeCurtain 0.5
   --hero-ink: #E6ECF4;  --hero-ink-2: #B4C0D0;  --hero-up: #A8B9D0;
   --hero-btn: #262D37;  --hero-btn-ink: #DCE4EE;  --hero-btn-line: #333C48;  --hero-pay: #33445A;
   --home-band-top: #18212D;
+  /* Ring round the Home action circles: lighter than the card so it shows on
+     the navy balance card, as the white ring does in light mode. */
+  --hero-ring: #3A3F47;
 }
 :root[data-theme="light"] {
   --brand:          #303D50;
@@ -1236,4 +1239,5 @@ html.mp-theme-curtain::view-transition-new(root) { animation: mpThemeCurtain 0.5
   --hero-btn: #EEF1F6;  --hero-btn-ink: #303D50;  --hero-btn-line: #DCE2EA;  --hero-pay: #303D50;
   --hero-card-shadow: 0 10px 24px rgba(24,33,45,0.25);
   --home-band-top: #18212D;
+  --hero-ring: #FFFFFF;
 }
