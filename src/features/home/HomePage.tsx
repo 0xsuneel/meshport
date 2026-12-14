@@ -2747,7 +2747,7 @@ export function HomePage() {
     // Docked on the balance card's foot (14 Dec 2026, the user's reference):
     // the circles sit half on the green, half on the white, so the card and
     // its actions read as one piece.
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, padding: '0 6px 14px', marginTop: -28, position: 'relative' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6, padding: '0 6px 14px', marginTop: -27, position: 'relative' }}>
       {HERO_BUTTONS.map(a => {
         const lockedBtn = accountLock.locked && isLockedPath(a.path.split('?')[0])
         const label = a.icon === 'hub' ? tileView('hub').label.replace(/ Hub$/, '') : a.label
@@ -2756,8 +2756,8 @@ export function HomePage() {
             onClick={() => navigate(a.path)} className="mp-press"
             style={{ minWidth: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, opacity: lockedBtn ? 0.45 : 1 }}>
-            <span style={{ position: 'relative', width: 56, height: 56, borderRadius: '50%', background: 'var(--hero-dock, var(--tile-mint))', boxShadow: '0 0 0 4px var(--surface), 0 4px 10px -4px rgba(0,0,0,0.25)', display: 'grid', placeItems: 'center' }}>
-              <ActionIcon name={a.icon} size={23} color="var(--brand-text)" />
+            <span style={{ position: 'relative', width: 53, height: 53, borderRadius: '50%', background: 'var(--hero-dock, var(--tile-mint))', boxShadow: '0 0 0 4px var(--surface), 0 4px 10px -4px rgba(0,0,0,0.25)', display: 'grid', placeItems: 'center' }}>
+              <ActionIcon name={a.icon} size={22} color="var(--brand-text)" />
               {lockedBtn && <LockBadge />}
             </span>
             <span style={{ maxWidth: '100%', fontSize: 'min(13px, 3.3vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center',
