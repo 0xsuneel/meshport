@@ -219,15 +219,15 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
   // A receipt (14 Dec 2026): one ticket - the top, then each part below a
   // torn line (the success receipt's: notches at both edges, dashes between),
   // ending in a scalloped edge like a till roll.
-  const sec: React.CSSProperties = { padding: '14px 18px 16px' }
+  const sec: React.CSSProperties = { padding: '10px 16px 12px' }
   const tear = (
-    <div aria-hidden style={{ position: 'relative', height: 18 }}>
+    <div aria-hidden style={{ position: 'relative', height: 14 }}>
       <span style={{ position: 'absolute', left: 18, right: 18, top: '50%', borderTop: '2px dashed var(--border)' }} />
-      <span style={{ position: 'absolute', top: 0, left: -10, width: 18, height: 18, borderRadius: '50%', background: 'var(--bg)', boxShadow: 'inset -1px 0 0 var(--soft-edge)' }} />
-      <span style={{ position: 'absolute', top: 0, right: -10, width: 18, height: 18, borderRadius: '50%', background: 'var(--bg)', boxShadow: 'inset 1px 0 0 var(--soft-edge)' }} />
+      <span style={{ position: 'absolute', top: 0, left: -8, width: 14, height: 14, borderRadius: '50%', background: 'var(--bg)', boxShadow: 'inset -1px 0 0 var(--soft-edge)' }} />
+      <span style={{ position: 'absolute', top: 0, right: -8, width: 14, height: 14, borderRadius: '50%', background: 'var(--bg)', boxShadow: 'inset 1px 0 0 var(--soft-edge)' }} />
     </div>
   )
-  const sectionTitle = (t: string) => <div style={{ fontSize: 13, fontWeight: 700, color: muted, marginBottom: 12, letterSpacing: '.2px' }}>{t}</div>
+  const sectionTitle = (t: string) => <div style={{ fontSize: 13, fontWeight: 700, color: muted, marginBottom: 8, letterSpacing: '.2px' }}>{t}</div>
 
   const body = (
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '6px 16px 16px' }}>
@@ -235,54 +235,54 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
           {/* The top (14 Dec 2026): the same parts as the history row, large -
               who / which chain with the direction badge, the name, kind and time,
               the amount and where it stands. */}
-          <div style={{ marginTop: 8, filter: 'drop-shadow(0 8px 16px rgba(0,0,0,0.07))' }}>
+          <div style={{ marginTop: 2, filter: 'drop-shadow(0 8px 16px rgba(0,0,0,0.07))' }}>
           <div style={{ background: 'var(--surface)', border: '1px solid var(--soft-edge)', borderBottom: 0, borderRadius: '22px 22px 0 0' }}>
           {/* The top in the brand colour (14 Dec 2026), as on the success
               screen: white text, lighter status colours that read on navy. */}
-          <div style={{ textAlign: 'center', padding: '22px 14px 20px', margin: '-1px -1px 0', borderRadius: '22px 22px 0 0', background: 'var(--hero-fill)', color: '#fff',
+          <div style={{ textAlign: 'center', padding: '14px 14px 14px', margin: '-1px -1px 0', borderRadius: '22px 22px 0 0', background: 'var(--hero-fill)', color: '#fff',
             ['--text-primary' as string]: '#FFFFFF', ['--text-secondary' as string]: 'rgba(255,255,255,0.72)', ['--text-muted' as string]: 'rgba(255,255,255,0.55)',
             ['--brand' as string]: '#FFFFFF', ['--brand-text' as string]: '#FFFFFF', ['--border' as string]: 'rgba(255,255,255,0.18)',
             ['--success' as string]: '#7CF0B8', ['--success-text' as string]: '#7CF0B8', ['--warning' as string]: '#F5C065', ['--warning-text' as string]: '#F5C065',
             ['--danger' as string]: '#FF8A8A', ['--danger-text' as string]: '#FF8A8A',
             ['--surface' as string]: 'var(--hero-fill)', ['--bg' as string]: 'rgba(255,255,255,0.10)' } as React.CSSProperties}>
-            <div style={{ position: 'relative', width: 76, height: 76, margin: '0 auto' }}>
-              <span aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: '50%', overflow: 'hidden', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 26,
+            <div style={{ position: 'relative', width: 56, height: 56, margin: '0 auto' }}>
+              <span aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: '50%', overflow: 'hidden', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 20,
                 color: incoming ? 'var(--success-text)' : 'var(--brand-text)',
                 background: cpChainOnly ? '#FFFFFF' : incoming ? 'color-mix(in srgb, var(--success) 14%, transparent)' : 'color-mix(in srgb, var(--brand) 12%, transparent)',
                 border: cpChainOnly ? '1px solid var(--border)' : 'none', boxSizing: 'border-box' }}>
-                {cpChainOnly ? <img src={chainLogoByName(cp!.chain!)!} alt="" width={52} height={52} />
+                {cpChainOnly ? <img src={chainLogoByName(cp!.chain!)!} alt="" width={38} height={38} />
                   : cp && !d.exchange && !d.recipients?.length ? (<>
                     {initials(cp.photo ? cp.name : cp.you ? ownAccountName() : cp.handle || cp.name)}
                     {cp.photo
                       ? <img src={cp.photo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', background: 'var(--surface)' }} />
                       : <UserPhoto name={cp.handle} />}
                   </>)
-                  : <ActionIcon name={kindIcon} size={32} color={incoming ? 'var(--success-text)' : 'var(--brand-text)'} />}
+                  : <ActionIcon name={kindIcon} size={24} color={incoming ? 'var(--success-text)' : 'var(--brand-text)'} />}
               </span>
               {(cpChainOnly || (cp && !d.exchange && !d.recipients?.length)) && (
-                <span aria-hidden style={{ position: 'absolute', right: -2, bottom: -2, width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center',
+                <span aria-hidden style={{ position: 'absolute', right: -3, bottom: -3, width: 22, height: 22, borderRadius: '50%', display: 'grid', placeItems: 'center',
                   background: `color-mix(in srgb, ${statusTone} 22%, var(--hero-fill))`, boxShadow: '0 0 0 3px var(--hero-fill)', color: statusTone }}>
-                  {d.status === 'pending' ? <Clock size={15} strokeWidth={2.6} />
-                    : d.status === 'failed' ? <X size={15} strokeWidth={3} />
-                    : <ArrowDown size={16} strokeWidth={2.8} style={{ transform: incoming ? 'rotate(45deg)' : 'rotate(-135deg)' }} />}
+                  {d.status === 'pending' ? <Clock size={12} strokeWidth={2.6} />
+                    : d.status === 'failed' ? <X size={12} strokeWidth={3} />
+                    : <ArrowDown size={13} strokeWidth={2.8} style={{ transform: incoming ? 'rotate(45deg)' : 'rotate(-135deg)' }} />}
                 </span>
               )}
             </div>
-            <div style={{ marginTop: 14, fontSize: 20, fontWeight: 750, letterSpacing: '-.3px', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 0 }}>
+            <div style={{ marginTop: 8, fontSize: 18, fontWeight: 750, letterSpacing: '-.3px', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 0 }}>
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{heroName}</span>
               {cp?.verified && !d.exchange && <BadgeCheck size={19} color="#fff" fill="var(--success)" aria-label="Verified business" style={{ flexShrink: 0 }} />}
             </div>
-            <div style={{ marginTop: 4, fontSize: 14, color: muted, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <div style={{ marginTop: 2, fontSize: 13, color: muted, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
               {typeof d.pill === 'string' && <Zap size={13} color="#E8A400" fill="#FFD25E" />}
               <span>{kindText}</span><span aria-hidden>·</span><span>{d.when}</span>
             </div>
-            <div style={{ marginTop: 16, display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <b style={{ fontSize: 42, fontWeight: 800, letterSpacing: '-1.5px', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere',
+            <div style={{ marginTop: 6, display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <b style={{ fontSize: 34, fontWeight: 800, letterSpacing: '-1.2px', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere',
                 color: d.status === 'failed' ? 'var(--text-muted)' : incoming ? 'var(--success-text)' : 'var(--text-primary)',
                 textDecoration: d.status === 'failed' ? 'line-through' : undefined }}>{d.amount}</b>
-              {d.unit && <span style={{ fontSize: 17, fontWeight: 700, color: muted }}>{d.unit}</span>}
+              {d.unit && <span style={{ fontSize: 15, fontWeight: 700, color: muted }}>{d.unit}</span>}
             </div>
-            <div style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 12px', borderRadius: 999, fontSize: 13, fontWeight: 700,
+            <div style={{ marginTop: 6, display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 11px', borderRadius: 999, fontSize: 12.5, fontWeight: 700,
               color: statusTone, background: `color-mix(in srgb, ${statusBase} 13%, transparent)` }}>
               {d.status === 'success' ? <Check size={14} strokeWidth={3} /> : d.status === 'pending' ? <Clock size={14} strokeWidth={2.6} /> : <X size={14} strokeWidth={3} />}
               {d.status === 'success' ? 'Completed' : d.status === 'pending' ? 'Processing' : 'Failed'}
@@ -317,18 +317,18 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
             {parties.map((p, k) => (
               <Rv key={p.label} i={2 + k}>
                 {k > 0 && (
-                  <div aria-hidden style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '10px 0' }}>
-                    <span style={{ width: 46, display: 'grid', placeItems: 'center', flex: 'none' }}>
-                      <span style={{ width: 24, height: 24, borderRadius: '50%', display: 'grid', placeItems: 'center', color: 'var(--brand-text)',
+                  <div aria-hidden style={{ display: 'flex', alignItems: 'center', gap: 10, margin: '3px 0' }}>
+                    <span style={{ width: 38, display: 'grid', placeItems: 'center', flex: 'none' }}>
+                      <span style={{ width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', color: 'var(--brand-text)',
                         background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>
-                        <ArrowDown size={14} strokeWidth={2.6} />
+                        <ArrowDown size={12} strokeWidth={2.6} />
                       </span>
                     </span>
                     <span style={{ flex: 1, height: 1, background: 'var(--border)' }} />
                   </div>
                 )}
-                <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
-                  <span aria-hidden style={{ position: 'relative', overflow: 'hidden', width: 46, height: 46, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 16,
+                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                  <span aria-hidden style={{ position: 'relative', overflow: 'hidden', width: 38, height: 38, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 14,
                     color: p.you ? 'var(--warning-text)' : 'var(--brand-text)',
                     background: p.you ? 'color-mix(in srgb, var(--warning) 16%, transparent)' : 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>
                     {initials(p.photo ? p.name : p.you ? ownAccountName() : p.handle || p.name)}
@@ -338,9 +338,9 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                   </span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                      <span style={{ fontSize: 13, fontWeight: 600, color: muted }}>{p.label}</span>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: muted }}>{p.label}</span>
                       {p.chain && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, padding: '3px 9px', borderRadius: 999, flexShrink: 0,
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, fontWeight: 700, padding: '2px 8px', borderRadius: 999, flexShrink: 0,
                           background: 'color-mix(in srgb, var(--text-primary) 7%, transparent)' }}>
                           {chainLogoByName(p.chain)
                             ? <img src={chainLogoByName(p.chain)!} alt="" width={14} height={14} style={{ borderRadius: 4 }} />
@@ -349,16 +349,17 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                         </span>
                       )}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 17, fontWeight: 750, letterSpacing: '-.2px', marginTop: 2, minWidth: 0 }}>
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.you ? ownAccountName() : p.name}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 15.5, fontWeight: 750, letterSpacing: '-.2px', marginTop: 0, minWidth: 0 }}>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flexShrink: 0, maxWidth: '60%' }}>{p.you ? ownAccountName() : p.name}</span>
+                      {/* Username beside the name (14 Dec 2026), one line not two. */}
+                      {p.handle && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, fontSize: 13, fontWeight: 500, letterSpacing: 0, color: muted }}>
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.handle}</span><CopyBtn value={p.handle} what="Username" />
+                      </span>}
                       {p.verified && <BadgeCheck size={18} color="#fff" fill="var(--success)" aria-label="Verified business" style={{ flexShrink: 0 }} />}
                       {p.tag && <span style={{ fontSize: 11, fontWeight: 800, padding: '2px 7px', borderRadius: 6, color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)', flexShrink: 0 }}>{p.tag}</span>}
                     </div>
-                    {(p.handle || p.address) && (
-                      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 12, rowGap: 4, fontSize: 13.5, color: muted, marginTop: 5 }}>
-                        {p.handle && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.handle}</span><CopyBtn value={p.handle} what="Username" />
-                        </span>}
+                    {p.address && (
+                      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 12, rowGap: 2, fontSize: 13, color: muted, marginTop: 1 }}>
                         {p.address && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontVariantNumeric: 'tabular-nums' }}>
                           {short(p.address)}<CopyBtn value={p.address} what="Address" />
                         </span>}
@@ -369,7 +370,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                 </div>
                 {/* The buttons side by side across the card, never stacked. */}
                 {!!p.actions?.length && (
-                  <div style={{ display: 'flex', gap: 8, marginTop: 12, marginLeft: 58 }}>
+                  <div style={{ display: 'flex', gap: 8, marginTop: 8, marginLeft: 48 }}>
                     {p.actions.map(a => (
                       <button key={a.label} type="button" onClick={a.onClick} disabled={a.busy}
                         style={{ flex: '1 1 0', minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', padding: '8px 6px', borderRadius: 999, border: '1.5px solid var(--brand)', background: 'transparent', color: 'var(--brand-text)',
@@ -400,18 +401,22 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
           {tear}
           <div style={{ ...sec, paddingBottom: 4 }}>
             {sectionTitle('Transaction')}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 0 9px', fontSize: 14, borderBottom: hasHashes || d.reference ? '1px solid var(--border)' : 'none' }}>
-              <span style={{ flex: 1, color: muted }}>{d.whenLabel}</span>
-              <span style={{ fontWeight: 600 }}>{d.when}</span>
-            </div>
+            {/* The time is in the top already; the row only when there's
+                nothing else here (14 Dec 2026, so the receipt fits one screen). */}
+            {!hasHashes && !d.reference && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 0 7px', fontSize: 14 }}>
+                <span style={{ flex: 1, color: muted }}>{d.whenLabel}</span>
+                <span style={{ fontWeight: 600 }}>{d.when}</span>
+              </div>
+            )}
             {d.reference && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', fontSize: 14, borderBottom: hasHashes ? '1px solid var(--border)' : 'none' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 0 7px', fontSize: 14, borderBottom: hasHashes ? '1px solid var(--border)' : 'none' }}>
                 <span style={{ flex: 1, color: muted }}>{d.reference.label}</span>
                 <span style={{ fontWeight: 600, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>{d.reference.value}</span>
                 <CopyBtn value={d.reference.value} what={d.reference.label} />
               </div>
             )}
-            {hasHashes && <div style={{ height: 4 }} />}
+            {hasHashes && d.reference && <div style={{ height: 4 }} />}
             {d.hashGroups?.length ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {d.hashGroups.map(g => (
