@@ -232,7 +232,7 @@ export function SuccessReceipt({
   // The success page on a phone: the status bar in the band's top colour, so
   // the band runs up under the clock (19 Nov 2026) - not a white strip.
   useStatusBarTint(page && !page.person && !desktop && !fill
-    ? (status === 'success' ? 'color-mix(in srgb, var(--brand) 70%, #3FD0B8)' : HEADER_BG[status]) : null)
+    ? (status === 'success' ? 'color-mix(in srgb, var(--hero-fill) 70%, #3FD0B8)' : HEADER_BG[status]) : null)
   const ownCheck = useRef<HTMLDivElement | null>(null)
   const setCheck = useCallback((el: HTMLDivElement | null) => {
     ownCheck.current = el
@@ -471,6 +471,9 @@ export function SuccessReceipt({
       const round = { width: 38, height: 38, margin: 0, padding: 0, borderRadius: '50%', background: 'rgba(255,255,255,.16)' } as const
       return (
         <div ref={rootRef} style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--bg)', overflow: 'hidden', color: 'var(--text-primary)',
+          // 14 Dec 2026: the calmer greens of Home - in dark, a deep green band
+          // and buttons and a muted mint for links; light keeps its own values.
+          ['--brand' as string]: 'var(--hero-fill)', ['--brand-text' as string]: 'var(--soft-ink)',
           // A computer's panel: the page as a card, rounded like the app's popups.
           ...(desktop ? { borderRadius: 26, border: '1px solid var(--soft-edge)', boxShadow: 'var(--soft-card)' } : {}), ...style }}>
           {/* On the band: the header's icons (and the gift's) are white. */}
