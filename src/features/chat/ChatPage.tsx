@@ -1351,7 +1351,7 @@ export function ChatListPage({ newChat = false }: { newChat?: boolean } = {}) {
           {searchQ && filtered.length > 0 && (
             <p className="px-4 pt-3 pb-1 text-[12px] font-semibold text-text-secondary">Chats</p>
           )}
-          {mergeSplitGroups(filtered, listTab === 'all' && !searchQ ? splitGroups : [], pinnedIds).map((it) => {
+          {mergeSplitGroups(filtered, listTab === 'all' && !searchQ ? splitGroups : [], pinnedIds).map((it, rowIdx) => {
             // A split group (lib/splits): its own row, by its latest activity.
             if ('group' in it) return <SplitGroupRow key={`split-${it.group.id}`} g={it.group} />
             const conv = it.conv
@@ -1406,8 +1406,10 @@ export function ChatListPage({ newChat = false }: { newChat?: boolean } = {}) {
                 onTouchCancel={cancelLongPress}
                 // Touch: long-press (above). Mouse: right-click opens the same menu.
                 onContextMenu={e => { e.preventDefault(); if (!('ontouchstart' in window)) toggleSelect(conv.id) }}
-                className={`flex items-center gap-3 px-4 py-3 w-full active:bg-[rgb(var(--text-primary-rgb)/0.05)] transition-colors${conv.id === flashChatId ? ' mp-last-opened' : ''}`}
+                className={`relative flex items-center gap-3 px-4 py-3 w-full active:bg-[rgb(var(--text-primary-rgb)/0.05)] transition-colors${conv.id === flashChatId ? ' mp-last-opened' : ''}`}
                 style={{ background: selectedIds.has(conv.id) ? 'color-mix(in srgb, var(--brand) 22%, transparent)' : undefined }}>
+                {/* A thin line between chats (14 Dec 2026), from the text's left edge like Activity. */}
+                {rowIdx > 0 && <span aria-hidden style={{ position: 'absolute', top: 0, left: 80, right: 16, height: 1, background: 'var(--border)' }} />}
                 {/* Avatar - tap to open profile (while selecting: select) */}
                 <div className="relative flex-shrink-0"
                   onClick={e => { if (selecting) return; e.stopPropagation(); navigate(`/chat/${conv.id}`, { state: { openInfo: true } }) }}>
