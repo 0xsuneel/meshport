@@ -3434,7 +3434,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
   }
   const formChainChips = (
       <div ref={chipRowRef} role="radiogroup" aria-label="Destination chain"
-        style={{ display: 'flex', gap: 8, overflowX: 'auto', scrollbarWidth: 'none', margin: '14px -16px 0', padding: '12px 16px 2px', borderTop: '1px solid var(--border)' }}>
+        style={{ display: 'flex', gap: 8, overflowX: 'auto', scrollbarWidth: 'none', margin: '10px -14px 0', padding: '10px 14px 0', borderTop: '1px solid var(--border)' }}>
         {isTokenRoute && (tokenRoutes.loading || !OFFERED_CHAINS.length) && (
           <span style={{ fontSize: 13, color: tokenRoutes.error || !tokenRoutes.loading ? 'var(--warning-text)' : 'var(--text-secondary)', padding: '10px 2px' }}>
             {tokenRoutes.loading ? `Checking which chains take ${tokenSym}…`
@@ -3447,11 +3447,11 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
           return (
             <button key={c.id} role="radio" aria-checked={on} onClick={() => pickChain(c.id as ChainId)}
               className="active:scale-[.97] transition-transform"
-              style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 7, height: 38, padding: '0 13px 0 6px', borderRadius: 999, cursor: 'pointer',
+              style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 7, height: 34, padding: '0 12px 0 5px', borderRadius: 999, cursor: 'pointer',
                 fontSize: 14, fontWeight: on ? 700 : 600, whiteSpace: 'nowrap',
                 background: on ? 'var(--brand)' : 'var(--bg)',
                 color: on ? '#fff' : 'var(--text-primary)', border: on ? '1px solid var(--brand)' : '1px solid var(--border)' }}>
-              <ChainLogoImg id={c.id} size={26}/>
+              <ChainLogoImg id={c.id} size={24}/>
               {c.name}
             </button>
           )
@@ -3460,41 +3460,34 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
   )
   // The form's cards (14 Dec 2026): white on the page, like Home's.
   const formCard: React.CSSProperties = {
-    background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 22, padding: '14px 16px',
+    background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 20, padding: '12px 14px',
     boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 6px 18px -10px rgba(0,0,0,0.18)',
   }
-  const cardLabel = (t: string, htmlFor?: string) => (
-    <label htmlFor={htmlFor} style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 10 }}>{t}</label>
-  )
   // From → To in one card (14 Dec 2026): Arc and its balance above, the
   // chain it goes to below (how fast it lands), and the chains to pick from
   // under them - the "Destination chain" row used to repeat the To card.
-  const routeEnd = (logo: React.ReactNode, label: string, name: string, side: string, sideSub: string) => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-      <span style={{ width: 40, height: 40, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center', background: 'var(--bg)', border: '1px solid var(--border)' }}>{logo}</span>
-      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
-        <span style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>{label}</span>
-        <span style={{ fontSize: 16, fontWeight: 750, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
-      </span>
-      <span style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', lineHeight: 1.25, maxWidth: '50%' }}>
-        <span style={{ fontSize: 12.5, color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{sideSub}</span>
-        <span style={{ fontSize: 14.5, fontWeight: 700, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{side}</span>
+  // One row (small phones): From Arc and its balance → To the chain and how
+  // fast it lands, then the chains to pick from.
+  const routeEnd = (logo: React.ReactNode, label: string, name: string, sub: string) => (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+      <span style={{ width: 34, height: 34, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center', background: 'var(--bg)', border: '1px solid var(--border)' }}>{logo}</span>
+      <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
+        <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{label}</span>
+        <span style={{ fontSize: 15, fontWeight: 750, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
+        <span style={{ fontSize: 12, color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{sub}</span>
       </span>
     </div>
   )
   const formDestination = (
     <div style={formCard}>
-      {routeEnd(<img decoding="async" src="/logos/chains/arc.svg" alt="" width={26} height={26} />, 'From', 'Arc',
-        `${isTokenRoute ? (tokenBalance === null ? '…' : fmtTok(tokenBalance)) : formatAmount(balance)} ${tokenSym}`, 'Balance')}
-      <div aria-hidden style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '6px 0' }}>
-        <span style={{ width: 40, display: 'grid', placeItems: 'center', flex: 'none' }}>
-          <span style={{ width: 24, height: 24, borderRadius: '50%', display: 'grid', placeItems: 'center', color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
-          </span>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 24px minmax(0, 1fr)', alignItems: 'center', gap: 8 }}>
+        {routeEnd(<img decoding="async" src="/logos/chains/arc.svg" alt="" width={22} height={22} />, 'From', 'Arc',
+          `${isTokenRoute ? (tokenBalance === null ? '…' : fmtTok(tokenBalance)) : formatAmount(balance)} ${tokenSym}`)}
+        <span aria-hidden style={{ width: 24, height: 24, borderRadius: '50%', display: 'grid', placeItems: 'center', color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </span>
-        <span style={{ flex: 1, height: 1, background: 'var(--border)' }} />
+        {routeEnd(<ChainLogoImg id={chain.id} size={22}/>, `To · ${chainNetwork}`, chain.name, `Arrives ${chain.time}`)}
       </div>
-      {routeEnd(<ChainLogoImg id={chain.id} size={26}/>, `To · ${chainNetwork}`, chain.name, chain.time, 'Arrives')}
       {formChainChips}
     </div>
   )
@@ -3502,23 +3495,22 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
   // how the chosen one works.
   const routeSwitchable = availableMechanisms.length > 1
   const formRoute = (
-    <div ref={routeRef} style={{ ...formCard, scrollMarginBottom: 12 }}>
-      {cardLabel('How should it travel?')}
+    <div ref={routeRef} role="group" aria-label="How should it travel?" style={{ ...formCard, padding: routeSwitchable ? '5px 5px 10px' : '12px 14px', scrollMarginBottom: 12 }}>
       {routeSwitchable && (
         <div role="radiogroup" aria-label="Route" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 4, padding: 4, borderRadius: 16,
-          background: 'var(--bg)', border: '1px solid var(--border)' }}>
+          background: 'var(--bg)' }}>
           {([['ub', 'Unified Balance', effectiveUb], ['cctp', 'CCTP', !effectiveUb]] as const).map(([id, name, on]) => (
             <button key={id} role="radio" aria-checked={on} onClick={() => setSelectedRoute(id)}
-              style={{ height: 42, borderRadius: 12, border: 'none', cursor: 'pointer', fontSize: 14, fontWeight: on ? 700 : 600,
+              style={{ height: 36, borderRadius: 11, border: 'none', cursor: 'pointer', fontSize: 'min(14px, 3.6vw)', fontWeight: on ? 700 : 600,
                 background: on ? 'var(--brand)' : 'transparent', color: on ? '#fff' : 'var(--text-secondary)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, padding: '0 6px', minWidth: 0 }}>
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '0 4px', minWidth: 0 }}>
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
               <SpeedTag fast on={on} />
             </button>
           ))}
         </div>
       )}
-      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: routeSwitchable ? 12 : 0, padding: '0 2px' }}>
+      <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: routeSwitchable ? 9 : 0, padding: routeSwitchable ? '0 10px' : '0 2px' }}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--brand-text)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
           {effectiveUb ? <path d="M13 2L4 14h7l-1 8 9-12h-7z"/> : <path d="M4 8h14l-3-3M20 16H6l3 3"/>}
         </svg>
@@ -3534,9 +3526,17 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
     </div>
   )
   const formRecipient = (
-    <div style={{ ...formCard, paddingBottom: 10 }}>
-      {cardLabel('Send to', 'mt-recipient')}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 5px 5px 14px', borderRadius: 16,
+    <div style={formCard}>
+      {/* "Send to" with Use my address beside it (small phones: one row less). */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8, minHeight: 28 }}>
+        <label htmlFor="mt-recipient" style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Send to</label>
+        {(() => { const mine = chain.sdk === 'Solana_Devnet' ? mySolanaAddress : senderAddress; return !!mine && address !== mine && address.toLowerCase() !== (chain.sdk === 'Solana_Devnet' ? '' : mine.toLowerCase()) })() && (
+          <button onClick={() => handleAddressChange((chain.sdk === 'Solana_Devnet' ? mySolanaAddress : senderAddress)!)} style={{ height: 28, flexShrink: 0, background: 'color-mix(in srgb, var(--brand) 10%, transparent)', border: 'none', borderRadius: 999, padding: '0 12px', cursor: 'pointer', fontSize: 13, fontWeight: 650, color: 'var(--brand-text)' }}>
+            Use my address
+          </button>
+        )}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 4px 4px 14px', borderRadius: 16,
         background: 'var(--bg)',
         border: addrHint.type === 'ok' ? '1px solid color-mix(in srgb, var(--success) 45%, transparent)'
           : addrHint.type === 'error' ? '1px solid color-mix(in srgb, var(--danger) 45%, transparent)' : '1px solid var(--border)' }}>
@@ -3560,13 +3560,8 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
           <QrCode className="w-[18px] h-[18px] text-text-secondary"/>
         </button>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, minHeight: 30 }}>
-        {(() => { const mine = chain.sdk === 'Solana_Devnet' ? mySolanaAddress : senderAddress; return !!mine && address !== mine && address.toLowerCase() !== (chain.sdk === 'Solana_Devnet' ? '' : mine.toLowerCase()) })() && (
-          <button onClick={() => handleAddressChange((chain.sdk === 'Solana_Devnet' ? mySolanaAddress : senderAddress)!)} style={{ height: 30, background: 'color-mix(in srgb, var(--brand) 10%, transparent)', border: 'none', borderRadius: 999, padding: '0 12px', cursor: 'pointer', fontSize: 13, fontWeight: 650, color: 'var(--brand-text)' }}>
-            Use my address
-          </button>
-        )}
-        {addrHint.text && addrHint.type !== '' && (
+      {addrHint.text && addrHint.type !== '' && (
+      <div style={{ display: 'flex', alignItems: 'center', marginTop: 6 }}>
           <span style={{ marginLeft: 'auto', fontSize: 12, display: 'flex', alignItems: 'center', gap: 4, textAlign: 'right',
             color: addrHint.type === 'ok' ? 'var(--success-text)' : addrHint.type === 'error' ? 'var(--danger-text)' : 'var(--warning-text)' }}>
             {/* A valid wallet address: say where the money lands, always
@@ -3574,8 +3569,8 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
             {addrHint.type === 'ok' && <CheckCircle className="w-3 h-3 flex-shrink-0"/>}
             {addrHint.type === 'ok' && isEVMAddress(address) ? `Receives ${tokenSym} on ${chain.testnet}` : addrHint.text}
           </span>
-        )}
       </div>
+      )}
     </div>
   )
   const setMaxAmount = () => {
@@ -3598,9 +3593,9 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
     : <span>Fees on next step</span>
   const formAmount = (
     <div style={{ ...formCard, border: `1px solid ${amountBad ? 'var(--danger)' : 'var(--border)'}` }}>
-      <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Amount ({tokenSym})</span>
-      {/* Same field on desktop (typed in) and mobile (opens the keypad). */}
-      <div style={{ marginTop: 8 }}>
+      {/* No "Amount" heading (small phones): the coin pill names it.
+          Same field on desktop (typed in) and mobile (opens the keypad). */}
+      <div>
         <AmountField
           value={amount}
           onChange={v => setAmount(sanitizeAmountInput(v, bridgeTokenDecimals(bridgeToken)))}
@@ -4135,7 +4130,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
           footer={reviewButton}>
           {/* Moves up with the amount keypad so the amount stays in view. */}
           <motion.div animate={{ y: -keypadLift }} initial={false} transition={KEYPAD_SPRING}
-            style={{ padding: '4px 16px 12px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+            style={{ padding: '0 16px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
             {foldable(formDestination)}
             {foldable(formRecipient)}
             {amountFocusLine}
