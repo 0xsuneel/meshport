@@ -29,10 +29,13 @@ export type ReceiptImage = {
   links: { label: string; href: string }[]
 }
 
-const STATUS = {
-  success: { text: 'Completed', ink: '#256B3D', bg: '#E2F0E6' },
-  pending: { text: 'Processing', ink: '#92400E', bg: '#F8EBD8' },
-  failed: { text: 'Failed', ink: '#C41C29', bg: '#F8E0E2' },
+// The navy top's colours: white text, status colours lightened to read on it.
+const NAVY = '#18212D'
+const ON_NAVY_MUTED = 'rgba(255,255,255,0.72)'
+const ON_NAVY_STATUS = {
+  success: { text: 'Completed', ink: '#7CF0B8', bg: 'rgba(124,240,184,0.16)' },
+  pending: { text: 'Processing', ink: '#F5C065', bg: 'rgba(245,192,101,0.16)' },
+  failed: { text: 'Failed', ink: '#FF8A8A', bg: 'rgba(255,138,138,0.16)' },
 } as const
 
 /** Fits `text` into `max` px by trimming it with "…". */
@@ -67,6 +70,8 @@ export function drawReceiptImage(o: ReceiptImage): HTMLCanvasElement {
   }
   g.save(); g.shadowColor = 'rgba(0,0,0,0.09)'; g.shadowBlur = 26; g.shadowOffsetY = 8
   g.fillStyle = '#ffffff'; ticket(); g.fill(); g.restore()
+  // The top in the brand navy (14 Dec 2026), as on the app's receipt.
+  g.fillStyle = NAVY; g.beginPath(); g.roundRect(X, PAD, CW, BRAND + HERO, [32, 32, 0, 0]); g.fill()
 
   // A torn line across the ticket at `y`: page-coloured notches at both edges, dashes between.
   const tear = (y: number) => {
@@ -76,26 +81,26 @@ export function drawReceiptImage(o: ReceiptImage): HTMLCanvasElement {
     g.strokeStyle = LINE; g.lineWidth = 3; g.setLineDash([10, 9])
     g.beginPath(); g.moveTo(X + 30, y); g.lineTo(X + CW - 30, y); g.stroke(); g.setLineDash([])
   }
-  const avatar = (cx: number, cy: number, r: number, letters: string, size: number) => {
-    g.fillStyle = '#E6EAF1'; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill()
-    g.fillStyle = TEAL; g.font = `800 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'
+  const avatar = (cx: number, cy: number, r: number, letters: string, size: number, onNavy = false) => {
+    g.fillStyle = onNavy ? 'rgba(255,255,255,0.12)' : '#E6EAF1'; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill()
+    g.fillStyle = onNavy ? '#FFFFFF' : TEAL; g.font = `800 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'
     g.fillText(letters, cx, cy + 1)
   }
 
   // MeshPort, "Receipt"
   let y = PAD + 50
-  g.fillStyle = TEAL; g.beginPath(); g.arc(X + IN + 20, y, 20, 0, Math.PI * 2); g.fill()
-  drawMark(g, X + IN + 20 - 13, y - 13, 26, '#ffffff', TEAL)
-  g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = INK; g.font = `800 28px ${FONT}`
+  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(X + IN + 20, y, 20, 0, Math.PI * 2); g.fill()
+  drawMark(g, X + IN + 20 - 13, y - 13, 26, NAVY, '#ffffff')
+  g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#ffffff'; g.font = `800 28px ${FONT}`
   g.fillText('MeshPort', X + IN + 52, y + 1)
-  g.textAlign = 'right'; g.fillStyle = MUTED; g.font = `600 22px ${FONT}`; g.fillText('Receipt', X + CW - IN, y + 1)
-  g.strokeStyle = LINE; g.lineWidth = 2; g.beginPath(); g.moveTo(X + IN, PAD + BRAND); g.lineTo(X + CW - IN, PAD + BRAND); g.stroke()
+  g.textAlign = 'right'; g.fillStyle = ON_NAVY_MUTED; g.font = `600 22px ${FONT}`; g.fillText('Receipt', X + CW - IN, y + 1)
+  g.strokeStyle = 'rgba(255,255,255,0.14)'; g.lineWidth = 2; g.beginPath(); g.moveTo(X + IN, PAD + BRAND); g.lineTo(X + CW - IN, PAD + BRAND); g.stroke()
 
   // Who, what and when, the amount, where it stands
-  const st = STATUS[o.status]
+  const st = ON_NAVY_STATUS[o.status]
   y = PAD + BRAND + 34 + 56
-  avatar(W / 2, y, 56, o.initials, 38)
-  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(W / 2 + 42, y + 42, 21, 0, Math.PI * 2); g.fill()
+  avatar(W / 2, y, 56, o.initials, 38, true)
+  g.fillStyle = NAVY; g.beginPath(); g.arc(W / 2 + 42, y + 42, 21, 0, Math.PI * 2); g.fill()
   g.fillStyle = st.bg; g.beginPath(); g.arc(W / 2 + 42, y + 42, 17, 0, Math.PI * 2); g.fill()
   g.strokeStyle = st.ink; g.lineWidth = 3.4; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath()
   const bx = W / 2 + 42, by = y + 42
@@ -105,15 +110,15 @@ export function drawReceiptImage(o: ReceiptImage): HTMLCanvasElement {
   g.stroke()
 
   g.textAlign = 'center'; g.textBaseline = 'alphabetic'
-  y += 56 + 50; g.fillStyle = INK; g.font = `800 34px ${FONT}`; g.fillText(fit(g, o.name, CW - 2 * IN), W / 2, y)
-  y += 38; g.fillStyle = MUTED; g.font = `500 23px ${FONT}`; g.fillText(fit(g, o.line, CW - 2 * IN), W / 2, y)
+  y += 56 + 50; g.fillStyle = '#ffffff'; g.font = `800 34px ${FONT}`; g.fillText(fit(g, o.name, CW - 2 * IN), W / 2, y)
+  y += 38; g.fillStyle = ON_NAVY_MUTED; g.font = `500 23px ${FONT}`; g.fillText(fit(g, o.line, CW - 2 * IN), W / 2, y)
   y += 78
   g.font = `900 66px ${FONT}`; const aw = g.measureText(o.amount).width
   g.font = `700 28px ${FONT}`; const uw = o.unit ? g.measureText(o.unit).width + 12 : 0
   const ax = W / 2 - (aw + uw) / 2
   g.textAlign = 'left'; g.font = `900 66px ${FONT}`
-  g.fillStyle = o.status === 'failed' ? MUTED : o.incoming ? STATUS.success.ink : INK; g.fillText(o.amount, ax, y)
-  if (o.unit) { g.fillStyle = MUTED; g.font = `700 28px ${FONT}`; g.fillText(o.unit, ax + aw + 12, y) }
+  g.fillStyle = o.status === 'failed' ? ON_NAVY_MUTED : o.incoming ? ON_NAVY_STATUS.success.ink : '#ffffff'; g.fillText(o.amount, ax, y)
+  if (o.unit) { g.fillStyle = ON_NAVY_MUTED; g.font = `700 28px ${FONT}`; g.fillText(o.unit, ax + aw + 12, y) }
   g.font = `700 22px ${FONT}`; const cw = g.measureText(st.text).width + 44
   y += 28; g.fillStyle = st.bg; g.beginPath(); g.roundRect(W / 2 - cw / 2, y, cw, 44, 22); g.fill()
   g.fillStyle = st.ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(st.text, W / 2, y + 23)
