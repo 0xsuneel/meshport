@@ -56,6 +56,8 @@ export function BusinessHeader({
   // small second line, round outlined icon buttons on the right.
   const roundBtn = 'inline-flex items-center justify-center size-[38px] rounded-full shrink-0 active:scale-95 transition-transform'
   const roundStyle = { background: 'color-mix(in srgb, var(--text-primary) 6%, transparent)', border: '1px solid color-mix(in srgb, var(--text-primary) 15%, transparent)' }
+  // Personal Home's header chips: glass fill, a hairline edge.
+  const chipStyle = { background: 'var(--glass-fill)', border: '1px solid var(--glass-edge)', boxShadow: 'var(--glass-chip)', width: 44, height: 44 }
   // On the band: voice and the bell share one darker-teal pill, like Home's search + bell.
   const buttons = onBand ? (
     <div className="flex items-center gap-0.5 shrink-0 h-[38px] px-1 rounded-full" style={{ background: 'var(--home-pill)' }}>
@@ -71,9 +73,16 @@ export function BusinessHeader({
   ) : (
     <div className="flex items-center gap-2 shrink-0">
       <button type="button" aria-label={voiceOn ? 'Voice alerts on' : 'Voice alerts off'} onClick={onVoice}
-        className={roundBtn} style={roundStyle}>
+        className={roundBtn} style={onBell ? chipStyle : roundStyle}>
         {voiceOn ? <Mic className="size-5 text-brand-text" /> : <MicOff className="size-5 text-text-secondary" />}
       </button>
+      {/* Phone Home (15 Dec 2026): the bell as a chip like personal Home's. */}
+      {onBell && (
+        <button type="button" aria-label="Notifications" onClick={onBell} className={`relative ${roundBtn}`} style={chipStyle}>
+          <Bell className="size-5 text-brand-text" />
+          {bellDot && <span className="absolute top-[9px] right-[10px] size-1.5 rounded-full" style={{ background: 'var(--danger)' }} />}
+        </button>
+      )}
     </div>
   )
   if (desktop) return (

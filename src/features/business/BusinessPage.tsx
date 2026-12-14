@@ -1096,9 +1096,10 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     <BusinessHeader desktop={isDesktop} storeName={storeName} handle={handle}
       status={headerStatus} voiceOn={voice.enabled}
       onVoice={() => setVoiceOpen(true)}
-      // Phone Home: on the teal band, with the bell. No menu button: Account is a tab.
+      // Phone Home: with the bell, on the page colour like personal Home
+      // (15 Dec 2026: no band). No menu button: Account is a tab.
       {...(!isDesktop && root === 'home'
-        ? { onBand: true, onBell: () => navigate('/notifications'), bellDot: unreadCount > 0 }
+        ? { onBell: () => navigate('/notifications'), bellDot: unreadCount > 0 }
         : {})}
       // Home: the address is on the sales card (with copy), not under the name.
       avatarName={storeName} avatarUrl={userAvatar ?? undefined} address={root === 'home' && !locked ? undefined : walletAddress} />
@@ -1119,9 +1120,6 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
             is for, with Switch - never every store mixed together. */}
         {isDesktop && hubTop}
         <div className="flex-1 min-h-0 overflow-y-auto relative" style={bodyPad}>
-          {/* Phone: the brand-teal band behind the header and the top of the
-              sales card, fading into the page (same as personal Home). */}
-          {!isDesktop && <div aria-hidden className="absolute left-0 right-0 top-0 pointer-events-none" style={{ height: 'calc(var(--safe-top) + 235px)', background: 'var(--home-band)' }} />}
           {/* Phone: the header sits inside the scroll box (sticky glass), so
               the hub scrolls under it like Home. */}
           {!isDesktop && hubTop}

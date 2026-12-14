@@ -73,6 +73,26 @@ export interface BizHomeViewProps {
 
 const card = 'rounded-[20px] bg-card border border-card-border'
 
+/** The sales card in the personal balance card's colours (15 Dec 2026): the
+ *  deep hero fill with white text; the theme colours inside it are swapped
+ *  so the pills, divider, goal bar and period list read on the dark fill. */
+const HERO: React.CSSProperties = {
+  background: 'var(--hero-fill)', border: '1px solid rgba(255,255,255,0.08)', boxShadow: 'var(--hero-card-shadow, none)',
+  ['--text-primary' as string]: '#FFFFFF',
+  ['--text-primary-rgb' as string]: '255 255 255', ['--text-secondary-rgb' as string]: '214 222 233', ['--text-muted-rgb' as string]: '178 190 206',
+  ['--border-rgb' as string]: '74 88 108', ['--border' as string]: 'rgba(255,255,255,0.16)',
+  ['--card-rgb' as string]: '40 52 68', ['--bg-rgb' as string]: '40 52 68',
+  ['--brand-text-rgb' as string]: '255 255 255', ['--brand' as string]: '#FFFFFF', ['--brand-rgb' as string]: '255 255 255',
+  ['--skel-fill' as string]: 'rgba(255,255,255,0.14)', ['--skel-glow' as string]: 'rgba(255,255,255,0.18)',
+}
+
+/** Home's tiles, as on personal Home: one soft tile colour, one icon colour. */
+const TILE: React.CSSProperties = { background: 'var(--soft-tile)', color: 'var(--soft-ink)' }
+const LIST_CARD: React.CSSProperties = {
+  background: 'var(--surface)', borderRadius: 22, border: '1px solid var(--border)',
+  boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 6px 18px -10px rgba(0,0,0,0.18)',
+}
+
 /** Today / Yesterday / 7 days as one chip that opens a short list, like the swap token picker. */
 function PeriodPicker({ tabs }: { tabs: { id: string; label: string; on: boolean; onPick: () => void }[] }) {
   const [open, setOpen] = React.useState(false)
@@ -125,11 +145,11 @@ function AddressPill({ address }: { address: string }) {
   )
 }
 
-function Quick({ icon: Icon, label, tint, onClick }: { icon: React.ElementType; label: string; tint: string; onClick: () => void }) {
+function Quick({ icon: Icon, label, onClick }: { icon: React.ElementType; label: string; tint: string; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} className={`${card} flex flex-col items-center gap-1.5 py-2.5 active:scale-[0.97] transition-transform`}>
-      <span className="inline-flex items-center justify-center size-[38px] rounded-xl" style={{ background: `var(--tile-${tint})`, color: `var(--tile-${tint}-ink)` }}>
-        <Icon className="size-[19px]" />
+      <span className="inline-flex items-center justify-center size-[38px] rounded-xl" style={TILE}>
+        <Icon className="size-[19px]" strokeWidth={2.2} />
       </span>
       <span className="text-[12px] font-semibold text-text-primary">{label}</span>
     </button>
@@ -143,7 +163,7 @@ export function BizHomeView(p: BizHomeViewProps) {
 
       {/* Today's sales */}
       <div className="mx-5">
-        <div className={`${card} p-4`} style={{ boxShadow: 'var(--glass-card)' }}>
+        <div className="rounded-[20px] p-4" style={HERO}>
           <div className="flex items-center justify-between gap-3">
             {p.periodTabs ? <PeriodPicker tabs={p.periodTabs} /> : <p className="text-[13px] font-semibold text-text-muted">{p.periodLabel === 'Today' ? "Today's sales" : `Sales · ${p.periodLabel}`}</p>}
             {/* The business wallet address with copy, as on the personal balance card. */}
@@ -201,22 +221,22 @@ export function BizHomeView(p: BizHomeViewProps) {
 
       {/* Ways to get paid */}
       {p.sections && p.sections.map(sec => (
-        <div key={sec.id} className="mx-5">
-          <div className="flex items-baseline justify-between mb-2 px-0.5">
-            <p className="text-[16px] font-bold text-text-primary">{sec.title}</p>
-            {sec.onViewAll && <button type="button" onClick={sec.onViewAll} className="text-[13px] font-semibold text-brand-text active:opacity-70">View all</button>}
+        <section key={sec.id} aria-label={sec.title} className="mx-5" style={{ ...LIST_CARD, padding: '16px 12px 14px' }}>
+          <div className="flex items-center justify-between" style={{ margin: '0 6px 14px' }}>
+            <p className="text-[18px] font-bold text-text-primary" style={{ letterSpacing: '-0.3px' }}>{sec.title}</p>
+            {sec.onViewAll && <button type="button" onClick={sec.onViewAll} className="text-[14px] font-semibold text-brand-text active:opacity-70">View all</button>}
           </div>
-          <div className={`${card} grid grid-cols-4 gap-1 px-1.5 py-3`}>
+          <div className="grid grid-cols-4" style={{ rowGap: 16, columnGap: 4 }}>
             {sec.items.map(q => (
-              <button key={q.id} type="button" onClick={q.onClick} className="flex flex-col items-center gap-1.5 py-1 rounded-xl active:scale-[0.97] transition-transform">
-                <span className="inline-flex items-center justify-center size-[44px] rounded-[14px]" style={{ background: `var(--tile-${q.tint})`, color: `var(--tile-${q.tint}-ink)` }}>
-                  <q.icon className="size-[20px]" />
+              <button key={q.id} type="button" onClick={q.onClick} className="mp-press min-w-0 flex flex-col items-center" style={{ gap: 7 }}>
+                <span className="grid place-items-center" style={{ ...TILE, width: 54, height: 54, borderRadius: 17 }}>
+                  <q.icon className="size-[25px]" strokeWidth={2.2} />
                 </span>
-                <span className="text-[12px] font-semibold text-text-primary text-center leading-tight">{q.label}</span>
+                <span className="max-w-full font-semibold text-text-primary text-center leading-tight" style={{ fontSize: 'min(12.5px, 3.2vw)' }}>{q.label}</span>
               </button>
             ))}
           </div>
-        </div>
+        </section>
       ))}
 
       {!p.sections && (() => {
