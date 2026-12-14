@@ -1612,7 +1612,7 @@ function ChatPaymentReceipt({ msg, sent, peer, onClose }: { msg: any; sent: bool
   const [findingWallet, setFindingWallet] = useState(false)
   {
     const created = new Date(msg.created_at)
-    const sym = token === 'USDC' ? '$' : token === 'EURC' ? '€' : ''
+    const sym = token === 'USDC' ? '$' : token === 'EURC' ? '€' : token === 'cirBTC' ? '₿' : ''
     const peerName = peer.replace(/\.arc$/i, '')
     const payTag = parsePaymentOrderTag(String(msg.content ?? ''))
     const isOrder = !!payTag
@@ -4530,7 +4530,7 @@ export function ChatConversationPage() {
                   page={{
                     // Share sends the same receipt as the payment's history card (15 Dec 2026).
                     onShare: () => {
-                      const money = `${payToken === 'USDC' ? '$' : payToken === 'EURC' ? '€' : ''}${formatAmount(parseFloat(payAmount) || 0, chatPayTokenDecimals(payToken))}`
+                      const money = `${payToken === 'USDC' ? '$' : payToken === 'EURC' ? '€' : payToken === 'cirBTC' ? '₿' : ''}${formatAmount(parseFloat(payAmount) || 0, chatPayTokenDecimals(payToken))}`
                       const theirName = otherUser?.display_name || (recipientClean ? recipientClean.charAt(0).toUpperCase() + recipientClean.slice(1) : 'They')
                       const fee = payEstimatedFee > 0 ? `$${formatAmount(payEstimatedFee, 4)}` : undefined
                       const me = useAuthStore.getState()
@@ -4555,7 +4555,7 @@ export function ChatConversationPage() {
                     },
                     title: payPending ? 'Payment submitted' : 'Payment successful', gift: <ScratchGift light />,
                     chip: payPending ? 'On its way' : 'Paid',
-                    hero: { amount: <ReceiptAmount value={`${payToken === 'USDC' ? '$' : payToken === 'EURC' ? '€' : ''}${formatAmount(parseFloat(payAmount) || 0, chatPayTokenDecimals(payToken))}`} unit={payToken} />, line: null },
+                    hero: { amount: <ReceiptAmount value={`${payToken === 'USDC' ? '$' : payToken === 'EURC' ? '€' : payToken === 'cirBTC' ? '₿' : ''}${formatAmount(parseFloat(payAmount) || 0, chatPayTokenDecimals(payToken))}`} unit={payToken} />, line: null },
                     payee: { name: otherUser?.display_name || recipientClean, initial: (otherUser?.display_name || recipientClean || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || '?',
                       handle: toLabel, copy: { value: toLabel, what: 'Username' } },
                     rows: [

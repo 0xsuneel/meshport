@@ -505,13 +505,14 @@ export function rowWhen(iso: string): string {
   return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${time}`
 }
 
-const CURRENCY_SIGN: Record<string, string> = { USDC: '$', USD: '$', EURC: '€' }
+const CURRENCY_SIGN: Record<string, string> = { USDC: '$', USD: '$', EURC: '€', CIRBTC: '₿' }
 
 /** "$1.00" style for dollar / euro coins; other tokens keep formatAmt. */
 function rowMoney(value: number | string, token: string): { sign: string; text: string } {
   const sign = CURRENCY_SIGN[token.toUpperCase()] ?? ''
   const n = Math.abs(Number(value))
-  if (sign && Number.isFinite(n) && n >= 0.01) {
+  // Cents for dollars and euros; cirBTC keeps its satoshi decimals ("₿0.00000353").
+  if (sign && sign !== '₿' && Number.isFinite(n) && n >= 0.01) {
     return { sign, text: n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }
   }
   return { sign, text: formatAmt(Math.abs(Number(value)) || 0, token) }
@@ -1106,7 +1107,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
   // approved preview): their initial with a tick, "Paid to shop", the amount,
   // "Completed · 18 Nov 2026, 12:30 AM"; then Type, Network, the fee (only
   // when it's known - a plain send's isn't stored) and the transaction.
-  const sym = (tokenSymbol || 'USDC') === 'USDC' ? '$' : tokenSymbol === 'EURC' ? '€' : ''
+  const sym = (tokenSymbol || 'USDC') === 'USDC' ? '$' : tokenSymbol === 'EURC' ? '€' : tokenSymbol === 'cirBTC' ? '₿' : ''
   const created = new Date(createdAt)
   const whenShort = `${created.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}, ${created.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`
   const reasonNote = (isRecovery || failReason) ? (
@@ -1142,7 +1143,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
   // ── The phone's transaction page (approved preview, 18 Nov 2026) ─────────
   // Payments, swaps, multichain transfers, bridges in, reward claims and bulk
   // payments open TxDetailPage; anything else keeps the receipt page below.
-  const symOf = (t?: string) => (t || 'USDC') === 'USDC' ? '$' : t === 'EURC' ? '€' : ''
+  const symOf = (t?: string) => (t || 'USDC') === 'USDC' ? '$' : t === 'EURC' ? '€' : t === 'cirBTC' ? '₿' : ''
   const amtOf = (n: number, t?: string) => `${symOf(t)}${formatAmt(n, t)}`
   const myHandle = myUsername ? `${String(myUsername).replace(/\.arc$/i, '')}.arc` : undefined
   const myAddr = record.walletAddress ? String(record.walletAddress) : undefined

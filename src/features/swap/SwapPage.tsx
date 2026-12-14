@@ -215,7 +215,7 @@ function HistoryDetail({ r, onClose }: { r: SwapRecord; onClose: () => void }) {
   const fmtIn  = `${trimTrailingZeros(amtIn.toFixed(swapTokenDecimals(tIn.id)))} ${tIn.id}`
   const fmtOut = amtOut > 0 ? `${trimTrailingZeros(amtOut.toFixed(swapTokenDecimals(tOut.id)))} ${tOut.id}` : `- ${tOut.id}`
   // The same Swap details card as Activity (18 Nov 2026).
-  const sym = (t: string) => t === 'USDC' ? '$' : t === 'EURC' ? '€' : ''
+  const sym = (t: string) => t === 'USDC' ? '$' : t === 'EURC' ? '€' : t === 'cirBTC' ? '₿' : ''
   const aIn = trimTrailingZeros(amtIn.toFixed(swapTokenDecimals(tIn.id)))
   const aOut = amtOut > 0 ? trimTrailingZeros(amtOut.toFixed(swapTokenDecimals(tOut.id))) : ''
   const got = ok && !!aOut
@@ -1965,7 +1965,7 @@ export function SwapPage() {
             <SuccessReceipt promo="swap" page={{ title: 'Swap successful', gift: <ScratchGift />, chip: 'Swapped',
               // Share sends the same short receipt as the swap's history card (15 Dec 2026).
               onShare: () => {
-                const sym = (t: string) => t === 'USDC' ? '$' : t === 'EURC' ? '€' : ''
+                const sym = (t: string) => t === 'USDC' ? '$' : t === 'EURC' ? '€' : t === 'cirBTC' ? '₿' : ''
                 const outAmt = trimTrailingZeros(outNum.toFixed(swapTokenDecimals(tokenOut.id)))
                 const fee = swapFeeText && swapFeeText !== '-' ? String(swapFeeText).replace(/^~/, '') : undefined
                 return shareTxDetail({
