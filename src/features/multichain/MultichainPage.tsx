@@ -847,7 +847,8 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
             status:     item.status === 'failed' ? 'failed' : item.status === 'pending' ? 'pending' : 'success',
             amount:     item.amount ?? 0,
             claimedAmount: item.metadata?.claimed_amount != null ? Number(item.metadata.claimed_amount) : undefined,
-            arrivedAmount: item.status === 'completed' ? (item.amount ?? undefined) : undefined,
+            // What landed, once saved (lib/moveArrived); until then the amount sent.
+            arrivedAmount: item.status === 'completed' ? (item.arrivedAmount ?? item.amount ?? undefined) : undefined,
             meshportFee: item.metadata?.meshport_fee != null ? Number(item.metadata.meshport_fee) : undefined,
             chain:      item.sourceChain || '',
             chainLabel: CHAIN_LABELS[item.sourceChain] ?? String(item.sourceChain || 'Chain').replace(/_(Sepolia|Testnet|Fuji)$/,'').replace(/_/g, ' '),

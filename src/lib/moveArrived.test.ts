@@ -58,3 +58,17 @@ describe('transfer breakdown with MeshPort fee', () => {
       .toEqual({ sent: 1, received: 0.9987, fees: 0.0013, meshportFee: 0, networkFee: 0.0013 })
   })
 })
+
+import { irisAmounts } from './moveArrived'
+
+describe('irisAmounts', () => {
+  it('reads a USDC record (decodedMessageBody)', () => {
+    expect(irisAmounts({ decodedMessage: { decodedMessageBody: { amount: '950000', feeExecuted: '123' } } }, 6)).toEqual({ amount: 0.95, fee: 0.000123 })
+  })
+  it('reads an EURC / cirBTC record (decodedCctpXMessageBody)', () => {
+    expect(irisAmounts({ decodedMessage: { decodedMessageBody: null, decodedCctpXMessageBody: { amount: '1951793', feeExecuted: '0' } } }, 6)).toEqual({ amount: 1.951793, fee: 0 })
+  })
+  it('never reads a CCTPx raw message with the USDC layout', () => {
+    expect(irisAmounts({ message: '0x' + '00'.repeat(400), decodedMessage: { decodedMessageBody: null, decodedCctpXMessageBody: null } }, 6)).toBeNull()
+  })
+})

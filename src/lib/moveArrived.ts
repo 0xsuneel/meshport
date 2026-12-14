@@ -21,6 +21,23 @@ export function burnAmounts(message: string | null | undefined, decimals: number
   return { amount: Number(amount) / unit, fee: Number(fee) / unit }
 }
 
+/**
+ * The burned amount and Circle's fee from an Iris record: its decoded body
+ * first - USDC (decodedMessageBody) or EURC / cirBTC over CCTPx
+ * (decodedCctpXMessageBody, a different layout) - else the raw USDC
+ * message. Pure.
+ */
+export function irisAmounts(msg: any, decimals: number): { amount: number; fee: number } | null {
+  const body = msg?.decodedMessage?.decodedMessageBody ?? msg?.decodedMessage?.decodedCctpXMessageBody
+  if (body && /^\d+$/.test(String(body.amount ?? ''))) {
+    const amount = BigInt(String(body.amount)), fee = BigInt(/^\d+$/.test(String(body.feeExecuted ?? '')) ? String(body.feeExecuted) : '0')
+    if (amount <= BigInt(0) || fee > amount) return null
+    return { amount: Number(amount) / 10 ** decimals, fee: Number(fee) / 10 ** decimals }
+  }
+  // No decoded body: only a USDC message has the fixed layout read here.
+  return msg?.decodedMessage?.decodedCctpXMessageBody === undefined ? burnAmounts(msg?.message, decimals) : null
+}
+
 const decimalsOf = (token?: string) => (token === 'cirBTC' ? 8 : 6)
 const round = (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d
 const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
@@ -68,7 +85,7 @@ export function transferArrival(burnTxHash: string | undefined, wallet: string |
       const [{ ARC_CHAIN_KEY }, { ARC_TOKENS }] = await Promise.all([import('./chainExplorers'), import('@/blockchain/chains')])
       const msg = await fetchIrisMessage(ARC_CHAIN_KEY, burnTxHash)
       if (msg?.status !== 'complete') return null
-      const b = burnAmounts(msg.message, dec)
+      const b = irisAmounts(msg, dec)
       if (!b) return null
       let meshportFee = 0
       const tokenAddress = (ARC_TOKENS as Record<string, { contract?: string }>)[token]?.contract
@@ -84,6 +101,30 @@ export function transferArrival(burnTxHash: string | undefined, wallet: string |
     })().catch(() => null)
     p.then(v => { if (v == null) lookups.delete(key) })
     lookups.set(key, p)
+  }
+  return p
+}
+
+const bringLookups = new Map<string, Promise<number | null>>()
+
+/**
+ * A finished Bring into Arc: what landed (Circle's record: amount -
+ * feeExecuted). null when Circle doesn't know the burn (a Unified Balance
+ * move, a network error) or hasn't attested it. Never throws.
+ */
+export function bringArrival(srcChain: string | undefined, burnTxHash: string | undefined, token = 'USDC'): Promise<number | null> {
+  if (!srcChain || !burnTxHash) return Promise.resolve(null)
+  const key = `${srcChain}:${burnTxHash.toLowerCase()}`
+  let p = bringLookups.get(key)
+  if (!p) {
+    const dec = decimalsOf(token)
+    p = fetchIrisMessage(srcChain, burnTxHash).then(msg => {
+      if (msg?.status !== 'complete') return null
+      const b = irisAmounts(msg, dec)
+      return b ? round(b.amount - b.fee, dec) : null
+    }).catch(() => null)
+    p.then(v => { if (v == null) bringLookups.delete(key) })
+    bringLookups.set(key, p)
   }
   return p
 }

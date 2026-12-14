@@ -882,17 +882,20 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
   // "Receiver got" and the fee.
   const [late, setLate] = useState<{ arrived: number; meshportFee: number } | null>(null)
   const myWallet = String((record as any).walletAddress || '')
-  const needsArrived = type === 'bridge' && status === 'completed' && record.arrivedAmount == null && !!txHash && !!myWallet
+  const needsArrived = (type === 'bridge' || type === 'claim') && status === 'completed' && record.arrivedAmount == null && !!txHash && !!myWallet
   useEffect(() => {
     if (!needsArrived) return
     let live = true
-    import('@/lib/moveArrived').then(({ transferArrival }) => transferArrival(txHash, myWallet, tokenSymbol || 'USDC')).then(a => {
+    import('@/lib/moveArrived').then(m => type === 'bridge'
+      ? m.transferArrival(txHash, myWallet, tokenSymbol || 'USDC')
+      // A Bring: what landed on Arc; MeshPort's fee is already on the row.
+      : m.bringArrival(sourceChain, txHash, tokenSymbol || 'USDC').then(n => (n == null ? null : { arrived: n, meshportFee: 0 }))).then(a => {
       if (!a || !live) return
       setLate(a)
       void import('@/lib/ActivityService').then(({ setActivityArrived }) => setActivityArrived(txHash!, myWallet, a.arrived, a.meshportFee))
     }).catch(() => {})
     return () => { live = false }
-  }, [needsArrived, txHash, myWallet, tokenSymbol])
+  }, [needsArrived, type, sourceChain, txHash, myWallet, tokenSymbol])
   const move = activityMove(late ? { ...record, arrivedAmount: late.arrived, metadata: { ...(record.metadata ?? {}), ...(late.meshportFee > 0 ? { meshport_fee: late.meshportFee } : {}) } } : record)
   const moveLbl = moveLabels(isTransfer ? 'transfer' : 'bring', (record as any).counterpartyAddress, (record as any).walletAddress)
   // A payment to or from a business (order, bill, Shop QR): it has a receipt number.
