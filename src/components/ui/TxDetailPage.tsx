@@ -107,38 +107,6 @@ function CopyBtn({ value, what }: { value: string; what: string }) {
   )
 }
 
-/** A copy button on the coloured band (white on a soft tint). */
-function BandCopy({ value, what }: { value: string; what: string }) {
-  const copy = async () => {
-    const ok = await copyToClipboard(value)
-    useUIStore.getState().showToastMessage(ok ? `${what} copied` : `Could not copy ${what.toLowerCase()}`, ok ? 'success' : 'error')
-  }
-  return (
-    <button type="button" onClick={() => { void copy() }} aria-label={`Copy ${what.toLowerCase()}`}
-      style={{ width: 24, height: 24, borderRadius: 7, border: 0, flexShrink: 0, display: 'inline-grid', placeItems: 'center', cursor: 'pointer',
-        color: '#fff', background: 'rgba(255,255,255,.18)' }}>
-      <Copy size={13} strokeWidth={2.4} />
-    </button>
-  )
-}
-
-const BAND = {
-  success: 'linear-gradient(160deg, color-mix(in srgb, var(--brand) 70%, #3FD0B8) 0%, var(--brand) 60%, color-mix(in srgb, var(--brand) 75%, black) 100%)',
-  pending: 'linear-gradient(160deg, color-mix(in srgb, var(--warning) 85%, white) 0%, color-mix(in srgb, var(--warning) 80%, #3A2A00) 100%)',
-  failed: 'linear-gradient(160deg, color-mix(in srgb, var(--danger) 85%, white) 0%, color-mix(in srgb, var(--danger) 85%, black) 100%)',
-} as const
-
-function StatusMark({ status }: { status: TxDetail['status'] }) {
-  const bg = status === 'success' ? 'var(--brand)' : status === 'pending' ? 'var(--warning)' : 'var(--danger)'
-  return (
-    <motion.span aria-label={status === 'success' ? 'Completed' : status === 'pending' ? 'Processing' : 'Failed'}
-      style={{ position: 'absolute', top: 20, right: 18, width: 44, height: 44, borderRadius: '50%', display: 'grid', placeItems: 'center', background: '#fff',
-        boxShadow: '0 0 0 6px rgba(255,255,255,.14)' }}>
-      {status === 'success' ? <Check size={22} color={bg} strokeWidth={3.2} /> : status === 'pending' ? <Clock size={21} color={bg} strokeWidth={2.6} /> : <X size={21} color={bg} strokeWidth={3.2} />}
-    </motion.span>
-  )
-}
-
 // Staggered reveal: the parts under the band fade and rise in turn, 0.05 s
 // apart, while the page slides in - not after it (18 Nov 2026: waiting for
 // the slide left the card blank, then a second animation). The band's own
@@ -208,74 +176,106 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
         <button type="button" onClick={onClose} className="back-btn" aria-label="Close" style={{ marginLeft: 8 }}><X className="w-5 h-5 text-text-primary" /></button>
       </div>
   )
+  // The counterpart the record is about: who paid you / whom you paid, or the
+  // other chain for a bridge - shown big at the top, as in the history row.
+  const incoming = /^\+/.test(d.amount.trim())
+  const parties = d.parties ?? []
+  const cp = parties.find(p => !p.you && (incoming ? p.label === 'From' : p.label === 'To'))
+    ?? parties.find(p => !p.you) ?? null
+  const cpChainOnly = !!cp?.chain && !cp.handle && !cp.photo && !!chainLogoByName(cp.chain)
+  const heroName = d.exchange ? 'Swap'
+    : d.recipients?.length ? d.title.replace(/ details$/i, '')
+    : !cp ? d.title.replace(/ details$/i, '')
+    : cpChainOnly ? `${cp.label} ${cp.chain}`
+    : cp.you ? ownAccountName() : cp.name
+  const kindText = d.pill ? (typeof d.pill === 'string' ? d.pill : d.pill.text) : d.amountLabel
+  const kindIcon: ActionIconName = d.exchange ? 'swap' : d.recipients?.length ? 'bulk' : d.pill && typeof d.pill !== 'string' ? d.pill.icon : incoming ? 'receive' : 'pay'
+  const statusTone = d.status === 'success' ? 'var(--success-text)' : d.status === 'pending' ? 'var(--warning-text)' : 'var(--danger-text)'
+  const statusBase = d.status === 'success' ? 'var(--success)' : d.status === 'pending' ? 'var(--warning)' : 'var(--danger)'
+  const hasHashes = !!(d.hashGroups?.length || d.hashes.length > 0)
+  const card: React.CSSProperties = {
+    background: 'var(--surface)', borderRadius: 22, border: '1px solid var(--border)', overflow: 'hidden',
+    boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 6px 18px -10px rgba(0,0,0,0.18)', padding: '16px 18px', marginTop: 14,
+  }
+  const sectionTitle = (t: string) => <div style={{ fontSize: 13, fontWeight: 700, color: muted, marginBottom: 12, letterSpacing: '.2px' }}>{t}</div>
+
   const body = (
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '6px 14px calc(var(--safe-bottom) + 20px)' }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '6px 16px calc(var(--safe-bottom) + 20px)' }}>
         <div style={{ maxWidth: 480, margin: '0 auto' }}>
-          <div style={{ position: 'relative', background: 'var(--surface)', border: '1px solid var(--soft-edge)', boxShadow: 'var(--soft-card)', borderRadius: 24, overflow: 'hidden' }}>
-            {/* Band in the brand / status colour (as the success page): the label, amount, check and pill. */}
-            <div style={{ position: 'relative', padding: '20px 18px 18px', color: '#fff', background: BAND[d.status] }}>
-            <StatusMark status={d.status} />
-            <div>
-            <div style={{ fontSize: 13, fontWeight: 700, opacity: 0.8, paddingRight: 80 }}>{d.amountLabel}</div>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 6, paddingRight: 80, flexWrap: 'wrap' }}>
-              <b style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-1.5px', overflowWrap: 'anywhere' }}>{d.amount}</b>
-              {d.unit && <span style={{ fontSize: 18, fontWeight: 700, opacity: 0.8 }}>{d.unit}</span>}
+          {/* The top (14 Dec 2026): the same parts as the history row, large -
+              who / which chain with the direction badge, the name, kind and time,
+              the amount and where it stands. */}
+          <div style={{ textAlign: 'center', padding: '14px 8px 4px' }}>
+            <div style={{ position: 'relative', width: 76, height: 76, margin: '0 auto' }}>
+              <span aria-hidden style={{ position: 'absolute', inset: 0, borderRadius: '50%', overflow: 'hidden', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 26,
+                color: incoming ? 'var(--success-text)' : 'var(--brand-text)',
+                background: cpChainOnly ? 'var(--surface)' : incoming ? 'color-mix(in srgb, var(--success) 14%, transparent)' : 'color-mix(in srgb, var(--brand) 12%, transparent)',
+                border: cpChainOnly ? '1px solid var(--border)' : 'none', boxSizing: 'border-box' }}>
+                {cpChainOnly ? <img src={chainLogoByName(cp!.chain!)!} alt="" width={52} height={52} />
+                  : cp && !d.exchange && !d.recipients?.length ? (<>
+                    {initials(cp.photo ? cp.name : cp.you ? ownAccountName() : cp.handle || cp.name)}
+                    {cp.photo
+                      ? <img src={cp.photo} alt="" onError={e => { e.currentTarget.style.display = 'none' }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', background: 'var(--surface)' }} />
+                      : <UserPhoto name={cp.handle} />}
+                  </>)
+                  : <ActionIcon name={kindIcon} size={32} color={incoming ? 'var(--success-text)' : 'var(--brand-text)'} />}
+              </span>
+              {(cpChainOnly || (cp && !d.exchange && !d.recipients?.length)) && (
+                <span aria-hidden style={{ position: 'absolute', right: -2, bottom: -2, width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center',
+                  background: `color-mix(in srgb, ${statusTone} 18%, var(--bg))`, boxShadow: '0 0 0 3px var(--bg)', color: statusTone }}>
+                  {d.status === 'pending' ? <Clock size={15} strokeWidth={2.6} />
+                    : d.status === 'failed' ? <X size={15} strokeWidth={3} />
+                    : <ArrowDown size={16} strokeWidth={2.8} style={{ transform: incoming ? 'rotate(45deg)' : 'rotate(-135deg)' }} />}
+                </span>
+              )}
             </div>
-            {d.reference && (
-              <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600 }}>
-                <span style={{ opacity: 0.8 }}>{d.reference.label}</span>
-                <span style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontWeight: 700, letterSpacing: '.3px' }}>{d.reference.value}</span>
-                <BandCopy value={d.reference.value} what={d.reference.label} />
+            <div style={{ marginTop: 14, fontSize: 20, fontWeight: 750, letterSpacing: '-.3px', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 0 }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{heroName}</span>
+              {cp?.verified && !d.exchange && <BadgeCheck size={19} color="#fff" fill="var(--success)" aria-label="Verified business" style={{ flexShrink: 0 }} />}
+            </div>
+            <div style={{ marginTop: 4, fontSize: 14, color: muted, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
+              {typeof d.pill === 'string' && <Zap size={13} color="#E8A400" fill="#FFD25E" />}
+              <span>{kindText}</span><span aria-hidden>·</span><span>{d.when}</span>
+            </div>
+            <div style={{ marginTop: 16, display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <b style={{ fontSize: 42, fontWeight: 800, letterSpacing: '-1.5px', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere',
+                color: d.status === 'failed' ? 'var(--text-muted)' : incoming ? 'var(--success-text)' : 'var(--text-primary)',
+                textDecoration: d.status === 'failed' ? 'line-through' : undefined }}>{d.amount}</b>
+              {d.unit && <span style={{ fontSize: 17, fontWeight: 700, color: muted }}>{d.unit}</span>}
+            </div>
+            <div style={{ marginTop: 10, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 12px', borderRadius: 999, fontSize: 13, fontWeight: 700,
+              color: statusTone, background: `color-mix(in srgb, ${statusBase} 13%, transparent)` }}>
+              {d.status === 'success' ? <Check size={14} strokeWidth={3} /> : d.status === 'pending' ? <Clock size={14} strokeWidth={2.6} /> : <X size={14} strokeWidth={3} />}
+              {d.status === 'success' ? 'Completed' : d.status === 'pending' ? 'Processing' : 'Failed'}
+            </div>
+            {d.note && (
+              <div style={{ marginTop: 14 }}>
+                <span style={{ display: 'inline-block', padding: '9px 14px', borderRadius: '16px 16px 16px 4px', background: 'var(--surface)', border: '1px solid var(--border)', fontSize: 14, fontWeight: 600, maxWidth: '100%', overflowWrap: 'anywhere' }}>“{d.note}”</span>
               </div>
             )}
-            {/* The tag on the left, when it happened on the right (19 Nov 2026). */}
-            {/* One row, side by side: the date never wraps, a long tag shortens with "…". */}
-            <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              {d.pill ? (
-                <span title={typeof d.pill === 'string' ? d.pill : d.pill.text}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 999, fontSize: 13, fontWeight: 700, background: 'rgba(0,0,0,.18)', flex: '0 1 auto', minWidth: 0 }}>
-                  {typeof d.pill === 'string'
-                    ? <Zap size={14} color="#FFD25E" fill="#FFD25E" style={{ flexShrink: 0 }} />
-                    : <span style={{ display: 'inline-flex', flexShrink: 0 }}><ActionIcon name={d.pill.icon} size={15} color="#fff" /></span>}
-                  <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {typeof d.pill === 'string' ? d.pill : d.pill.text}
-                  </span>
-                </span>
-              ) : <span />}
-              <span style={{ textAlign: 'right', lineHeight: 1.3, marginLeft: 'auto', flexShrink: 0, whiteSpace: 'nowrap' }}>
-                <span style={{ display: 'block', fontSize: 12, fontWeight: 600, opacity: 0.75 }}>{d.whenLabel}</span>
-                <span style={{ display: 'block', fontSize: 13, fontWeight: 700 }}>{d.when}</span>
-              </span>
-            </div>
-            </div>
-            </div>
-            <div style={{ padding: '0 18px 6px' }}>
-            <Rv i={1}>
-            {d.exchange && (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 8, marginTop: 14 }}>
+            {d.reason && <div style={{ marginTop: 12, textAlign: 'left' }}>{d.reason}</div>}
+          </div>
+
+          {/* A swap: what went in and what came back. */}
+          {d.exchange && (
+            <Rv i={1}><div style={card}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', gap: 8 }}>
                 {[['You paid', d.exchange.paid], ['You got', d.exchange.got]].map(([k, v], i) => (
-                  <div key={k} style={{ gridColumn: i ? 3 : 1, border: '1px solid var(--soft-edge)', borderRadius: 14, padding: '9px 11px', minWidth: 0 }}>
-                    <small style={{ display: 'block', fontSize: 12, color: muted, fontWeight: 700 }}>{k}</small>
-                    <b style={{ display: 'block', fontSize: 16, fontWeight: 800, marginTop: 2, overflowWrap: 'anywhere' }}>{v}</b>
+                  <div key={k} style={{ gridColumn: i ? 3 : 1, minWidth: 0, textAlign: i ? 'right' : 'left' }}>
+                    <small style={{ display: 'block', fontSize: 13, color: muted, fontWeight: 600 }}>{k}</small>
+                    <b style={{ display: 'block', fontSize: 17, fontWeight: 750, marginTop: 2, overflowWrap: 'anywhere', color: i ? 'var(--success-text)' : undefined }}>{v}</b>
                   </div>
                 ))}
-                <span style={{ gridColumn: 2, gridRow: 1, width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 800,
-                  color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}>→</span>
+                <span style={{ gridColumn: 2, gridRow: 1, width: 30, height: 30, borderRadius: '50%', display: 'grid', placeItems: 'center',
+                  color: 'var(--brand-text)', background: 'color-mix(in srgb, var(--brand) 12%, transparent)' }}><ActionIcon name="swap" size={16} color="var(--brand-text)" /></span>
               </div>
-            )}
-            {d.note && (
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginTop: 14, padding: '9px 14px', borderRadius: '16px 16px 16px 4px', border: '1px solid var(--soft-edge)', fontSize: 14, fontWeight: 600, maxWidth: '100%' }}>
-                <span style={{ overflowWrap: 'anywhere' }}>“{d.note}”</span>
-              </div>
-            )}
-            {d.reason && <div style={{ marginTop: 12 }}>{d.reason}</div>}
-            </Rv>
+            </div></Rv>
+          )}
 
-            {/* From → To (14 Dec 2026): each person a row with their photo on the
-                left, joined by an arrow - one compact block instead of two tall ones. */}
+          {(parties.length > 0 || !!d.recipients?.length) && (
+            <div style={card}>
             {(d.parties ?? []).map((p, k) => (
               <Rv key={p.label} i={2 + k}>
-                {k === 0 && (!d.exchange && !d.note && !d.reason ? <div style={{ height: 18 }} /> : line)}
                 {k > 0 && (
                   <div aria-hidden style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '10px 0' }}>
                     <span style={{ width: 46, display: 'grid', placeItems: 'center', flex: 'none' }}>
@@ -341,7 +341,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
             ))}
 
             {!!d.recipients?.length && (<Rv i={2}>
-              {line}
+              {!!d.parties?.length && line}
               <div style={{ fontSize: 13, fontWeight: 700, color: muted, marginBottom: 2 }}>To</div>
               {d.recipients.map((r, i) => (
                 <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderTop: i ? '1px solid var(--border)' : 'none', fontSize: 14 }}>
@@ -353,8 +353,24 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
               ))}
             </Rv>)}
 
-            <Rv i={2 + Math.max(d.parties?.length ?? 0, d.recipients?.length ? 1 : 0)}>
-            {(d.hashGroups?.length || d.hashes.length > 0) && line}
+            </div>
+          )}
+
+          <Rv i={2 + Math.max(parties.length, d.recipients?.length ? 1 : 0)}>
+          <div style={{ ...card, paddingBottom: 4 }}>
+            {sectionTitle('Transaction')}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 0 9px', fontSize: 14, borderBottom: hasHashes || d.reference ? '1px solid var(--border)' : 'none' }}>
+              <span style={{ flex: 1, color: muted }}>{d.whenLabel}</span>
+              <span style={{ fontWeight: 600 }}>{d.when}</span>
+            </div>
+            {d.reference && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 0', fontSize: 14, borderBottom: hasHashes ? '1px solid var(--border)' : 'none' }}>
+                <span style={{ flex: 1, color: muted }}>{d.reference.label}</span>
+                <span style={{ fontWeight: 600, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>{d.reference.value}</span>
+                <CopyBtn value={d.reference.value} what={d.reference.label} />
+              </div>
+            )}
+            {hasHashes && <div style={{ height: 4 }} />}
             {d.hashGroups?.length ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 {d.hashGroups.map(g => (
@@ -414,7 +430,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                 2026); the details open above them and push them down. */}
             {(infoRows.length > 0 || d.steps.length > 0) && (<>
               <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
-                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, color: 'var(--brand-text)', fontWeight: 700, fontSize: 15, padding: '14px 0 12px', marginTop: 6, background: 'none', border: 0, borderTop: '1px solid var(--border)', cursor: 'pointer', fontFamily: 'inherit' }}>
+                style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, color: 'var(--brand-text)', fontWeight: 700, fontSize: 15, padding: '14px 0 12px', marginTop: hasHashes ? 6 : 0, background: 'none', border: 0, borderTop: hasHashes ? '1px solid var(--border)' : 'none', cursor: 'pointer', fontFamily: 'inherit' }}>
                 {d.detailsTitle} <ChevronDown size={16} style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
               </button>
               <AnimatePresence initial={false}>
@@ -453,10 +469,9 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                 ))}
               </div>
             )}
-            {infoRows.length === 0 && d.steps.length === 0 && linkRows.length === 0 && <div style={{ height: 14 }} />}
-            </Rv>
-            </div>
+            {infoRows.length === 0 && d.steps.length === 0 && linkRows.length === 0 && <div style={{ height: 10 }} />}
           </div>
+          </Rv>
 
           <Rv i={4 + (d.parties?.length ?? 0)}>
           {d.action && (
