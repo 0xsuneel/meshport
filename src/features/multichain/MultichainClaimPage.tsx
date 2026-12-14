@@ -160,6 +160,12 @@ function SpeedTag({ fast, on }: { fast: boolean; on: boolean }) {
 const CLAIM_DECIMALS = 2
 
 
+// The form's cards (14 Dec 2026): white on the page, like Home's and Transfer's.
+const FORM_CARD: React.CSSProperties = {
+  background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 20, padding: '12px 14px',
+  boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 6px 18px -10px rgba(0,0,0,0.18)',
+}
+
 function getMeta(id: string) {
   return CHAIN_META[id] ?? {
     label: id.replace(/_/g, ' ').replace(/Sepolia|Fuji|Testnet/g, '').trim(),
@@ -2167,50 +2173,52 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
           {/* Inside the Hub the page itself scrolls - this box must not clip, so
               the lifted form can slide up over the Hub's balance card and tabs
               exactly like Transfer does. */}
-          <div style={{ flex: 1, minHeight: 0, overflowY: embedded ? 'visible' : 'auto', padding: `${SPACING.lg}px ${SPACING.lg}px`, paddingBottom: SPACING.xl }}>
+          <div style={{ flex: 1, minHeight: 0, overflowY: embedded ? 'visible' : 'auto', padding: '6px 16px', paddingBottom: SPACING.xl }}>
             {/* Glides up with the keypad (same as Transfer) so the amount stays in view. */}
             {/* Bring Funds (full page): From → To, the amount with its fees,
                 the route, then one Bring button. Glides up with the keypad
                 (same as Transfer) so the amount stays in view. */}
             <motion.div animate={{ y: -keypadLift }} initial={false} transition={KEYPAD_SPRING}
-              style={{ display: 'flex', flexDirection: 'column', gap: 18, minHeight: '100%' }}>
+              style={{ display: 'flex', flexDirection: 'column', gap: 8, minHeight: '100%' }}>
 
-              {/* From → To: two compact cards. Tapping From goes back to pick another chain. */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 28px minmax(0, 1fr)', alignItems: 'center', gap: 6 }}>
+              {/* From → To in one card (14 Dec 2026, as Transfer): the chain and
+                  what's there → Arc. Tapping From goes back to pick another chain. */}
+              <div style={{ ...FORM_CARD, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 24px minmax(0, 1fr)', alignItems: 'center', gap: 8 }}>
                 <button onClick={e => { e.stopPropagation(); leaveAmountStep() }} aria-label={`From ${getMeta(selectedChain.chainId).label} - choose another chain`}
-                  style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 10px', borderRadius: 16, cursor: 'pointer', textAlign: 'left',
-                    background: COLORS.surface, border: `1px solid ${COLORS.border}`, color: COLORS.text, minWidth: 0 }}>
-                  <ChainLogo chainId={selectedChain.chainId} size={28}/>
-                  <span style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
+                  style={{ display: 'flex', alignItems: 'center', gap: 9, padding: 0, background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', color: COLORS.text, minWidth: 0, font: 'inherit' }}>
+                  <span style={{ width: 34, height: 34, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center', background: 'var(--bg)', border: '1px solid var(--border)' }}>
+                    <ChainLogo chainId={selectedChain.chainId} size={24}/>
+                  </span>
+                  <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
                     <span style={{ fontSize: 12, color: COLORS.muted }}>From</span>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 14, fontWeight: 700, minWidth: 0 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 3, fontSize: 15, fontWeight: 750, minWidth: 0 }}>
                       <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{getMeta(selectedChain.chainId).label}</span>
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke={COLORS.muted} strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M6 9l6 6 6-6"/></svg>
                     </span>
                     <span style={{ fontSize: 12, color: COLORS.muted, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{fmtCoin(selectedChain.claimable)} {coin}</span>
                   </span>
                 </button>
-                <div aria-hidden="true" style={{ width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  background: 'color-mix(in srgb, var(--brand) 14%, transparent)', color: 'var(--brand-text)' }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 10px', borderRadius: 16, minWidth: 0,
-                  background: 'color-mix(in srgb, var(--brand) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 30%, transparent)' }}>
-                  <img decoding="async" src="/logos/chains/arc.svg" alt="" width={28} height={28} style={{ borderRadius: '50%', flexShrink: 0 }}/>
+                <span aria-hidden="true" style={{ width: 24, height: 24, borderRadius: '50%', display: 'grid', placeItems: 'center',
+                  background: 'color-mix(in srgb, var(--brand) 12%, transparent)', color: 'var(--brand-text)' }}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                  <span style={{ width: 34, height: 34, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center', background: 'var(--bg)', border: '1px solid var(--border)' }}>
+                    <img decoding="async" src="/logos/chains/arc.svg" alt="" width={22} height={22} />
+                  </span>
                   <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
                     <span style={{ fontSize: 12, color: COLORS.muted }}>To</span>
-                    <span style={{ fontSize: 14, fontWeight: 700, color: COLORS.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Arc</span>
+                    <span style={{ fontSize: 15, fontWeight: 750, color: COLORS.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Arc</span>
                     <span style={{ fontSize: 12, color: COLORS.muted, whiteSpace: 'nowrap' }}>Your wallet</span>
                   </span>
                 </div>
               </div>
 
               {/* Amount, with what arrives and the fees right under it */}
-              <div style={{ padding: '16px 18px', borderRadius: 22, background: COLORS.surface,
-                border: `1.5px solid ${claimOver || error ? COLORS.error : keypadOpen ? COLORS.primary : COLORS.border}` }}>
-                <span style={{ fontSize: 13, color: COLORS.muted }}>Amount ({coin})</span>
-                {/* Same field on desktop (typed in) and mobile (opens the keypad). */}
-                <div style={{ marginTop: 8 }}>
+              <div style={{ ...FORM_CARD, border: `1px solid ${claimOver || error ? COLORS.error : keypadOpen ? COLORS.primary : 'var(--border)'}` }}>
+                {/* No "Amount" heading (as Transfer): the coin pill names it.
+                    Same field on desktop (typed in) and mobile (opens the keypad). */}
+                <div>
                   <AmountField
                     value={claimAmounts[selected!] ?? ''}
                     onChange={v => { setClaimAmounts(prev => ({ ...prev, [selected!]: sanitizeAmountInput(v, coinDecimals) })); setError('') }}
@@ -2248,11 +2256,10 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
               </div>
 
               {/* Route: a two-way switch, with one line on how the chosen one works */}
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.text, marginBottom: 8 }}>How should it travel?</div>
+              <div role="group" aria-label="How should it travel?" style={{ ...FORM_CARD, padding: ubAvailable && cctpAvailable ? '5px 5px 10px' : '12px 14px' }}>
                 {ubAvailable && cctpAvailable && (
                   <div role="radiogroup" aria-label="Route" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 4, padding: 4, borderRadius: 16,
-                    background: COLORS.surface, border: `1px solid ${COLORS.border}` }}>
+                    background: 'var(--bg)' }}>
                     {([['ub', 'Unified Balance'], ['cctp', 'CCTP']] as const).map(([id, name]) => {
                       const on = effectiveRoute === id
                       // Each route's fee under its name; Unified Balance is
@@ -2285,7 +2292,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
                     })}
                   </div>
                 )}
-                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: ubAvailable && cctpAvailable ? 10 : 0, padding: '0 4px' }}>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: ubAvailable && cctpAvailable ? 9 : 0, padding: ubAvailable && cctpAvailable ? '0 10px' : '0 2px' }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--brand-text)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 1 }}>
                     {effectiveRoute === 'ub' ? <path d="M13 2L4 14h7l-1 8 9-12h-7z"/> : <path d="M4 8h14l-3-3M20 16H6l3 3"/>}
                   </svg>
