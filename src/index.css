@@ -187,7 +187,10 @@
   --tile-peach:      #2B1C14;  --tile-peach-ink:  #F0A57C;
   --tile-sky:        #14243A;  --tile-sky-ink:    #8DB8EA;
   --tile-mint:       #0E2620;  --tile-mint-ink:   #7CF0B8;
-  --hero-dock:       #1E3F35; /* Home balance card circles (14 Dec 2026) */
+  --hero-dock:       #222D2A; /* Home balance card circles: a quiet grey-green, not a second green (14 Dec 2026) */
+  --soft-tile:       #1A2220; /* Quick Actions tiles, banner, "New": near-surface, like light mode's pale tiles */
+  --soft-ink:        #A9DCC6; /* their icons: a muted mint, not the full #7CF0B8 */
+  --hero-fill:       #0F3A30; /* balance card: a deep green, as light mode's #0F3D32 */
   --tile-butter:     #2A2210;  --tile-butter-ink: #E9BC4C;
   --mustard:         #E9BC4C;  --mustard-ink:     #3A2C06;
   /* Home hero cards (27 Nov): brand-tinted text and buttons, teal Pay/Transfer. */
@@ -273,7 +276,10 @@
   --tile-peach:      #2B1C14;  --tile-peach-ink:  #F0A57C;
   --tile-sky:        #14243A;  --tile-sky-ink:    #8DB8EA;
   --tile-mint:       #0E2620;  --tile-mint-ink:   #7CF0B8;
-  --hero-dock:       #1E3F35;
+  --hero-dock:       #222D2A;
+  --soft-tile:       #1A2220;
+  --soft-ink:        #A9DCC6;
+  --hero-fill:       #0F3A30;
   --tile-butter:     #2A2210;  --tile-butter-ink: #E9BC4C;
   --mustard:         #E9BC4C;  --mustard-ink:     #3A2C06;
   /* Home hero cards (27 Nov): brand-tinted text and buttons, teal Pay/Transfer. */
@@ -366,6 +372,9 @@
   --tile-sky:        #E1ECF8;  --tile-sky-ink:    #2F5E93;
   --tile-mint:       #E3EFEA;  --tile-mint-ink:   #0F3D32;
   --hero-dock:       #E3EFEA;
+  --soft-tile:       #E3EFEA;
+  --soft-ink:        #0F3D32;
+  --hero-fill:       #0F3D32;
   --tile-butter:     #F8EDC9;  --tile-butter-ink: #8A6510;
   --mustard:         #E9BC4C;  --mustard-ink:     #3A2C06;
   /* Home hero cards (27 Nov): brand-tinted text and buttons, teal Pay/Transfer. */

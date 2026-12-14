@@ -95,7 +95,7 @@ function PayAgainRow({ navigate }: { navigate: NavigateFunction }) {
   // "+ New" first (14 Dec 2026, the user's reference), then the last people paid.
   const newBtn = (
     <button type="button" className="mp-press" aria-label="Pay someone new" style={cell} onClick={() => navigate('/pay', { state: { returnTo: '/' } })}>
-      <span style={{ width: FACE, height: FACE, borderRadius: '50%', border: '1.5px dashed var(--brand-text)', background: 'var(--tile-mint)', boxSizing: 'border-box', display: 'grid', placeItems: 'center', color: 'var(--brand-text)' }}>
+      <span style={{ width: FACE, height: FACE, borderRadius: '50%', border: '1.5px dashed var(--soft-ink)', background: 'var(--soft-tile)', boxSizing: 'border-box', display: 'grid', placeItems: 'center', color: 'var(--soft-ink)' }}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
       </span>
       <span style={cellLabel}>New</span>

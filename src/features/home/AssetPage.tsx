@@ -145,8 +145,8 @@ export function AssetPage() {
               <button key={a.label} type="button" aria-label={a.label} onClick={() => navigate(a.path)} className="mp-press"
                 style={{ minWidth: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
                   display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7 }}>
-                <span style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--hero-dock, var(--tile-mint))', boxShadow: '0 4px 10px -5px rgba(0,0,0,0.25)', display: 'grid', placeItems: 'center' }}>
-                  <ActionIcon name={a.icon} size={20} color="var(--brand-text)" />
+                <span style={{ width: 48, height: 48, borderRadius: '50%', background: 'var(--hero-dock)', boxShadow: '0 4px 10px -5px rgba(0,0,0,0.25)', display: 'grid', placeItems: 'center' }}>
+                  <ActionIcon name={a.icon} size={20} color="var(--soft-ink)" />
                 </span>
                 <span style={{ maxWidth: '100%', fontSize: 'min(12.5px, 3.2vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center',
                   overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.label}</span>

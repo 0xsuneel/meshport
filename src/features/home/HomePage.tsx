@@ -664,8 +664,8 @@ function QuickTile({ def, onClick, dim, dot, locked, badge, disabled, ariaLabel 
     <button type="button" onClick={onClick} disabled={disabled} aria-label={ariaLabel ?? def.label} className="mp-press"
       style={{ minWidth: 0, background: 'none', border: 'none', cursor: disabled ? 'default' : 'pointer', font: 'inherit', padding: 0,
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, opacity: dim ? 0.45 : 1 }}>
-      <span style={{ position: 'relative', width: 50, height: 50, borderRadius: 16, background: 'var(--tile-mint)', display: 'grid', placeItems: 'center' }}>
-        <ActionIcon name={def.icon} size={23} color="var(--brand-text)" />
+      <span style={{ position: 'relative', width: 50, height: 50, borderRadius: 16, background: 'var(--soft-tile)', display: 'grid', placeItems: 'center' }}>
+        <ActionIcon name={def.icon} size={23} color="var(--soft-ink)" />
         {dot && <span aria-label="Open P2P trade" style={{ position: 'absolute', top: -2, right: -2, width: 11, height: 11, borderRadius: '50%', background: 'var(--danger)', boxShadow: '0 0 0 2px var(--surface)' }} />}
         {badge && (
           <span aria-hidden style={{ position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: badge === 'on' ? 11 : 14, fontWeight: 700, lineHeight: 1,
@@ -2006,7 +2006,7 @@ function AdHero({ ad, idx, count, title, height, moved, swipe, onOpen }: {
       onClick={onOpen}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() } }}
       style={{ position: 'relative', overflow: 'hidden', minHeight: height, borderRadius: 22, cursor: 'pointer', boxSizing: 'border-box',
-        background: 'var(--tile-mint)', padding: '13px 15px 19px' }}>
+        background: 'var(--soft-tile)', padding: '13px 15px 19px' }}>
       <div key={idx} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 12, animation: moved ? 'mpBannerIn 220ms var(--ease-out)' : undefined }}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--brand-text)', minWidth: 0 }}>
@@ -2738,13 +2738,13 @@ export function HomePage() {
     // #0F3D32 light / #145C49 dark, so it shows on the dark page too),
     // with white text.
     // 14 Dec 2026: a slim bar, the column's full width like the cards under it.
-    padding: '18px 4px 18px 0', background: 'var(--brand)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 18,
+    padding: '18px 4px 18px 0', background: 'var(--hero-fill)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 18,
     overflow: 'hidden', minWidth: 0,
     display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxSizing: 'border-box',
     boxShadow: 'var(--hero-card-shadow, none)',
     // White text on the teal; the parts that were teal (mark, bar, dot) go white.
     ['--text-primary' as string]: '#FFFFFF', ['--text-secondary' as string]: 'rgba(255,255,255,0.74)', ['--success-text' as string]: '#7CF0B8',
-    ['--hero-pay' as string]: '#FFFFFF', ['--glass-fill' as string]: 'var(--brand)',
+    ['--hero-pay' as string]: '#FFFFFF', ['--glass-fill' as string]: 'var(--hero-fill)',
     ['--hero-chip' as string]: 'rgba(255,255,255,0.14)', ['--hero-badge' as string]: 'rgba(255,255,255,0.16)',
     ['--skel-fill' as string]: 'rgba(255,255,255,0.14)', ['--skel-glow' as string]: 'rgba(255,255,255,0.18)',
   }
@@ -2768,8 +2768,8 @@ export function HomePage() {
             onClick={() => navigate(a.path)} className="mp-press"
             style={{ minWidth: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, opacity: lockedBtn ? 0.45 : 1 }}>
-            <span style={{ position: 'relative', width: 53, height: 53, borderRadius: '50%', background: 'var(--hero-dock, var(--tile-mint))', boxShadow: '0 0 0 4px var(--surface), 0 4px 10px -4px rgba(0,0,0,0.25)', display: 'grid', placeItems: 'center' }}>
-              <ActionIcon name={a.icon} size={22} color="var(--brand-text)" />
+            <span style={{ position: 'relative', width: 53, height: 53, borderRadius: '50%', background: 'var(--hero-dock)', boxShadow: '0 0 0 4px var(--surface), 0 4px 10px -4px rgba(0,0,0,0.25)', display: 'grid', placeItems: 'center' }}>
+              <ActionIcon name={a.icon} size={22} color="var(--soft-ink)" />
               {lockedBtn && <LockBadge />}
             </span>
             <span style={{ maxWidth: '100%', fontSize: 'min(13px, 3.3vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center',
@@ -4219,8 +4219,8 @@ export function HomePage() {
                       }}
                       style={{ minWidth: 0, background: 'none', border: 'none', cursor: 'pointer', font: 'inherit', padding: 0, display: 'flex', flexDirection: 'column',
                         alignItems: 'center', gap: 7, opacity: locked ? 0.45 : 1 }}>
-                      <span style={{ position: 'relative', width: 50, height: 50, borderRadius: 16, background: 'var(--tile-mint)', display: 'grid', placeItems: 'center' }}>
-                        <ActionIcon name={isUpdates ? 'list' : isMore ? 'more' : def!.icon} size={23} color="var(--brand-text)" />
+                      <span style={{ position: 'relative', width: 50, height: 50, borderRadius: 16, background: 'var(--soft-tile)', display: 'grid', placeItems: 'center' }}>
+                        <ActionIcon name={isUpdates ? 'list' : isMore ? 'more' : def!.icon} size={23} color="var(--soft-ink)" />
                         {locked && <LockBadge />}
                         {dot && <span aria-hidden style={{ position: 'absolute', top: -2, right: -2, width: 11, height: 11, borderRadius: '50%', background: id === 'p2p' ? 'var(--danger)' : 'var(--accent)', boxShadow: '0 0 0 2px var(--surface)' }} />}
                       </span>
