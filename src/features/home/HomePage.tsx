@@ -2768,7 +2768,7 @@ export function HomePage() {
             onClick={() => navigate(a.path)} className="mp-press"
             style={{ minWidth: 0, background: 'none', border: 'none', padding: 0, cursor: 'pointer', font: 'inherit',
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, opacity: lockedBtn ? 0.45 : 1 }}>
-            <span style={{ position: 'relative', width: 50, height: 50, borderRadius: '50%', background: 'var(--hero-dock)', boxShadow: '0 0 0 4px var(--hero-ring, var(--surface)), 0 4px 10px -4px rgba(0,0,0,0.25)', display: 'grid', placeItems: 'center' }}>
+            <span style={{ position: 'relative', width: 50, height: 50, borderRadius: '50%', background: 'var(--hero-dock)', boxShadow: '0 0 0 4px var(--surface), 0 4px 10px -4px rgba(0,0,0,0.25)', display: 'grid', placeItems: 'center' }}>
               <ActionIcon name={a.icon} size={21} color="var(--soft-ink)" />
               {lockedBtn && <LockBadge />}
             </span>
