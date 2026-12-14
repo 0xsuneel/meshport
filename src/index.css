@@ -191,7 +191,6 @@
   --soft-tile:       #1A2220; /* Quick Actions tiles, banner, "New": near-surface, like light mode's pale tiles */
   --soft-ink:        #A9DCC6; /* their icons: a muted mint, not the full #7CF0B8 */
   --hero-fill:       #0F3A30; /* balance card: a deep green, as light mode's #0F3D32 */
-  --home-tint:       #0F231E; /* Home's top tint on phones (14 Dec 2026) */
   --tile-butter:     #2A2210;  --tile-butter-ink: #E9BC4C;
   --mustard:         #E9BC4C;  --mustard-ink:     #3A2C06;
   /* Home hero cards (27 Nov): brand-tinted text and buttons, teal Pay/Transfer. */
@@ -281,7 +280,6 @@
   --soft-tile:       #1A2220;
   --soft-ink:        #A9DCC6;
   --hero-fill:       #0F3A30;
-  --home-tint:       #0F231E;
   --tile-butter:     #2A2210;  --tile-butter-ink: #E9BC4C;
   --mustard:         #E9BC4C;  --mustard-ink:     #3A2C06;
   /* Home hero cards (27 Nov): brand-tinted text and buttons, teal Pay/Transfer. */
@@ -377,7 +375,6 @@
   --soft-tile:       #E3EFEA;
   --soft-ink:        #0F3D32;
   --hero-fill:       #0F3D32;
-  --home-tint:       #DCEDE5;
   --tile-butter:     #F8EDC9;  --tile-butter-ink: #8A6510;
   --mustard:         #E9BC4C;  --mustard-ink:     #3A2C06;
   /* Home hero cards (27 Nov): brand-tinted text and buttons, teal Pay/Transfer. */
