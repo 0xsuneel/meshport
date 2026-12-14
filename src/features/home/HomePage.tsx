@@ -34,7 +34,7 @@ import { filterServices } from '@/lib/searchServices'
 import { useAccountLock, isLockedPath } from '@/lib/accountLock'
 import { LockBadge } from '@/components/LockedFeature'
 import { RecentNewsRow } from './RecentNewsRow'
-import { MoreUpdates, RecentPaidCard, useHomeNews } from './HomeTabs'
+import { RecentPaidCard, useHomeNews } from './HomeTabs'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { BALANCES_STALE_EVENT, msSinceLastTx, pendingTxBalance, isLaggingRead } from '@/lib/balanceRefresh'
 import { onReconnect, isSlowNetwork, noteRequestTime, whenNetworkOk } from '@/lib/connectivity'
@@ -599,11 +599,12 @@ const TILE_GROUPS: { title: string; ids: string[] }[] = [
 // Home's Quick Actions: three of these, then More (13 Dec 2026: Multichain
 // moved under the balance card, so it's no longer one of Home's tiles).
 // 14 Dec 2026: seven picks; Updates is always the eighth tile on the phone.
-const HOME_TILE_COUNT = 7
+// 14 Dec 2026: six picks; Updates and More are always the last two tiles.
+const HOME_TILE_COUNT = 6
 // 13 Dec 2026: Home shows eight tiles in a grid (the user's reference layout).
 // 14 Dec 2026: nothing Home already has - Scan QR and Rewards are in the bottom
 // bar, Pay / Receive / Swap / Multichain on the balance card.
-const DEFAULT_HOME_TILES = ['insights', 'p2p', 'nearby', 'split', 'request', 'bring', 'help']
+const DEFAULT_HOME_TILES = ['insights', 'p2p', 'nearby', 'split', 'request', 'bring']
 const ON_HOME_ALREADY = new Set(['scan', 'rewards', 'swap', 'hub'])
 const HOME_TILE_TONES: TileTone[] = ['peach', 'butter', 'mint', 'peach', 'mint', 'butter', 'butter', 'mint'] // Home's grid: by position
 const HOME_TILES_KEY = 'mp_home_tiles'
@@ -622,7 +623,7 @@ function loadHomeTiles(): string[] {
     const v = Array.isArray(raw) ? raw.map(id => id === 'bulk' ? 'split' : id) : raw
     // Saves of three or four tiles (before 13 Dec 2026) are kept; homeTilesFor
     // drops Multichain and keeps the first three of the rest.
-    if (Array.isArray(v) && v.length >= 3 && v.length <= HOME_TILE_COUNT && new Set(v).size === v.length && v.every(id => typeof id === 'string' && id in TILE_DEFS)) return v
+    if (Array.isArray(v) && v.length >= 3 && v.length <= 8 && new Set(v).size === v.length && v.every(id => typeof id === 'string' && id in TILE_DEFS)) return v
   } catch { /* none saved */ }
   return DEFAULT_HOME_TILES
 }
@@ -653,31 +654,30 @@ function useTileView(): (id: string) => TileDef {
   }
 }
 
-function QuickTile({ def, tone, height, onClick, dim, dot, locked, badge, disabled, ariaLabel }: {
-  def: TileDef; tone: TileTone; height: number; onClick?: () => void; dim?: boolean; dot?: boolean; locked?: boolean
+function QuickTile({ def, onClick, dim, dot, locked, badge, disabled, ariaLabel }: {
+  def: TileDef; tone?: TileTone; height?: number; onClick?: () => void; dim?: boolean; dot?: boolean; locked?: boolean
   badge?: 'add' | 'remove' | 'on'; disabled?: boolean; ariaLabel?: string
 }) {
+  // The same tile as Home's Quick Actions (14 Dec 2026): a mint square with the
+  // brand green icon, the name under it - one colour for every action.
   return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-label={ariaLabel} className="mp-press"
-      style={{ position: 'relative', height, borderRadius: 16, border: 'none', cursor: disabled ? 'default' : 'pointer', font: 'inherit', textAlign: 'center',
-        background: `var(--tile-${tone})`, padding: '10px 6px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'space-between',
-        opacity: dim ? 0.45 : 1 }}>
-      <span style={{ position: 'relative', width: 32, height: 32, borderRadius: 10, background: 'color-mix(in srgb, var(--surface) 70%, transparent)', display: 'grid', placeItems: 'center' }}>
-        <ActionIcon name={def.icon} size={18} color={`var(--tile-${tone}-ink)`} />
-        {dot && <span aria-label="Open P2P trade" style={{ position: 'absolute', top: -3, right: -3, width: 10, height: 10, borderRadius: '50%', background: 'var(--danger)', border: '2px solid var(--bg)' }} />}
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={ariaLabel ?? def.label} className="mp-press"
+      style={{ minWidth: 0, background: 'none', border: 'none', cursor: disabled ? 'default' : 'pointer', font: 'inherit', padding: 0,
+        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7, opacity: dim ? 0.45 : 1 }}>
+      <span style={{ position: 'relative', width: 50, height: 50, borderRadius: 16, background: 'var(--tile-mint)', display: 'grid', placeItems: 'center' }}>
+        <ActionIcon name={def.icon} size={23} color="var(--brand-text)" />
+        {dot && <span aria-label="Open P2P trade" style={{ position: 'absolute', top: -2, right: -2, width: 11, height: 11, borderRadius: '50%', background: 'var(--danger)', boxShadow: '0 0 0 2px var(--surface)' }} />}
+        {badge && (
+          <span aria-hidden style={{ position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: badge === 'on' ? 11 : 14, fontWeight: 700, lineHeight: 1,
+            background: badge === 'add' ? 'var(--brand)' : badge === 'remove' ? 'var(--danger)' : 'var(--surface)',
+            color: badge === 'on' ? 'var(--brand-text)' : '#fff', boxShadow: badge === 'on' ? 'inset 0 0 0 1.5px var(--brand-text)' : '0 0 0 2px var(--surface)' }}>
+            {badge === 'add' ? '+' : badge === 'remove' ? '−' : '✓'}
+          </span>
+        )}
+        {locked && <LockBadge />}
       </span>
-      <span style={{ minWidth: 0, maxWidth: '100%' }}>
-        <span style={{ display: 'block', fontSize: 13, fontWeight: 650, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{def.label}</span>
-        <span style={{ display: 'block', fontSize: 12, color: 'var(--text-secondary)', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{def.sub}</span>
-      </span>
-      {badge && (
-        <span aria-hidden style={{ position: 'absolute', top: 6, right: 6, width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: badge === 'on' ? 12 : 14, fontWeight: 700, lineHeight: 1,
-          background: badge === 'add' ? 'var(--brand)' : badge === 'remove' ? 'var(--danger)' : 'var(--surface)',
-          color: badge === 'on' ? 'var(--brand-text)' : '#fff', border: badge === 'on' ? '1.5px solid var(--brand-text)' : 'none' }}>
-          {badge === 'add' ? '+' : badge === 'remove' ? '−' : '✓'}
-        </span>
-      )}
-      {locked && <LockBadge />}
+      <span style={{ maxWidth: '100%', fontSize: 'min(12.5px, 3.2vw)', fontWeight: 600, lineHeight: 1.15, color: 'var(--text-primary)', textAlign: 'center',
+        overflow: 'hidden', overflowWrap: 'anywhere', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{def.label.replace(/ Hub$/, '')}</span>
     </button>
   )
 }
@@ -738,7 +738,7 @@ function MoreSheet({ open, onClose, navigate, hasOngoingP2P, homeTiles, onSaveHo
   const sectionTitle = (t: string) => (
     <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '0.6px', textTransform: 'uppercase', color: 'var(--text-secondary)', margin: '0 2px 8px' }}>{t}</div>
   )
-  const grid = (children: React.ReactNode) => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>{children}</div>
+  const grid = (children: React.ReactNode) => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', rowGap: 16, columnGap: 4 }}>{children}</div>
   const pill = (label: string, onClick: () => void, color = 'var(--brand-text)') => (
     <button type="button" onClick={onClick} className="mp-press"
       style={{ height: 34, padding: '0 14px', borderRadius: 17, border: 'none', cursor: 'pointer', font: 'inherit', fontSize: 13, fontWeight: 600,
@@ -747,7 +747,7 @@ function MoreSheet({ open, onClose, navigate, hasOngoingP2P, homeTiles, onSaveHo
   const content = (
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-        <span style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-0.3px', color: 'var(--text-primary)' }}>{editing ? 'Edit Quick Actions' : 'Quick actions'}</span>
+        <span style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-0.3px', color: 'var(--text-primary)' }}>{editing ? 'Edit Quick Actions' : 'Quick Actions'}</span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {editing
             ? pill('Reset', () => { setDraft(homeTilesFor(DEFAULT_HOME_TILES, business)); setDraftNote('') })
@@ -769,7 +769,10 @@ function MoreSheet({ open, onClose, navigate, hasOngoingP2P, homeTiles, onSaveHo
           {grid(Array.from({ length: HOME_TILE_COUNT }, (_, i) => {
             const id = draft[i]
             if (!id) return (
-              <div key={`free-${i}`} style={{ height: 92, borderRadius: 16, border: '1.5px dashed var(--border)', display: 'grid', placeItems: 'center', fontSize: 12, color: 'var(--text-secondary)' }}>Free spot</div>
+              <div key={`free-${i}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 7 }}>
+                <span style={{ width: 50, height: 50, borderRadius: 16, border: '1.5px dashed var(--border)', boxSizing: 'border-box' }} />
+                <span style={{ fontSize: 'min(12.5px, 3.2vw)', color: 'var(--text-secondary)' }}>Empty</span>
+              </div>
             )
             const def = view(id)
             return <QuickTile key={id} def={def} tone={HOME_TILE_TONES[i]} height={92} badge="remove" ariaLabel={`Take ${def.label} off Home`}
@@ -2714,6 +2717,8 @@ export function HomePage() {
 
   // CHANGE 1: More sheet state
   const [showMore, setShowMore] = useState(false)
+  // Opened by Edit (straight into the editor) or by the More tile (all actions).
+  const [moreEdit, setMoreEdit] = useState(false)
   // Home's latest updates: shown at the top of the More sheet, with a dot on More when one is new.
   const homeNews = useHomeNews()
   // Home's three quick action tiles - the person's pick (Edit Home), kept on this device.
@@ -4190,7 +4195,7 @@ export function HomePage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '0 6px 14px' }}>
                 <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: '-0.3px' }}>Quick Actions</span>
                 {/* 14 Dec 2026: pick the seven tiles (Updates stays last). */}
-                <button type="button" onClick={() => setShowMore(true)} aria-label="Edit Quick Actions" className="mp-press"
+                <button type="button" onClick={() => { setMoreEdit(true); setShowMore(true) }} aria-label="Edit Quick Actions" className="mp-press"
                   style={{ display: 'flex', alignItems: 'center', gap: 5, background: 'none', border: 'none', cursor: 'pointer', padding: '4px 0', font: 'inherit', fontSize: 14, fontWeight: 600, color: 'var(--brand-text)' }}>
                   <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                   Edit
@@ -4198,14 +4203,16 @@ export function HomePage() {
               </div>
               {/* One colour for every action (14 Dec 2026): a mint tile, the brand green icon. */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', rowGap: 16, columnGap: 4 }}>
-                {[...phoneTileIds.map(id => ({ id, def: tileView(id) })), { id: '__updates', def: null }].map(({ id, def }) => {
-                  const isUpdates = !def
+                {[...phoneTileIds.map(id => ({ id, def: tileView(id) as TileDef | null })), { id: '__updates', def: null }, { id: '__more', def: null }].map(({ id, def }) => {
+                  const isUpdates = id === '__updates'
+                  const isMore = id === '__more'
                   const locked = !!def && accountLock.locked && isLockedPath(def.path)
-                  const label = isUpdates ? 'Updates' : def!.label.replace(/ Hub$/, '')
+                  const label = isUpdates ? 'Updates' : isMore ? 'More' : def!.label.replace(/ Hub$/, '')
                   const dot = isUpdates ? homeNews.hasNew : id === 'p2p' && ongoingTradesCount > 0
                   return (
-                    <button key={id} type="button" aria-label={isUpdates && homeNews.hasNew ? 'Updates, new' : label} className="mp-press"
+                    <button key={id} type="button" aria-label={isUpdates && homeNews.hasNew ? 'Updates, new' : isMore ? 'More actions' : label} className="mp-press"
                       onClick={() => {
+                        if (isMore) { setMoreEdit(false); setShowMore(true); return }
                         if (isUpdates) { homeNews.markSeen(); navigate('/news'); return }
                         if (def!.path === '/scanner') prewarmCamera()
                         openAction(navigate, def!.path)
@@ -4213,7 +4220,7 @@ export function HomePage() {
                       style={{ minWidth: 0, background: 'none', border: 'none', cursor: 'pointer', font: 'inherit', padding: 0, display: 'flex', flexDirection: 'column',
                         alignItems: 'center', gap: 7, opacity: locked ? 0.45 : 1 }}>
                       <span style={{ position: 'relative', width: 50, height: 50, borderRadius: 16, background: 'var(--tile-mint)', display: 'grid', placeItems: 'center' }}>
-                        <ActionIcon name={isUpdates ? 'list' : def!.icon} size={23} color="var(--brand-text)" />
+                        <ActionIcon name={isUpdates ? 'list' : isMore ? 'more' : def!.icon} size={23} color="var(--brand-text)" />
                         {locked && <LockBadge />}
                         {dot && <span aria-hidden style={{ position: 'absolute', top: -2, right: -2, width: 11, height: 11, borderRadius: '50%', background: id === 'p2p' ? 'var(--danger)' : 'var(--accent)', boxShadow: '0 0 0 2px var(--surface)' }} />}
                       </span>
@@ -4499,10 +4506,10 @@ export function HomePage() {
       </div>
 
       {/* ── MORE ACTIONS SHEET ───────────────────────────────────────────────── */}
-      <MoreSheet open={showMore} onClose={() => setShowMore(false)} navigate={navigate} hasOngoingP2P={ongoingTradesCount > 0} editOnOpen
-        homeTiles={homeTileIds} onSaveHomeTiles={saveHomeTileIds}
-        updates={<MoreUpdates items={homeNews.items} loaded={homeNews.loaded} reconnects={homeNews.reconnects}
-          onOpen={path => { setShowMore(false); navigate(path) }} />} />
+      {/* The Quick Actions sheet (14 Dec 2026): every action, in Home's tile
+          style; Updates has its own tile on Home, so it's not repeated here. */}
+      <MoreSheet open={showMore} onClose={() => setShowMore(false)} navigate={navigate} hasOngoingP2P={ongoingTradesCount > 0} editOnOpen={moreEdit}
+        homeTiles={homeTileIds} onSaveHomeTiles={saveHomeTileIds} />
 
       {/* ── CUSTOMIZE QUICK ACTIONS SHEET ────────────────────────────────────── */}
       <AnimatePresence>
