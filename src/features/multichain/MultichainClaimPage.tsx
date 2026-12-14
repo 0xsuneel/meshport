@@ -2260,7 +2260,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
               <div role="group" aria-label="How should it travel?" style={{ ...FORM_CARD, padding: ubAvailable && cctpAvailable ? '5px 5px 10px' : '12px 14px' }}>
                 {ubAvailable && cctpAvailable && (
                   <div role="radiogroup" aria-label="Route" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 4, padding: 4, borderRadius: 16,
-                    background: 'var(--bg)' }}>
+                    background: 'color-mix(in srgb, var(--text-primary) 5%, transparent)' }}>
                     {([['ub', 'Unified Balance'], ['cctp', 'CCTP']] as const).map(([id, name]) => {
                       const on = effectiveRoute === id
                       // Each route's fee under its name; Unified Balance is

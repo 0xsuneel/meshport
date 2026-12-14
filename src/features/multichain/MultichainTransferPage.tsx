@@ -3450,7 +3450,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
               className="active:scale-[.97] transition-transform"
               style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 7, height: 34, padding: '0 12px 0 5px', borderRadius: 999, cursor: 'pointer',
                 fontSize: 14, fontWeight: on ? 700 : 600, whiteSpace: 'nowrap',
-                background: on ? 'var(--brand)' : 'var(--bg)',
+                background: on ? 'var(--brand)' : 'color-mix(in srgb, var(--text-primary) 5%, transparent)',
                 color: on ? '#fff' : 'var(--text-primary)', border: on ? '1px solid var(--brand)' : '1px solid var(--border)' }}>
               <ChainLogoImg id={c.id} size={24}/>
               {c.name}
@@ -3499,7 +3499,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
     <div ref={routeRef} role="group" aria-label="How should it travel?" style={{ ...formCard, padding: routeSwitchable ? '5px 5px 10px' : '12px 14px', scrollMarginBottom: 12 }}>
       {routeSwitchable && (
         <div role="radiogroup" aria-label="Route" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 4, padding: 4, borderRadius: 16,
-          background: 'var(--bg)' }}>
+          background: 'color-mix(in srgb, var(--text-primary) 5%, transparent)' }}>
           {([['ub', 'Unified Balance', effectiveUb], ['cctp', 'CCTP', !effectiveUb]] as const).map(([id, name, on]) => (
             <button key={id} role="radio" aria-checked={on} onClick={() => setSelectedRoute(id)}
               style={{ height: 36, borderRadius: 11, border: 'none', cursor: 'pointer', fontSize: 'min(14px, 3.6vw)', fontWeight: on ? 700 : 600,
@@ -3538,7 +3538,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
         )}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 4px 4px 14px', borderRadius: 16,
-        background: 'var(--bg)',
+        background: 'color-mix(in srgb, var(--text-primary) 5%, transparent)',
         border: addrHint.type === 'ok' ? '1px solid color-mix(in srgb, var(--success) 45%, transparent)'
           : addrHint.type === 'error' ? '1px solid color-mix(in srgb, var(--danger) 45%, transparent)' : '1px solid var(--border)' }}>
         {/* Wraps onto a second line so the whole address stays readable. */}
