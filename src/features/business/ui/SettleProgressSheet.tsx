@@ -227,7 +227,7 @@ export function SettleProgressSheet({
             <div className={`relative -mx-5 px-5 pt-7 text-center text-white rounded-t-[22px] ${s.groups.arrived.length ? 'pb-[66px]' : 'pb-8 mb-2'}`}
               style={{ background: nothing
                 ? 'linear-gradient(180deg, color-mix(in srgb, var(--warning) 75%, #fff) 0%, var(--warning) 58%, color-mix(in srgb, var(--warning) 72%, black) 100%)'
-                : 'linear-gradient(180deg, color-mix(in srgb, var(--brand) 70%, #3FD0B8) 0%, var(--brand) 58%, color-mix(in srgb, var(--brand) 72%, black) 100%)' }}>
+                : 'linear-gradient(180deg, color-mix(in srgb, var(--brand) 70%, #A8B9D0) 0%, var(--brand) 58%, color-mix(in srgb, var(--brand) 72%, black) 100%)' }}>
               <button type="button" aria-label="Close settlement" onClick={onClose}
                 className="absolute right-3.5 top-3 size-[38px] rounded-full flex items-center justify-center text-white" style={{ background: 'rgba(255,255,255,.16)' }}>
                 <X className="size-4.5" />

@@ -1806,7 +1806,7 @@ const MessageBubble = memo(function MessageBubble({
   // The quoted original (swipe-to-reply).
   const quoted = msg.reply_to_id ? getMsg?.(msg.reply_to_id) : null
   const quotedMine = !!quoted && quoted.sender_id === userId
-  const quoteColor = quotedMine ? (isMine ? '#9be7c4' : 'var(--link)') : '#e7a36b'
+  const quoteColor = quotedMine ? (isMine ? '#C9D3E0' : 'var(--link)') : '#e7a36b'
   const quoteBlock = msg.reply_to_id && !isDeleted ? (
     <button type="button" onClick={e => { e.stopPropagation(); if (quoted) onJumpTo?.(msg.reply_to_id) }}
       style={{ display: 'block', width: '100%', minWidth: 'min(220px, 100%)', textAlign: 'left', border: 'none', cursor: quoted ? 'pointer' : 'default', marginBottom: 5, padding: '6px 6px 6px 9px', borderRadius: 8,
@@ -1877,7 +1877,7 @@ const MessageBubble = memo(function MessageBubble({
           }}>
             <div style={{
               position: 'relative', overflow: 'hidden', padding: '13px 14px 14px', color: '#fff',
-              background: isMine ? '#12625B' : '#15876F',
+              background: isMine ? '#303D50' : '#3E5068',
             }}>
               <span aria-hidden style={{ position: 'absolute', right: -18, top: -18, width: 72, height: 72, borderRadius: '50%', border: '12px solid rgba(255,255,255,0.12)' }} />
               <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-start', gap: 5, fontSize: 12, fontWeight: 700, lineHeight: 1.3, opacity: 0.9 }}>

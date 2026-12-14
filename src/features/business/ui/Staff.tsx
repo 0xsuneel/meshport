@@ -400,7 +400,7 @@ export function StaffModeHeader({ store, role, onExit, onBand }: StaffModeHeader
   const legend = ROLE_LEGEND[role]
   if (onBand) return (
     <header className="relative flex items-center gap-3 px-5 pt-4 pb-3">
-      <span className="size-10 rounded-full flex items-center justify-center shrink-0" style={{ background: 'var(--home-pill)', color: '#B8F0E0' }}>
+      <span className="size-10 rounded-full flex items-center justify-center shrink-0" style={{ background: 'var(--home-pill)', color: '#C9D3E0' }}>
         <ShieldCheck className="size-5" />
       </span>
       <div className="flex-1 min-w-0">

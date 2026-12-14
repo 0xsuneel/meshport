@@ -271,7 +271,7 @@ function showReadyPill(): void {
     Object.assign(el.style, {
       position: 'fixed', left: '50%', transform: 'translateX(-50%)', zIndex: '10000',
       top: 'calc(var(--safe-top) + 10px)', padding: '8px 14px', borderRadius: '999px',
-      border: 'none', background: 'var(--brand, #0F3D32)', color: '#fff', cursor: 'pointer',
+      border: 'none', background: 'var(--brand, #303D50)', color: '#fff', cursor: 'pointer',
       font: '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', boxShadow: '0 6px 20px rgba(0,0,0,0.25)',
     })
     el.addEventListener('click', () => { el.remove(); void switchToNewVersion() })
@@ -399,13 +399,13 @@ export function showUpdating(): void {
     // layout (64 px logo with the text under it, other colours), and after
     // the reload the logo vanished and the text jumped: two screens.
     const dark = document.documentElement.getAttribute('data-theme') === 'dark'
-    const ink = dark ? '#7CF0B8' : '#0F3D32'
+    const ink = dark ? '#A8B9D0' : '#303D50'
     const el = document.createElement('div')
     el.id = 'mp-updating'
     el.setAttribute('role', 'status')
     Object.assign(el.style, {
       position: 'fixed', inset: '0', zIndex: '10001', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: dark ? '#070B0A' : '#F6F8F7', color: ink, fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+      background: dark ? '#000000' : '#F4F6F9', color: ink, fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
     })
     const logo = document.createElement('div')
     Object.assign(logo.style, { width: '56px', height: '56px' })
@@ -441,7 +441,7 @@ function renderProgress(fraction: number): void {
       if (!document.documentElement.classList.contains('mp-updating')) return // not on an update screen
       const opening = !!splash && !splash.classList.contains('splash-hide') && !document.documentElement.classList.contains('mp-refresh')
       const dark = document.documentElement.getAttribute('data-theme') === 'dark'
-      const ink = opening ? '#A9D9CF' : dark ? '#7CF0B8' : '#0F3D32'
+      const ink = opening ? '#C9D3E0' : dark ? '#A8B9D0' : '#303D50'
       bar = document.createElement('div')
       bar.id = 'mp-update-progress'
       bar.setAttribute('role', 'progressbar')

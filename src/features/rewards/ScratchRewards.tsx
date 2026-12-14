@@ -22,7 +22,7 @@ import { ActiveOffers } from './ActiveOffers'
 const USDC_BLUE = '#2775CA'
 const BAND = '#0E2A28'
 const LOOKS = [
-  { bg: 'linear-gradient(160deg, #1A5C4C, #0F3D32)', strip: '#9FE3D2', coat: ['#1A5C4C', '#0F3D32'] },
+  { bg: 'linear-gradient(160deg, #3E5068, #303D50)', strip: '#C9D3E0', coat: ['#3E5068', '#303D50'] },
   { bg: 'linear-gradient(160deg, #E0A423, #A86B06)', strip: '#FFE08A', coat: ['#E0A423', '#A86B06'] },
   { bg: 'linear-gradient(160deg, #3B82D6, #1E4E9A)', strip: '#B9D6F7', coat: ['#3B82D6', '#1E4E9A'] },
   { bg: 'linear-gradient(160deg, #B5375A, #6E1630)', strip: '#F4B5C6', coat: ['#B5375A', '#6E1630'] },
@@ -190,7 +190,7 @@ export function ScratchRewards({ isDesktop, totalPoints, onPointsWon, onClaimUsd
   )
 
   const earn = [
-    { to: '/chat', bg: '#0F3D32', soft: '#E2ECE8', Icon: MessageCircle, k: 'PAY IN CHAT', line: 'Send money as you chat' },
+    { to: '/chat', bg: '#303D50', soft: '#E6EAF1', Icon: MessageCircle, k: 'PAY IN CHAT', line: 'Send money as you chat' },
     { to: '/swap', bg: '#2B5CE6', soft: '#E3ECFD', Icon: ArrowLeftRight, k: 'SWAP', line: 'USDC, EURC and cirBTC' },
     { to: '/multichain', bg: '#0E7490', soft: '#DDF3F8', Icon: Globe, k: 'MULTICHAIN', line: 'USDC across 20+ chains' },
     { to: '/splits', bg: '#C2410C', soft: '#FDEBDD', Icon: Layers, k: 'SPLIT', line: 'Share a bill with friends' },
@@ -201,7 +201,7 @@ export function ScratchRewards({ isDesktop, totalPoints, onPointsWon, onClaimUsd
       <style>{CSS}</style>
       {/* Banner */}
       <div style={{ position: 'relative', margin: `4px ${m}px 0`, height: 168, borderRadius: 22, overflow: 'hidden', padding: '18px 16px',
-        background: 'linear-gradient(120deg, color-mix(in srgb, #1A5C4C 16%, var(--surface)) 0%, color-mix(in srgb, #3B9BC8 16%, var(--surface)) 100%)' }}>
+        background: 'linear-gradient(120deg, color-mix(in srgb, #3E5068 16%, var(--surface)) 0%, color-mix(in srgb, #3B9BC8 16%, var(--surface)) 100%)' }}>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 800, color: 'var(--brand-text)' }}>
           <i style={{ width: 18, height: 18, borderRadius: 6, background: 'var(--brand)', display: 'grid', placeItems: 'center', color: '#fff', fontStyle: 'normal', fontSize: 12 }}>✦</i> Scratch &amp; win
         </div>

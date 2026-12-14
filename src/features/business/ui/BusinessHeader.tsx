@@ -113,7 +113,7 @@ export function BusinessHeader({
             aria-label={onSwitchStore ? `Switch store, now ${storeName}` : undefined}
             className="flex items-center gap-1 min-w-0 text-left disabled:cursor-default">
             <span className={`text-[15px] font-bold truncate ${onBand ? 'text-white' : 'text-text-primary'}`} style={{ letterSpacing: '-0.3px' }}>{storeName}</span>
-            {status === 'verified' && <ShieldCheck className={`size-4 shrink-0 ${onBand ? '' : 'text-brand-text'}`} style={onBand ? { color: '#8FE9CB' } : undefined} aria-label="Verified" />}
+            {status === 'verified' && <ShieldCheck className={`size-4 shrink-0 ${onBand ? '' : 'text-brand-text'}`} style={onBand ? { color: '#C9D3E0' } : undefined} aria-label="Verified" />}
             {status === 'review' && <Clock className="size-3.5 text-warning shrink-0" aria-label="Under review" />}
             {onSwitchStore && <ChevronDown className={`size-4 shrink-0 ${onBand ? 'text-white/80' : 'text-text-muted'}`} />}
           </button>

@@ -2735,7 +2735,7 @@ export function HomePage() {
     // 27 Nov: the same card as the rest of Home (no brand teal) - dark grey or white with the theme.
     // No shadow (2 Dec 2026): with one it looked like it floated over the band.
     // 13 Dec 2026: a deep green card, light and dark (14 Dec: the brand fill,
-    // #0F3D32 light / #145C49 dark, so it shows on the dark page too),
+    // #303D50 light / #33445A dark, so it shows on the dark page too),
     // with white text.
     // 14 Dec 2026: a slim bar, the column's full width like the cards under it.
     padding: '18px 4px 18px 0', background: 'var(--hero-fill)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 18,

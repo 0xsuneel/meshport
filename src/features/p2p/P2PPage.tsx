@@ -1808,7 +1808,7 @@ export function P2PTradePage() {
           <motion.div data-leave-guard="" initial={DIALOG_BACKDROP.initial} animate={DIALOG_BACKDROP.animate} exit={DIALOG_BACKDROP.exit}
             transition={DIALOG_BACKDROP.transition}
             style={{ position: 'fixed', inset: 0, background: POPUP_DIM, zIndex: 200, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16 }}>
-            <MeshLoader size={44} color="#5CD6CB" label="Processing" />
+            <MeshLoader size={44} color="#A8B9D0" label="Processing" />
             <p style={{ fontSize: 15, fontWeight: 600, color: '#fff' }}>Notifying the seller…</p>
             <p style={{ fontSize: 12, color: COLORS.muted, textAlign: 'center', maxWidth: 260 }}>Recording on Arc that you've paid - the seller can no longer cancel.</p>
           </motion.div>

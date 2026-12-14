@@ -8,7 +8,7 @@
 // errorCorrectionLevel 'H' (30%) covers the cleared centre (~7% of the code);
 // checked with a QR decoder at 120px-703px for pay links and wallet URIs.
 
-const TEAL = '#0F3D32'
+const TEAL = '#303D50'
 
 /** The MeshPort mark (public/favicon.svg geometry) as vectors, centred in a
  *  `size` box: `color` lines and dots, the dots filled with `bg`. */

@@ -40,7 +40,7 @@ export const NEWS_SOURCE_TINT: Record<NewsSource, string> = {
   circle: '#2B3566',
   circle_dev: '#232F48',
   arc_status: '#7A421B',
-  meshport: '#1C7A72',
+  meshport: '#303D50',
 }
 
 /** Where "Read full article" goes, as shown on the button. */

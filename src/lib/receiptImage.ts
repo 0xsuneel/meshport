@@ -5,11 +5,11 @@
 // the explorer it can be checked on, then the scalloped till-roll edge.
 import { drawMark } from './qrLogo'
 
-const TEAL = '#0F3D32'
+const TEAL = '#303D50'
 const INK = '#1B1D1F'
 const MUTED = '#5B6168'
 const LINE = '#E3E8E6'
-const PAGE = '#EEF3F1'
+const PAGE = '#EEF1F6'
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
 
 export type ReceiptImage = {
@@ -77,7 +77,7 @@ export function drawReceiptImage(o: ReceiptImage): HTMLCanvasElement {
     g.beginPath(); g.moveTo(X + 30, y); g.lineTo(X + CW - 30, y); g.stroke(); g.setLineDash([])
   }
   const avatar = (cx: number, cy: number, r: number, letters: string, size: number) => {
-    g.fillStyle = '#E3EFEA'; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill()
+    g.fillStyle = '#E6EAF1'; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill()
     g.fillStyle = TEAL; g.font = `800 ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'
     g.fillText(letters, cx, cy + 1)
   }
@@ -124,7 +124,7 @@ export function drawReceiptImage(o: ReceiptImage): HTMLCanvasElement {
     tear(y); y += TEAR / 2 + 22
     o.parties.forEach((p, i) => {
       if (i) {
-        g.fillStyle = '#E3EFEA'; g.beginPath(); g.arc(X + IN + 34, y + ARROW / 2 - 4, 14, 0, Math.PI * 2); g.fill()
+        g.fillStyle = '#E6EAF1'; g.beginPath(); g.arc(X + IN + 34, y + ARROW / 2 - 4, 14, 0, Math.PI * 2); g.fill()
         g.strokeStyle = TEAL; g.lineWidth = 2.6; g.beginPath()
         g.moveTo(X + IN + 34, y + 6); g.lineTo(X + IN + 34, y + 20); g.moveTo(X + IN + 28, y + 14); g.lineTo(X + IN + 34, y + 20); g.lineTo(X + IN + 40, y + 14); g.stroke()
         g.strokeStyle = LINE; g.lineWidth = 2; g.beginPath(); g.moveTo(X + IN + 92, y + ARROW / 2 - 4); g.lineTo(X + CW - IN, y + ARROW / 2 - 4); g.stroke()

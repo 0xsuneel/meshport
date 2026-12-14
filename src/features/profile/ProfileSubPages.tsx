@@ -193,8 +193,8 @@ const APPEARANCE_OPTIONS: { mode: ThemeMode; label: string; description: string;
 // what light/dark actually look like regardless of the page's own current
 // theme - pulled straight from the light/dark blocks in index.css.
 const PREVIEW_PALETTE: Record<'light' | 'dark', { bg: string; surface: string; border: string; text: string; textSecondary: string; brand: string }> = {
-  light: { bg: '#F6F8F7', surface: '#FFFFFF', border: '#E6ECE9', text: '#1B1D1F', textSecondary: '#45494D', brand: '#0F3D32' },
-  dark:  { bg: '#000000', surface: '#111111', border: '#1F1F1F', text: '#FFFFFF', textSecondary: '#B4B4B4', brand: '#0F3D32' },
+  light: { bg: '#F4F6F9', surface: '#FFFFFF', border: '#E2E7EE', text: '#1D1D1F', textSecondary: '#45494D', brand: '#303D50' },
+  dark:  { bg: '#000000', surface: '#1C1C1E', border: '#2C2C2E', text: '#FFFFFF', textSecondary: '#AEAEB2', brand: '#A8B9D0' },
 }
 
 // Desktop-only: a live mock of the app chrome so picking a theme shows what
@@ -267,14 +267,14 @@ function AppearanceBanner({ dark, onToggle }: { dark: boolean; onToggle: () => v
         <div style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-0.2px', marginTop: 10 }}>Make MeshPort yours</div>
         <div style={{ fontSize: 13, color: 'rgba(255,255,255,0.82)', marginTop: 2, lineHeight: 1.35 }}>Light, dark, or match your phone.</div>
       </div>
-      {phone('#F6F8F7', 'rgba(0,0,0,0.12)', { right: 74, top: 14, transform: 'rotate(-8deg)' })}
+      {phone('#F4F6F9', 'rgba(0,0,0,0.12)', { right: 74, top: 14, transform: 'rotate(-8deg)' })}
       {phone('#0B0B0B', 'rgba(255,255,255,0.2)', { right: 30, top: 18, transform: 'rotate(8deg)' })}
       <button type="button" role="switch" aria-checked={dark} aria-label="Dark theme" onClick={onToggle}
         style={{ position: 'absolute', right: 14, bottom: 14, width: 60, height: 32, borderRadius: 16, padding: 0, cursor: 'pointer',
           background: 'rgba(255,255,255,0.18)', border: '1px solid rgba(255,255,255,0.25)' }}>
         <span style={{ position: 'absolute', top: 3, left: 3, width: 24, height: 24, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
           background: dark ? '#0D1F1D' : '#fff', transform: dark ? 'translateX(28px)' : 'none', transition: 'transform .35s cubic-bezier(.3,1.4,.5,1), background-color .35s' }}>
-          {dark ? <Moon className="w-3.5 h-3.5" style={{ color: '#8FE9CB' }} /> : <Sun className="w-3.5 h-3.5" style={{ color: 'var(--brand)' }} />}
+          {dark ? <Moon className="w-3.5 h-3.5" style={{ color: '#A8B9D0' }} /> : <Sun className="w-3.5 h-3.5" style={{ color: 'var(--brand)' }} />}
         </span>
       </button>
     </div>

@@ -24,7 +24,7 @@ export interface ShopMapProps {
 }
 
 const PIN_HTML = `<svg width="34" height="44" viewBox="0 0 34 44" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-<path d="M17 43s14-14.2 14-25.5C31 8.9 24.7 3 17 3S3 8.9 3 17.5C3 28.8 17 43 17 43z" fill="#0f6b5c" stroke="#fff" stroke-width="2.5"/>
+<path d="M17 43s14-14.2 14-25.5C31 8.9 24.7 3 17 3S3 8.9 3 17.5C3 28.8 17 43 17 43z" fill="#303D50" stroke="#fff" stroke-width="2.5"/>
 <circle cx="17" cy="17" r="5.5" fill="#fff"/></svg>`
 
 let leafletP: Promise<typeof L> | null = null
@@ -71,7 +71,7 @@ export function ShopMap({ center, approx, onPick, className = '', fallback = { l
     mark.current?.remove(); mark.current = null
     if (!center) return
     if (approx && !onPick) {
-      mark.current = Lf.circle([center.lat, center.lng], { radius: 500, color: '#0f6b5c', weight: 2, fillOpacity: 0.15 }).addTo(m)
+      mark.current = Lf.circle([center.lat, center.lng], { radius: 500, color: '#303D50', weight: 2, fillOpacity: 0.15 }).addTo(m)
     } else {
       const icon = Lf.divIcon({ html: PIN_HTML, className: 'mp-pin', iconSize: [34, 44], iconAnchor: [17, 43] })
       const mk = Lf.marker([center.lat, center.lng], { icon, draggable: !!onPick, keyboard: !!onPick, title: label ?? 'Shop', alt: label ?? 'Shop' }).addTo(m)

@@ -154,7 +154,7 @@ export const NearbyMap = forwardRef<NearbyMapHandle, NearbyMapProps>(function Ne
         node.setAttribute('role', 'button')
         node.setAttribute('aria-label', `${g.items.length} places - zoom in`)
         Object.assign(node.style, {
-          width: '40px', height: '40px', borderRadius: '999px', background: allOsm ? OSM_GREY : '#1f5c52', color: '#fff', fontWeight: '700', fontSize: '14px',
+          width: '40px', height: '40px', borderRadius: '999px', background: allOsm ? OSM_GREY : '#303D50', color: '#fff', fontWeight: '700', fontSize: '14px',
           display: 'flex', alignItems: 'center', justifyContent: 'center', border: '3px solid #fff', boxShadow: '0 2px 8px rgba(0,0,0,.25)', cursor: 'pointer',
         })
         node.addEventListener('click', e => {

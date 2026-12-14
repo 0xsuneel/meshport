@@ -107,7 +107,7 @@ export function mapsSearchUrl(what: string, at: LatLng | null): string {
 // ── Pins ────────────────────────────────────────────────────────────────────
 const PIN: Partial<Record<MainCategoryId, string>> & { default: string } = {
   health: '#d9483b', food: '#c77a12', shop: '#1f7a5c', beauty: '#9b4fb8', edu: '#2f6fd6', travel: '#0f8fa0',
-  transport: '#4a5a8a', vehicles: '#5a6470', default: '#1f5c52',
+  transport: '#4a5a8a', vehicles: '#5a6470', default: '#303D50',
 }
 /** A place's pin colour - red for health, so help stands out. */
 export const pinColor = (category: string): string => PIN[(mainCategory(category)?.id ?? 'default') as keyof typeof PIN] ?? PIN.default
