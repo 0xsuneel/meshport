@@ -74,7 +74,7 @@ export function AutoSettleCard({
       )}
 
       <p className="text-xs text-text-muted border-t border-border pt-3">
-        <span className="font-semibold text-text-secondary">Auto-settle is on.</span> Money waiting 24 hours on another network ($1 or more) moves to your Arc balance by itself when you open MeshPort.
+        <span className="font-semibold text-text-secondary">Auto-settle is on.</span> Money waiting 12 hours on another network ($1 or more) moves to your Arc balance by itself when you open MeshPort.
       </p>
     </div>
   )

@@ -5,10 +5,10 @@ const now = 1_800_000_000_000
 const day = AUTO_SETTLE_AFTER_MS
 
 describe('autoSettleDue', () => {
-  it('settles $1 or more that has waited 24 hours', () => {
+  it('settles $1 or more that has waited 12 hours', () => {
     expect(autoSettleDue([{ id: 'Base_Sepolia', balance: 1 }], { Base_Sepolia: now - day }, now)).toBe(true)
   })
-  it('waits under 24 hours', () => {
+  it('waits under 12 hours', () => {
     expect(autoSettleDue([{ id: 'Base_Sepolia', balance: 50 }], { Base_Sepolia: now - day + 60_000 }, now)).toBe(false)
   })
   it('leaves less than $1', () => {

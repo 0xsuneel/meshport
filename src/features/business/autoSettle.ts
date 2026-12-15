@@ -60,11 +60,11 @@ export function useAutoSettle(waitingTotal: number) {
 
 // ── Automatic settle (15 Dec 2026) ──────────────────────────────────────────
 // USDC paid to the business on another chain moves to its Arc balance by
-// itself once it has waited 24 hours and the chain holds at least $1 - when
+// itself once it has waited 12 hours and the chain holds at least $1 - when
 // the owner has MeshPort open (the signature is theirs, made silently on
 // this device). Locked wallet: the reminder above stays the way.
 
-export const AUTO_SETTLE_AFTER_MS = 24 * 3_600_000
+export const AUTO_SETTLE_AFTER_MS = 12 * 3_600_000
 export const AUTO_SETTLE_MIN = 1
 
 const SEEN_KEY = 'meshport_settle_seen'
@@ -83,7 +83,7 @@ export function noteWaiting(wallet: string, balances: { id: string; balance: num
 
 /**
  * Should a settle start by itself now? Yes when a chain holds at least $1
- * that has waited 24 hours: from its oldest unsettled payment, or from when
+ * that has waited 12 hours: from its oldest unsettled payment, or from when
  * this device first saw it (a send MeshPort has no payment for). Pure.
  */
 export function autoSettleDue(chains: { id: string; balance: number }[], waitingSince: Record<string, number | undefined>, now = Date.now()): boolean {
