@@ -64,3 +64,7 @@ begin
 end $$;
 revoke execute on function public.savings_pot_move(uuid, numeric) from public;
 grant execute on function public.savings_pot_move(uuid, numeric) to anon, authenticated;
+
+-- Trigger-only helpers: not callable through the API.
+revoke execute on function public.savings_pots_cap() from public, anon, authenticated;
+revoke execute on function public.savings_pots_touch() from public, anon, authenticated;
