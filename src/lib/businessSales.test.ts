@@ -22,6 +22,37 @@ describe('businessSales', () => {
     expect(merged.find(p => p.id === 'rcpt_r3')!.method).toBe('own_transfer')
   })
 
+  it('mergeSales: only USDC that landed in the business wallet on another chain is held there', () => {
+    const b = '0x' + 'b'.repeat(40)
+    const other = { chain: 'Ethereum_Sepolia', status: 'confirmed' as const }
+    const orders = [
+      // Landed in the business's own Ethereum wallet, not settled yet.
+      pay('held', 1, 0, { ...other, method: 'external_ub', txHash: '0xheld' }),
+      // Paid on Ethereum over CCTP straight into the Arc balance: no receipt there.
+      pay('cctp', 1, 0, { ...other, method: 'external_arc', txHash: '0xcctp' }),
+      // A direct payment bridged to Arc, recorded as external_ub: still no receipt.
+      pay('bridged', 1, 0, { ...other, method: 'external_ub', txHash: '0xbridged' }),
+      // Landed there, then moved by a Settle all.
+      pay('settled', 1, 0, { ...other, method: 'external_ub', txHash: '0xsettled' }),
+      pay('arc', 1, 0),
+    ]
+    const receipts = [
+      rcpt('held', 1, b, { chain: 'Ethereum_Sepolia' }),
+      rcpt('settled', 1, b, { chain: 'Ethereum_Sepolia', settlementId: 's1' }),
+      rcpt('loose', 2, b, { chain: 'Ethereum_Sepolia' }),
+      rcpt('moved', 2, b, { chain: 'Ethereum_Sepolia', status: 'converted' }),
+    ]
+    const by = new Map(mergeSales(orders, receipts, null).map(p => [p.id, p]))
+    expect(by.get('held')!.heldOnChain).toBe(true)
+    expect(by.get('cctp')!.heldOnChain).toBe(false)
+    expect(by.get('bridged')!.heldOnChain).toBe(false)
+    expect(by.get('settled')!.heldOnChain).toBe(false)
+    expect(by.get('settled')!.settlementId).toBe('s1')
+    expect(by.get('arc')!.heldOnChain).toBeUndefined()
+    expect(by.get('rcpt_loose')!.heldOnChain).toBe(true)
+    expect(by.get('rcpt_moved')!.heldOnChain).toBe(false)
+  })
+
   it('summarizeSales counts the window and compares with the one before', () => {
     const sales = [
       pay('a', 30, 1, { customerUsername: 'ravi' }), pay('b', 10, 2, { customerUsername: 'ravi' }), pay('c', 20, 3, { customerUsername: 'anu' }),
