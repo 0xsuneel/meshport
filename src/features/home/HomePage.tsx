@@ -606,7 +606,8 @@ const HOME_TILE_COUNT = 6
 // 13 Dec 2026: Home shows eight tiles in a grid (the user's reference layout).
 // 14 Dec 2026: nothing Home already has - Scan QR and Rewards are in the bottom
 // bar, Pay / Receive / Swap / Multichain on the balance card.
-const DEFAULT_HOME_TILES = ['insights', 'p2p', 'nearby', 'split', 'request', 'bring']
+// 15 Dec 2026: new users start with Earn, Transfer, Bring funds, P2P, Insights, Nearby.
+const DEFAULT_HOME_TILES = ['save', 'transfer', 'bring', 'p2p', 'insights', 'nearby']
 const ON_HOME_ALREADY = new Set(['scan', 'rewards', 'swap', 'hub'])
 const HOME_TILE_TONES: TileTone[] = ['peach', 'butter', 'mint', 'peach', 'mint', 'butter', 'butter', 'mint'] // Home's grid: by position
 const HOME_TILES_KEY = 'mp_home_tiles'
