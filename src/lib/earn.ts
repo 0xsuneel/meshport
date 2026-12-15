@@ -45,7 +45,9 @@ export async function listVaults(): Promise<EarnVault[]> {
   const k = await kit()
   const r = await k.earn.exploreVaults({ chain: EARN_CHAIN, sortBy: 'apy' })
   return (r?.vaults ?? [])
-    .filter((v: any) => v.asset === 'USDC' || v.asset === 'EURC')
+    // Arc docs: only deposit into a vault whose status is 'active' - a
+    // 'low_liquidity' one may not have enough to pay withdrawals.
+    .filter((v: any) => (v.asset === 'USDC' || v.asset === 'EURC') && (v.liquidityProfile?.status ?? v.status ?? 'active') === 'active')
     .map((v: any) => ({
       address: v.address ?? v.vaultAddress,
       name: v.name,
@@ -91,13 +93,27 @@ export async function earnWithdraw(signer: WalletAccount, vaultAddress: string, 
   return r?.txHash
 }
 
-/** Plain words for the Earn errors people can hit. */
+/** Plain words for the Earn errors people can hit (codes from Arc's
+ *  "Earn error handling" reference). */
 export function earnErrorText(e: unknown): string {
   const any = e as any
-  const code = String(any?.name ?? any?.code ?? '')
+  const code = `${any?.name ?? ''} ${any?.code ?? ''}`
   const msg = String(any?.message ?? e ?? '')
-  if (/SHARES_LOCKED/i.test(code + msg)) return `This vault locks savings for a while after each deposit. ${msg.match(/until[^.]*/i)?.[0] ?? 'Try again later.'}`
-  if (/INSUFFICIENT_LIQUIDITY/i.test(code + msg)) return "The vault can't pay out that much right now. Try a smaller amount."
+  const trace = any?.cause?.trace ?? {}
+  const has = (name: string, num: number) => code.includes(name) || String(any?.code) === String(num) || msg.includes(name)
+  if (has('SHARES_LOCKED', 1107)) {
+    const t = trace.unlockTime ? new Date(trace.unlockTime) : null
+    return t && !isNaN(+t)
+      ? `This vault locks savings for a while after each deposit. You can withdraw after ${t.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.`
+      : 'This vault locks savings for a while after each deposit. Try again later.'
+  }
+  if (has('INSUFFICIENT_LIQUIDITY', 8106)) {
+    const max = Number(trace.maxWithdrawable)
+    return max > 0 ? `The vault can pay out up to ${max.toFixed(2)} right now. Try that amount or less.` : "The vault can't pay out that much right now. Try a smaller amount or later."
+  }
+  if (has('PAUSED', 8104)) return 'This vault has paused deposits and withdrawals for now. Try again later.'
+  if (has('SIGNATURE_REJECTED', 1103) || /signature.*(expired|reject)/i.test(msg)) return 'The approval timed out (it lasts 4 minutes). Try again and confirm straight away.'
+  if (has('VAULT_NOT_FOUND', 1100) || has('UNSUPPORTED_VAULT', 1102)) return "This vault isn't available any more. Pick another one."
   if (/reject|denied|cancel/i.test(msg)) return 'Cancelled.'
   if (/fetch|network|timeout|retry attempts/i.test(msg)) return "Couldn't reach Circle's Earn service. Check your connection and try again."
   return msg.slice(0, 160) || 'Something went wrong - try again'

@@ -263,7 +263,7 @@ function MoveMoneySheet({ move, spendable, isDesktop, onClose, onDone, walletAdd
       case 'pot-add': return { title: `Add to ${move.pot.name}`, max: spendable, maxLabel: 'Available', cta: 'Save', note: 'You can move it back to your balance anytime.' }
       case 'pot-back': return { title: `Move back from ${move.pot.name}`, max: move.pot.amount, maxLabel: 'In this pot', cta: 'Move back', note: 'It goes back to Available to spend.' }
       case 'earn-in': return { title: `Deposit to ${move.vault.name}`, max: move.vault.asset === 'USDC' ? spendable : Infinity, maxLabel: 'Available', cta: 'Deposit', note: `${pct(move.vault.apy)} APY now. Rates change and aren't guaranteed; some vaults lock deposits for a while.` }
-      case 'earn-out': return { title: `Withdraw from ${move.vault.name}`, max: move.position?.balance ?? 0, maxLabel: 'In this vault', cta: 'Withdraw', note: 'Goes back to your wallet on Arc.' }
+      case 'earn-out': return { title: `Withdraw from ${move.vault.name}`, max: move.position?.balance ?? 0, maxLabel: 'In this vault', cta: 'Withdraw', note: 'Goes back to your wallet on Arc. The first withdrawal from a vault asks for two confirmations.' }
     }
   }, [move, spendable])
 
