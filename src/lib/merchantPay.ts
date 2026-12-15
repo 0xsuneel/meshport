@@ -15,7 +15,7 @@
 import { ARC_MEMO_CONTRACT, memoTransferData as encodeMemoTransfer, checkoutAddress, checkoutPayData } from './arcMemo'
 export { ARC_MEMO_CONTRACT, orderMemoId } from './arcMemo'
 import { encodeFunctionData, parseUnits, createPublicClient, http, erc20Abi, pad, concat, type Hex } from 'viem'
-import { CCTP_DOMAINS, chainSupportsForwarder } from '@/blockchain/chains'
+import { CCTP_DOMAINS } from '@/blockchain/chains'
 import { TOKEN_MESSENGER_V2, maxFeeFromIris } from './fastCctp'
 import { FORWARD_HOOK, FAST_FINALITY, ARC_DOMAIN } from './gaslessBridge'
 import { IRIS } from './cctpTracker'
@@ -824,7 +824,7 @@ export async function ensureChain(w: BrowserWallet, chain: PayChain) {
 
 /** Arc Testnet as a pay chain (USDC is the native coin). */
 export { ARC_PAY_CHAIN } from './merchantPayBasics'
-import { ARC_PAY_CHAIN } from './merchantPayBasics'
+import { ARC_PAY_CHAIN, intoArcFrom } from './merchantPayBasics'
 
 /**
  * Pay on Arc from the wallet this page is open in (MetaMask / OKX / Trust /
@@ -935,10 +935,7 @@ const BURN_WITH_HOOK_ABI = [{
 }] as const
 
 /** Can a payer on `chainKey` pay a business straight into its Arc balance? */
-export function canPayDirectToArc(chainKey: string): boolean {
-  if (chainKey === ARC_CHAIN_KEY || CCTP_DOMAINS[chainKey] == null) return false
-  return chainSupportsForwarder(chainKey === 'Polygon_Sepolia' ? 'Polygon_Amoy_Testnet' : chainKey)
-}
+export const canPayDirectToArc = intoArcFrom
 
 export type DirectToArcQuote = {
   amount: number; fee: number; total: number; totalUnits: bigint

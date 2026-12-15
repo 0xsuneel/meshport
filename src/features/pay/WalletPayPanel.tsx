@@ -72,11 +72,9 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
   // Sent, but attaching it to the order failed: the shop's watcher still matches it.
   const [unconfirmed, setUnconfirmed] = useState(false)
 
-  // Paying a business from another chain: straight into its Arc balance
-  // (default) or a plain send on that chain.
-  const directOffered = directToArc && payee === 'shop' && canPayDirectToArc(chain.id)
-  const [intoArc, setIntoArc] = useState(true)
-  const direct = directOffered && intoArc
+  // Paying a business that receives on Arc from another chain: always
+  // straight into its Arc balance - no plain send on that chain.
+  const direct = directToArc && payee === 'shop' && canPayDirectToArc(chain.id)
   const [quote, setQuote] = useState<DirectToArcQuote | null>(null)
   const [quoting, setQuoting] = useState(false)
 
@@ -219,19 +217,6 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
             onChange={e => setTyped(sanitizeAmountInput(e.target.value, tokenDecimals('USDC')))}
             style={{ width: `${Math.max(4, typed.length) + 0.6}ch`, maxWidth: 220, fontSize: 32, fontWeight: 800, textAlign: 'center', background: 'transparent', border: 'none', outline: 'none', color: 'var(--text-primary)' }} />
           <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>USDC</span>
-        </div>
-      )}
-
-      {directOffered && (
-        <div role="radiogroup" aria-label="Where the shop receives it" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, padding: 4, borderRadius: 12, background: 'color-mix(in srgb, var(--text-primary) 5%, transparent)' }}>
-          {([[true, 'Into Arc balance'], [false, `On ${chain.label}`]] as const).map(([v, label]) => (
-            <button key={label} type="button" role="radio" aria-checked={intoArc === v} disabled={step !== 'idle'} onClick={() => setIntoArc(v)}
-              style={{ padding: '8px 6px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700,
-                background: intoArc === v ? 'var(--surface)' : 'transparent', color: intoArc === v ? 'var(--text-primary)' : 'var(--text-secondary)',
-                boxShadow: intoArc === v ? 'var(--soft-card)' : 'none' }}>
-              {label}
-            </button>
-          ))}
         </div>
       )}
 

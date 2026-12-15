@@ -23,6 +23,7 @@ import {
   watchPayment, STATUS_LABEL, orderPaySendUrl, isOrderPayable, ARC_PAY_CHAIN, expiryText, type PaymentView,
   orderKindOf, orderTitle,   billLines,
 } from '@/lib/merchantPay'
+import { intoArcFrom } from '@/lib/merchantPayBasics'
 
 // Every chain merchant-pay accepts has a logo in the shared map (Arc is separate).
 const logo = (id: string) => id === 'Arc_Testnet' ? '/logos/chains/arc.svg' : chainLogoSrc(id)
@@ -221,7 +222,9 @@ export function MerchantPayPage() {
                   </AnimatePresence>
                 </div>
                 <p className="text-[12px] leading-snug text-text-muted">
-                  Send only <b className="text-text-primary">USDC on {net.label}</b> - other tokens or networks won't reach {view.merchantName ?? 'them'}.
+                  {!view.personal && directToArc && intoArcFrom(payChain.id)
+                    ? <>Pay with <b className="text-text-primary">USDC on {net.label}</b> - it lands in {view.merchantName ?? 'their'}{view.merchantName ? "'s" : ''} Arc balance.</>
+                    : <>Send only <b className="text-text-primary">USDC on {net.label}</b> - other tokens or networks won't reach {view.merchantName ?? 'them'}.</>}
                 </p>
               </div>
             )}

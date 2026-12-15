@@ -22,6 +22,7 @@ import { ARC_PAY_CHAIN, type PayChain } from '@/lib/merchantPayBasics'
 import { lazyRetry } from '@/lib/lazyRetry'
 import { ShopStrip } from '@/features/shop/shopBits'
 import type { BrowserWallet } from '@/lib/merchantPay'
+import { intoArcFrom } from '@/lib/merchantPayBasics'
 
 const WalletPayPanel = lazyRetry(() => import('./WalletPayPanel').then(m => ({ default: m.WalletPayPanel })), 'WalletPayPanel')
 
@@ -299,7 +300,9 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
           <p className="text-xs font-semibold text-text-secondary">Pay on network</p>
           <NetworkChips chains={netChains} selected={netId} onSelect={chooseNet} />
           <p className="text-[12px] leading-snug text-text-muted">
-            Send only <b className="text-text-primary">USDC on {net.label}</b> - other tokens or networks won't reach {shopTitle(shop)}.
+            {directToArc && intoArcFrom(payChain.id)
+              ? <>Pay with <b className="text-text-primary">USDC on {net.label}</b> - it lands in {shopTitle(shop)}'s Arc balance.</>
+              : <>Send only <b className="text-text-primary">USDC on {net.label}</b> - other tokens or networks won't reach {shopTitle(shop)}.</>}
           </p>
           {conn && (
             <p className={`text-[13px] font-semibold tabular-nums ${typeof bal === 'number' && value > bal ? 'text-danger' : 'text-text-secondary'}`} aria-live="polite">
