@@ -60,12 +60,15 @@ export function useAutoSettle(waitingTotal: number) {
 
 // ── Automatic settle (15 Dec 2026) ──────────────────────────────────────────
 // USDC paid to the business on another chain moves to its Arc balance by
-// itself once it has waited 12 hours and the chain holds at least $1 - when
+// itself: at once when a chain holds $5 or more, else once $1 or more has
+// waited 12 hours - when
 // the owner has MeshPort open (the signature is theirs, made silently on
 // this device). Locked wallet: the reminder above stays the way.
 
 export const AUTO_SETTLE_AFTER_MS = 12 * 3_600_000
 export const AUTO_SETTLE_MIN = 1
+/** $5 or more on a network settles at once, without the 12-hour wait. */
+export const AUTO_SETTLE_NOW = 5
 
 const SEEN_KEY = 'meshport_settle_seen'
 
@@ -89,6 +92,7 @@ export function noteWaiting(wallet: string, balances: { id: string; balance: num
 export function autoSettleDue(chains: { id: string; balance: number }[], waitingSince: Record<string, number | undefined>, now = Date.now()): boolean {
   return chains.some(c => {
     const since = waitingSince[c.id]
+    if (c.balance >= AUTO_SETTLE_NOW) return true
     return c.balance >= AUTO_SETTLE_MIN && since != null && now - since >= AUTO_SETTLE_AFTER_MS
   })
 }

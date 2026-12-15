@@ -574,8 +574,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   // security, appearance) are open.
   const locked = !isMerchant
 
-  // Automatic settle: USDC waiting on another chain for 12 hours ($1 or
-  // more) moves to Arc by itself while the owner has MeshPort open. Waiting
+  // Automatic settle while the owner has MeshPort open: $5 or more on another
+  // chain moves to Arc at once; $1 or more once it has waited 12 hours. Waiting
   // since = its oldest unsettled payment there, or when this device first
   // saw it. Once per visit; a locked wallet leaves it to the reminder.
   const autoTried = useRef(false)

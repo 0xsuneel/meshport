@@ -9,13 +9,17 @@ describe('autoSettleDue', () => {
     expect(autoSettleDue([{ id: 'Base_Sepolia', balance: 1 }], { Base_Sepolia: now - day }, now)).toBe(true)
   })
   it('waits under 12 hours', () => {
-    expect(autoSettleDue([{ id: 'Base_Sepolia', balance: 50 }], { Base_Sepolia: now - day + 60_000 }, now)).toBe(false)
+    expect(autoSettleDue([{ id: 'Base_Sepolia', balance: 4 }], { Base_Sepolia: now - day + 60_000 }, now)).toBe(false)
+  })
+  it('settles $5 or more at once', () => {
+    expect(autoSettleDue([{ id: 'Base_Sepolia', balance: 5 }], {}, now)).toBe(true)
+    expect(autoSettleDue([{ id: 'Base_Sepolia', balance: 4.99 }], { Base_Sepolia: now - 60_000 }, now)).toBe(false)
   })
   it('leaves less than $1', () => {
     expect(autoSettleDue([{ id: 'Base_Sepolia', balance: 0.99 }], { Base_Sepolia: now - 3 * day }, now)).toBe(false)
   })
   it('needs to know how long it waited', () => {
-    expect(autoSettleDue([{ id: 'Base_Sepolia', balance: 5 }], {}, now)).toBe(false)
+    expect(autoSettleDue([{ id: 'Base_Sepolia', balance: 4 }], {}, now)).toBe(false)
   })
 })
 
