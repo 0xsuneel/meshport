@@ -307,7 +307,7 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
           )}
         </div>
         <Suspense fallback={<div className="h-40" />}>
-          <WalletPayPanel key={panelKey} to={wallet} amount={value >= 0.01 && !limitError ? value : null} hideTyped chain={payChain} onSent={onSent} onPaid={onPaid} connected={conn?.wallet ?? null} onConnect={w => void connect(w)} connecting={connecting} onDone={restartPanel} />
+          <WalletPayPanel key={panelKey} to={wallet} amount={value >= 0.01 && !limitError ? value : null} hideTyped chain={payChain} directToArc onSent={onSent} onPaid={onPaid} connected={conn?.wallet ?? null} onConnect={w => void connect(w)} connecting={connecting} onDone={restartPanel} />
         </Suspense>
         {/* MeshPort pays on Arc only: the button is left out while another network is picked. */}
         {net.native && (

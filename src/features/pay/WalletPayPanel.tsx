@@ -9,13 +9,16 @@ import { CheckCircle2, Copy, Wallet, ExternalLink } from 'lucide-react'
 import { useUIStore } from '@/store'
 import { formatAmount, copyToClipboard } from '@/lib/utils'
 import {
-  discoverWallets, payArcFromBrowserWallet, payWithBrowserWallet, walletAppLinks, submitPayment, gasCoin, txExplorerUrl,
+  discoverWallets, payArcFromBrowserWallet, payWithBrowserWallet, canPayDirectToArc, quoteDirectToArc, payDirectToArcFromBrowserWallet, type DirectToArcQuote, walletAppLinks, submitPayment, gasCoin, txExplorerUrl,
   ARC_PAY_CHAIN, type BrowserWallet, type PayChain,
   } from '@/lib/merchantPay'
 import { MERCHANT_QR_NETWORK_NAME } from '@/lib/merchantQr'
 import { ARC_CHAIN_KEY } from '@/lib/chainExplorers'
 import { useLeaveGuard } from '@/lib/leaveGuard'
 import { sanitizeAmountInput, tokenDecimals } from '@/components/ui/AmountKeypad'
+
+// Circle's fee is fractions of a cent: shown to 4 places so the total matches the wallet.
+const usd4 = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
 
 type Props = {
   /** Recipient wallet on Arc. */
@@ -44,9 +47,12 @@ type Props = {
   payee?: 'shop' | 'person'
   /** The person's name, used in the wording when payee is 'person'. */
   payeeName?: string | null
+  /** A business is paid: from another chain the payment can land straight in
+   *  its Arc balance (Circle CCTP + forwarder). Never for personal accounts. */
+  directToArc?: boolean
 }
 
-export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_CHAIN, onPaid, onSent, hideTyped, connected, onConnect, connecting, onDone, payee = 'shop', payeeName }: Props) {
+export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_CHAIN, onPaid, onSent, hideTyped, connected, onConnect, connecting, onDone, payee = 'shop', payeeName, directToArc = false }: Props) {
   const person = payee === 'person'
   const who = person ? (payeeName || 'them') : 'the shop'
   const isArc = chain.id === ARC_CHAIN_KEY
@@ -62,9 +68,17 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
   const [hash, setHash] = useState('')
   // What was sent: the page may clear its amount and network once paid, so the
   // waiting and success screens show this, not the live props.
-  const [paid, setPaid] = useState<{ value: number; chain: PayChain } | null>(null)
+  const [paid, setPaid] = useState<{ value: number; chain: PayChain; intoArc?: boolean } | null>(null)
   // Sent, but attaching it to the order failed: the shop's watcher still matches it.
   const [unconfirmed, setUnconfirmed] = useState(false)
+
+  // Paying a business from another chain: straight into its Arc balance
+  // (default) or a plain send on that chain.
+  const directOffered = directToArc && payee === 'shop' && canPayDirectToArc(chain.id)
+  const [intoArc, setIntoArc] = useState(true)
+  const direct = directOffered && intoArc
+  const [quote, setQuote] = useState<DirectToArcQuote | null>(null)
+  const [quoting, setQuoting] = useState(false)
 
   useEffect(() => { discoverWallets(600).then(setWallets).catch(() => setWallets([])) }, [])
 
@@ -73,12 +87,31 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
   const value = amount ?? Number(typed)
   const valid = Number.isFinite(value) && value > 0
 
+  useEffect(() => {
+    if (!direct || !valid) { setQuote(null); return }
+    let live = true
+    setQuoting(true)
+    const t = setTimeout(() => {
+      quoteDirectToArc(chain.id, value).then(q => { if (live) { setQuote(q); setQuoting(false) } })
+    }, 300)
+    return () => { live = false; clearTimeout(t) }
+  }, [direct, valid, value, chain.id])
+  const charge = direct && quote ? quote.total : value
+
   const pay = async (w: BrowserWallet) => {
     if (!valid) { setError('Enter an amount'); return }
-    setError(''); setStep('working'); setPaid({ value, chain })
+    setError(''); setStep('working'); setPaid({ value, chain, intoArc: direct })
     try {
       // Arc: native USDC send. Other chains: USDC token transfer there.
-      const h = isArc ? await payArcFromBrowserWallet(w, to, value, code ? { code, orderNumber } : undefined) : await payWithBrowserWallet(w, chain, to, value)
+      // A business from another chain: burn there, Circle mints into its Arc balance.
+      let h: string
+      if (direct) {
+        const q = quote ?? await quoteDirectToArc(chain.id, value)
+        if (!q) throw new Error("Couldn't get Circle's fee right now. Try again, or pay on this network instead.")
+        h = await payDirectToArcFromBrowserWallet(w, chain, to, q, code)
+      } else {
+        h = isArc ? await payArcFromBrowserWallet(w, to, value, code ? { code, orderNumber } : undefined) : await payWithBrowserWallet(w, chain, to, value)
+      }
       setHash(h)
       if (code) {
         setStep('confirming')
@@ -118,6 +151,7 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
 
   const shownValue = paid?.value ?? value
   const shownChain = paid?.chain ?? chain
+  const shownWhere = paid?.intoArc ? `from ${shownChain.label} to the shop's Arc balance` : `on ${shownChain.label}`
 
   // Sent, now waiting for the receiving side to confirm it: the MeshPort mark
   // (no tile, held still) sits in a 44px box like the check below, and only the
@@ -140,7 +174,7 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
           </svg>
         </div>
         <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>{person ? `Confirming payment to ${who}…` : 'Waiting for the shop to receive it…'}</div>
-        <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>${formatAmount(shownValue)} USDC on {shownChain.label}. Keep this page open.</div>
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>${formatAmount(shownValue)} USDC {shownWhere}. Keep this page open.</div>
       </div>
     )
   }
@@ -150,7 +184,8 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
       <div style={{ ...box, alignItems: 'center', textAlign: 'center' }}>
         <CheckCircle2 size={44} color="var(--success)" />
         <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)' }}>Payment sent</div>
-        <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>${formatAmount(shownValue)} USDC on {shownChain.label}</div>
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>${formatAmount(shownValue)} USDC {shownWhere}</div>
+        {paid?.intoArc && <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Circle lands it on Arc in about a minute.</div>}
         {unconfirmed && (
           <div style={{ fontSize: 13, color: 'var(--warning-text)' }}>
             We&apos;re confirming it with {who}. Keep the transaction link below in case they ask for it.
@@ -185,10 +220,26 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
         </div>
       )}
 
+      {directOffered && (
+        <div role="radiogroup" aria-label="Where the shop receives it" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, padding: 4, borderRadius: 12, background: 'color-mix(in srgb, var(--text-primary) 5%, transparent)' }}>
+          {([[true, 'Into Arc balance'], [false, `On ${chain.label}`]] as const).map(([v, label]) => (
+            <button key={label} type="button" role="radio" aria-checked={intoArc === v} disabled={step !== 'idle'} onClick={() => setIntoArc(v)}
+              style={{ padding: '8px 6px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700,
+                background: intoArc === v ? 'var(--surface)' : 'transparent', color: intoArc === v ? 'var(--text-primary)' : 'var(--text-secondary)',
+                boxShadow: intoArc === v ? 'var(--soft-card)' : 'none' }}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div style={{ padding: '10px 12px', borderRadius: 12, border: '1px solid var(--border)', background: 'color-mix(in srgb, var(--text-primary) 4%, transparent)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {row('Network', `${netName} · chain ${chain.chainId}`)}
+        {row(direct ? 'From' : 'Network', `${netName} · chain ${chain.chainId}`)}
+        {direct && row('Lands on', 'Arc Testnet')}
         {row('To', `${to.slice(0, 8)}…${to.slice(-6)}`, to, 'Address')}
-        {valid && row('Amount', `${formatAmount(value)} USDC`, String(value), 'Amount')}
+        {valid && row(direct ? 'Shop gets' : 'Amount', `${formatAmount(value)} USDC`, String(value), 'Amount')}
+        {direct && valid && row('Circle fee', quote ? `${usd4(quote.fee)} USDC` : quoting ? 'Checking…' : 'Unavailable')}
+        {direct && valid && quote && row('You pay', `${usd4(quote.total)} USDC`)}
       </div>
 
       {/* Until a browser wallet is found, show the wallet-app links straight
@@ -214,11 +265,13 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
               style={{ ...btn, opacity: step !== 'idle' || !valid ? 0.6 : 1 }}>
               {w.icon ? <img decoding="async" src={w.icon} alt="" width={20} height={20} style={{ borderRadius: 5 }} /> : <Wallet size={18} />}
               {step === 'working' ? 'Confirm in your wallet…'
-                : `Pay${valid ? ` $${formatAmount(value)}` : ''} with ${connected || list.length > 1 ? w.name : 'this wallet'}`}
+                : `Pay${valid ? ` $${direct && quote ? usd4(charge) : formatAmount(charge)}` : ''} with ${connected || list.length > 1 ? w.name : 'this wallet'}`}
             </button>
           ))}
           <div style={{ fontSize: 12, color: 'var(--text-secondary)', textAlign: 'center', lineHeight: 1.45 }}>
-            Your wallet adds {netName} if it doesn't have it yet, then shows the payment to confirm. Gas is paid in {gasCoin(chain.id)}.
+            {direct
+              ? <>Sent through Circle: it lands in the shop&apos;s Arc balance in about a minute. The first time, your wallet asks to approve USDC. Gas is paid in {gasCoin(chain.id)}.</>
+              : <>Your wallet adds {netName} if it doesn&apos;t have it yet, then shows the payment to confirm. Gas is paid in {gasCoin(chain.id)}.</>}
           </div>
         </>
       ) : (

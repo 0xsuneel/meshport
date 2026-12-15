@@ -32,6 +32,7 @@
 //                                marks it paid (see the migration).
 
 import { checkoutPaid, CHECKOUT_PAID_TOPIC } from './checkout.ts'
+import { cctpToArc } from './cctpDirect.ts'
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { handleOptionsFor, jsonFor } from '../_shared/cors.ts'
 import { isCronOrLegacyServiceCaller } from '../_shared/cronAuth.ts'
@@ -465,6 +466,8 @@ async function recordPayment(req: Request | null, i: any, chainId: string, txHas
   // Solana: read at 'confirmed'; named this order with its Solana Pay reference.
   let solNamesOrder = false
   let solMinedAt = 0
+  // Paid from another chain straight into the business's Arc balance (CCTP + Circle's forwarder).
+  let viaCctp: ReturnType<typeof cctpToArc> = null
   if (isSol) {
     const r = await readSolanaPayment(tx, solPayee!, await solanaReference(String(i.code)))
     if ('pending' in r) return { pending: true }
@@ -487,6 +490,11 @@ async function recordPayment(req: Request | null, i: any, chainId: string, txHas
     // Paid through MeshPortCheckout: the order gets the full price, from the real payer.
     const paid = checkoutPaid(receipt, i.merchant_wallet, MESHPORT_CHECKOUT)
     if (paid) { amount = paid.price; from = paid.payer }
+    if (!(amount > 0) && chain.route === 'ub') {
+      const t = await rpc(chain.rpcs, 'eth_getTransactionByHash', [tx]).catch(() => null)
+      viaCctp = cctpToArc(t, receipt, chain.usdc, i.merchant_wallet)
+      if (viaCctp) { amount = viaCctp.amount; from = viaCctp.from }
+    }
   }
   if (!(amount > 0) || !from) return { error: `This transaction didn't send USDC to ${i.merchant_name ?? 'the business'} on ${chain.label}.`, status: 409 }
   if (order.amount != null && amount + 0.000001 < order.amount) {
@@ -523,7 +531,7 @@ async function recordPayment(req: Request | null, i: any, chainId: string, txHas
     // transfer only confirms here when it names this order (Arc memo).
     // Anything else waits for the watcher, which matches it on its own.
     if (!who?.wallet) {
-      const ids = chain.route === 'direct' ? await txMemoIds(chain.rpcs, tx) : []
+      const ids = chain.route === 'direct' ? await txMemoIds(chain.rpcs, tx) : viaCctp ? viaCctp.memoIds : []
       if (!ids.includes(memoIdOf(String(i.code)))) return { pending: true }
     }
     const minedAt = await blockTime()
@@ -549,7 +557,7 @@ async function recordPayment(req: Request | null, i: any, chainId: string, txHas
     const { data: u } = await db.from('users').select('id, username').ilike('wallet_address', from).maybeSingle()
     if (u) { customerUserId = String(u.id); customerUsername = u.username ?? null }
   }
-  const method = chain.route === 'ub' ? 'external_ub' : (customerUserId && who?.wallet === from ? 'arc_direct' : 'external_arc')
+  const method = viaCctp ? 'external_arc' : chain.route === 'ub' ? 'external_ub' : (customerUserId && who?.wallet === from ? 'arc_direct' : 'external_arc')
 
   // Late: paid after the order expired, or onto an order that was already
   // cancelled / marked expired. Still recorded against the order.
@@ -584,7 +592,7 @@ async function recordPayment(req: Request | null, i: any, chainId: string, txHas
   const { error: rcErr } = await db.rpc('merchant_intent_recompute', { p_intent: i.id })
   if (rcErr) throw rcErr
 
-  const label = `${usd2(amount)} USDC${chain.route === 'direct' ? '' : ` on ${chain.label}`}`
+  const label = `${usd2(amount)} USDC${chain.route === 'direct' ? '' : viaCctp ? ` from ${chain.label}` : ` on ${chain.label}`}`
   if (screenFlag) {
     const m = screenMsg(screenFlag)
     await notifyMerchant(merchantWallet, 'merchant_payment_screened', m.title,
@@ -1315,7 +1323,14 @@ Deno.serve(async (req: Request) => {
         const head = parseInt(String(await rpc(chain.rpcs, 'eth_blockNumber', []).catch(() => '0x0')), 16)
         if (!(head - parseInt(String(receipt.blockNumber), 16) >= confirmationsFor(chainId))) return jsonFor(req, { pending: true })
       }
-      const { amount, from } = usdcToMerchant(receipt, chain.usdc, wallet, chainId)
+      let { amount, from } = usdcToMerchant(receipt, chain.usdc, wallet, chainId)
+      // Paid from this chain straight into the business's Arc balance.
+      let viaCctp: ReturnType<typeof cctpToArc> = null
+      if (!(amount > 0) && chain.route === 'ub') {
+        const t = await rpc(chain.rpcs, 'eth_getTransactionByHash', [tx]).catch(() => null)
+        viaCctp = cctpToArc(t, receipt, chain.usdc, wallet)
+        if (viaCctp) { amount = viaCctp.amount; from = viaCctp.from }
+      }
       if (!(amount > 0) || !from) return jsonFor(req, { error: "This transaction didn't send USDC to the business." }, 409)
       if (who && from !== who.wallet) return jsonFor(req, { error: "This transaction wasn't sent from your wallet." }, 409)
       // Naming an order (Arc memo): that order takes it, not a direct payment.

@@ -14,7 +14,12 @@
 
 import { ARC_MEMO_CONTRACT, memoTransferData as encodeMemoTransfer, checkoutAddress, checkoutPayData } from './arcMemo'
 export { ARC_MEMO_CONTRACT, orderMemoId } from './arcMemo'
-import { encodeFunctionData, parseUnits, createPublicClient, http, erc20Abi, type Hex } from 'viem'
+import { encodeFunctionData, parseUnits, createPublicClient, http, erc20Abi, pad, concat, type Hex } from 'viem'
+import { CCTP_DOMAINS, chainSupportsForwarder } from '@/blockchain/chains'
+import { TOKEN_MESSENGER_V2, maxFeeFromIris } from './fastCctp'
+import { FORWARD_HOOK, FAST_FINALITY, ARC_DOMAIN } from './gaslessBridge'
+import { IRIS } from './cctpTracker'
+import { orderMemoId as orderMemoIdOf } from './arcMemo'
 import { supabase, invokeLinked } from './supabase'
 import { subscribeWithRetry } from './chatService'
 import { describeFunctionsError } from './describeFunctionsError'
@@ -908,6 +913,82 @@ export async function payWithBrowserWallet(w: BrowserWallet, chain: PayChain, me
   await ensureChain(w, chain)
   const data = encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [merchantWallet as Hex, parseUnits(amount.toFixed(6), 6)] })
   const hash: string = await w.provider.request({ method: 'eth_sendTransaction', params: [{ from, to: chain.usdc, data }] })
+  return hash
+}
+
+// ── Paid from another chain straight into a business's Arc balance ─────────
+// The payer's own wallet burns USDC on its chain through Circle's CCTP with
+// the Forwarding Service hook, Arc as destination and the business as
+// recipient: Circle mints on Arc by itself. Businesses only - personal
+// accounts keep plain sends. The order's memo id rides in the hook so the
+// server can match it (supabase/functions/merchant-pay/cctpDirect.ts).
+
+const BURN_WITH_HOOK_ABI = [{
+  type: 'function', name: 'depositForBurnWithHook', stateMutability: 'nonpayable', outputs: [],
+  inputs: [
+    { name: 'amount', type: 'uint256' }, { name: 'destinationDomain', type: 'uint32' },
+    { name: 'mintRecipient', type: 'bytes32' }, { name: 'burnToken', type: 'address' },
+    { name: 'destinationCaller', type: 'bytes32' }, { name: 'maxFee', type: 'uint256' },
+    { name: 'minFinalityThreshold', type: 'uint32' }, { name: 'hookData', type: 'bytes' },
+  ],
+}] as const
+
+/** Can a payer on `chainKey` pay a business straight into its Arc balance? */
+export function canPayDirectToArc(chainKey: string): boolean {
+  if (chainKey === ARC_CHAIN_KEY || CCTP_DOMAINS[chainKey] == null) return false
+  return chainSupportsForwarder(chainKey === 'Polygon_Sepolia' ? 'Polygon_Amoy_Testnet' : chainKey)
+}
+
+export type DirectToArcQuote = { amount: number; fee: number; total: number; maxFee: bigint; totalUnits: bigint }
+
+/** What the payer sends so the business gets `amount` on Arc (Circle's fee on top). */
+export async function quoteDirectToArc(chainKey: string, amount: number): Promise<DirectToArcQuote | null> {
+  const src = CCTP_DOMAINS[chainKey]
+  if (src == null || !(amount > 0)) return null
+  try {
+    const r = await fetch(`${IRIS}/v2/burn/USDC/fees/${src}/${ARC_DOMAIN}?forward=true`)
+    if (!r.ok) return null
+    const rows = await r.json()
+    const units = parseUnits(amount.toFixed(6), 6)
+    const maxFee = maxFeeFromIris(Array.isArray(rows) ? rows : rows?.data ?? [], units, { fast: true, forward: true, l1: chainKey === 'Ethereum_Sepolia' })
+    if (maxFee == null) return null
+    const totalUnits = units + maxFee
+    return { amount, fee: Number(maxFee) / 1e6, total: Number(totalUnits) / 1e6, maxFee, totalUnits }
+  } catch { return null }
+}
+
+async function waitForReceipt(provider: any, hash: string, timeoutMs = 120_000): Promise<void> {
+  const end = Date.now() + timeoutMs
+  while (Date.now() < end) {
+    const r = await provider.request({ method: 'eth_getTransactionReceipt', params: [hash] }).catch(() => null)
+    if (r) {
+      if (r.status !== '0x1') throw new Error('The approval failed in your wallet. Nothing was paid.')
+      return
+    }
+    await new Promise(res => setTimeout(res, 1500))
+  }
+  throw new Error('The approval is taking long to confirm. Try again in a minute.')
+}
+
+/** Pays `q.amount` into the business's Arc balance from the wallet's chain; returns the burn hash. */
+export async function payDirectToArcFromBrowserWallet(w: BrowserWallet, chain: PayChain, merchantWallet: string, q: DirectToArcQuote, orderCode?: string | null): Promise<string> {
+  const from = await connectWallet(w)
+  await ensureChain(w, chain)
+  const allowanceData = encodeFunctionData({ abi: erc20Abi, functionName: 'allowance', args: [from as Hex, TOKEN_MESSENGER_V2] })
+  const raw: string = await w.provider.request({ method: 'eth_call', params: [{ to: chain.usdc, data: allowanceData }, 'latest'] }).catch(() => '0x0')
+  const allowance = BigInt(raw && raw !== '0x' ? raw : '0x0')
+  if (allowance < q.totalUnits) {
+    const approve = encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [TOKEN_MESSENGER_V2, q.totalUnits] })
+    const ah: string = await w.provider.request({ method: 'eth_sendTransaction', params: [{ from, to: chain.usdc, data: approve }] })
+    await waitForReceipt(w.provider, ah)
+  }
+  const recipient = pad(merchantWallet.toLowerCase() as Hex, { size: 32 })
+  const hook = (orderCode ? concat([FORWARD_HOOK, orderMemoIdOf(orderCode)]) : FORWARD_HOOK) as Hex
+  const data = encodeFunctionData({
+    abi: BURN_WITH_HOOK_ABI, functionName: 'depositForBurnWithHook',
+    args: [q.totalUnits, ARC_DOMAIN, recipient, chain.usdc as Hex, pad('0x0', { size: 32 }), q.maxFee, FAST_FINALITY, hook],
+  })
+  const hash: string = await w.provider.request({ method: 'eth_sendTransaction', params: [{ from, to: TOKEN_MESSENGER_V2, data }] })
   return hash
 }
 
