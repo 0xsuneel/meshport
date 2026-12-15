@@ -13,19 +13,30 @@ import { groupRefunds, refundedSum, netPayments } from './refundTotals'
 
 /** Order payments + other-chain receipts with no matching order, newest first. */
 export function mergeSales(orders: MerchantPayment[], receipts: ChainReceipt[], walletAddress: string | null | undefined): MerchantPayment[] {
-  const known = new Set(orders.map(p => `${p.chain}:${p.txHash.toLowerCase()}`))
-  // An order paid on another network carries the settlement its receipt was moved in.
-  const settledIn = new Map(receipts.filter(r => r.settlementId).map(r => [`${r.chain}:${r.txHash.toLowerCase()}`, r.settlementId!]))
-  const tagged = settledIn.size ? orders.map(p => {
-    const sid = settledIn.get(`${p.chain}:${p.txHash.toLowerCase()}`)
-    return sid ? { ...p, settlementId: sid } : p
-  }) : orders
+  const keyOf = (r: { chain: string; txHash: string }) => `${r.chain}:${r.txHash.toLowerCase()}`
+  const known = new Set(orders.map(keyOf))
+  // A receipt is USDC that landed in the business's own wallet on that chain.
+  const receiptOf = new Map(receipts.map(r => [keyOf(r), r]))
+  // Still there: not converted and not moved by a Settle all.
+  const held = (r: ChainReceipt) => r.status !== 'converted' && !r.settlementId
+  // An order paid on another network carries the settlement its receipt was
+  // moved in, and is held there only when its USDC really landed in the
+  // business's wallet on that chain. Paid over CCTP straight into the Arc
+  // balance (external_arc, or a direct payment bridged to Arc), nothing
+  // landed there: no receipt, nothing to settle.
+  const tagged = orders.map(p => {
+    if (p.chain === 'Arc_Testnet') return p
+    const r = receiptOf.get(keyOf(p))
+    return { ...p, ...(r?.settlementId ? { settlementId: r.settlementId } : {}),
+      heldOnChain: !!r && held(r) && p.method !== 'external_arc' && p.status !== 'collected' }
+  })
   const extra: MerchantPayment[] = receipts
-    .filter(r => !known.has(`${r.chain}:${r.txHash.toLowerCase()}`))
+    .filter(r => !known.has(keyOf(r)))
     .map(r => ({ id: `rcpt_${r.id}`, intentId: '', chain: r.chain, txHash: r.txHash, from: r.from ?? '0x0000000000000000000000000000000000000000',
       amount: r.amount, method: isOwnReceipt(r, walletAddress) ? 'own_transfer' : r.orderNumber ? 'chain_receipt' : 'direct',
       status: r.status === 'converted' ? 'collected' : 'in_ledger', customerUsername: null,
-      createdAt: r.createdAt, orderNumber: r.orderNumber, matchedBy: null, screenFlag: r.screenFlag ?? null, settlementId: r.settlementId ?? null }))
+      createdAt: r.createdAt, orderNumber: r.orderNumber, matchedBy: null, screenFlag: r.screenFlag ?? null, settlementId: r.settlementId ?? null,
+      heldOnChain: held(r) }))
   return [...tagged, ...extra].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 }
 

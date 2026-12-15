@@ -370,8 +370,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
 
   // Payers' profile photos (MeshPort users), looked up once.
   const avatars = useUserAvatars(storeRaw.map(p => p.customerUsername))
-  // A payment on another chain is "to settle" while that chain still holds
-  // USDC and no Settle has moved it yet.
+  // A payment on another chain is "to settle" while its USDC sits in the
+  // business's wallet on that chain (heldOnChain) and no Settle has moved it yet.
   // How a payment was collected - what the business sees instead of an
   // order number (27 Nov): Shop QR · counter, Charge · what for,
   // Bill #N (a bill is a document), or a direct transfer.
@@ -398,7 +398,9 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     status: refundedIds.has(p.id) ? 'refunded' as const
       // Already moved by a Settle (its receipt carries the settlement): never
       // "to settle" again, even when newer payments wait on the same chain.
-      : p.chain !== 'Arc_Testnet' && p.status !== 'collected' && !p.settlementId && waitingOn.has(p.chain) ? 'to_settle' as const : 'received' as const,
+      // Only USDC that landed in the business's own wallet on that chain waits
+      // for a Settle: one paid over CCTP straight into the Arc balance doesn't.
+      : p.heldOnChain && !p.settlementId && waitingOn.has(p.chain) ? 'to_settle' as const : 'received' as const,
     partlyRefunded: !refundedIds.has(p.id) && refundedOf(p.id) > 0 ? money(refundedOf(p.id)) : undefined,
     ...(p.fee && p.fee > 0 ? { charges: p.fee, chargesReturned: feeReturns.get(p.id) ?? 0 } : {}),
   })
@@ -622,7 +624,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     const seen = noteWaiting(walletAddress, chains)
     const since: Record<string, number> = { ...seen }
     for (const p of raw) {
-      if (p.chain === 'Arc_Testnet' || p.status === 'collected' || p.settlementId) continue
+      if (!p.heldOnChain || p.settlementId) continue
       const t = Date.parse(p.createdAt)
       if (Number.isFinite(t) && (since[p.chain] == null || t < since[p.chain])) since[p.chain] = t
     }

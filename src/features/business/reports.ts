@@ -51,7 +51,7 @@ export function paymentsCsvRows(payments: MerchantPayment[], refunds: { paymentI
         // Payment charges (MeshPort's fee) and what the business kept.
         (p.fee ?? 0).toFixed(6).replace(/0{1,4}$/, ''), (p.amount - (p.fee ?? 0)).toFixed(2),
         ...(local ? [rate ? rate.usdRate.toFixed(4) : '', rate ? (p.amount * rate.usdRate).toFixed(2) : ''] : []),
-        back != null ? (back >= p.amount - 1e-6 ? 'Refunded' : 'Partly refunded') : p.status === 'collected' || p.chain === 'Arc_Testnet' ? 'On Arc' : 'On ' + chainLabel(p.chain),
+        back != null ? (back >= p.amount - 1e-6 ? 'Refunded' : 'Partly refunded') : p.status === 'collected' || p.chain === 'Arc_Testnet' || p.heldOnChain === false ? 'On Arc' : 'On ' + chainLabel(p.chain),
         back?.toFixed(2) ?? '',
         ...(local ? [back != null && rate ? (back * rate.usdRate).toFixed(2) : '',
           rate ? `${new Date(rate.at).toLocaleDateString('en-CA')}${rate.before ? ' (earliest held)' : ''}` : ''] : []),

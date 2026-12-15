@@ -342,6 +342,12 @@ export type MerchantPayment = {
   late?: boolean
   /** Paid on another network: the Settle all record that moved it to Arc. */
   settlementId?: string | null
+  /** Paid on another network and still sitting in the business's own wallet
+   *  there (its USDC landed on that chain and no Settle has moved it yet).
+   *  False when it came straight into the Arc balance over CCTP (Circle's
+   *  forwarder mints it on Arc - nothing waits on the other chain). Set by
+   *  mergeSales from the business's receipts on that chain. */
+  heldOnChain?: boolean
   /** Sender failed screening: 'usdc_blocklisted' (USDC's blocklist), 'sanctions', 'frozen' or 'high_risk' (Circle Compliance). */
   screenFlag?: string | null
   /** What its order was (bill, request, Shop QR), when known. */
