@@ -50,8 +50,9 @@ export interface BizHomeViewProps {
   address?: string | null
   /** The third figure under the sales (default Open orders). */
   third?: { value: string | number; label: string; onClick?: () => void }
-  /** Daily sales goal (Today only): progress, or a link to set one. */
-  goal?: { pct: number; text: string; reached: boolean; onClick: () => void } | { set: () => void } | null
+  /** Daily sales goal (Today only): progress, or a link to set one -
+   *  `pending` while it isn't known yet (its line's space is kept). */
+  goal?: { pct: number; text: string; reached: boolean; onClick: () => void } | { set: () => void } | { pending: true } | null
   /** Staff: no money card (balances stay with the owner). */
   hideMoney?: boolean
   available?: string
@@ -183,16 +184,28 @@ export function BizHomeView(p: BizHomeViewProps) {
             </div>
           )}
           {!p.loading && p.net && <p className="text-[13px] text-text-muted tabular-nums mt-1.5">{p.net}</p>}
-          {!p.loading && p.goal && ('set' in p.goal ? (
-            <button type="button" onClick={p.goal.set} className="mt-2 text-[13px] font-semibold text-brand-text active:opacity-70">+ Set a daily sales goal</button>
-          ) : (
-            <button type="button" onClick={p.goal.onClick} aria-label={`Daily goal: ${p.goal.text}`} className="block w-full mt-2.5 text-left active:opacity-80">
-              <div className="h-2 rounded-full bg-border/60 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p.goal.pct)}>
-                <div className={`h-full rounded-full transition-[width] duration-500 ${p.goal.reached ? 'bg-success' : 'bg-brand'}`} style={{ width: `${Math.max(2, Math.min(100, p.goal.pct))}%` }} />
-              </div>
-              <p className={`mt-1 text-[12px] tabular-nums ${p.goal.reached ? 'font-semibold text-success' : 'text-text-muted'}`}>{p.goal.text}</p>
-            </button>
-          ))}
+          {/* The goal line keeps its space while the card loads and while the
+              goal itself isn't known yet, so the card never grows a line
+              when it lands (15 Dec 2026: "+ Set a daily sales goal" came in
+              late and the card jumped). Hidden, not removed, until then. */}
+          {p.goal && (() => {
+            const g = p.goal
+            const hide = p.loading || 'pending' in g
+            const hidden = hide ? { visibility: 'hidden' as const } : undefined
+            if ('pending' in g || 'set' in g) return (
+              <button type="button" onClick={'set' in g ? g.set : undefined} aria-hidden={hide || undefined} tabIndex={hide ? -1 : undefined}
+                className="mt-2 text-[13px] font-semibold text-brand-text active:opacity-70" style={hidden}>+ Set a daily sales goal</button>
+            )
+            return (
+              <button type="button" onClick={g.onClick} aria-label={`Daily goal: ${g.text}`} aria-hidden={hide || undefined} tabIndex={hide ? -1 : undefined}
+                className="block w-full mt-2.5 text-left active:opacity-80" style={hidden}>
+                <div className="h-2 rounded-full bg-border/60 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(g.pct)}>
+                  <div className={`h-full rounded-full transition-[width] duration-500 ${g.reached ? 'bg-success' : 'bg-brand'}`} style={{ width: `${Math.max(2, Math.min(100, g.pct))}%` }} />
+                </div>
+                <p className={`mt-1 text-[12px] tabular-nums ${g.reached ? 'font-semibold text-success' : 'text-text-muted'}`}>{g.text}</p>
+              </button>
+            )
+          })()}
           <div className="grid grid-cols-3 mt-3 pt-2.5 border-t border-border text-center">
             <div><p className="text-[15px] font-bold tabular-nums text-text-primary">{p.loading ? '–' : p.stats.count}</p><p className="text-[12px] text-text-muted">Payments</p></div>
             <div><p className="text-[15px] font-bold tabular-nums text-text-primary">{p.loading ? '–' : p.stats.average}</p><p className="text-[12px] text-text-muted">Average</p></div>

@@ -71,7 +71,7 @@ import { ActivityScreen } from './activityScreen'
 const PaidOutView = lazy(() => import('./paidOutView'))
 import { readArcBalanceOrThrow, notifyExternalBalanceChanged } from '@/blockchain/BlockchainManager'
 import { refreshBalancesAfterTx, isLaggingRead } from '@/lib/balanceRefresh'
-import { lastRead, shownBalanceNotice } from './lastRead'
+import { lastRead, shownBalanceNotice, storedGoal, rememberGoal } from './lastRead'
 import { useUIStore } from '@/store'
 import { PinSheet } from '@/components/ui/PinSheet'
 import { DesktopHistoryPanel, DesktopHistoryEmpty, DesktopHistorySkeleton } from '@/components/ui/DesktopHistoryPanel'
@@ -111,6 +111,8 @@ const inWords = (ms: number) => {
 const bizCache = new Map<string, { raw: MerchantPayment[]; intents: MerchantIntent[] | null; stores: Store[]; refunds: MerchantRefund[] }>()
 // The owner's cash outs as last read, per login (Balance's "Since last cash out").
 const seenCashOuts = lastRead<CashOutLike[]>()
+// The business's alert settings and daily goal as last read, per wallet.
+const seenAlerts = lastRead<BusinessAlerts>()
 
 /** Business accounts get their Business tab; staff of a business get staff mode. */
 export type BusinessRoot = 'home' | 'payments' | 'balance' | 'customers' | 'account'
@@ -306,6 +308,11 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const reloadLinks = useCallback(() => { listPayLinks().then(setPayLinks).catch(() => {}).finally(() => setLinksLoaded(true)) }, [])
   useEffect(() => { reloadCounters(); reloadLinks() }, [reloadCounters, reloadLinks])
   const reloadIntents = useCallback(() => { listMyIntents(500).then(setIntents).catch(() => setIntents(l => l ?? [])) }, [])
+  // Home's sales card waits for the orders (the "Waiting to be paid" line
+  // and each store's sales come from them) so it doesn't grow a line when
+  // they land - but never more than 4 s: a slow read then shows the rest.
+  const [intentsWaitOver, setIntentsWaitOver] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setIntentsWaitOver(true), 4_000); return () => clearTimeout(t) }, [])
   useEffect(reloadIntents, [raw.length, tab, reloadIntents])
   // The picked store, else the main store (also after its store was removed).
   const activeStore = stores.find(s => s.id === storeId) ?? stores.find(s => s.isDefault) ?? stores[0] ?? null
@@ -505,10 +512,15 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   }, [payParam, loaded])
   const [voiceOpen, setVoiceOpen] = useState(false)
   // Summaries & cash-out day: sent by the server, set here (Account).
-  const [alerts, setAlerts] = useState<BusinessAlerts | null>(null)
+  const [alerts, setAlerts] = useState<BusinessAlerts | null>(() => seenAlerts.get(walletAddress) ?? null)
+  // Kept for the next visit, and the goal on this device for the next app open.
+  useEffect(() => { if (alerts) { seenAlerts.set(walletAddress, alerts); rememberGoal(walletAddress, alerts.dailyGoal) } }, [alerts, walletAddress])
+  // The goal Home can show before the settings load: this session's, else the one saved on this device.
+  const knownGoal: number | null | undefined = alerts ? alerts.dailyGoal : storedGoal(walletAddress)
   const [alertsOpen, setAlertsOpen] = useState(false)
   const [alertsSaving, setAlertsSaving] = useState(false)
-  useEffect(() => { if ((root === 'account' || root === 'home') && isMerchant && !alerts) getBusinessAlerts().then(setAlerts).catch(() => {}) }, [root, isMerchant, alerts])
+  // Read again on every visit (another device may have changed the goal); what was known shows meanwhile.
+  useEffect(() => { if ((root === 'account' || root === 'home') && isMerchant) getBusinessAlerts().then(setAlerts).catch(() => {}) }, [root, isMerchant])
   // Daily sales goal (6 Dec): Home shows today against it.
   const [goalSaving, setGoalSaving] = useState(false)
   const saveGoal = (g: number | null) => {
@@ -1081,7 +1093,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   )
   // Home's cards (the phone's Home; desktop puts them in the left column).
   const homeView = (
-            <BizHomeView loading={!loaded || !storesLoaded || (stores.length > 1 && intents === null)} banner={banner} periodLabel={period.label} onPeriod={() => setPeriodSheet(true)}
+            <BizHomeView loading={!loaded || !storesLoaded || (intents === null && !intentsWaitOver)} banner={banner} periodLabel={period.label} onPeriod={() => setPeriodSheet(true)}
               total={money(today.total)} trend={<TrendChip pct={trend} compare={period.compareLabel} />}
               net={today.charges > 0 ? `Net ${money(today.total - today.charges)} · after ${smallUsd(today.charges)} payment charges` : undefined}
               stats={{ count: today.count, average: money(today.average), openOrders: pending ? pending.count : null }}
@@ -1099,8 +1111,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               // card, then titled groups of four with View all.
               periodTabs={(['today', 'yesterday', 'week'] as const).map(id => ({ id, label: id === 'today' ? 'Today' : id === 'yesterday' ? 'Yesterday' : '7 days',
                 on: period.id === id, onPick: () => choosePeriod({ id, from: '', to: '' }) }))}
-              goal={!alerts || period.id !== 'today' ? null : alerts.dailyGoal ? (() => {
-                const g = alerts.dailyGoal, pct = today.total / g * 100
+              goal={!isMerchant || period.id !== 'today' ? null : knownGoal === undefined ? { pending: true } : knownGoal ? (() => {
+                const g = knownGoal, pct = today.total / g * 100
                 return { pct, reached: today.total >= g, onClick: () => setGoalOpen(true),
                   text: today.total >= g ? `Goal reached 🎉 · ${money(today.total)} of ${money(g)}` : `${money(today.total)} of ${money(g)} goal · ${Math.floor(pct)}%` }
               })() : { set: () => setGoalOpen(true) }}
