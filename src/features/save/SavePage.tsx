@@ -15,7 +15,7 @@ import { earnDeposit, earnErrorText, earnWithdraw, getPositions, listVaults, typ
 
 const SOFT = 'color-mix(in srgb, var(--text-primary) 5%, transparent)'
 const card: React.CSSProperties = { background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 20, padding: 16 }
-const money = (n: number) => `$${formatAmount(n)}`
+const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const pct = (n: number) => `${(n * 100).toFixed(n >= 0.1 ? 1 : 2)}%`
 const clean = (raw: string) => {
   const s = raw.replace(/[^0-9.]/g, '')
@@ -62,6 +62,9 @@ export function SavePage() {
 
   const total = positions.reduce((s, p) => s + p.balance, 0)
   const earned = positions.reduce((s, p) => s + (p.earned ?? 0), 0)
+  // Balance-weighted APY across positions, and what that pays over a year.
+  const avgApy = total > 0 ? positions.reduce((s, p) => s + p.balance * p.apy, 0) / total : 0
+  const perYear = total * avgApy
 
   return (
     <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', background: 'var(--bg)', paddingBottom: 'calc(var(--safe-bottom) + 28px)' }}>
@@ -79,12 +82,23 @@ export function SavePage() {
 
       <div style={{ padding: '4px 16px 0', maxWidth: 560, margin: '0 auto' }}>
         <div style={{ background: 'var(--brand)', borderRadius: 22, padding: '18px 18px 16px', color: '#fff' }}>
-          <div style={{ fontSize: 13, fontWeight: 600, opacity: .8 }}>Earning</div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <span style={{ fontSize: 13, fontWeight: 600, opacity: .8 }}>Earning</span>
+            {total > 0 && <span style={{ fontSize: 12, fontWeight: 700, padding: '5px 10px', borderRadius: 99, background: 'rgba(255,255,255,.14)' }}>{pct(avgApy)} avg APY</span>}
+          </div>
           <div style={{ fontSize: 32, fontWeight: 800, margin: '6px 0 4px', fontVariantNumeric: 'tabular-nums' }}>{vaults == null ? '…' : money(total)}</div>
-          <div style={{ fontSize: 13, opacity: .85 }}>{earned > 0 ? `+${money(earned)} earned so far` : 'Put USDC to work in a vault on Arc'}</div>
-          <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,.16)', display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-            <span style={{ opacity: .8 }}>Wallet balance</span>
-            <span style={{ fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{money(balance)}</span>
+          <div style={{ fontSize: 13, opacity: .85 }}>{positions.length > 0 ? `In ${positions.length} vault${positions.length === 1 ? '' : 's'} on Arc` : 'Put USDC to work in a vault on Arc'}</div>
+          <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,.16)', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr' }}>
+            {[
+              { k: 'Earned', v: `+${money(earned)}`, color: earned > 0 ? '#7EE0A8' : undefined },
+              { k: 'Per year', v: `≈ ${money(perYear)}` },
+              { k: 'Wallet', v: money(balance) },
+            ].map((x, i) => (
+              <div key={x.k} style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, ...(i ? { borderLeft: '1px solid rgba(255,255,255,.14)', paddingLeft: 12 } : {}) }}>
+                <span style={{ fontSize: 12, opacity: .8 }}>{x.k}</span>
+                <span style={{ fontSize: 15, fontWeight: 700, fontVariantNumeric: 'tabular-nums', color: x.color, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.v}</span>
+              </div>
+            ))}
           </div>
         </div>
 
