@@ -33,6 +33,7 @@ import {
   startSettlement, reportLeg, watchSettlement, listSettlements, lastSettlementAt, planLegs, skipReason, skipCodeFor, openLegsAfterError,
   SettlementsUnavailable, type Settlement, type SkipCode,
 } from '@/lib/settlements'
+import { lastRead } from './lastRead'
 
 const NAMES: Record<string, string> = {
   Arc_Testnet: 'Arc', Ethereum_Sepolia: 'Ethereum', Base_Sepolia: 'Base', Arbitrum_Sepolia: 'Arbitrum', Optimism_Sepolia: 'Optimism',
@@ -60,19 +61,26 @@ export function claimStage(s: ClaimStatus): Stage {
 
 // ── Funds on other chains ────────────────────────────────────────────────
 
+// Each network's USDC as last read, per wallet: a Business tab opened again
+// shows it at once and re-reads quietly (lastRead.ts).
+const seenBalances = lastRead<Record<string, number>>()
+
 function useChainFunds() {
   const wallet = useAuthStore(s => s.walletAddress)
   const flags = useSettingsStore(s => s.settings)
   const flagsLoaded = useSettingsStore(s => s.loaded)
-  const [balances, setBalances] = useState<Record<string, number> | null>(null)
+  const [balances, setBalancesState] = useState<Record<string, number> | null>(() => seenBalances.get(wallet) ?? null)
+  const setBalances = useCallback((next: (m: Record<string, number> | null) => Record<string, number>) => {
+    setBalancesState(m => { const v = next(m); seenBalances.set(wallet, v); return v })
+  }, [wallet])
   const [tick, setTick] = useState(0)
 
   useEffect(() => {
-    if (!wallet) { setBalances({}); return }
+    if (!wallet) { setBalancesState({}); return }
     let live = true
     const put = (id: string, b: number) => { if (live) setBalances(m => ({ ...(m ?? {}), [id]: b })) }
     readExternalBalances(wallet, flags, flagsLoaded)
-      .then(r => { if (live) setBalances(Object.fromEntries(r.chains.map(c => [c.chainId, c.balance]))) })
+      .then(r => { if (live) setBalances(() => Object.fromEntries(r.chains.map(c => [c.chainId, c.balance]))) })
       .catch(() => { if (live) setBalances(m => m ?? {}) })
     const onBalance = (e: Event) => { const d = (e as CustomEvent).detail; if (d?.chainId) put(d.chainId, d.balance) }
     window.addEventListener(EXTERNAL_BALANCE_EVENT, onBalance)
@@ -83,7 +91,7 @@ function useChainFunds() {
     })
     const every = setInterval(() => setTick(t => t + 1), 5 * 60_000)
     return () => { live = false; window.removeEventListener(EXTERNAL_BALANCE_EVENT, onBalance); stop(); clearInterval(every) }
-  }, [wallet, flags, flagsLoaded, tick])
+  }, [wallet, flags, flagsLoaded, tick, setBalances])
 
   // Every CCTP chain that was checked and Admin Panel → Chains → Business →
   // Settle has on, $0 ones included (shown dimmed).
@@ -139,6 +147,10 @@ function logSettled(sent: Map<string, number>) {
 
 const SENT_NO_CLAIM = 'Sent - it will show in history shortly'
 
+// When the last Settle all ran, per wallet (the wait between them): known on
+// the next visit, so the Balance tab doesn't open on "Checking…" again.
+const seenLastSettle = lastRead<number>()
+
 export function useSettlement() {
   const wallet = useAuthStore(s => s.walletAddress)
   const passcodeHash = useAuthStore(s => s.passcode)
@@ -151,14 +163,15 @@ export function useSettlement() {
   const waitOn = useSettingsStore(s => s.isEnabled('merchant_claim_all_cooldown', true))
   const waitSetting = useSettingsStore(s => s.getValue('merchant_claim_all_cooldown'))
   const waitHours = waitOn ? (Number(waitSetting) || CLAIM_ALL_COOLDOWN_MS / 3_600_000) : 0
-  const [lastAt, setLastAt] = useState<number | null>(null)
+  const [lastAt, setLastAtState] = useState<number | null>(() => seenLastSettle.get(wallet) ?? null)
+  const setLastAt = useCallback((at: number) => { seenLastSettle.set(wallet, at); setLastAtState(at) }, [wallet])
   const [now, setNow] = useState(Date.now())
   // The wait counts from the last settlement on ANY device (the server's record), or this phone's.
   useEffect(() => {
     if (!wallet) return
     Promise.all([lastClaimAllAt(wallet).catch(() => 0), lastSettlementAt(wallet).catch(() => 0)])
-      .then(([a, b]) => setLastAt(Math.max(a, b)), () => setLastAt(0))
-  }, [wallet])
+      .then(([a, b]) => setLastAt(Math.max(a, b)), () => setLastAt(seenLastSettle.get(wallet) ?? 0))
+  }, [wallet, setLastAt])
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t) }, [])
   const nextAt = lastAt && waitHours ? lastAt + waitHours * 3_600_000 : 0
 

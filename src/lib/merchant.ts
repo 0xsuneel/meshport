@@ -19,6 +19,7 @@ import { deviceTimeZone } from './localCurrency'
 import { supabase } from './supabase'
 import { subscribeWithRetry } from './chatService'
 import { useAuthStore } from '@/store'
+import { businessTabFor } from './businessTab'
 
 export type MerchantStatus = 'none' | 'pending' | 'approved' | 'rejected' | 'revoked'
 
@@ -466,9 +467,10 @@ export function hubLabel(label: string, isMerchant: boolean): string {
 /** Business tab instead of Rewards: every business account (from sign-up,
  *  approved or not yet), and older merchants who applied as personal users. */
 export function useBusinessTab(): boolean {
-  const { isMerchant, status, accountType } = useMerchant()
-  return isMerchant || status === 'pending' || accountType === 'business'
+  const s = useMerchant()
+  return businessTabFor(s, s.loaded ? null : readMerchantHint())
 }
+
 export function useHubLabel(): (label: string) => string {
   const business = useBusinessTab()
   return (label: string) => hubLabel(label, business)

@@ -70,7 +70,8 @@ import { StaffModePage } from './staffMode'
 import { ActivityScreen } from './activityScreen'
 const PaidOutView = lazy(() => import('./paidOutView'))
 import { readArcBalanceOrThrow, notifyExternalBalanceChanged } from '@/blockchain/BlockchainManager'
-import { refreshBalancesAfterTx } from '@/lib/balanceRefresh'
+import { refreshBalancesAfterTx, isLaggingRead } from '@/lib/balanceRefresh'
+import { lastRead, shownBalanceNotice } from './lastRead'
 import { useUIStore } from '@/store'
 import { PinSheet } from '@/components/ui/PinSheet'
 import { DesktopHistoryPanel, DesktopHistoryEmpty, DesktopHistorySkeleton } from '@/components/ui/DesktopHistoryPanel'
@@ -108,6 +109,8 @@ const inWords = (ms: number) => {
 // once and refreshes quietly, instead of a loading skeleton every visit while
 // payments, orders, stores and refunds load again.
 const bizCache = new Map<string, { raw: MerchantPayment[]; intents: MerchantIntent[] | null; stores: Store[]; refunds: MerchantRefund[] }>()
+// The owner's cash outs as last read, per login (Balance's "Since last cash out").
+const seenCashOuts = lastRead<CashOutLike[]>()
 
 /** Business accounts get their Business tab; staff of a business get staff mode. */
 export type BusinessRoot = 'home' | 'payments' | 'balance' | 'customers' | 'account'
@@ -276,7 +279,10 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   // /biz/payments?view=paidout (the Pay staff success screen) opens Paid out.
   useEffect(() => { if (new URLSearchParams(location.search).get('view') === 'paidout') setPayView('paidout') }, [location.search])
   const [payFilter, setPayFilter] = useState<'all' | 'refunded'>('all')
-  useEffect(() => { listStores().then(setStores).catch(() => {}) }, [])
+  // Until the stores are known, a total can't be split by store: Home keeps
+  // its loading bar rather than show every store's sales, then one store's.
+  const [storesLoaded, setStoresLoaded] = useState(() => !!cached)
+  useEffect(() => { listStores().then(setStores).catch(() => {}).finally(() => setStoresLoaded(true)) }, [])
   // Staff names, for who took a payment (payments name the staff member).
   const [staffList, setStaffList] = useState<StaffMember[]>([])
   const reloadStaff = useCallback(() => { listStaff().then(setStaffList).catch(() => {}) }, [])
@@ -421,11 +427,11 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const arcAssets = useArcAssets(walletAddress, root === 'balance')
   // Received since the last finished cash out (Balance tab, 6 Dec).
   const userId = useAuthStore(s => s.user?.id ?? null)
-  const [cashOuts, setCashOuts] = useState<CashOutLike[] | null>(null)
+  const [cashOuts, setCashOuts] = useState<CashOutLike[] | null>(() => seenCashOuts.get(userId) ?? null)
   useEffect(() => {
     if (root !== 'balance' || !userId) return
     let live = true
-    listCashOuts(userId).then(t => { if (live) setCashOuts(t) }).catch(() => { if (live) setCashOuts([]) })
+    listCashOuts(userId).then(t => { seenCashOuts.set(userId, t); if (live) setCashOuts(t) }).catch(() => { if (live) setCashOuts(c => c ?? []) })
     return () => { live = false }
   }, [root, userId])
   const sinceCashOut = useMemo(() => {
@@ -436,17 +442,26 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     return { label: day ? `Since last cash out · ${day}` : 'Received so far · no cash out yet',
       amount: money(r.total), hint: `${r.count} payment${r.count === 1 ? '' : 's'}${at ? '' : ' in total'}` }
   }, [cashOuts, loaded, raw, kept])
-  const balanceNotice = useStaleBalanceLabel(walletAddress)
+  const staleNotice = useStaleBalanceLabel(walletAddress)
+  // The read made on open (below) settles the notice: shown only once it has
+  // failed or taken over 5 s, never flashed for the second it takes to land.
+  const [openRead, setOpenRead] = useState(false)
+  useEffect(() => { const t = setTimeout(() => setOpenRead(true), 5_000); return () => clearTimeout(t) }, [])
+  const balanceNotice = shownBalanceNotice(staleNotice, openRead)
   // The Arc balance is read here too (on open, when the app is back in front,
   // after a settle arrives, a refund, or leaving Cash out / Payouts) - not only
   // by Home's poll. Same reads as Home; a failed read keeps the shown balance.
   const refreshArc = useCallback((afterTx = false) => {
     if (!walletAddress) return
     if (afterTx) { refreshBalancesAfterTx(walletAddress); return }
+    setOpenRead(false)
     readArcBalanceOrThrow(walletAddress, 'USDC').then(b => {
       markBalanceRead(walletAddress)
-      if (useAuthStore.getState().walletAddress === walletAddress) useWalletStore.getState().setBalance(b)
-    }).catch(() => {})
+      // A node still a block behind a payment just made (Cash out, Pay staff)
+      // answers with the old balance: don't put it back over the new one, as
+      // Home doesn't - the figure jumped back and forth.
+      if (useAuthStore.getState().walletAddress === walletAddress && !isLaggingRead(walletAddress, 'USDC', b)) useWalletStore.getState().setBalance(b)
+    }).catch(() => {}).finally(() => setOpenRead(true))
   }, [walletAddress])
   useEffect(() => {
     refreshArc()
@@ -1066,7 +1081,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   )
   // Home's cards (the phone's Home; desktop puts them in the left column).
   const homeView = (
-            <BizHomeView loading={!loaded} banner={banner} periodLabel={period.label} onPeriod={() => setPeriodSheet(true)}
+            <BizHomeView loading={!loaded || !storesLoaded || (stores.length > 1 && intents === null)} banner={banner} periodLabel={period.label} onPeriod={() => setPeriodSheet(true)}
               total={money(today.total)} trend={<TrendChip pct={trend} compare={period.compareLabel} />}
               net={today.charges > 0 ? `Net ${money(today.total - today.charges)} · after ${smallUsd(today.charges)} payment charges` : undefined}
               stats={{ count: today.count, average: money(today.average), openOrders: pending ? pending.count : null }}
