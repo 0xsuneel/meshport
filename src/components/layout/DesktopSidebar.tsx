@@ -24,6 +24,7 @@ const items = [
   { id: 'chat',             label: 'Chats',               path: '/chat' },
   { id: 'multichain',       label: 'Multichain Hub',      path: '/multichain' },
   { id: 'p2p',              label: 'P2P',                 path: '/p2p' },
+  { id: 'save',             label: 'Save',                path: '/save' },
   { id: 'rewards',          label: 'Rewards',             path: '/rewards' },
   { id: 'activity',         label: 'Activity',            path: '/activity' },
   { id: 'settings',         label: 'Settings',            path: '/profile' },
@@ -51,6 +52,7 @@ const SwapIcon = actIcon('swap')
 const BulkPayIcon = actIcon('bulk')
 const P2PIcon = actIcon('p2p')
 const MultichainHubIcon = actIcon('hub')
+const SaveIcon = actIcon('save')
 const SettingsIcon = sideIcon('settings')
 export function DesktopSidebar() {
   const hub = useHubLabel()
@@ -130,6 +132,7 @@ export function DesktopSidebar() {
                 {item.id === 'bulk-payout'      && <BulkPayIcon active={active} />}
                 {item.id === 'p2p'              && <P2PIcon active={active} />}
                 {item.id === 'multichain'       && <MultichainHubIcon active={active} />}
+                {item.id === 'save'             && <SaveIcon active={active} />}
                 {item.id === 'chat'             && <ChatsIcon active={active} />}
                 {item.id === 'activity'         && <ActivityIcon active={active} />}
                 {item.id === 'rewards'          && <RewardsIcon active={active} />}

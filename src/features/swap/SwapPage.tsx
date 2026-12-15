@@ -1,4 +1,5 @@
 import { ScratchGift } from '@/components/rewards/ScratchGift'
+import { useSavedTotal, dipsIntoPots, potsHoldMessage } from '@/lib/savedTotal'
 import { StepList, type StepItem } from '@/components/ui/StepList'
 import { useStaggerIn } from '@/lib/staggerIn'
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
@@ -390,6 +391,7 @@ function formatImpact(bps: number): string {
 }
 
 export function SwapPage() {
+  const savedTotal = useSavedTotal()
   const isDesktop = useMediaQuery('(min-width: 980px)')
   // Short phones (SE, small Androids with browser bars): the main button
   // sticks to the bottom like desktop, so it's never below the fold.
@@ -740,7 +742,12 @@ export function SwapPage() {
   }, [refreshOtherTokens])
 
   // Helper: get balance for tokenIn
-  const inBalance = tokenBals[tokenIn.id] ?? 0
+  // USDC kept in savings pots (Save page) can't be swapped away: it's left
+  // out of the balance this page treats as spendable.
+  const inWalletBalance = tokenBals[tokenIn.id] ?? 0
+  const inSaved = tokenIn.id === 'USDC' ? savedTotal : 0
+  const inBalance = Math.max(0, inWalletBalance - inSaved)
+  const inPots = dipsIntoPots(parseFloat(amountIn || '0') || 0, inWalletBalance, inSaved)
   const outBalance = tokenBals[tokenOut.id] ?? 0
 
   // SECURITY FIX (transaction audit, 2026-09-17): this used to POST the raw
@@ -1623,7 +1630,7 @@ export function SwapPage() {
           }}>
             <div className="flex items-center justify-between">
               <p className="text-[13px] text-text-secondary">You pay</p>
-              <p className="text-[13px]" style={{ color: parseFloat(amountIn || '0') > inBalance ? 'var(--danger-text)' : 'var(--text-secondary)', fontWeight: parseFloat(amountIn || '0') > inBalance ? 600 : undefined }}>Balance {fmtBal(tokenIn.id, inBalance)}</p>
+              <p className="text-[13px]" style={{ color: parseFloat(amountIn || '0') > inBalance ? 'var(--danger-text)' : 'var(--text-secondary)', fontWeight: parseFloat(amountIn || '0') > inBalance ? 600 : undefined }}>{inSaved > 0 ? 'Available' : 'Balance'} {fmtBal(tokenIn.id, inBalance)}</p>
             </div>
             <div style={{ marginTop: 12 }}>
               <AmountField
@@ -1681,7 +1688,7 @@ export function SwapPage() {
                 feeReserve={tokenIn.id === 'USDC' ? gasNeeded : 0}
                 // Shown in the keypad while it's open (the banner below takes
                 // over once it's closed).
-                error={parseFloat(amountIn || '0') > inBalance ? `Insufficient ${tokenIn.id} balance` : undefined}
+                error={inPots ? potsHoldMessage(inSaved) : parseFloat(amountIn || '0') > inBalance ? `Insufficient ${tokenIn.id} balance` : undefined}
               />
             )}
           </div>
@@ -1798,7 +1805,7 @@ export function SwapPage() {
         {step === 'idle' && !error && parseFloat(amountIn || '0') > 0 && (
           parseFloat(amountIn) > inBalance ? (
             <div className="rounded-2xl p-3.5" style={{ background: 'color-mix(in srgb, var(--danger) 6%, transparent)', border: '1px solid color-mix(in srgb, var(--danger) 20%, transparent)' }}>
-              <p className="text-sm font-semibold text-danger">Insufficient {tokenIn.id} balance</p>
+              <p className="text-sm font-semibold text-danger">{inPots ? potsHoldMessage(inSaved) : `Insufficient ${tokenIn.id} balance`}</p>
             </div>
           ) : gasShortfall > 0 ? (
             <div className="rounded-2xl p-3.5" style={{ background: 'color-mix(in srgb, var(--warning) 8%, transparent)', border: '1px solid color-mix(in srgb, var(--warning) 30%, transparent)' }}>

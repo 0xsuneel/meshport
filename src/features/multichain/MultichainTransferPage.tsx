@@ -1,4 +1,5 @@
 import { backLayerPop } from '@/lib/backLayers'
+import { useSavedTotal, dipsIntoPots, potsHoldMessage } from '@/lib/savedTotal'
 import { prepareSigner, getReadySigner } from '@/lib/paymentReadiness'
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react'
 import { prewarmCamera } from '@/lib/scannerPrewarm'
@@ -572,7 +573,11 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
     if (scanned) { handleAddressChange(scanned); if (sheetMode) setFormSheet(1) }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   }, [])
-  const { balance } = useWalletStore()
+  const { balance: walletBalance } = useWalletStore()
+  // USDC kept in savings pots (Save page) stays in the wallet but can't be
+  // sent to another chain: everything here works from what's left.
+  const savedTotal = useSavedTotal()
+  const balance = Math.max(0, walletBalance - savedTotal)
   const storedPasscode = useAuthStore(s => s.passcode)
   const signer = useAuthStore(s => s.signer)
   const senderAddress = useAuthStore(s => s.walletAddress)
@@ -3664,7 +3669,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
       // above stays partially visible instead of being fully
       // covered when the keypad opens.
       showMax={false}
-      error={numAmount > sendBalance ? 'Insufficient balance' : undefined}
+      error={!isTokenRoute && dipsIntoPots(numAmount, walletBalance, savedTotal) ? potsHoldMessage(savedTotal) : numAmount > sendBalance ? 'Insufficient balance' : undefined}
       onClose={() => setShowAmountPad(false)}
       onDone={() => setShowAmountPad(false)}
     />

@@ -11,6 +11,7 @@ import { getReadySigner } from '@/lib/paymentReadiness'
 import {
   availableToSpend, createPot, deletePot, listPots, movePot, potProgress, potsTotal, updatePot, type SavingsPot,
 } from '@/lib/savingsPots'
+import { useSavedTotalStore } from '@/lib/savedTotal'
 import { earnDeposit, earnErrorText, earnWithdraw, getPositions, listVaults, type EarnPosition, type EarnVault } from '@/lib/earn'
 
 // Save (14 Dec 2026): "My savings" - pots that set money aside inside the
@@ -69,7 +70,13 @@ export function SavePage() {
   const [editing, setEditing] = useState<SavingsPot | 'new' | null>(null)
 
   const loadPots = useCallback(async () => {
-    try { setPots(await listPots()); setPotsError('') } catch { setPotsError("Couldn't load your pots. Pull to refresh or try again.") ; setPots(p => p ?? []) }
+    try {
+      const list = await listPots()
+      setPots(list); setPotsError('')
+      // Pay, Swap, Chat and Transfer read this to keep pot money unspent.
+      const w = useAuthStore.getState().walletAddress
+      if (w) useSavedTotalStore.getState().set(w, potsTotal(list))
+    } catch { setPotsError("Couldn't load your pots. Pull to refresh or try again.") ; setPots(p => p ?? []) }
   }, [])
   const loadEarn = useCallback(async () => {
     try {
