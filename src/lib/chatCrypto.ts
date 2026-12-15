@@ -25,11 +25,12 @@
 // REMEMBERED IDENTITIES - "security info changed".
 //   The signature ties a key to the wallet address the server reports. To
 //   also catch that address being changed, this device remembers each
-//   contact's wallet + key the first time it sees them signed (like
-//   WhatsApp's security code). If either later differs, the new key isn't
-//   used - messages wait and Pay is held - until the user confirms in the
-//   chat (trustNewIdentity). A user's real key never changes on its own:
-//   it's derived from their wallet.
+//   contact's wallet the first time it sees it signed (like WhatsApp's
+//   security code). If the wallet later differs, the new key isn't used -
+//   messages wait and Pay is held - until the user confirms in the chat
+//   (trustNewIdentity). A new key from the SAME wallet is taken as is: that
+//   wallet signed it, and a fresh sign-in makes a new key (the wallet's
+//   signatures aren't the same each time).
 //
 // EVERY MESSAGE CARRIES ITS OWN KEY - format "e2e:v2:".
 //   For each message (and each photo/file) a fresh random 256-bit key K is
@@ -209,7 +210,14 @@ export function checkPinned(me: string, userId: string, wallet: string, pub: str
   const pin = readJson(PIN_PREFIX + k)
   const seen = { wallet: wallet.toLowerCase(), pub }
   if (!pin) { writeJson(PIN_PREFIX + k, seen); return true }
-  if (pin.wallet === seen.wallet && pin.pub === seen.pub) { writeJson(CHANGED_PREFIX + k, null); return true }
+  // Same wallet, new key: the wallet itself signed it (checked before this),
+  // so it is theirs - a new sign-in makes a new chat key (the wallet's
+  // signatures differ each time). Use it without asking.
+  if (pin.wallet === seen.wallet) {
+    if (pin.pub !== seen.pub) writeJson(PIN_PREFIX + k, seen)
+    writeJson(CHANGED_PREFIX + k, null)
+    return true
+  }
   const prev = readJson(CHANGED_PREFIX + k)
   writeJson(CHANGED_PREFIX + k, seen)
   if (!prev || prev.wallet !== seen.wallet || prev.pub !== seen.pub) {
@@ -358,12 +366,17 @@ async function loadConversationKey(myWalletAddress: string, otherUserId: string,
       if (!(await verifyChatKey(data?.wallet_address, pub, data?.chat_key_sig))) return null
       return checkPinned(myWalletAddress, otherUserId, data!.wallet_address as string, pub!) ? pub : null
     }
-    // Remembered copy first (no network wait), confirmed in the background.
-    let pubStr = cachedPub(otherUserId)
-    const fromMemory = !!(pubStr && parsePublicKey(pubStr))
-    if (!fromMemory) {
-      const fresh = await fetchPub()
-      pubStr = fresh ?? null
+    // Their current key first: a message sealed for a key they have since
+    // replaced (a new sign-in) could never be opened. The remembered copy is
+    // only for when the lookup fails (offline), confirmed in the background.
+    let pubStr: string | null = null
+    let fromMemory = false
+    const fresh = await fetchPub()
+    if (fresh === undefined) {
+      pubStr = cachedPub(otherUserId)
+      fromMemory = !!(pubStr && parsePublicKey(pubStr))
+    } else {
+      pubStr = fresh
       // Persist only while nothing invalidated this chat during the lookup.
       if (current()) { if (parsePublicKey(pubStr)) savePub(otherUserId, pubStr as string); else dropPub(otherUserId) }
     }

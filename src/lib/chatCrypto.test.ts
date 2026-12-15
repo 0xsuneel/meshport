@@ -369,13 +369,18 @@ describe('remembered contact identities ("security info changed")', async () => 
     expect(changedIdentity(me, guru.id)).toBeNull()
   })
 
-  it('a different wallet or key is held until confirmed, then used', () => {
+  it('a new key from the same wallet is used without asking', () => {
+    expect(checkPinned(me, guru.id, guru.wallet, 'pubNew')).toBe(true)
+    expect(changedIdentity(me, guru.id)).toBeNull()
+    expect(checkPinned(me, guru.id, guru.wallet, 'pubNew')).toBe(true)
+  })
+
+  it('a different wallet is held until confirmed, then used', () => {
     expect(checkPinned(me, guru.id, '0xBBB', 'pubB')).toBe(false)
     expect(changedIdentity(me, guru.id)).toEqual({ wallet: '0xbbb' })
-    expect(checkPinned(me, guru.id, guru.wallet, 'pubOther')).toBe(false)
     trustNewIdentity(me, guru.id) // confirms the latest one seen
     expect(changedIdentity(me, guru.id)).toBeNull()
-    expect(checkPinned(me, guru.id, guru.wallet, 'pubOther')).toBe(true)
-    expect(checkPinned(me, guru.id, '0xBBB', 'pubB')).toBe(false)
+    expect(checkPinned(me, guru.id, '0xBBB', 'pubB')).toBe(true)
+    expect(checkPinned(me, guru.id, guru.wallet, 'pubA')).toBe(false)
   })
 })
