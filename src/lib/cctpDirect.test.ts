@@ -3,6 +3,7 @@ import { encodeFunctionData, pad, concat, type Hex } from 'viem'
 import { cctpToArc, TOKEN_MESSENGER_V2 } from '../../supabase/functions/merchant-pay/cctpDirect'
 import { FORWARD_HOOK } from './gaslessBridge'
 import { orderMemoId } from './arcMemo'
+import { burnWithHookAndFeesData, FORWARD_FRAME, hookFrame, ORDER_FRAME_NAME, TOKEN_MESSENGER_WITH_FEES } from './cctpUpfront'
 
 const ABI = [{
   type: 'function', name: 'depositForBurnWithHook', stateMutability: 'nonpayable', outputs: [],
@@ -50,5 +51,34 @@ describe('cctpToArc', () => {
     expect(cctpToArc(burn({ hook: '0x1234' }), ok, USDC, SHOP)).toBeNull()
     expect(cctpToArc(burn({ maxFee: 10_250_000n }), ok, USDC, SHOP)).toBeNull()
     expect(cctpToArc({ ...burn(), to: USDC }, ok, USDC, SHOP)).toBeNull()
+  })
+})
+
+describe('cctpToArc with Circle fees paid upfront', () => {
+  const upfront = (o: { hook?: Hex; to?: string; caller?: Hex; domain?: number } = {}) => ({
+    from: PAYER, to: TOKEN_MESSENGER_WITH_FEES,
+    input: burnWithHookAndFeesData({
+      amountUnits: 10_000_000n, dstDomain: o.domain ?? 26, mintRecipient: (o.to ?? SHOP) as Hex, usdc: USDC,
+      destinationCaller: o.caller, hookData: o.hook ?? FORWARD_FRAME, signedQuote: '0x0102', refundAddress: PAYER,
+    }),
+  })
+
+  it('credits the whole burned amount (the fee was paid separately)', () => {
+    expect(cctpToArc(upfront(), ok, USDC, SHOP)).toEqual({ amount: 10, from: PAYER, memoIds: [] })
+  })
+
+  it('reads the order from the meshport-order frame', () => {
+    const memo = orderMemoId('Ord9')
+    const hook = concat([FORWARD_FRAME, hookFrame(ORDER_FRAME_NAME, memo)])
+    expect(cctpToArc(upfront({ hook }), ok, USDC, SHOP)?.memoIds).toEqual([memo])
+  })
+
+  it('needs the forward frame, Arc, this business and an open destination caller', () => {
+    expect(cctpToArc(upfront({ hook: hookFrame(ORDER_FRAME_NAME, orderMemoId('x')) }), ok, USDC, SHOP)).toBeNull()
+    expect(cctpToArc(upfront({ hook: FORWARD_HOOK }), ok, USDC, SHOP)).toBeNull() // version 0 isn't valid here
+    expect(cctpToArc(upfront({ domain: 6 }), ok, USDC, SHOP)).toBeNull()
+    expect(cctpToArc(upfront({ to: PAYER }), ok, USDC, SHOP)).toBeNull()
+    expect(cctpToArc(upfront({ caller: PAYER }), ok, USDC, SHOP)).toBeNull()
+    expect(cctpToArc(upfront(), { status: '0x0' }, USDC, SHOP)).toBeNull()
   })
 })

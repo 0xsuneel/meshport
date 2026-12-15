@@ -32,6 +32,7 @@ const addrOf = (w: string) => '0x' + w.slice(24).toLowerCase()
  */
 export function cctpToArc(tx: any, receipt: any, usdc: string, recipient: string): CctpToArc | null {
   if (!tx || !receipt || receipt.status !== '0x1') return null
+  if (TOKEN_MESSENGERS_WITH_FEES.has(String(tx.to ?? '').toLowerCase())) return upfrontToArc(tx, usdc, recipient)
   if (String(tx.to ?? '').toLowerCase() !== TOKEN_MESSENGER_V2) return null
   const input = String(tx.input ?? tx.data ?? '').toLowerCase()
   if (!input.startsWith(BURN_WITH_HOOK_SELECTOR)) return null
@@ -59,6 +60,64 @@ export function cctpToArc(tx: any, receipt: any, usdc: string, recipient: string
     const from = String(tx.from ?? '').toLowerCase()
     if (!/^0x[0-9a-f]{40}$/.test(from)) return null
     return { amount: Number(amount - maxFee) / 1e6, from, memoIds }
+  } catch {
+    return null
+  }
+}
+
+// ── Circle's fee paid upfront (TokenMessengerWithFees) ──────────────────────
+// The payer burns exactly what the business gets and pays Circle's fee
+// separately, so the whole burned amount is credited. Hook data is version-1
+// frames: Circle's cctp-forward frame (required: without it nothing reaches
+// Arc) and MeshPort's meshport-order frame carrying the order's memo id.
+
+/** TokenMessengerWithFees: testnets, mainnets. */
+export const TOKEN_MESSENGERS_WITH_FEES = new Set(['0x8745d906d67c346e5eb1aeeed38eb87f34df0c0a', '0x71f54f818671cd0d7ea140da213e5c8b5c92a408'])
+/** depositForBurnWithHookAndFees(uint256,uint32,bytes32,address,bytes32,bytes,(bytes,address)) */
+export const BURN_WITH_HOOK_AND_FEES_SELECTOR = '0xc62fa55e'
+
+const nameHex = (name: string) => [...new TextEncoder().encode(name)].map(b => b.toString(16).padStart(2, '0')).join('').padEnd(48, '0')
+const FORWARD_NAME = nameHex('cctp-forward')
+const ORDER_NAME = nameHex('meshport-order')
+
+/** Version-1 hook frames as [name hex, payload hex]; null if malformed. */
+export function hookFrames(hook: string): [string, string][] | null {
+  const out: [string, string][] = []
+  let i = 0
+  while (i < hook.length) {
+    if (i + 64 > hook.length) return null
+    const name = hook.slice(i, i + 48)
+    const version = parseInt(hook.slice(i + 48, i + 56), 16)
+    const len = parseInt(hook.slice(i + 56, i + 64), 16) * 2
+    if (version !== 1 || i + 64 + len > hook.length) return null
+    out.push([name, hook.slice(i + 64, i + 64 + len)])
+    i += 64 + len
+  }
+  return out
+}
+
+function upfrontToArc(tx: any, usdc: string, recipient: string): CctpToArc | null {
+  const input = String(tx.input ?? tx.data ?? '').toLowerCase()
+  if (!input.startsWith(BURN_WITH_HOOK_AND_FEES_SELECTOR)) return null
+  const body = input.slice(10)
+  if (body.length < 64 * 7) return null
+  try {
+    const amount = BigInt('0x' + word(body, 0))
+    const domain = Number(BigInt('0x' + word(body, 1)))
+    const mintRecipient = addrOf(word(body, 2))
+    const burnToken = addrOf(word(body, 3))
+    const destinationCaller = BigInt('0x' + word(body, 4))
+    const hookAt = Number(BigInt('0x' + word(body, 5))) * 2
+    const hookLen = Number(BigInt('0x' + body.slice(hookAt, hookAt + 64))) * 2
+    const hook = body.slice(hookAt + 64, hookAt + 64 + hookLen)
+    if (domain !== ARC_CCTP_DOMAIN || mintRecipient !== recipient.toLowerCase() || burnToken !== usdc.toLowerCase()) return null
+    if (destinationCaller !== 0n || !(amount > 0n)) return null
+    const frames = hookFrames(hook)
+    if (!frames || !frames.some(([n]) => n === FORWARD_NAME)) return null
+    const memoIds = frames.filter(([n, p]) => n === ORDER_NAME && p.length === 64).map(([, p]) => '0x' + p)
+    const from = String(tx.from ?? '').toLowerCase()
+    if (!/^0x[0-9a-f]{40}$/.test(from)) return null
+    return { amount: Number(amount) / 1e6, from, memoIds }
   } catch {
     return null
   }

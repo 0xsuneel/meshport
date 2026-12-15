@@ -20,6 +20,7 @@ import { TOKEN_MESSENGER_V2, maxFeeFromIris } from './fastCctp'
 import { FORWARD_HOOK, FAST_FINALITY, ARC_DOMAIN } from './gaslessBridge'
 import { IRIS } from './cctpTracker'
 import { orderMemoId as orderMemoIdOf } from './arcMemo'
+import { FORWARD_FRAME, ORDER_FRAME_NAME, hookFrame, upfrontFeesOn, upfrontQuote, sendUpfrontBurn, type UpfrontQuote } from './cctpUpfront'
 import { supabase, invokeLinked } from './supabase'
 import { subscribeWithRetry } from './chatService'
 import { describeFunctionsError } from './describeFunctionsError'
@@ -939,17 +940,35 @@ export function canPayDirectToArc(chainKey: string): boolean {
   return chainSupportsForwarder(chainKey === 'Polygon_Sepolia' ? 'Polygon_Amoy_Testnet' : chainKey)
 }
 
-export type DirectToArcQuote = { amount: number; fee: number; total: number; maxFee: bigint; totalUnits: bigint }
+export type DirectToArcQuote = {
+  amount: number; fee: number; total: number; totalUnits: bigint
+  /** Fee paid upfront from a signed quote: the business gets exactly `amount`. */
+  upfront?: { quote: UpfrontQuote; hookData: Hex }
+  /** Older route (no upfront fees on the source): fee capped inside the burn. */
+  maxFee?: bigint
+}
+
+/** The hook for a payment: Circle's forward frame, and the order's memo id when there is one. */
+function directHook(orderCode?: string | null): Hex {
+  return orderCode ? concat([FORWARD_FRAME, hookFrame(ORDER_FRAME_NAME, orderMemoIdOf(orderCode))]) : FORWARD_FRAME
+}
 
 /** What the payer sends so the business gets `amount` on Arc (Circle's fee on top). */
-export async function quoteDirectToArc(chainKey: string, amount: number): Promise<DirectToArcQuote | null> {
+export async function quoteDirectToArc(chainKey: string, amount: number, orderCode?: string | null, usdc?: string): Promise<DirectToArcQuote | null> {
   const src = CCTP_DOMAINS[chainKey]
   if (src == null || !(amount > 0)) return null
+  const units = parseUnits(amount.toFixed(6), 6)
+  if (upfrontFeesOn(chainKey) && usdc) {
+    const hookData = directHook(orderCode)
+    const quote = await upfrontQuote({ chainKey, srcDomain: src, dstDomain: ARC_DOMAIN, amountUnits: units, usdc, hookData })
+    if (!quote) return null
+    const totalUnits = units + quote.feeUnits
+    return { amount, fee: Number(quote.feeUnits) / 1e6, total: Number(totalUnits) / 1e6, totalUnits, upfront: { quote, hookData } }
+  }
   try {
     const r = await fetch(`${IRIS}/v2/burn/USDC/fees/${src}/${ARC_DOMAIN}?forward=true`)
     if (!r.ok) return null
     const rows = await r.json()
-    const units = parseUnits(amount.toFixed(6), 6)
     const maxFee = maxFeeFromIris(Array.isArray(rows) ? rows : rows?.data ?? [], units, { fast: true, forward: true, l1: chainKey === 'Ethereum_Sepolia' })
     if (maxFee == null) return null
     const totalUnits = units + maxFee
@@ -974,6 +993,16 @@ async function waitForReceipt(provider: any, hash: string, timeoutMs = 120_000):
 export async function payDirectToArcFromBrowserWallet(w: BrowserWallet, chain: PayChain, merchantWallet: string, q: DirectToArcQuote, orderCode?: string | null): Promise<string> {
   const from = await connectWallet(w)
   await ensureChain(w, chain)
+  const recipient = merchantWallet.toLowerCase() as Hex
+  if (q.upfront) {
+    // Circle's fee upfront: exactly q.amount reaches the business.
+    return sendUpfrontBurn(w.provider, from as Hex, {
+      chainKey: chain.id, srcDomain: CCTP_DOMAINS[chain.id], dstDomain: ARC_DOMAIN,
+      amountUnits: q.totalUnits - q.upfront.quote.feeUnits, usdc: chain.usdc,
+      mintRecipient: recipient, hookData: q.upfront.hookData, quote: q.upfront.quote,
+    })
+  }
+  if (q.maxFee == null) throw new Error("Couldn't get Circle's fee right now. Try again.")
   const allowanceData = encodeFunctionData({ abi: erc20Abi, functionName: 'allowance', args: [from as Hex, TOKEN_MESSENGER_V2] })
   const raw: string = await w.provider.request({ method: 'eth_call', params: [{ to: chain.usdc, data: allowanceData }, 'latest'] }).catch(() => '0x0')
   const allowance = BigInt(raw && raw !== '0x' ? raw : '0x0')
@@ -982,11 +1011,10 @@ export async function payDirectToArcFromBrowserWallet(w: BrowserWallet, chain: P
     const ah: string = await w.provider.request({ method: 'eth_sendTransaction', params: [{ from, to: chain.usdc, data: approve }] })
     await waitForReceipt(w.provider, ah)
   }
-  const recipient = pad(merchantWallet.toLowerCase() as Hex, { size: 32 })
   const hook = (orderCode ? concat([FORWARD_HOOK, orderMemoIdOf(orderCode)]) : FORWARD_HOOK) as Hex
   const data = encodeFunctionData({
     abi: BURN_WITH_HOOK_ABI, functionName: 'depositForBurnWithHook',
-    args: [q.totalUnits, ARC_DOMAIN, recipient, chain.usdc as Hex, pad('0x0', { size: 32 }), q.maxFee, FAST_FINALITY, hook],
+    args: [q.totalUnits, ARC_DOMAIN, pad(recipient, { size: 32 }), chain.usdc as Hex, pad('0x0', { size: 32 }), q.maxFee, FAST_FINALITY, hook],
   })
   const hash: string = await w.provider.request({ method: 'eth_sendTransaction', params: [{ from, to: TOKEN_MESSENGER_V2, data }] })
   return hash

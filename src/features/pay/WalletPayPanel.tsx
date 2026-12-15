@@ -91,11 +91,13 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
     if (!direct || !valid) { setQuote(null); return }
     let live = true
     setQuoting(true)
-    const t = setTimeout(() => {
-      quoteDirectToArc(chain.id, value).then(q => { if (live) { setQuote(q); setQuoting(false) } })
-    }, 300)
-    return () => { live = false; clearTimeout(t) }
-  }, [direct, valid, value, chain.id])
+    const load = () => quoteDirectToArc(chain.id, value, code, chain.usdc).then(q => { if (live) { setQuote(q); setQuoting(false) } })
+    const t = setTimeout(load, 300)
+    // Circle's signed fee lasts ~2 minutes: keep the shown one fresh.
+    const every = setInterval(() => { if (step === 'idle') void load() }, 60_000)
+    return () => { live = false; clearTimeout(t); clearInterval(every) }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
+  }, [direct, valid, value, chain.id, code, chain.usdc])
   const charge = direct && quote ? quote.total : value
 
   const pay = async (w: BrowserWallet) => {
@@ -106,7 +108,7 @@ export function WalletPayPanel({ to, amount, code, orderNumber, chain = ARC_PAY_
       // A business from another chain: burn there, Circle mints into its Arc balance.
       let h: string
       if (direct) {
-        const q = quote ?? await quoteDirectToArc(chain.id, value)
+        const q = quote ?? await quoteDirectToArc(chain.id, value, code, chain.usdc)
         if (!q) throw new Error("Couldn't get Circle's fee right now. Try again, or pay on this network instead.")
         h = await payDirectToArcFromBrowserWallet(w, chain, to, q, code)
       } else {
