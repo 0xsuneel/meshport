@@ -3784,8 +3784,10 @@ export function HomePage() {
     const now = Date.now()
     const periodStart = now - days * 86400000
     const prevStart = now - days * 2 * 86400000
-    const current = homeRecentActivity.filter(r => new Date(r.createdAt).getTime() >= periodStart)
-    const prior = homeRecentActivity.filter(r => { const t = new Date(r.createdAt).getTime(); return t >= prevStart && t < periodStart })
+    // Earn moves (into / out of a vault) are the user's own money parked, not spending or income.
+    const counted = homeRecentActivity.filter(r => r.activityType !== 'earn')
+    const current = counted.filter(r => new Date(r.createdAt).getTime() >= periodStart)
+    const prior = counted.filter(r => { const t = new Date(r.createdAt).getTime(); return t >= prevStart && t < periodStart })
 
     const sumSign = (recs: ActivityRecord[], want: '+' | '-') =>
       recs.reduce((s, r) => activitySign(r.activityType, r.metadata?.direction) === want ? s + r.amount : s, 0)

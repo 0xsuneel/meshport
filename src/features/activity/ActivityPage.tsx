@@ -50,6 +50,7 @@ const FILTERS: { id: ActivityTab; label: string }[] = [
   { id: 'swap',    label: 'Swap'      },
   { id: 'bridge',  label: 'Bring & Transfer'},
   { id: 'bulk',    label: 'Bulk'      },
+  { id: 'earn',    label: 'Earn'      },
   { id: 'p2p',     label: 'P2P'       },
   { id: 'rewards', label: 'Rewards'   },
   // Approved merchants only (hidden for everyone else in the filter sheet).
@@ -239,6 +240,11 @@ const salaryPeriod = (m: any): string => {
 const cashOutTitle = (type: string, m: any) => !m?.cashOut ? null
   : type === 'p2p_sell_order' ? 'Cash out to bank' : type === 'p2p_refund' ? 'Cash out cancelled' : null
 
+/** Earn rows: "Earn deposit" / "Earn withdrawal", and the vault's name. */
+export const earnTitle = (md: any) => md?.direction === 'out' ? 'Earn withdrawal' : 'Earn deposit'
+// The vault's name without Circle's network suffix ("MockMorphoVault (Arc Testnet)" → "MockMorphoVault").
+export const earnVaultName = (md: any) => typeof md?.vault_name === 'string' ? md.vault_name.replace(/\s*\((arc[^)]*)\)\s*$/i, '') : ''
+
 export function deriveActivityRow(record: ActivityRecord) {
   const { activityType: type, status, sourceChain, destinationChain, createdAt, amount, tokenSymbol } = record
   const metadata: any = (record as any).metadata || {}
@@ -256,7 +262,10 @@ export function deriveActivityRow(record: ActivityRecord) {
   // Unified Balance money sent back to this wallet (Recover → "Send back to
   // my wallet") - it arrives here, so it reads as '+' like a receive.
   const isUbRefund     = type === 'withdraw' && !!metadata.ub_recovery && metadata.resolution !== 'forward'
-  const isP2PCredit    = isP2PRefund || isP2PPurchase || isUbRefund // all show as '+', same as a receive
+  // Earn: into a vault ('-', like a payment) or back out of one ('+').
+  const isEarn         = type === 'earn'
+  const isEarnOut      = isEarn && metadata.direction === 'out'
+  const isP2PCredit    = isP2PRefund || isP2PPurchase || isUbRefund || isEarnOut // all show as '+', same as a receive
 
   const isPending  = status === 'pending'
   const isSuccess  = status === 'completed'
@@ -274,7 +283,7 @@ export function deriveActivityRow(record: ActivityRecord) {
     ? chainLabel(sourceChain)
     : isTransfer
     ? chainLabel(destinationChain || sourceChain)
-    : (isSend || isReceive || isSwap || isBulk || isP2PSellOrder || isP2PRefund || isP2PPurchase)
+    : (isSend || isReceive || isSwap || isBulk || isEarn || isP2PSellOrder || isP2PRefund || isP2PPurchase)
     ? 'Arc'
     : ''
 
@@ -346,6 +355,7 @@ export function deriveActivityRow(record: ActivityRecord) {
                  : isSend     ? counterpartyLabel
                  : isReceive  ? counterpartyLabel
                  : isSwap     ? swapPair
+                 : isEarn     ? earnVaultName(metadata)
                  : isBulk     ? bulkSubtitle
                  : isClaim && metadata.auto_convert && Array.isArray(metadata.chains) ? `From ${metadata.chains.map((c: string) => c.split('_')[0]).join(', ')}`
                  : isClaim && isMerchantClaim(record as any) ? `From ${chain || 'other chain'}`
@@ -370,6 +380,7 @@ export function deriveActivityRow(record: ActivityRecord) {
               : isSend     ? 'Paid to'
               : isReceive  ? 'Received from'
               : isSwap     ? 'Swap'
+              : isEarn     ? earnTitle(meta)
               : isBulk     ? bulkWord(meta)
               : cashOutTitle(type, meta) && !(typeof meta.kind === 'string' && meta.kind.endsWith('_failed')) ? cashOutTitle(type, meta)!
               // BUG FIX: a top-up (topUpOfferEscrow) writes the same
@@ -398,7 +409,7 @@ export function deriveActivityRow(record: ActivityRecord) {
 
   return {
     metadata, amount, tokenSymbol, createdAt,
-    isClaim, isTransfer, isSend, isReceive, isSwap, isBulk, isBulkReceived, isP2PSellOrder, isP2PRefund, isP2PPurchase, isP2PCredit,
+    isEarn, isClaim, isTransfer, isSend, isReceive, isSwap, isBulk, isBulkReceived, isP2PSellOrder, isP2PRefund, isP2PPurchase, isP2PCredit,
     isPending, isSuccess, isFailed, isRecovery, reason,
     statusColor, statusLabel, chain, subtitle, title, amountColor, amountPrefix, counterpartyLabel,
   }
@@ -407,9 +418,10 @@ export function deriveActivityRow(record: ActivityRecord) {
 // Same icons as the action buttons (Pay, Receive, Swap, P2P, Bulk Pay,
 // Multichain Hub, Rewards). null: the row keeps a plain arrow.
 export function activityRowIcon(record: ActivityRecord): ActionIconName | null {
-  const { metadata, isClaim, isTransfer, isSend, isReceive, isSwap, isBulk, isBulkReceived,
+  const { metadata, isEarn, isClaim, isTransfer, isSend, isReceive, isSwap, isBulk, isBulkReceived,
     isP2PSellOrder, isP2PRefund, isP2PPurchase, isP2PCredit } = deriveActivityRow(record)
-  return (isP2PSellOrder || isP2PRefund || isP2PPurchase) ? 'p2p'
+  return isEarn ? 'save'
+    : (isP2PSellOrder || isP2PRefund || isP2PPurchase) ? 'p2p'
     // Rewards points claimed to USDC (older rows only carry the sender name).
     : isReceive && (metadata.receiveKind === 'reward_claim' || !!SYSTEM_LABELS[metadata.fromUsername]) ? 'rewards'
     : (isClaim || isReceive || isBulkReceived || isP2PCredit) ? 'receive'
@@ -732,7 +744,8 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
   const isP2PRefund    = type === 'p2p_refund'
   const isP2PPurchase  = type === 'p2p_purchase'
   const isUbRefund     = type === 'withdraw' && !!(metadata as any)?.ub_recovery && (metadata as any)?.resolution !== 'forward'
-  const isP2PCredit    = isP2PRefund || isP2PPurchase || isUbRefund // '+', same as a receive
+  const isEarn         = type === 'earn'
+  const isP2PCredit    = isP2PRefund || isP2PPurchase || isUbRefund || (isEarn && (metadata as any)?.direction === 'out') // '+', same as a receive
 
   // Recovered claims (see claim-recovery-scan) genuinely don't know the real
   // source-chain burn hash - only the Arc-side mint was ever observed. Both
@@ -801,6 +814,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
               // username or shortened address (the chain is in the details).
               : isTransfer ? (transferToLabel ? `Transfer to ${transferToLabel}` : `Transfer to ${chainLabel(destinationChain) || 'another chain'}`)
               : type === 'send' ? 'Paid to' : type === 'receive' ? 'Received from' : type === 'swap' ? 'Swap' : type === 'bulk' ? bulkWord(metadata)
+              : isEarn ? earnTitle(metadata)
               : cashOutTitle(type, metadata) ? cashOutTitle(type, metadata)!
               // See deriveActivityRow's identical comment on why p2p_refund
               // is labeled "Sell Order Cancelled" here - product decision,
@@ -871,7 +885,8 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
 
   const counterparty = (record as any).counterpartyAddress || ''
   const cpUsername = metadata?.toUsername || metadata?.fromUsername || ''
-  const cpLabel = isSelfTransferDetail
+  const cpLabel = isEarn ? ''
+    : isSelfTransferDetail
     ? 'Self'
     : refundDetail ? refundDetail.from
     : cpUsername
@@ -921,7 +936,11 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
     return () => { live = false }
   }, [cpUsername, myUsername, type, storeIdMd, shopReceipt])
   const rows = [
-    { label: 'Type',   value: (isClaim && isMerchantClaim(record as any)) ? `Settlement from ${chain || 'other chain'}` : merchantOrderDetail ? orderWord : activityOrderKind(metadata) === 'shop' && (type === 'receive' || type === 'send') ? 'Payment' : isClaim ? 'Bring to Arc' : isTransfer ? 'Transfer out' : type === 'swap' ? 'Swap' : type === 'bulk' ? bulkWord(metadata) : cashOutTitle(type, metadata) ?? type },
+    { label: 'Type',   value: (isClaim && isMerchantClaim(record as any)) ? `Settlement from ${chain || 'other chain'}` : merchantOrderDetail ? orderWord : activityOrderKind(metadata) === 'shop' && (type === 'receive' || type === 'send') ? 'Payment' : isClaim ? 'Bring to Arc' : isTransfer ? 'Transfer out' : type === 'swap' ? 'Swap' : type === 'bulk' ? bulkWord(metadata) : isEarn ? earnTitle(metadata) : cashOutTitle(type, metadata) ?? type },
+    ...(isEarn ? [
+      { label: 'Vault', value: earnVaultName(metadata) || 'Earn vault' },
+      ...(Number((metadata as any)?.apy) > 0 ? [{ label: 'APY', value: `${(Number((metadata as any).apy) * 100).toFixed(2)}%` }] : []),
+    ] : []),
     { label: 'Chain',  value: chain },
     ...(merchantOrderDetail ? [{ label: 'Order ID', value: displayOrderNumber(merchantOrderDetail) }] : []),
     ...(merchantOrderDetail && type === 'send' && (metadata as any)?.merchantName ? [{ label: 'Business', value: String((metadata as any).merchantName) }] : []),
@@ -1168,7 +1187,29 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
   const noteText = rawNote && !(metadata as any)?.merchantOrder
     && rawNote !== 'Contact Payment' && !/^External deposit\b/i.test(rawNote) ? rawNote : ''
   let txDetail: TxDetail | null = null
-  if (isRewardClaim) {
+  if (isEarn) {
+    // Earn (15 Dec 2026): money into a vault, or back out of one.
+    const out = (metadata as any)?.direction === 'out'
+    const vaultName = earnVaultName(metadata) || 'Earn vault'
+    const apy = Number((metadata as any)?.apy)
+    const vaultParty: TxParty = {
+      label: out ? 'From' : 'To', name: vaultName, sub: 'Earn vault on Arc', address: counterparty || undefined,
+      actions: [{ label: 'Open Earn', onClick: () => { onClose(); navigate('/earn') } }],
+    }
+    txDetail = {
+      title: 'Earn details', status: receiptStatus, amountLabel: out ? 'Amount withdrawn' : 'Amount deposited',
+      amount: `${out && !isFailed ? '+' : ''}${amtOf(amount, tokenSymbol)}`, unit: tokenSymbol || 'USDC',
+      pill: { icon: 'save', text: out ? 'Withdrawn from Earn' : 'Deposited to Earn' }, reason: reasonNote ?? undefined,
+      parties: out ? [vaultParty, youParty('To')] : [youParty('From'), vaultParty],
+      steps: out
+        ? [<>Withdrawn from <b>{vaultName}</b></>, <>Received by <b>{ownAccountName()}</b></>]
+        : [<>Sent from <b>{ownAccountName()}</b></>, <>Deposited to <b>{vaultName}</b></>],
+      whenLabel: out ? 'Withdrawn at' : 'Deposited at', when: whenFull,
+      hashes: txHash ? [{ label: 'Transaction hash', hash: txHash }] : [],
+      detailsTitle: 'Earn details',
+      details: [statusDetail, { label: 'Vault', value: vaultName }, ...(apy > 0 ? [{ label: 'APY at the time', value: `${(apy * 100).toFixed(2)}%` }] : []), networkDetail, ...arcExplorer],
+    }
+  } else if (isRewardClaim) {
     txDetail = {
       title: 'Payment details', status: receiptStatus, amountLabel: 'Amount received', amount: `+${amtOf(amount, tokenSymbol)}`, unit: tokenSymbol || 'USDC',
       pill: { icon: 'rewards', text: 'Reward claimed' }, reason: reasonNote ?? undefined,
@@ -1448,7 +1489,7 @@ function isRewardClaim(r: ActivityRecord): boolean {
 // Floats down from the filter icon next to Search, same look as the Pay /
 // Swap token picker (TokenMenu). "All" is the default on load/reset.
 const FILTER_ICONS: Record<string, ActionIconName> = {
-  all: 'clock', send: 'pay', receive: 'receive', swap: 'swap', bridge: 'hub', bulk: 'bulk', p2p: 'p2p', rewards: 'rewards', merchant: 'insights',
+  all: 'clock', send: 'pay', receive: 'receive', swap: 'swap', bridge: 'hub', bulk: 'bulk', p2p: 'p2p', rewards: 'rewards', merchant: 'insights', earn: 'save',
 }
 function FilterMenu({ anchor, active, onSelect, onClose }: {
   anchor: HTMLElement | null
@@ -1621,11 +1662,15 @@ export function ActivityPage() {
   // filter - not on every render (the search box hiding on scroll re-renders
   // this page mid-scroll).
   const groups = useMemo(() => {
+    const earnHashes = new Set(records.filter(r => r.activityType === 'earn' && r.txHash).map(r => r.txHash!.toLowerCase()))
     const displayed = (tokenFilter
       ? records.filter(r => recordMovesToken(r, tokenFilter))
       : records
     ).filter(r => {
       if (r.activityType === 'deposit') return false
+      // An Earn withdrawal's USDC coming back can also be picked up as a plain
+      // receive (same transaction) - the Earn row says it better.
+      if ((r.activityType === 'receive' || r.activityType === 'send') && r.txHash && earnHashes.has(r.txHash.toLowerCase())) return false
       const md: any = (r as any).metadata ?? {}
       // A merchant's other-chain → Arc transfer shows here only once it has landed
       // ("Cross-chain payment received"); while it runs it's in the Cross-chain Transfer.
@@ -1636,6 +1681,7 @@ export function ActivityPage() {
       if (activeTab === 'receive') return r.activityType === 'receive'
       if (activeTab === 'swap')    return r.activityType === 'swap'
       if (activeTab === 'bulk')    return r.activityType === 'bulk'
+      if (activeTab === 'earn')    return r.activityType === 'earn'
       if (activeTab === 'bridge')  return r.activityType === 'claim' || r.activityType === 'bridge' || r.activityType === 'withdraw'
       if (activeTab === 'p2p')     return r.activityType === 'p2p_sell_order' || r.activityType === 'p2p_refund' || r.activityType === 'p2p_purchase'
       if (activeTab === 'rewards') return isRewardClaim(r)

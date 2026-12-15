@@ -188,8 +188,13 @@ function MoveSheetView({ move, balance, isDesktop, onClose, onDone, walletAddres
       if (!walletAddress) throw new Error('Open your wallet first.')
       const signer = await getReadySigner()
       if (!signer) throw new Error("Couldn't unlock your wallet on this device.")
-      if (move.kind === 'in') await earnDeposit(signer, move.vault.address, n)
-      else await earnWithdraw(signer, move.vault.address, n)
+      const txHash = move.kind === 'in' ? await earnDeposit(signer, move.vault.address, n) : await earnWithdraw(signer, move.vault.address, n)
+      // Activity (mobile list, desktop table and right column): one row per move.
+      void import('@/lib/ActivityService').then(({ saveActivity }) => saveActivity({
+        walletAddress, txHash, activityType: 'earn', amount: n,
+        tokenSymbol: move.vault.asset, counterpartyAddress: move.vault.address,
+        metadata: { direction: move.kind, vault_name: move.vault.name, vault_address: move.vault.address, apy: move.vault.apy, protocol: move.vault.protocol },
+      })).catch(() => {})
       await onDone()
     } catch (e) {
       setError(earnErrorText(e))

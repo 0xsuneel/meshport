@@ -46,6 +46,9 @@ import { appLocale } from '@/lib/appLocale'
 
 
 export type ActivityType = 'send' | 'receive' | 'swap' | 'bridge' | 'claim' | 'deposit' | 'withdraw' | 'bulk'
+  // Earn (15 Dec 2026): money into a vault (metadata.direction 'in') or back
+  // out of one ('out'); metadata.vault_name / vault_address / apy.
+  | 'earn'
   // P2P marketplace events (see src/lib/p2pService.ts) - every one of these
   // corresponds to a real on-chain escrow movement, not just a status
   // change: 'p2p_sell_order' fires when YOUR crypto gets locked into P2P
@@ -1538,6 +1541,7 @@ export function activityLabel(type: ActivityType): string {
     deposit: 'Bridge Deposit',
     withdraw:'Withdraw',
     bulk:    'Bulk Payment',
+    earn:    'Earn',
     p2p_sell_order: 'P2P Sell Order Created',
     p2p_refund:     'P2P Refund',
     p2p_purchase:   'P2P Amount Credited',
@@ -1549,6 +1553,7 @@ export function activitySign(type: ActivityType, direction?: string): '+' | '-' 
   if (type === 'receive' || type === 'claim' || type === 'p2p_refund' || type === 'p2p_purchase') return '+'  // Received / Multichain Received / P2P refund / P2P purchase = +
   if (type === 'bulk' && direction === 'received') return '+'  // Paid to me via someone else's bulk payout = +
   if (type === 'send' || type === 'bulk' || type === 'bridge' || type === 'p2p_sell_order') return '-'  // Sent / Multichain Sent / P2P escrow lock = -
+  if (type === 'earn') return direction === 'out' ? '+' : '-'
   if (type === 'deposit') return '↔'  // Multichain Sent UB = no sign
   return '↔'
 }
@@ -1558,6 +1563,7 @@ export function activityColor(type: ActivityType, status: ActivityStatus, direct
   if (type === 'receive' || type === 'claim' || type === 'p2p_refund' || type === 'p2p_purchase') return 'text-success'  // + success
   if (type === 'bulk' && direction === 'received') return 'text-success'  // + success
   if (type === 'send' || type === 'bulk' || type === 'bridge' || type === 'p2p_sell_order') return 'text-danger'  // - danger
+  if (type === 'earn') return direction === 'out' ? 'text-success' : 'text-text-primary'
   if (type === 'deposit') return 'text-text-primary'  // Multichain Sent UB = no sign neutral
   return 'text-accent-text'
 }
