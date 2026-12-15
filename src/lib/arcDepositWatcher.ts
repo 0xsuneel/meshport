@@ -93,6 +93,12 @@ export const WATCHED_STREAMS: readonly WatchedStream[] = [
   { address: '0xf0c4a4ce82a5746abaad9425360ab04fbba432bf', tokenSymbol: 'cirBTC', decimals: 8 },
 ]
 
+/** The watched stream a raw log came from (by its emitting address), or null. */
+export function streamOf(log: { address?: string } | null | undefined): WatchedStream | null {
+  const a = String(log?.address ?? '').toLowerCase()
+  return WATCHED_STREAMS.find(s => s.address.toLowerCase() === a) ?? null
+}
+
 // ── Pure helpers (all exported for direct unit testing) ─────────────────────
 
 /** Decode a 32-byte, left-zero-padded indexed address topic to a 0x address. */
@@ -279,8 +285,15 @@ export interface ArcDepositWatcher {
 }
 
 const RECONNECT_BACKOFF_MS = [1_000, 2_000, 5_000, 10_000, 15_000] as const
-/** Catch-up query chunk size - small because the filter is scoped to one wallet. */
-const CATCHUP_CHUNK_BLOCKS = 2_000
+/**
+ * Catch-up query chunk size. One eth_getLogs per chunk covers all three token
+ * streams (an address list), and Arc's nodes take up to 10,000 blocks per call
+ * (docs.arc.io/arc/references/rpc-endpoints), so a full catch-up is 2 calls.
+ * It was 2,000 blocks x one call per stream = 15 calls per wake; Circle's
+ * public node answered that burst with "too many requests" (15 Dec 2026:
+ * 336 of ~2,100 upstream log scans since the 11 Dec fix, 24 failed to the app).
+ */
+const CATCHUP_CHUNK_BLOCKS = 5_000
 /**
  * Ceiling on a single catch-up span. Beyond this the server pipeline owns recovery.
  * Was 100,000 (50 chunks x 3 streams = 150 eth_getLogs per wake). Those scans
@@ -445,11 +458,12 @@ export function createArcDepositWatcher(opts: {
     return n
   }
 
-  async function getLogsRange(stream: WatchedStream, fromBlock: number, toBlock: number): Promise<any[]> {
+  /** Every watched stream's logs in one call (eth_getLogs takes a list of addresses). */
+  async function getLogsRange(fromBlock: number, toBlock: number): Promise<any[]> {
     const res = await rpc({
       jsonrpc: '2.0', id: rpcId++, method: 'eth_getLogs',
       params: [{
-        address: stream.address,
+        address: WATCHED_STREAMS.map(s => s.address),
         topics: [TRANSFER_TOPIC0, null, paddedWallet],
         fromBlock: '0x' + fromBlock.toString(16),
         toBlock: '0x' + toBlock.toString(16),
@@ -503,12 +517,12 @@ export function createArcDepositWatcher(opts: {
       if (stopped) return
       const chunkTo = Math.min(chunkFrom + CATCHUP_CHUNK_BLOCKS - 1, head)
       try {
-        for (const stream of WATCHED_STREAMS) {
-          const logs = await getLogsRange(stream, chunkFrom, chunkTo)
-          for (const raw of logs) {
-            const tx = await processRawLog(raw, stream, 'catchup')
-            if (tx) collected.push(tx)
-          }
+        const logs = await getLogsRange(chunkFrom, chunkTo)
+        for (const raw of logs) {
+          const stream = streamOf(raw)
+          if (!stream) continue
+          const tx = await processRawLog(raw, stream, 'catchup')
+          if (tx) collected.push(tx)
         }
         // Whole chunk scanned across all three streams - safe to advance.
         persistCursor(chunkTo)

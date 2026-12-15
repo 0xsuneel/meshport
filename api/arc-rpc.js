@@ -339,6 +339,26 @@ function isPlanLimited(url, methods) {
   return methods.some((m) => (limitedFor.get(`${url}|${m}`) ?? 0) > now)
 }
 
+// ── A node rate-limiting log scans only ────────────────────────────────────
+// Circle's public node (rpc.testnet.arc.io) answers bursts of eth_getLogs with
+// HTTP 429 while serving every other method fine (rpc_usage 11-15 Dec 2026:
+// 289 of 1,745 log scans rate-limited, 0 of 2,397 eth_blockNumber). A 429 used
+// to quarantine it for everything - balances, receipts - for 10 s+, and the
+// next log scan still went to it first because its overall health stayed top.
+// Now a 429 on a log scan only skips that node for log scans for
+// RATE_LIMIT_MS, so the next ones go to Blockdaemon / keyless dRPC (0 rate
+// limits on log scans over the same days).
+const RATE_LIMIT_ONLY_METHODS = new Set(['eth_getLogs'])
+const RATE_LIMIT_MS = 60_000
+function noteRateLimit(url, methods) {
+  const until = Date.now() + RATE_LIMIT_MS
+  for (const m of methods) {
+    const key = `${url}|${m}`
+    if ((limitedFor.get(key) ?? 0) < until) limitedFor.set(key, until)
+  }
+  if (limitedFor.size > 500) limitedFor.delete(limitedFor.keys().next().value)
+}
+
 function orderEndpoints(methods = []) {
   // Not limited by its plan for these methods (unless every one is).
   const allowed = ARC_RPCS.filter((u) => !isPlanLimited(u, methods))
@@ -488,6 +508,13 @@ async function raceOnce(body) {
         throw Object.assign(new Error('race settled'), { cancelled: true })
       }
       if (!e?.counted) count(e?.httpStatus === 429 ? 'rate_limited' : 'error', 0)
+      if (e?.httpStatus === 429 && methods.length > 0 && methods.every((m) => RATE_LIMIT_ONLY_METHODS.has(m))) {
+        // A log scan refused for volume: skip this node for log scans only
+        // (see RATE_LIMIT_ONLY_METHODS). It keeps serving everything else.
+        noteRateLimit(url, methods)
+        console.warn(`[arc-rpc] ${label(url)} rate-limited ${methods.join(',')} - skipping it for that for ${RATE_LIMIT_MS / 1000}s (not quarantined)`)
+        throw e
+      }
       recordFailure(url)
       console.error(`[arc-rpc] ${label(url)} failed: ${e?.message ?? e} (quarantined ${Math.round((getStats(url).quarantinedUntil - Date.now()) / 1000)}s)`)
       throw e
@@ -857,3 +884,4 @@ module.exports.forward = forward
 module.exports._ranking = { healthScore, orderEndpoints, recordSuccess, isQuarantined, ARC_RPCS }
 module.exports.sendAndWait = sendAndWait
 module.exports._limits = { allowIp, callWeight, IP_BUDGET_PER_MIN }
+module.exports._planLimits = { isPlanLimited, noteRateLimit, RATE_LIMIT_MS }

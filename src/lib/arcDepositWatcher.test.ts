@@ -450,8 +450,8 @@ describe('createArcDepositWatcher - reconnect & catch-up', () => {
     const getLogs = vi.fn((p: any) => {
       // Only the native USDC emitter range that spans block 142 returns the log.
       const from = parseInt(p.fromBlock, 16), to = parseInt(p.toBlock, 16)
-      const isUsdc = p.address.toLowerCase() === USDC_STREAM.address.toLowerCase()
-      return isUsdc && from <= 142 && 142 <= to ? [missed] : []
+      const isUsdc = [].concat(p.address).some((a: string) => a.toLowerCase() === USDC_STREAM.address.toLowerCase())
+      return isUsdc && from <= 142 && 142 <= to ? [{ ...missed, address: USDC_STREAM.address }] : []
     })
     const s = setup({ head: 100, getLogs })
     const ws1 = await online(s)
@@ -501,7 +501,7 @@ describe('createArcDepositWatcher - reconnect & catch-up', () => {
     const shared = transferLog({ value: 2_000_000_000_000_000_000n, txHash: '0xshared', blockNumber: 150, logIndex: 0 })
     const getLogs = vi.fn((p: any) => {
       const from = parseInt(p.fromBlock, 16), to = parseInt(p.toBlock, 16)
-      return p.address.toLowerCase() === USDC_STREAM.address.toLowerCase() && from <= 150 && 150 <= to ? [shared] : []
+      return [].concat(p.address).some((a: string) => a.toLowerCase() === USDC_STREAM.address.toLowerCase()) && from <= 150 && 150 <= to ? [{ ...shared, address: USDC_STREAM.address }] : []
     })
     const s = setup({ head: 100, getLogs })
     const ws1 = await online(s)
@@ -629,7 +629,7 @@ describe('onDeposits source tag', () => {
     const missed = transferLog({ value: 1_000_000_000_000_000_000n, txHash: '0xcu', blockNumber: 120, logIndex: 0 })
     const getLogs = vi.fn((p: any) => {
       const from = parseInt(p.fromBlock, 16), to = parseInt(p.toBlock, 16)
-      return p.address.toLowerCase() === USDC_STREAM.address.toLowerCase() && from <= 120 && 120 <= to ? [missed] : []
+      return [].concat(p.address).some((a: string) => a.toLowerCase() === USDC_STREAM.address.toLowerCase()) && from <= 120 && 120 <= to ? [{ ...missed, address: USDC_STREAM.address }] : []
     })
     const s = setup({ head: 100, getLogs })
     const ws1 = await online(s)
@@ -750,5 +750,51 @@ describe('recent-deposit buffer + session singleton', () => {
     await flush()
     expect(d2.sockets.length).toBeGreaterThan(0)   // different wallet - new socket
     arcDepositWatcher.stop()
+  })
+})
+
+// 15 Dec 2026: a full catch-up was 15 eth_getLogs (5 chunks x 3 tokens) per
+// wake, and Circle's public node rate-limited those bursts. One call per
+// 5,000-block chunk now covers all three tokens.
+describe('createArcDepositWatcher - catch-up call count', () => {
+  it('a 10,000-block catch-up is two eth_getLogs, each asking for all three tokens', async () => {
+    const eurcLog = { ...transferLog({ value: 2_500_000n, txHash: '0xeurc', blockNumber: 4_000, logIndex: 0 }), address: EURC_STREAM.address }
+    const getLogs = vi.fn((p: any) => {
+      const from = parseInt(p.fromBlock, 16), to = parseInt(p.toBlock, 16)
+      return from <= 4_000 && 4_000 <= to ? [eurcLog] : []
+    })
+    const s = setup({ head: 100, getLogs })
+    const ws1 = await online(s)
+    ws1.close(); await flush()
+    ;(s.rpc as any).mockImplementation(async (b: any) => {
+      if (b.method === 'eth_blockNumber') return { result: '0x' + (10_100).toString(16) }
+      if (b.method === 'eth_getBlockByNumber') return { result: { timestamp: '0x68b8c000' } }
+      if (b.method === 'eth_getLogs') return { result: getLogs(b.params[0]) }
+      return { result: null }
+    })
+    s.timers[0].fn(); await flush()
+
+    expect(getLogs).toHaveBeenCalledTimes(2)
+    for (const [p] of getLogs.mock.calls as any[]) {
+      expect(p.address.map((a: string) => a.toLowerCase()).sort()).toEqual(WATCHED_STREAMS.map(x => x.address.toLowerCase()).sort())
+      expect(parseInt(p.toBlock, 16) - parseInt(p.fromBlock, 16) + 1).toBeLessThanOrEqual(5_000)
+    }
+    // The log is decoded with its own token's decimals (EURC: 6).
+    expect(s.deposits.flat().find(d => d.txHash === '0xeurc')).toMatchObject({ amount: 2.5, tokenSymbol: 'EURC' })
+    expect(s.watcher.stats().lastProcessedBlock).toBeGreaterThanOrEqual(10_100)
+  })
+
+  it('a log from an address it does not watch is ignored', async () => {
+    const stray = { ...transferLog({ value: 1n, txHash: '0xstray', blockNumber: 150 }), address: '0x0000000000000000000000000000000000000bad' }
+    const s = setup({ head: 100, getLogs: () => [stray] })
+    const ws1 = await online(s)
+    ws1.close(); await flush()
+    ;(s.rpc as any).mockImplementation(async (b: any) => {
+      if (b.method === 'eth_blockNumber') return { result: '0x' + (200).toString(16) }
+      if (b.method === 'eth_getLogs') return { result: [stray] }
+      return { result: null }
+    })
+    s.timers[0].fn(); await flush()
+    expect(s.deposits.flat().some(d => d.txHash === '0xstray')).toBe(false)
   })
 })

@@ -226,3 +226,53 @@ describe('arc-rpc: a provider plan refusing one method', () => {
     expect(forReceipts).toContain(alchemy)
   })
 })
+
+// rpc_usage 11-15 Dec 2026: Circle's public node rate-limited 289 of 1,745 log
+// scans and none of 2,397 eth_blockNumber calls. Each 429 quarantined it for
+// every method, and the next log scan still went to it first. Now a 429 on a
+// log scan skips that node for log scans only.
+describe('arc-rpc: a node rate-limiting log scans only', () => {
+  beforeEach(() => { vi.resetModules(); vi.unstubAllGlobals(); vi.restoreAllMocks(); vi.unstubAllEnvs() })
+
+  async function setup() {
+    vi.stubEnv('DRPC_KEY', '')
+    vi.stubEnv('ALCHEMY_ARC_KEY', '')
+    vi.stubEnv('ARC_RPC_URL', '')
+    const circle = 'https://rpc.testnet.arc.io'
+    const logCalls: string[] = []
+    vi.stubGlobal('fetch', vi.fn((u: string, init: any) => {
+      const { id, method } = JSON.parse(init.body)
+      if (method === 'eth_getLogs') logCalls.push(u)
+      if (method === 'eth_getLogs' && u === circle) return Promise.resolve(new Response('Too Many Requests', { status: 429 }))
+      return Promise.resolve(new Response(JSON.stringify({ jsonrpc: '2.0', id, result: method === 'eth_getLogs' ? [] : '0x1' }), { status: 200 }))
+    }))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const mod: any = await import('../../api/arc-rpc.js')
+    return { mod, circle, logCalls, ...mod._ranking }
+  }
+
+  it('answers from another node and keeps the rate-limited one for everything else', async () => {
+    const { mod, circle, isQuarantined, orderEndpoints } = await setup()
+    // Circle's node ranks first for this scan.
+    for (let i = 0; i < 20; i++) mod._ranking.recordSuccess(circle, 50)
+    const r = await mod.forward({ jsonrpc: '2.0', id: 1, method: 'eth_getLogs', params: [{ fromBlock: '0x1', toBlock: '0x1388' }] })
+    expect(r.result).toEqual([])
+    await new Promise(res => setTimeout(res, 400))
+    expect(isQuarantined(circle)).toBe(false)
+    expect(orderEndpoints(['eth_getLogs'])).not.toContain(circle)
+    expect(orderEndpoints(['eth_getBalance'])).toContain(circle)
+  })
+
+  it('the next log scans skip it', async () => {
+    const { mod, circle, logCalls } = await setup()
+    for (let i = 0; i < 20; i++) mod._ranking.recordSuccess(circle, 50)
+    await mod.forward({ jsonrpc: '2.0', id: 1, method: 'eth_getLogs', params: [{ fromBlock: '0x1', toBlock: '0x1388' }] })
+    await new Promise(res => setTimeout(res, 400))
+    logCalls.length = 0
+    for (let i = 0; i < 5; i++) await mod.forward({ jsonrpc: '2.0', id: 2 + i, method: 'eth_getLogs', params: [{ fromBlock: '0x1', toBlock: '0x1388' }] })
+    await new Promise(res => setTimeout(res, 400))
+    expect(logCalls).not.toContain(circle)
+  })
+})
