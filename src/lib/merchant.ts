@@ -124,9 +124,15 @@ let recheckedUid: string | null = null
 // A failed load (network) keeps the last known state - never "personal" - and
 // is retried a few times with backoff.
 let failures = 0
+// Each load gets a number; only the newest may write. A load that started on
+// the anonymous session and ends after the account's own session took over
+// would otherwise overwrite "business" with "personal".
+let gen = 0
+// Session not linked to an account yet (no profile) - re-checked a few times.
+let unlinkedTries = 0
 try {
   supabase.auth?.onAuthStateChange?.(event => {
-    if (event === 'SIGNED_IN' && state.status !== 'approved') {
+    if (event === 'SIGNED_IN') {
       setTimeout(() => { loading = null; void refreshMerchant() }, 1500)
     }
   })
@@ -140,7 +146,8 @@ try {
 /** Loads (or reloads) this user's latest application. */
 export function refreshMerchant(): Promise<void> {
   if (loading) return loading
-  loading = (async () => {
+  const mine = ++gen
+  const p: Promise<void> = (async () => {
     try {
       // Test builds only (vite --mode e2e): a business account without the
       // database, so the business screens can be checked in a browser. In a
@@ -162,7 +169,17 @@ export function refreshMerchant(): Promise<void> {
       ])
       if (error || meErr) throw error || meErr
       const me = (Array.isArray(meRows) ? meRows[0] : meRows) as { account_type?: string | null; store_name?: string | null } | null | undefined
+      if (mine !== gen || (await authUid()) !== uid) return
       failures = 0
+      // A signed-in wallet whose session isn't linked to its account yet
+      // (still the anonymous one) has no profile: that is "not known yet",
+      // not "personal". Keep the last known state and look again shortly.
+      if (!me && currentWallet() && unlinkedTries < 6) {
+        unlinkedTries++
+        setTimeout(() => { if (loading === p) loading = null; void refreshMerchant() }, 1500)
+        return
+      }
+      if (me) unlinkedTries = 0
       const app = data?.[0] ? mapRow(data[0]) : null
       const accountType = me?.account_type === 'business' ? 'business' as const : 'personal' as const
       // A name change waiting for review - only an approved business has one.
@@ -170,6 +187,7 @@ export function refreshMerchant(): Promise<void> {
       let shopContact: string | null = null
       if (accountType === 'business' && app?.status === 'approved') {
         const [{ data: nm }, { data: contact }] = await Promise.all([supabase.rpc('my_business_name'), supabase.rpc('my_shop_contact')])
+        if (mine !== gen) return
         const row = (Array.isArray(nm) ? nm[0] : nm) as { pending_name?: string | null } | null | undefined
         pendingName = row?.pending_name ?? null
         shopContact = typeof contact === 'string' && contact ? contact : null
@@ -190,13 +208,15 @@ export function refreshMerchant(): Promise<void> {
           { onReconnect: reload })
       }
     } catch {
+      if (mine !== gen) return
       const wait = failures < 4 ? 1000 * 2 ** failures++ : 30_000
       setTimeout(() => { loading = null; void refreshMerchant() }, wait)
     } finally {
-      loading = null
+      if (loading === p) loading = null
     }
   })()
-  return loading
+  loading = p
+  return p
 }
 
 // A business's days (bill due dates, reminders, the cashier's "today")
@@ -215,6 +235,7 @@ function syncTimeZone() {
 /** Clears cached merchant state (sign-out). */
 export function resetMerchant() {
   channel?.(); channel = null; channelUid = null
+  gen++; loading = null; unlinkedTries = 0
   set({ loaded: false, status: 'none', application: null, accountType: 'personal', storeName: null, pendingName: null, shopContact: null })
 }
 
