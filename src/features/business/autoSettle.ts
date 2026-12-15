@@ -57,3 +57,38 @@ export function useAutoSettle(waitingTotal: number) {
   const nextLabel = at ? `Next reminder ${new Date(at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : undefined
   return { settings, update, due, dismiss: () => setDue(false), nextLabel }
 }
+
+// ── Automatic settle (15 Dec 2026) ──────────────────────────────────────────
+// USDC paid to the business on another chain moves to its Arc balance by
+// itself once it has waited 24 hours and the chain holds at least $1 - when
+// the owner has MeshPort open (the signature is theirs, made silently on
+// this device). Locked wallet: the reminder above stays the way.
+
+export const AUTO_SETTLE_AFTER_MS = 24 * 3_600_000
+export const AUTO_SETTLE_MIN = 1
+
+const SEEN_KEY = 'meshport_settle_seen'
+
+/** When this device first saw USDC waiting on each chain (kept across visits). */
+export function noteWaiting(wallet: string, balances: { id: string; balance: number }[], now = Date.now()): Record<string, number> {
+  let all: Record<string, Record<string, number>> = {}
+  try { all = JSON.parse(localStorage.getItem(SEEN_KEY) || '{}') || {} } catch { /* storage off */ }
+  const prev = all[wallet.toLowerCase()] ?? {}
+  const next: Record<string, number> = {}
+  for (const c of balances) if (c.balance >= AUTO_SETTLE_MIN) next[c.id] = prev[c.id] ?? now
+  all[wallet.toLowerCase()] = next
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(all)) } catch { /* storage off */ }
+  return next
+}
+
+/**
+ * Should a settle start by itself now? Yes when a chain holds at least $1
+ * that has waited 24 hours: from its oldest unsettled payment, or from when
+ * this device first saw it (a send MeshPort has no payment for). Pure.
+ */
+export function autoSettleDue(chains: { id: string; balance: number }[], waitingSince: Record<string, number | undefined>, now = Date.now()): boolean {
+  return chains.some(c => {
+    const since = waitingSince[c.id]
+    return c.balance >= AUTO_SETTLE_MIN && since != null && now - since >= AUTO_SETTLE_AFTER_MS
+  })
+}
