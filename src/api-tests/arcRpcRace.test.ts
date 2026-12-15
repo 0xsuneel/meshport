@@ -252,14 +252,18 @@ describe('arc-rpc: a node rate-limiting log scans only', () => {
     const mod: any = await import('../../api/arc-rpc.js')
     return { mod, circle, logCalls, ...mod._ranking }
   }
+  // Circle's node is the fastest, so it is raced first.
+  function rankFirst(mod: any, circle: string) {
+    for (const u of mod._ranking.ARC_RPCS as string[]) for (let i = 0; i < 20; i++) mod._ranking.recordSuccess(u, u === circle ? 50 : 600)
+  }
 
   it('answers from another node and keeps the rate-limited one for everything else', async () => {
-    const { mod, circle, isQuarantined, orderEndpoints } = await setup()
-    // Circle's node ranks first for this scan.
-    for (let i = 0; i < 20; i++) mod._ranking.recordSuccess(circle, 50)
+    const { mod, circle, logCalls, isQuarantined, orderEndpoints } = await setup()
+    rankFirst(mod, circle)
     const r = await mod.forward({ jsonrpc: '2.0', id: 1, method: 'eth_getLogs', params: [{ fromBlock: '0x1', toBlock: '0x1388' }] })
     expect(r.result).toEqual([])
     await new Promise(res => setTimeout(res, 400))
+    expect(logCalls[0]).toBe(circle)
     expect(isQuarantined(circle)).toBe(false)
     expect(orderEndpoints(['eth_getLogs'])).not.toContain(circle)
     expect(orderEndpoints(['eth_getBalance'])).toContain(circle)
@@ -267,9 +271,10 @@ describe('arc-rpc: a node rate-limiting log scans only', () => {
 
   it('the next log scans skip it', async () => {
     const { mod, circle, logCalls } = await setup()
-    for (let i = 0; i < 20; i++) mod._ranking.recordSuccess(circle, 50)
+    rankFirst(mod, circle)
     await mod.forward({ jsonrpc: '2.0', id: 1, method: 'eth_getLogs', params: [{ fromBlock: '0x1', toBlock: '0x1388' }] })
     await new Promise(res => setTimeout(res, 400))
+    expect(logCalls[0]).toBe(circle)
     logCalls.length = 0
     for (let i = 0; i < 5; i++) await mod.forward({ jsonrpc: '2.0', id: 2 + i, method: 'eth_getLogs', params: [{ fromBlock: '0x1', toBlock: '0x1388' }] })
     await new Promise(res => setTimeout(res, 400))
