@@ -75,7 +75,7 @@ async function loadSdk() {
 // every deposit in this app is from Arc. Simpler than MultichainTransferPage.tsx's
 // getProvider (which also has to handle arbitrary destination chains).
 let _arcProvider: any = null
-async function getArcProvider() {
+export async function getArcProvider() {
   if (_arcProvider) return _arcProvider
   const { JsonRpcProvider } = await loadSdk()
   const { ARC_RPCS, ARC_NETWORK } = await import('@/lib/arc')

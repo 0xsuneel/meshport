@@ -58,9 +58,14 @@ export async function listVaults(): Promise<EarnVault[]> {
     }))
 }
 
+// 15 Dec 2026: Earn used App Kit's default Arc provider - one public RPC that
+// ethers polls every 4 s for a receipt, so each of a deposit's transactions
+// (approval, then the deposit) sat ~4 s after Arc had already mined it. Same
+// provider as Transfer recovery now: reads with retry/fallback, sends through
+// the relay, receipt polled every 200 ms.
 async function adapterFor(signer: WalletAccount) {
-  const { createWalletAdapter } = await import('@/wallet')
-  return createWalletAdapter({ account: signer })
+  const [{ createWalletAdapter }, { getArcProvider }] = await Promise.all([import('@/wallet'), import('./ubFundRecovery')])
+  return createWalletAdapter({ account: signer, getProvider: async () => getArcProvider() })
 }
 
 export async function getPositions(signer: WalletAccount, vaults: EarnVault[]): Promise<EarnPosition[]> {
