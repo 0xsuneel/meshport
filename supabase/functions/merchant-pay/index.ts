@@ -1341,6 +1341,16 @@ Deno.serve(async (req: Request) => {
         p_store: store, p_counter: counter, p_note: note || null,
       })
       if (error) throw error
+      // Paid over CCTP straight into the business's Arc balance: nothing
+      // landed in its wallet on that chain, so it isn't stored as an
+      // other-chain deposit (external_ub, which waits for a Settle) but as
+      // external_arc, like an order paid the same way. merchant_record_direct
+      // writes external_ub for every non-Arc chain, so the type is set here.
+      if (viaCctp && (out === 'recorded' || out === 'exists')) {
+        const { error: mErr } = await db.from('merchant_payments').update({ method: 'external_arc' })
+          .eq('source_chain', chainId).eq('tx_hash', tx).eq('merchant_wallet', wallet).eq('method', 'external_ub')
+        if (mErr) console.error('[merchant-pay/shop_pay] cctp method', tx, mErr.message)
+      }
       if (out === 'exists' && (store || counter || note)) {
         await db.rpc('merchant_tag_direct', { p_wallet: wallet, p_tx: tx, p_store: store, p_counter: counter, p_note: note || null, p_chain: chainId })
       }
