@@ -12,7 +12,7 @@ export const SERVICES: Service[] = [
   { label: 'Receive',          path: '/receive',        keywords: ['receive', 'request money', 'my qr', 'wallet address', 'deposit'] },
   { label: 'Payment requests', path: '/receive/requests', keywords: ['requests', 'payment requests', 'my requests'] },
   { label: 'Swap',             path: '/swap',           keywords: ['swap', 'exchange', 'convert', 'usdc', 'eurc', 'cirbtc'] },
-  { label: 'Save',            path: '/save',             keywords: ['save', 'savings', 'pot', 'goal', 'earn', 'apy', 'vault', 'interest'] },
+  { label: 'Earn',            path: '/earn',             keywords: ['earn', 'save', 'savings', 'apy', 'vault', 'interest', 'yield'] },
   { label: 'Split a bill',    path: '/splits',           keywords: ['split', 'split bill', 'share bill', 'group', 'bulk'] },
   { label: 'Rewards',         path: '/rewards',          keywords: ['rewards', 'claim rewards', 'points'] },
   { label: 'Scan QR',         path: '/scanner',          keywords: ['scan', 'qr', 'scanner', 'scan qr'] },

@@ -1,5 +1,4 @@
 import { ScratchGift } from '@/components/rewards/ScratchGift'
-import { useSavedTotal, dipsIntoPots, potsHoldMessage } from '@/lib/savedTotal'
 import { ShopStrip, RateAfterPay } from '@/features/shop/shopBits'
 import { useUserAvatars } from '@/lib/userAvatars'
 import { usernameOf } from '@/components/ui/PhotoFill'
@@ -113,7 +112,6 @@ function initialsOf(name: string): string {
 }
 
 export function PaySendPage() {
-  const savedTotal = useSavedTotal()
   const isBusinessAcct = useAccountKind() === 'business'
   const isDesktop = useMediaQuery('(min-width: 980px)')
   const navigate = useNavigate()
@@ -583,18 +581,12 @@ export function PaySendPage() {
   // button, and the Preview/Continue footer means every path into Review
   // is validated the same way, so an amount that can't afford gas can never
   // reach the passcode screen in the first place.
-  // USDC set aside in savings pots (Save page) stays in the wallet but isn't
-  // spendable here: Max and validation both leave it out.
-  const savedHold = token === 'USDC' ? savedTotal : 0
-  const maxSpendable = Math.max(0, activeBalance - feeReserve - savedHold)
+  const maxSpendable = Math.max(0, activeBalance - feeReserve)
   const amountExceedsBalance = numAmount > activeBalance
-  const amountInPots = !amountExceedsBalance && dipsIntoPots(numAmount, activeBalance, savedHold)
-  const amountLeavesNoRoomForFee = !amountExceedsBalance && !amountInPots && numAmount > maxSpendable
-  const amountInvalid = amountExceedsBalance || amountInPots || amountLeavesNoRoomForFee
+  const amountLeavesNoRoomForFee = !amountExceedsBalance && numAmount > maxSpendable
+  const amountInvalid = amountExceedsBalance || amountLeavesNoRoomForFee
   const amountErrorMessage = amountExceedsBalance
     ? 'Insufficient balance'
-    : amountInPots
-    ? potsHoldMessage(savedHold)
     : amountLeavesNoRoomForFee
     ? `Leave at least ${formatAmount(feeReserve, 4)} ${token} for the network fee`
     : ''

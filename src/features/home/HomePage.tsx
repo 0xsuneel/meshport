@@ -582,7 +582,7 @@ const TILE_DEFS: Record<string, TileDef> = {
   request:  { id: 'request',  label: 'Request',        sub: 'Ask for money',   path: '/receive?request=1', icon: 'request',      tone: 'mint' },
   scan:     { id: 'scan',     label: 'Scan QR',        sub: 'Pay a code',      path: '/scanner',           icon: 'qr',       tone: 'butter' },
   swap:     { id: 'swap',     label: 'Swap',           sub: 'USDC ⇄ EURC',     path: '/swap',              icon: 'swap',     tone: 'peach' },
-  save:     { id: 'save',     label: 'Save',           sub: 'Pots & Earn',     path: '/save',              icon: 'save',     tone: 'mint' },
+  save:     { id: 'save',     label: 'Earn',           sub: 'Grow your USDC',  path: '/earn',              icon: 'save',     tone: 'mint' },
   rewards:  { id: 'rewards',  label: 'Rewards',        sub: 'Earn points',     path: '/rewards',           icon: 'rewards',  tone: 'butter' },
   insights: { id: 'insights', label: 'Insights',       sub: 'Where it went',   path: '/insights',          icon: 'insights', tone: 'peach' },
   staff:    { id: 'staff',    label: 'Staff mode',     sub: 'Your shop',       path: '/business',          icon: 'clock',    tone: 'mint' },

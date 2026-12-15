@@ -24,7 +24,7 @@ const items = [
   { id: 'chat',             label: 'Chats',               path: '/chat' },
   { id: 'multichain',       label: 'Multichain Hub',      path: '/multichain' },
   { id: 'p2p',              label: 'P2P',                 path: '/p2p' },
-  { id: 'save',             label: 'Save',                path: '/save' },
+  { id: 'save',             label: 'Earn',                path: '/earn' },
   { id: 'rewards',          label: 'Rewards',             path: '/rewards' },
   { id: 'activity',         label: 'Activity',            path: '/activity' },
   { id: 'settings',         label: 'Settings',            path: '/profile' },

@@ -1,5 +1,4 @@
 import { ScratchGift } from '@/components/rewards/ScratchGift'
-import { useSavedTotal, dipsIntoPots, potsHoldMessage } from '@/lib/savedTotal'
 import { bizTerms, subCategory, mainCategory, categoryLabel, paidForOf } from '@/lib/businessCategories'
 import { CategoryIcon } from '@/features/merchant/CategoryPicker'
 import { useStaggerIn } from '@/lib/staggerIn'
@@ -2271,7 +2270,6 @@ function QuoteBody({ quoted, name, nameColor, textColor, convKey }: {
 
 // ─── Chat Conversation ─────────────────────────────────────────────────────────
 export function ChatConversationPage() {
-  const savedTotal = useSavedTotal()
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const location = useLocation()
@@ -2927,12 +2925,10 @@ export function ChatConversationPage() {
   // read never shows a token no one can confirm they hold.
   const payTokenList = (['USDC', 'EURC'] as ChatPayToken[]).concat(cirbtcBalance !== null ? ['cirBTC' as ChatPayToken] : [])
     .filter(t => isCoinEnabled(chatSettingsMap, t))
-  // USDC kept in savings pots (Save page) isn't spendable from chat.
   const payTokenBalanceOf = (t: ChatPayToken) =>
-    t === 'USDC' ? Math.max(0, balance - savedTotal) : t === 'EURC' ? eurcBalance : (cirbtcBalance ?? 0)
+    t === 'USDC' ? balance : t === 'EURC' ? eurcBalance : (cirbtcBalance ?? 0)
   // More than the balance of the chosen token: say so and keep Pay dimmed.
   const payInsufficient = (parseFloat(payAmount) || 0) > payTokenBalanceOf(payToken) + 1e-12
-  const payInPots = payToken === 'USDC' && dipsIntoPots(parseFloat(payAmount) || 0, balance, savedTotal)
   const [payNote, setPayNote] = useState('')
   const [payError, setPayError] = useState('')
   const [payTxHash, setPayTxHash] = useState('')
@@ -4634,7 +4630,7 @@ export function ChatConversationPage() {
   const startPayConfirm = async () => {
     const n = parseFloat(payAmount)
     if (!n || n <= 0) { setPayError('Enter a valid amount'); return }
-    if (payInsufficient) { setPayError(payInPots ? potsHoldMessage(savedTotal) : 'Insufficient balance'); return }
+    if (payInsufficient) { setPayError('Insufficient balance'); return }
     if (!(await checkChatBizLimits(n))) return
     setShowAmountPad(false)
     setPayPassEntry('')
@@ -4717,7 +4713,7 @@ export function ChatConversationPage() {
             </p>
           ) : (
             <p className="text-xs" style={{ color: payInsufficient ? 'var(--danger-text)' : 'var(--text-secondary)', marginTop: 8, fontWeight: payInsufficient ? 600 : undefined }}>
-              {payInPots ? potsHoldMessage(savedTotal) : <>{payInsufficient ? 'Insufficient balance · ' : 'Balance '}{chatPayTokenSymbolChar(payToken)}{formatAmount(bal, dec)} {payToken}</>}
+              {payInsufficient ? 'Insufficient balance · ' : 'Balance '}{chatPayTokenSymbolChar(payToken)}{formatAmount(bal, dec)} {payToken}
             </p>
           )}
         </div>
@@ -4808,7 +4804,7 @@ export function ChatConversationPage() {
                         onMax={payLocked || max <= 0 ? undefined : () => setAmt(max)}
                       />
                       <p className="text-xs" style={{ color: payInsufficient ? 'var(--danger-text)' : 'var(--text-secondary)', marginTop: 8, fontWeight: payInsufficient ? 600 : undefined }}>
-                        {payInPots ? potsHoldMessage(savedTotal) : <>{payInsufficient ? 'Insufficient balance · ' : 'Balance '}{chatPayTokenSymbolChar(payToken)}{formatAmount(bal, dec)} {payToken}</>}
+                        {payInsufficient ? 'Insufficient balance · ' : 'Balance '}{chatPayTokenSymbolChar(payToken)}{formatAmount(bal, dec)} {payToken}
                       </p>
                     </div>
                   )

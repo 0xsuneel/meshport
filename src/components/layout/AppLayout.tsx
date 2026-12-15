@@ -31,7 +31,7 @@ import { whenIdle } from '@/lib/idle'
 const noNavRoutes = [
   '/pay-send', '/receive', '/bulk-payout', '/profile', '/notifications',
   '/security', '/edit-profile', '/transaction', '/feature-guide', '/about', '/terms-privacy', '/help-support', '/appearance',
-  '/swap', '/insights', '/p2p', '/multichain', '/splits', '/save',
+  '/swap', '/insights', '/p2p', '/multichain', '/splits', '/earn',
 ]
 
 // Pages that scroll under the frosted bottom nav, like Home (each pads the
