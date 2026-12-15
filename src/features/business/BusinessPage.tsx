@@ -60,6 +60,8 @@ import { groupRefunds, refundedSum, remainingAfter, isFullyRefunded, canRefundMo
 import { makePeriod, inPeriod, inPrevious, periodTrend, savedPeriod, savePeriod, type PeriodId } from './period'
 import { useAutoSettle, autoSettleDue, noteWaiting } from './autoSettle'
 import { getReadySigner } from '@/lib/paymentReadiness'
+import { getDirectToArc, setDirectToArc } from '@/lib/shop'
+import { PaymentSettingsScreen } from './paymentSettings'
 import { TeamScreen } from './teamScreens'
 import { CashOutScreen } from './cashOutScreen'
 import { PayoutsScreen } from './payoutsScreen'
@@ -84,9 +86,9 @@ import { errorText } from '@/lib/errorText'
 import { markBalanceRead, useStaleBalanceLabel } from '@/lib/balanceFreshness'
 import { appLocale } from '@/lib/appLocale'
 
-type ScreenId = 'reviews' | 'offers' | 'qr' | 'receive' | 'customers' | 'reports' | 'profile' | 'receipt' | 'help' | 'cashout' | 'team' | 'payouts' | 'tools' | 'activity' | 'counters' | 'links' | 'credit' | 'checkqr' | 'attendance' | 'limits' | 'appsettings'
+type ScreenId = 'reviews' | 'offers' | 'qr' | 'receive' | 'customers' | 'reports' | 'profile' | 'receipt' | 'help' | 'cashout' | 'team' | 'payouts' | 'tools' | 'activity' | 'counters' | 'links' | 'credit' | 'checkqr' | 'attendance' | 'limits' | 'appsettings' | 'paysettings'
 /** Screens a link (?screen=) can open - all but a payment's receipt. */
-const LINKABLE: ScreenId[] = ['reviews', 'offers', 'qr', 'receive', 'customers', 'reports', 'profile', 'help', 'cashout', 'team', 'payouts', 'tools', 'activity', 'counters', 'links', 'credit', 'checkqr', 'attendance', 'limits', 'appsettings']
+const LINKABLE: ScreenId[] = ['reviews', 'offers', 'qr', 'receive', 'customers', 'reports', 'profile', 'help', 'cashout', 'team', 'payouts', 'tools', 'activity', 'counters', 'links', 'credit', 'checkqr', 'attendance', 'limits', 'appsettings', 'paysettings']
 const linkedScreenOf = (q: URLSearchParams): ScreenId | null => {
   const v = q.get('screen') as ScreenId | null
   return v && LINKABLE.includes(v) ? v : null
@@ -573,6 +575,14 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   // application (Business profile), Help and App settings (log out,
   // security, appearance) are open.
   const locked = !isMerchant
+
+  // Payment settings: "Receive straight on Arc" (null while loading).
+  const [directToArc, setDirectToArcState] = useState<boolean | null>(null)
+  const [directSaving, setDirectSaving] = useState(false)
+  useEffect(() => {
+    if (!walletAddress || locked || directToArc !== null) return
+    getDirectToArc({ wallet: walletAddress }).then(setDirectToArcState).catch(() => setDirectToArcState(true))
+  }, [walletAddress, locked, directToArc])
 
   // Automatic settle while the owner has MeshPort open: $5 or more on another
   // chain moves to Arc at once; $1 or more once it has waited 12 hours. Waiting
@@ -1373,6 +1383,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               { id: 'reports', label: 'Reports', hint: 'Sales and statement · CSV and PDF' },
               { id: 'activity', label: 'Activity log', hint: 'Who billed, refunded, settled' },
               { id: 'limits', label: 'Limits & charges', hint: 'What MeshPort charges · payment limits' },
+              { id: 'paysettings', label: 'Payment settings', hint: directToArc === false ? 'Receive straight on Arc · off' : 'Receive straight on Arc · on' },
             ] },
             { title: 'Money', rows: [
               { id: 'cashout', label: 'Cash out', hint: 'To your bank, in your currency' },
@@ -1523,6 +1534,15 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       ))}
       {level('attendance', (
         <AttendanceScreen open={stack.includes('attendance')} onBack={back} staff={staffList} shifts={shifts} counters={counters} onChanged={() => { reloadStaff(); reloadShifts() }} onPayStaff={() => child('payouts')} />
+      ))}
+      {level('paysettings', (
+        <PaymentSettingsScreen open={stack.includes('paysettings')} onBack={back} directToArc={directToArc !== false} loading={directToArc === null}
+          saving={directSaving} onDirectToArc={on => {
+            setDirectSaving(true); setDirectToArcState(on)
+            setDirectToArc(on).then(() => toast(on ? 'Customers can now pay straight into your Arc balance' : 'Straight-to-Arc payments are off', 'success'))
+              .catch(e => { setDirectToArcState(!on); toast(String(e?.message ?? 'Could not save'), 'error') })
+              .finally(() => setDirectSaving(false))
+          }} />
       ))}
       {level('limits', (
         <LimitsScreen open={stack.includes('limits')} onBack={back} shopLimits={shopLimits} loading={!limitsLoaded} onEditShopLimits={open('profile')}

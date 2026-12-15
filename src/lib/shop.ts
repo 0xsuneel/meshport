@@ -65,3 +65,17 @@ export async function setShopLimits(min: number | null, max: number | null): Pro
   const { error } = await supabase.rpc('set_shop_limits', { p_min: min, p_max: max })
   if (error) throw new Error(error.message)
 }
+
+/** May customers on other networks pay this business straight into its Arc balance?
+ *  (Business › Payment settings; on unless the owner turned it off.) */
+export async function getDirectToArc(by: { username?: string | null; wallet?: string | null }): Promise<boolean> {
+  const { data, error } = await supabase.rpc('shop_direct_arc', { p_username: by.username ?? null, p_wallet: by.wallet ?? null })
+  if (error) return true
+  return data !== false
+}
+
+/** Owner: turn "Receive straight on Arc" on or off. */
+export async function setDirectToArc(on: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_shop_direct_arc', { p_on: on })
+  if (error) throw new Error(error.message)
+}

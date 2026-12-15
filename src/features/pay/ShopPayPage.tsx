@@ -10,7 +10,7 @@ import { ArrowLeft, BadgeCheck, LogOut, MapPin, Phone, Store, Wallet } from 'luc
 import { businessCurrency } from '@/lib/localCurrency'
 import { formatFiat } from '@/lib/currencyRegistry'
 import { supabase } from '@/lib/supabase'
-import { getShopLimits, shopSubline, shopTitle, type ShopInfo, type ShopLimits } from '@/lib/shop'
+import { getDirectToArc, getShopLimits, shopSubline, shopTitle, type ShopInfo, type ShopLimits } from '@/lib/shop'
 import { useAuthStore, useUIStore, useWalletStore } from '@/store'
 import { Avatar } from '@/components/ui/Avatar'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -158,6 +158,9 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
   const [limits, setLimits] = useState<ShopLimits>({ min: null, max: null })
   const localRate = useLocalRate()
   useEffect(() => { getShopLimits(shop.username).then(setLimits).catch(() => {}) }, [shop.username])
+  // Business › Payment settings: may other networks pay straight into its Arc balance?
+  const [directToArc, setDirectToArc] = useState(true)
+  useEffect(() => { getDirectToArc({ username: shop.username }).then(setDirectToArc).catch(() => {}) }, [shop.username])
   const value = Number(amount) || 0
   const limitError = !value ? null
     : limits.min != null && value < limits.min ? `The smallest payment here is ${money(limits.min)}`
@@ -307,7 +310,7 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
           )}
         </div>
         <Suspense fallback={<div className="h-40" />}>
-          <WalletPayPanel key={panelKey} to={wallet} amount={value >= 0.01 && !limitError ? value : null} hideTyped chain={payChain} directToArc onSent={onSent} onPaid={onPaid} connected={conn?.wallet ?? null} onConnect={w => void connect(w)} connecting={connecting} onDone={restartPanel} />
+          <WalletPayPanel key={panelKey} to={wallet} amount={value >= 0.01 && !limitError ? value : null} hideTyped chain={payChain} directToArc={directToArc} onSent={onSent} onPaid={onPaid} connected={conn?.wallet ?? null} onConnect={w => void connect(w)} connecting={connecting} onDone={restartPanel} />
         </Suspense>
         {/* MeshPort pays on Arc only: the button is left out while another network is picked. */}
         {net.native && (

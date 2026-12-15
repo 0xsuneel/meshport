@@ -38,6 +38,14 @@ export function MerchantPayPage() {
   const billInfo = useBillDetails(code, view?.kind === 'invoice')
   const [notFound, setNotFound] = useState(false)
   const [walletPaid, setWalletPaid] = useState(false)
+  // Business › Payment settings: may other networks pay straight into its Arc balance?
+  const [directToArc, setDirectToArc] = useState(true)
+  const merchantWallet = view?.merchantWallet
+  const personalView = view?.personal
+  useEffect(() => {
+    if (!merchantWallet || personalView) return
+    void import('@/lib/shop').then(m => m.getDirectToArc({ wallet: merchantWallet })).then(setDirectToArc).catch(() => {})
+  }, [merchantWallet, personalView])
 
 
   useEffect(() => {
@@ -219,7 +227,7 @@ export function MerchantPayPage() {
             )}
             {(!isAuthenticated || chainOnly) && remaining > 0 && (onSolana && solanaTo
               ? <SolanaPayPanel key="solana" to={solanaTo} amount={remaining} code={view.code} orderNumber={view.orderNumber} label={view.merchantName ?? undefined} onPaid={() => setWalletPaid(true)} />
-              : <WalletPayPanel key={payChain.id} to={view.merchantWallet} amount={remaining} code={view.code} orderNumber={view.orderNumber} chain={payChain} payee={view.personal ? 'person' : 'shop'} payeeName={view.merchantName} directToArc={!view.personal} onPaid={() => setWalletPaid(true)} />
+              : <WalletPayPanel key={payChain.id} to={view.merchantWallet} amount={remaining} code={view.code} orderNumber={view.orderNumber} chain={payChain} payee={view.personal ? 'person' : 'shop'} payeeName={view.merchantName} directToArc={!view.personal && directToArc} onPaid={() => setWalletPaid(true)} />
             )}
             {/* MeshPort pays on Arc only. */}
             {!walletPaid && !chainOnly && onArc && <button onClick={payWithMeshPort} disabled={isAuthenticated && arcBalance < remaining}
