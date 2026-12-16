@@ -44,6 +44,7 @@
  */
 
 import type { WalletAccount } from '@/wallet'
+import { CIRCLE } from './circleNetwork'
 
 const RECOVERY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000 // Circle's documented EVM removeFund timelock
 
@@ -105,7 +106,7 @@ export async function getArcProvider() {
 // block pace makes the real unlock land hours later. Starting a new
 // withdrawal also moves the unlock block for everything being withdrawn.
 // So readiness is read from the contract itself.
-const GATEWAY_WALLET = '0x0077777d7EBA4688BDeF3E311b846F25870A19B9'
+const GATEWAY_WALLET = CIRCLE.gatewayWallet
 const ARC_USDC = '0x3600000000000000000000000000000000000000'
 export type UbWithdrawalStatus = {
   /** USDC currently in the withdrawal (all pending withdrawals together). */

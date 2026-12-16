@@ -33,8 +33,10 @@ import { arcRpcJson } from './arc'
 import { CCTP_DOMAINS, IRIS, fetchIrisMessage, forwardDone, delayReasonText, type IrisMessage } from './cctpTracker'
 import { FORWARD_HOOK, FAST_FINALITY, ARC_DOMAIN, bridgeNonce, type BridgeParams } from './gaslessBridge'
 import { ARC_OUT_FEE, usdRule, meshportFee, arcWeiToUsdcUnits } from './feePolicy'
+import { CIRCLE } from './circleNetwork'
 
-export const TOKEN_MESSENGER_V2 = '0x8FE6B999Dc680CcFDD5Bf7EB0974218be2542DAA' as Hex
+/** Circle's TokenMessengerV2 on Arc, for this build's network (lib/circleContracts). */
+export const TOKEN_MESSENGER_V2 = CIRCLE.tokenMessengerV2 as Hex
 export const ARC_USDC = '0x3600000000000000000000000000000000000000' as Hex // ERC-20 view, 6 decimals
 const SLOW_FINALITY = 2000
 const ZERO32 = pad('0x0', { size: 32 })
@@ -203,7 +205,7 @@ export class FastCctpError extends Error {
 // the wallet signs no transaction (one signature every time, first included).
 // Every parameter (recipient, chain, fees, finality, hook) is bound into the
 // authorization's nonce, so the relayer can't change any of them.
-const ARC_CHAIN_ID = 5042002
+const ARC_CHAIN_ID = CIRCLE.arcChainId
 /** Gas the relayer's router call uses, at most (simulated 3 Nov: ~210k); the fee is this × today's gas price. */
 export const ROUTER_TRANSFER_GAS = 300_000n
 const ROUTER_AUTH_WINDOW_SEC = 60 * 60

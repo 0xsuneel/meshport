@@ -16,6 +16,7 @@ import { supabase, invokeLinked } from './supabase'
 import { describeFunctionsError } from './describeFunctionsError'
 import { EXTERNAL_CHAINS } from '@/blockchain/chains'
 import { ARC_CHAIN_KEY } from './chainExplorers'
+import { messageTransmitterV2Here } from './circleNetwork'
 
 /** A recovery step already running for a row - started by the user or by MeshPort. */
 export type RecoveryAction = { kind: 'relay' | 'reattest'; at: string; by: 'user' | 'meshport' }
@@ -119,7 +120,6 @@ export async function relayMint(kind: 'claim' | 'transfer', id: string): Promise
   return { ...d, state: 'already_minted', destinationMintTxHash: out.txHash }
 }
 
-const MESSAGE_TRANSMITTER_V2 = '0xe737e5cebeeba77efe34d4aa090756590b1ce275' as const // same on every testnet
 
 /**
  * Finishes a CCTP transfer straight from its burn hash when Circle's
@@ -159,7 +159,7 @@ export async function finishCctpMintViaRelayer(p: {
   const r = await fetch('/api/bridge-relay', {
     method: 'POST', headers,
     body: JSON.stringify({
-      action: 'call', chain: p.destinationChain, to: MESSAGE_TRANSMITTER_V2,
+      action: 'call', chain: p.destinationChain, to: messageTransmitterV2Here(p.destinationChain).toLowerCase(),
       data: encodeFunctionData({ abi: RECEIVE_MESSAGE_ABI, functionName: 'receiveMessage', args: [msg.message as Hex, msg.attestation as Hex] }),
     }),
   })

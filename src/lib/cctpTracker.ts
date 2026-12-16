@@ -16,6 +16,7 @@
 // COMPLETE" is the end of the journey.
 
 import { useEffect, useRef, useState } from 'react'
+import { CIRCLE } from './circleNetwork'
 
 // MeshPort runs on Arc Testnet and Circle's testnets only (NETWORK_MODE in
 // blockchain/chains.ts), and testnet burns exist only in Circle's SANDBOX
@@ -235,7 +236,7 @@ export function useCctpProgress(srcChain: string | undefined, burnTxHash: string
 // lands. Once Circle has attested, the message's nonce is known, and Arc's
 // MessageTransmitterV2 marks it used the moment the mint executes - so Bring
 // can show "arrived" from chain truth without waiting for Iris to catch up.
-const ARC_MESSAGE_TRANSMITTER_V2 = '0xe737e5cebeeba77efe34d4aa090756590b1ce275'
+const ARC_MESSAGE_TRANSMITTER_V2 = CIRCLE.messageTransmitterV2.toLowerCase()
 const USED_NONCES_SELECTOR = '0xfeb61724' // usedNonces(bytes32)
 
 /** A CCTP v2 message's nonce (bytes32 after version, source and destination domains). Pure. */
