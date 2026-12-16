@@ -58,7 +58,6 @@ import { listMyRefunds, subscribeMyRefunds, refundPayment, chainUsdcBalance, che
 import { mergeSales } from '@/lib/businessSales'
 import { groupRefunds, refundedSum, remainingAfter, isFullyRefunded, canRefundMore, netPayments, MIN_REFUND } from '@/lib/refundTotals'
 import { makePeriod, inPeriod, inPrevious, periodTrend, savedPeriod, savePeriod, type PeriodId } from './period'
-import { useAutoSettle } from './autoSettle'
 import { getDirectToArc, setDirectToArc } from '@/lib/shop'
 import { PaymentSettingsScreen } from './paymentSettings'
 import { TeamScreen } from './teamScreens'
@@ -78,7 +77,7 @@ import { RequestMaker, ShopQrScreen, ReceiveScreen, RequestsList, CustomersScree
 import {
   BusinessHeader, SetupBanner, BizHomeView, BizBalanceView, BizPaymentsView, paymentsDateParam, SummarySheet, LockedHubView, PaymentsView, PaymentDetailSheet, PaymentRow,
   SettlementsView, SettleProgressSheet, VoiceSheet, RefundSheet, TrendChip,
-  DateRangeSheet, PeriodSheet, ArcBalanceCard, AutoSettleCard, SettleDueSheet, ScreenLevel, PushLayer, useHubShift,
+  DateRangeSheet, PeriodSheet, ArcBalanceCard, ScreenLevel, PushLayer, useHubShift,
   type BusinessTab, type Payment, type VerificationStatus, type SettleProgressRow,
   GoalSheet, goalSuggestions,
 } from './ui'
@@ -480,7 +479,6 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   }, [refreshArc])
   const settledArrived = settle.run.filter(r => r.stage === 'arrived').length
   useEffect(() => { if (settledArrived > 0) refreshArc(true) }, [settledArrived, refreshArc])
-  const autoSettle = useAutoSettle(settle.total)
 
   // ── Sheets ────────────────────────────────────────────────────────────
   const [detail, setDetail] = useState<Payment | null>(null)
@@ -1112,9 +1110,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               onMoveAll={() => beginSettle()} onRefresh={settle.rescan}
               onCashOut={open('cashout')} onPayStaff={open('payouts')} onSwap={() => navigate('/swap')} onTransfer={() => navigate('/multichain')}
               history={historyItems} onHistory={openHistory}
-              lastRun={settle.run.length ? { running: settle.running, onOpen: () => { setHistoryId(null); setProgressOpen(true) } } : undefined}
-              footer={<AutoSettleCard schedule={autoSettle.settings.schedule} time={autoSettle.settings.time}
-                onSchedule={s => autoSettle.update({ schedule: s })} onTime={t => autoSettle.update({ time: t, lastPrompt: Date.now() })} nextLabel={autoSettle.nextLabel} />} />
+              lastRun={settle.run.length ? { running: settle.running, onOpen: () => { setHistoryId(null); setProgressOpen(true) } } : undefined} />
   )
   // Home's cards (the phone's Home; desktop puts them in the left column).
   const homeView = (
@@ -1311,12 +1307,6 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                     history={historyItems} onHistory={openHistory}
                     lastRun={settle.run.length ? { running: settle.running, onOpen: () => { setHistoryId(null); setProgressOpen(true) } } : undefined} />
                 )}
-                {tab === 'settlements' && (
-                  <div className="mx-5 mt-5">
-                    <AutoSettleCard schedule={autoSettle.settings.schedule} time={autoSettle.settings.time}
-                      onSchedule={s => autoSettle.update({ schedule: s })} onTime={t => autoSettle.update({ time: t, lastPrompt: Date.now() })} nextLabel={autoSettle.nextLabel} />
-                  </div>
-                )}
               </div>
              </div>
       </SubLayer>
@@ -1499,10 +1489,6 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         onPick={id => { choosePeriod({ ...periodSel, id }); setPeriodSheet(false) }}
         onCustom={() => { setPeriodSheet(false); setRangeSheet({ from: periodSel.from, to: periodSel.to }) }}
         onClose={() => setPeriodSheet(false)} />
-
-      <SettleDueSheet open={!locked && autoSettle.due && settle.ready && settle.due.length > 0 && !settle.running} amount={money(settle.total)}
-        chains={settle.due.map(c => ({ label: c.label, logo: c.logo }))}
-        onSettle={() => { autoSettle.dismiss(); beginSettle() }} onLater={autoSettle.dismiss} />
 
       <RequestMaker.Provider value={{ create: createPaymentRequest, storeId: qrStore?.id ?? null, canBill: true, chat: true }}>
       {level('qr', (
