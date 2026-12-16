@@ -1,8 +1,8 @@
 // Merchant refunds - Business → payment → Refund.
 //
 // The merchant's own wallet sends the refund (the key signs here and never
-// leaves the device) as a direct transfer on the network the customer paid
-// on - never through a bridge or a swap (7 Dec). One of two ways:
+// leaves the device), always to the payer's own wallet on the network the
+// customer paid on - never a swap. One of three ways:
 //   'chain'  from the merchant's USDC on the chain the customer paid on (the
 //            money is still there): an EIP-3009 transferWithAuthorization to
 //            the payer, signed here and submitted by MeshPort's relayer
@@ -14,6 +14,20 @@
 //            refund per reference per merchant, so refund n of a payment uses
 //            its own reference (refundRef: the id for n = 1, `${id}:${n}`
 //            after) - a payment can be refunded several times.
+//   'cctp'   from the merchant's Arc balance to the payer's wallet on the
+//            chain they paid from, over Circle CCTP (16 Dec): for a payment
+//            that came in over CCTP straight to Arc, or one already settled
+//            to Arc, so nothing is left on that chain. The same Arc -> chain
+//            path as Transfer (lib/fastCctp): approve + depositForBurn signed
+//            here (never through the router, so the burn names the business),
+//            at standard finality - Arc finalizes in under a second, so Circle
+//            attests at once and charges no protocol fee - minted by Circle's
+//            forwarder, or by MeshPort's relayer where the forwarder's mint
+//            fails (transferMintPlan). The business pays the fee on top: it
+//            burns refund + maxFee, so the customer gets the refund in full.
+//            Removed on 8 Dec because refunds stalled where no one minted and
+//            were recorded with the fee cap as the fee; the forwarder/relayer
+//            plan and standard finality are what fix both.
 // merchant-refund then reads the transaction from Arc, checks it against
 // the payment and records it. All refunds of a payment together never go
 // above the payment (checked here, by merchant-refund and in the database).
@@ -25,6 +39,7 @@ import { arcTransport } from '@/lib/arc'
 import { ARC_CHAIN_INLINE } from '@/blockchain/chains'
 import { describeFunctionsError } from '@/lib/describeFunctionsError'
 import { refundRefText, MIN_REFUND } from '@/lib/refundTotals'
+import { CCTP_DOMAINS, fetchCctpProgress } from '@/lib/cctpTracker'
 
 export const REFUNDS_CONTRACT = '0x53e5c71290dc5147089b7b40679f3d6a164c8c2b' as `0x${string}`
 export const REFUND_REASONS = ['Order cancelled', 'Wrong amount', 'Item unavailable', 'Paid twice', 'Other']
@@ -36,9 +51,8 @@ const ABI = [{
   type: 'function', name: 'isRefunded', stateMutability: 'view',
   inputs: [{ name: 'merchant', type: 'address' }, { name: 'paymentRef', type: 'bytes32' }], outputs: [{ type: 'bool' }],
 }] as const
-/** 'chain': on the network the customer paid on · 'arc': on Arc. Never a bridge. */
-export type RefundRoute = 'chain' | 'arc'
-/** route 'cctp' only on refunds recorded before bridge refunds were removed (7 Dec). */
+/** 'chain': from USDC on the network the customer paid on · 'arc': on Arc · 'cctp': from Arc to the network they paid on. */
+export type RefundRoute = 'chain' | 'arc' | 'cctp'
 export type MerchantRefund = { id: string; paymentId: string; amount: number; reason: string; txHash: string; createdAt: string; chain: string; route: 'contract' | 'cctp' | 'chain' }
 const mapRefund = (r: any): MerchantRefund => ({ id: r.id, paymentId: r.payment_id ?? `rcpt_${r.receipt_id}`, amount: Number(r.amount), reason: r.reason ?? '',
   txHash: r.tx_hash, createdAt: r.created_at, chain: r.refund_chain ?? 'Arc_Testnet', route: r.route ?? 'contract' })
@@ -59,7 +73,7 @@ export function subscribeMyRefunds(onChange: () => void): () => void {
     { onReconnect: onChange })
 }
 
-async function record(target: { paymentId?: string; receiptId?: string }, txHash: string, route: 'contract' | 'chain', reason: string, amount?: number): Promise<MerchantRefund> {
+async function record(target: { paymentId?: string; receiptId?: string }, txHash: string, route: 'contract' | 'chain' | 'cctp', reason: string, amount?: number): Promise<MerchantRefund> {
   for (let i = 0; i < 6; i++) {
     // `amount` is what the customer gets; the server checks the transaction sends exactly that.
     const { data, error } = await invokeLinked('merchant-refund', { action: 'record', ...target, txHash, route, reason, amount })
@@ -71,8 +85,8 @@ async function record(target: { paymentId?: string; receiptId?: string }, txHash
   throw new Error('Refund sent - it will show here in a moment')
 }
 
-/** A payment on another network is refunded only from the USDC still there. */
-export const REFUND_ON_ITS_NETWORK = 'Refunds go back as a direct transfer on the network the customer paid on'
+/** A payment on another network goes back on that network: from the USDC there, or from Arc by CCTP. */
+export const REFUND_ON_ITS_NETWORK = 'Refunds go back to the customer on the network they paid on'
 
 /** Shown when a refund was broadcast but isn't confirmed yet (it's recorded once it lands). */
 export const REFUND_STILL_CONFIRMING = 'Refund sent - still confirming on-chain. Check again in a minute.'
@@ -158,11 +172,13 @@ export async function refundPayment(p: {
 }): Promise<MerchantRefund> {
   if (!(p.amount > 0)) throw new Error('Nothing to refund')
   if (p.amount + 1e-9 < MIN_REFUND) throw new Error(`A refund must be at least $${MIN_REFUND.toFixed(2)}`)
-  if (p.remaining != null && p.amount > p.remaining + 1e-9) throw new Error(`You can refund up to $${p.remaining.toFixed(2)} more on this payment`)
+  const remaining = p.remaining == null ? null : Math.max(0, p.remaining - unrecordedArcRefund(p.paymentId))
+  if (remaining != null && p.amount > remaining + 1e-9) throw new Error(`You can refund up to $${remaining.toFixed(2)} more on this payment`)
   // A payment on another network goes back on that network, never on Arc.
   const offArc = !!p.chain && p.chain !== 'Arc_Testnet'
-  if (offArc && p.route !== 'chain') throw new Error(REFUND_ON_ITS_NETWORK)
-  if (!offArc && p.route === 'chain') throw new Error('This payment came in on Arc - refund it on Arc')
+  if (offArc && p.route !== 'chain' && p.route !== 'cctp') throw new Error(REFUND_ON_ITS_NETWORK)
+  if (!offArc && (p.route === 'chain' || p.route === 'cctp')) throw new Error('This payment came in on Arc - refund it on Arc')
+  if (p.route === 'cctp' && !canRefundFromArc(p.chain)) throw new Error(`Refunds from Arc to ${p.chain} aren't available - refund from your USDC there`)
   const target = p.paymentId.startsWith('rcpt_') ? { receiptId: p.paymentId.slice(5) } : { paymentId: p.paymentId }
   const refId = target.receiptId ?? target.paymentId!
   const account = p.signer
@@ -173,6 +189,8 @@ export async function refundPayment(p: {
   const { isUsdcBlocked, BLOCKED_TEXT } = await import('@/lib/usdcBlocklist')
   const toChain = offArc ? p.chain! : 'Arc_Testnet'
   if (await isUsdcBlocked(p.customer, toChain)) throw new Error(BLOCKED_TEXT)
+
+  if (p.route === 'cctp') return refundFromArc({ ...p, chain: p.chain!, reason, target, account, arcWei: balance })
 
   if (offArc) {
     const hash = await transferOnChain({ chain: p.chain!, account, to: p.customer as Hex, amount: p.amount, target })
@@ -302,4 +320,134 @@ async function transferOnChain(p: { chain: string; account: WalletAccount; to: H
   const j = await r.json().catch(() => ({}))
   if (!r.ok || !j.txHash) throw new Error(j.error || 'Could not send the refund')
   return j.txHash as Hash
+}
+
+// ── Refund from Arc to the payment's chain (CCTP) ────────────────────────
+// Standard finality from Arc: Arc finalizes on commit, so Circle attests the
+// burn as soon as its block exists (Arc docs, CCTP bridging: outbound) and
+// charges no protocol fee - only the forwarder's fee when Circle mints.
+const ARC_GAS_MARGIN_WEI = 50_000_000_000_000_000n // $0.05 of Arc gas (approve + burn)
+const L1_CHAINS = new Set(['Ethereum_Sepolia', 'Ethereum'])
+
+/** Can a payment on `chain` be refunded from the Arc balance over CCTP? EVM chains with a CCTP domain. */
+export function canRefundFromArc(chain: string | null | undefined): boolean {
+  if (!chain || chain === 'Arc_Testnet' || /^Solana/.test(chain)) return false
+  return CCTP_DOMAINS[chain] !== undefined
+}
+
+/**
+ * What a refund of `amount` (USDC units) burns on Arc: the refund plus
+ * Circle's fee cap, so the customer receives the refund in full. Pure.
+ */
+export function arcRefundBurn(amount: bigint, maxFee: bigint): bigint {
+  if (amount <= 0n) throw new Error('Nothing to refund')
+  if (maxFee < 0n) throw new Error('Bad fee')
+  return amount + maxFee
+}
+
+export type ArcRefundQuote = {
+  /** USDC (6 dp) the customer receives - the refund. */
+  amount: number
+  /** Circle's fee cap, paid on top by the business (USDC). */
+  fee: number
+  /** Arc gas for the approval and the burn (USDC), roughly. */
+  gas: number
+  /** Taken from the Arc balance in all: amount + fee (+ gas). */
+  total: number
+  /** Circle's forwarder mints on the customer's chain (else MeshPort's relayer). */
+  useForwarder: boolean
+  destMintGas: bigint
+  maxFeeUnits: bigint
+}
+
+/**
+ * Circle's fee for sending `amount` from Arc to `chain`, read just before
+ * the refund (fees move with the destination's gas). Throws when Circle's
+ * fee table can't be read - a refund never burns on a guessed fee.
+ */
+export async function quoteArcRefund(p: { chain: string; amount: number; owner: string }): Promise<ArcRefundQuote> {
+  if (!canRefundFromArc(p.chain)) throw new Error(`Refunds from Arc to ${p.chain} aren't available`)
+  const { transferMintPlan, irisFeeRows, maxFeeFromIris, rpc } = await import('@/lib/fastCctp')
+  const plan = await transferMintPlan(p.chain)
+  const units = BigInt(Math.round(p.amount * 1e6))
+  const [rows, gasPriceHex] = await Promise.all([irisFeeRows(p.chain, plan.forward), rpc('eth_gasPrice', []).catch(() => null)])
+  const maxFee = rows ? maxFeeFromIris(rows, units, { fast: false, forward: plan.forward, l1: L1_CHAINS.has(p.chain) }) : null
+  if (maxFee === null) throw new Error("Couldn't get Circle's fee for this refund right now. Nothing was sent - try again in a moment.")
+  const gasPrice = gasPriceHex ? BigInt(gasPriceHex) : 20_000_000_000n
+  const gas = Number(260_000n * gasPrice) / 1e18
+  const fee = Number(maxFee) / 1e6
+  return { amount: p.amount, fee, gas, total: p.amount + fee + gas, useForwarder: plan.forward, destMintGas: plan.destMintGas, maxFeeUnits: maxFee }
+}
+
+/** Where a refund sent from Arc is: on its way, or delivered to the customer's chain. Null when Circle can't say right now. */
+export async function arcRefundDelivery(burnTxHash: string): Promise<'arriving' | 'delivered' | null> {
+  const progress = await fetchCctpProgress('Arc_Testnet', burnTxHash).catch(() => null)
+  if (!progress) return null
+  return progress.stage === 'done' ? 'delivered' : progress.stage === 'error' ? null : 'arriving'
+}
+
+async function refundFromArc(p: {
+  chain: string; customer: string; amount: number; reason: string; account: WalletAccount; arcWei: bigint
+  target: { paymentId?: string; receiptId?: string }
+}): Promise<MerchantRefund> {
+  if (!/^0x[0-9a-fA-F]{40}$/.test(p.customer) || /^0x0{40}$/i.test(p.customer)) throw new Error('This payment has no wallet to refund to')
+  const quote = await quoteArcRefund({ chain: p.chain, amount: p.amount, owner: p.account.address })
+  const amountUnits = BigInt(Math.round(p.amount * 1e6))
+  const burn = arcRefundBurn(amountUnits, quote.maxFeeUnits)
+  // Arc's native USDC has 18 decimals; the ERC-20 view (what is burned) has 6.
+  if (p.arcWei < burn * 10n ** 12n + ARC_GAS_MARGIN_WEI) {
+    throw new Error(`Not enough USDC on Arc: this refund needs about $${(Number(burn) / 1e6 + 0.05).toFixed(2)} with Circle's fee`)
+  }
+  const { fastCctpTransfer, FastCctpError } = await import('@/lib/fastCctp')
+  const key = p.target.paymentId ?? `rcpt_${p.target.receiptId}`
+  let burnHash: string | null = null
+  let recorded: Promise<MerchantRefund> | null = null
+  // Recorded the moment the burn is out, so the payment can't be refunded
+  // twice. Until merchant-refund has it, this device counts it as refunded.
+  const onBurn = (h: string) => {
+    if (burnHash) return
+    burnHash = h
+    pendingArcRefunds.set(key, (pendingArcRefunds.get(key) ?? 0) + p.amount)
+    recorded = recordUntilSaved(p.target, h, p.reason, p.amount)
+      .finally(() => { const left = (pendingArcRefunds.get(key) ?? 0) - p.amount; if (left > 1e-9) pendingArcRefunds.set(key, left); else pendingArcRefunds.delete(key) })
+    recorded.catch(() => {})
+  }
+  try {
+    await fastCctpTransfer({
+      account: p.account, destination: p.chain, recipient: p.customer,
+      amount: (Number(burn) / 1e6).toFixed(6), maxFee: (Number(quote.maxFeeUnits) / 1e6).toFixed(6),
+      speed: 'SLOW', useForwarder: quote.useForwarder, destMintGas: quote.destMintGas, direct: true,
+      attestationTimeoutMs: 3 * 60_000,
+      onStep: (step, payload) => { if (step === 'burn' && payload.values.txHash) onBurn(payload.values.txHash) },
+      onBurnSent: onBurn,
+    })
+  } catch (e) {
+    // Before the burn: nothing moved. After it, the refund is out and is
+    // delivered on its own (Circle's forwarder, or MeshPort's relayer).
+    if (!burnHash) throw e
+    if (!(e instanceof FastCctpError && e.kind === 'settling')) console.warn('[refund] delivery not confirmed yet:', e)
+  }
+  return recorded!
+}
+
+/** Refunds from Arc sent from this device that merchant-refund hasn't recorded yet (payment id → USDC). */
+const pendingArcRefunds = new Map<string, number>()
+/** What this device has sent from Arc on a payment that isn't recorded yet. */
+export const unrecordedArcRefund = (paymentId: string) => pendingArcRefunds.get(paymentId) ?? 0
+
+/**
+ * Records a refund sent from Arc, retrying for a few minutes while Arc or
+ * the customer's chain can't be read: the money has already left, so the
+ * record mustn't be dropped after a short wait.
+ */
+async function recordUntilSaved(target: { paymentId?: string; receiptId?: string }, txHash: string, reason: string, amount: number): Promise<MerchantRefund> {
+  const until = Date.now() + 5 * 60_000
+  for (;;) {
+    try { return await record(target, txHash, 'cctp', reason, amount) } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      // Pending (or the network): try again. Refused: say why.
+      if (Date.now() > until || !/moment|try again|network|fetch|timed out/i.test(msg)) throw e
+      await new Promise(r => setTimeout(r, 5000))
+    }
+  }
 }

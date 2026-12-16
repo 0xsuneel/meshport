@@ -9,8 +9,8 @@
 // database too). Idempotent per refund transaction (tx hash + chain), not
 // per payment: recording the same transaction again returns the same row.
 //
-// The merchant's wallet sends the refund itself, as a direct transfer on the
-// network the customer paid on (never a bridge or a swap), one of two ways:
+// The merchant's wallet sends the refund itself, always to the payer's own
+// wallet on the network the customer paid on (never a swap), one of three ways:
 //   route 'contract' (default): on Arc through the MeshPortRefunds contract
 //     (deployed with Arc Studio; one refund per reference per merchant,
 //     enforced on-chain). Its Refunded event must name this merchant, the
@@ -20,6 +20,15 @@
 //   route 'chain': from the merchant's USDC on the chain the customer paid
 //     on (the money is still there) - a USDC Transfer on that chain from the
 //     merchant to the payer, sent by MeshPort's relayer (EIP-3009).
+//   route 'cctp': from the merchant's Arc balance to the payer's wallet on the
+//     chain they paid from, over Circle CCTP (16 Dec) - for a payment that
+//     came in over CCTP straight to Arc, or was settled to Arc. The merchant
+//     sends approve + depositForBurn itself (never through the router): its
+//     DepositForBurn on Arc must name Arc USDC, this merchant as depositor and
+//     sender, the payer as mint recipient and the payment chain's domain. The
+//     merchant burns refund + maxFee, so the refund recorded is amount - maxFee
+//     (at standard finality Circle charges no protocol fee, and the forwarder
+//     spends the rest of maxFee as gas: the customer gets that refund).
 // Nothing from the client is trusted except "look at this transaction": the
 // receipt is read from Arc and checked against the payment (an order
 // payment, or a payment on another chain without an order); all its refunds
@@ -96,6 +105,29 @@ const CHAIN_USDC: Record<string, string> = {
   XDC_Apothem: '0xb5ab69f7bbada22b28e79c8ffaece55ef1c771d4',
 }
 const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
+
+// CCTP V2 (testnet) on Arc: TokenMessengerV2 and each chain's domain (same as src/lib/cctpTracker.ts).
+const TOKEN_MESSENGER = '0x8fe6b999dc680ccfdd5bf7eb0974218be2542daa'
+const CCTP_DOMAINS: Record<string, number> = {
+  Ethereum_Sepolia: 0, Avalanche_Fuji: 1, Optimism_Sepolia: 2, Arbitrum_Sepolia: 3, Base_Sepolia: 6, Polygon_Sepolia: 7,
+  Unichain_Sepolia: 10, Linea_Sepolia: 11, Codex_Testnet: 12, Sonic_Testnet: 13, World_Chain_Sepolia: 14,
+  Monad_Testnet: 15, Sei_Testnet: 16, XDC_Apothem: 18, HyperEVM_Testnet: 19, Ink_Testnet: 21, Plume_Testnet: 22,
+}
+const DEPOSIT_FOR_BURN = [{
+  type: 'event', name: 'DepositForBurn', anonymous: false,
+  inputs: [
+    { name: 'burnToken', type: 'address', indexed: true },
+    { name: 'amount', type: 'uint256', indexed: false },
+    { name: 'depositor', type: 'address', indexed: true },
+    { name: 'mintRecipient', type: 'bytes32', indexed: false },
+    { name: 'destinationDomain', type: 'uint32', indexed: false },
+    { name: 'destinationTokenMessenger', type: 'bytes32', indexed: false },
+    { name: 'destinationCaller', type: 'bytes32', indexed: false },
+    { name: 'maxFee', type: 'uint256', indexed: false },
+    { name: 'minFinalityThreshold', type: 'uint32', indexed: true },
+    { name: 'hookData', type: 'bytes', indexed: false },
+  ],
+}] as const
 
 const REFUNDED_EVENT = [{
   type: 'event', name: 'Refunded', anonymous: false,
@@ -190,9 +222,7 @@ Deno.serve(async (req: Request) => {
 
   const paymentId = b.paymentId ? String(b.paymentId) : null
   const receiptId = b.receiptId ? String(b.receiptId) : null
-  // Refunds are direct transfers only (7 Dec): bridge (CCTP) refunds are no longer taken.
-  if (b.route === 'cctp') return jsonFor(req, { error: 'Refunds go back as a direct transfer on the network the customer paid on' }, 422)
-  const route = b.route === 'chain' ? 'chain' : 'contract'
+  const route = b.route === 'cctp' ? 'cctp' : b.route === 'chain' ? 'chain' : 'contract'
   const claimed = b.amount == null ? null : Number(b.amount)
   if (claimed != null && !(Number.isFinite(claimed) && claimed > 0)) return jsonFor(req, { error: 'Bad request' }, 400)
   const txHash = String(b.txHash ?? '').toLowerCase()
@@ -224,12 +254,14 @@ Deno.serve(async (req: Request) => {
   }
   if (!/^0x[0-9a-f]{40}$/.test(target.customer) || /^0x0+$/.test(target.customer)) return jsonFor(req, { error: 'This payment has no wallet to refund to' }, 422)
 
-  // A refund goes back the way the money came: on Arc (refunds contract) for
-  // an Arc payment; for a payment on another chain, a USDC transfer on that chain.
+  // A refund goes back to the payer on the network they paid on: on Arc
+  // (refunds contract) for an Arc payment; for a payment on another chain, a
+  // USDC transfer on that chain, or from Arc to that chain over CCTP.
   const fromArc = target.chain === 'Arc_Testnet'
   if (route === 'contract' && !fromArc) return jsonFor(req, { error: 'This payment came in on another chain - refund it on that chain' }, 422)
   if (route !== 'contract' && fromArc) return jsonFor(req, { error: 'This payment came in on Arc - refund it on Arc' }, 422)
-  if (route === 'chain' && !CHAIN_RPCS[target.chain]) return jsonFor(req, { error: 'Refunds on this chain are not available' }, 422)
+  if (route !== 'contract' && !CHAIN_RPCS[target.chain]) return jsonFor(req, { error: 'Refunds on this chain are not available' }, 422)
+  if (route === 'cctp' && CCTP_DOMAINS[target.chain] === undefined) return jsonFor(req, { error: 'Refunds from Arc to this chain are not available' }, 422)
 
   // Only a person's own wallet: a contract (exchange, bridge, smart account)
   // may not be the customer's on the refund chain. EIP-7702 wallets are fine.
@@ -238,6 +270,7 @@ Deno.serve(async (req: Request) => {
   if (code !== '0x' && !code.toLowerCase().startsWith('0xef0100')) return jsonFor(req, { error: 'Paid from a contract (exchange, bridge or smart account) - it can’t be refunded automatically' }, 422)
 
   const key = paymentId ? 'payment_id' : 'receipt_id'
+  // Where the refund lands (a CCTP refund is burned on Arc and lands on the payment's chain).
   const refundChain = route === 'contract' ? 'Arc_Testnet' : target.chain
   // Idempotent per refund transaction: the same tx recorded again is the same refund.
   const byTx = async () => (await db.from('merchant_refunds').select('*').eq('tx_hash', txHash).eq('refund_chain', refundChain).maybeSingle()).data
@@ -252,7 +285,7 @@ Deno.serve(async (req: Request) => {
   const remaining = Number(leftRaw)
   if (remaining + 1e-9 < MIN_REFUND) return jsonFor(req, { error: 'This payment is already fully refunded' }, 422)
 
-  // Read the refund (on Arc, or on the payment's chain for route 'chain').
+  // Read the refund (on Arc - the contract or the CCTP burn - or on the payment's chain for route 'chain').
   const txRpcs = route === 'chain' ? (CHAIN_RPCS[target.chain] ?? []) : ARC_RPCS
   let receipt: any = null
   for (let i = 0; i < 6 && !receipt; i++) {
@@ -266,7 +299,9 @@ Deno.serve(async (req: Request) => {
   const payRpcs = fromArc ? ARC_RPCS : (CHAIN_RPCS[target.chain] ?? [])
   const [paidAt, refundAt] = await Promise.all([txPosition(payRpcs, target.txHash), txPosition(txRpcs, txHash, receipt)])
   if (!paidAt || !refundAt) return jsonFor(req, { error: "Couldn't check the refund's timing - try again in a moment", pending: true }, 202)
-  const after = refundAt.block > paidAt.block || (refundAt.block === paidAt.block && refundAt.index > paidAt.index)
+  // Same chain: by block and position. A CCTP refund (Arc) of a payment on another chain: by time.
+  const after = route === 'cctp' ? refundAt.time >= paidAt.time
+    : refundAt.block > paidAt.block || (refundAt.block === paidAt.block && refundAt.index > paidAt.index)
   if (!after) return jsonFor(req, { error: 'This transaction was sent before the payment - it is not a refund of it' }, 422)
 
   // Any refund reference of this payment (the contract takes each one once).
@@ -291,6 +326,18 @@ Deno.serve(async (req: Request) => {
           found = { amount: Number(BigInt(log.data)) / 1e6, reason: String(b.reason ?? '').slice(0, 140) }
         }
       }
+      if (route === 'cctp' && addr === TOKEN_MESSENGER) {
+        const a = decodeEventLog({ abi: DEPOSIT_FOR_BURN, data: log.data as Hex, topics: log.topics as [Hex, ...Hex[]] }).args
+        const recipient = ('0x' + a.mintRecipient.slice(-40)).toLowerCase()
+        const padded = /^0x0{24}/i.test(a.mintRecipient)
+        if (String(receipt.from).toLowerCase() === merchantWallet && a.depositor.toLowerCase() === merchantWallet
+            && a.burnToken.toLowerCase() === ARC_USDC && padded && recipient === customerWallet
+            && a.destinationDomain === CCTP_DOMAINS[target.chain] && a.amount > a.maxFee) {
+          if (found) return jsonFor(req, { error: 'This transaction holds more than one burn to the customer - record a single refund' }, 422)
+          // The business burns refund + maxFee: the customer's refund is the rest.
+          found = { amount: Number(a.amount - a.maxFee) / 1e6, reason: String(b.reason ?? '').slice(0, 140) }
+        }
+      }
     } catch { /* another event */ }
   }
   if (!found) return jsonFor(req, { error: 'This transaction is not a refund of this payment' }, 422)
@@ -302,7 +349,7 @@ Deno.serve(async (req: Request) => {
   }
 
   // USDC's blocklist, on the chain the refund lands on.
-  const blocked = await usdcBlocked(route === 'contract' ? 'Arc_Testnet' : target.chain, customerWallet)
+  const blocked = await usdcBlocked(refundChain, customerWallet)
   if (blocked === null) return jsonFor(req, { error: "Couldn't check this address - try again in a moment", pending: true }, 202)
   if (blocked) return jsonFor(req, { error: "This customer's address is blocked by USDC - the refund can't be recorded" }, 422)
 
