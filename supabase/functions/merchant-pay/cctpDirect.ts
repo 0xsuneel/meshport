@@ -22,6 +22,30 @@ export const FORWARD_HOOK = '636374702d666f7277617264000000000000000000000000000
 
 export type CctpToArc = { amount: number; from: string; memoIds: string[] }
 
+const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
+
+/**
+ * Did USDC actually leave the payer in this transaction? The largest USDC
+ * Transfer out of `from`, from the token's own logs, in base units. A call to
+ * an address with no contract also "succeeds" (status 0x1) while moving
+ * nothing - Circle has no TokenMessengerWithFees on some testnets (Monad, EDGE,
+ * Injective, Morph, Pharos) - so the call data alone is never enough. Pure.
+ */
+export function usdcOutOf(receipt: any, usdc: string, from: string): bigint {
+  let most = 0n
+  for (const log of Array.isArray(receipt?.logs) ? receipt.logs : []) {
+    if (String(log?.address ?? '').toLowerCase() !== usdc.toLowerCase()) continue
+    const t = log?.topics ?? []
+    if (String(t[0] ?? '').toLowerCase() !== TRANSFER_TOPIC || t.length < 3) continue
+    if (('0x' + String(t[1]).slice(-40)).toLowerCase() !== from) continue
+    try {
+      const v = BigInt(String(log.data ?? '0x0') === '0x' ? '0x0' : String(log.data))
+      if (v > most) most = v
+    } catch { /* malformed: not counted */ }
+  }
+  return most
+}
+
 const word = (hex: string, i: number) => hex.slice(i * 64, i * 64 + 64)
 const addrOf = (w: string) => '0x' + w.slice(24).toLowerCase()
 
@@ -32,7 +56,7 @@ const addrOf = (w: string) => '0x' + w.slice(24).toLowerCase()
  */
 export function cctpToArc(tx: any, receipt: any, usdc: string, recipient: string): CctpToArc | null {
   if (!tx || !receipt || receipt.status !== '0x1') return null
-  if (TOKEN_MESSENGERS_WITH_FEES.has(String(tx.to ?? '').toLowerCase())) return upfrontToArc(tx, usdc, recipient)
+  if (TOKEN_MESSENGERS_WITH_FEES.has(String(tx.to ?? '').toLowerCase())) return upfrontToArc(tx, receipt, usdc, recipient)
   if (String(tx.to ?? '').toLowerCase() !== TOKEN_MESSENGER_V2) return null
   const input = String(tx.input ?? tx.data ?? '').toLowerCase()
   if (!input.startsWith(BURN_WITH_HOOK_SELECTOR)) return null
@@ -59,6 +83,7 @@ export function cctpToArc(tx: any, receipt: any, usdc: string, recipient: string
     for (let k = FORWARD_HOOK.length; k + 64 <= hook.length; k += 64) memoIds.push('0x' + hook.slice(k, k + 64))
     const from = String(tx.from ?? '').toLowerCase()
     if (!/^0x[0-9a-f]{40}$/.test(from)) return null
+    if (usdcOutOf(receipt, usdc, from) < amount) return null // nothing was burned
     return { amount: Number(amount - maxFee) / 1e6, from, memoIds }
   } catch {
     return null
@@ -96,7 +121,7 @@ export function hookFrames(hook: string): [string, string][] | null {
   return out
 }
 
-function upfrontToArc(tx: any, usdc: string, recipient: string): CctpToArc | null {
+function upfrontToArc(tx: any, receipt: any, usdc: string, recipient: string): CctpToArc | null {
   const input = String(tx.input ?? tx.data ?? '').toLowerCase()
   if (!input.startsWith(BURN_WITH_HOOK_AND_FEES_SELECTOR)) return null
   const body = input.slice(10)
@@ -117,6 +142,7 @@ function upfrontToArc(tx: any, usdc: string, recipient: string): CctpToArc | nul
     const memoIds = frames.filter(([n, p]) => n === ORDER_NAME && p.length === 64).map(([, p]) => '0x' + p)
     const from = String(tx.from ?? '').toLowerCase()
     if (!/^0x[0-9a-f]{40}$/.test(from)) return null
+    if (usdcOutOf(receipt, usdc, from) < amount) return null // nothing was burned
     return { amount: Number(amount) / 1e6, from, memoIds }
   } catch {
     return null

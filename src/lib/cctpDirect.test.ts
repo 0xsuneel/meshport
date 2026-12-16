@@ -18,7 +18,14 @@ const ABI = [{
 const USDC = '0x036CbD53842c5426634e7929541eC2318f3dCF7e'
 const SHOP = '0x1111111111111111111111111111111111111111'
 const PAYER = '0x2222222222222222222222222222222222222222'
-const ok = { status: '0x1' }
+const pad32 = (a: string) => '0x' + a.slice(2).toLowerCase().padStart(64, '0')
+const TRANSFER = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef'
+/** A successful receipt in which `value` USDC units left the payer. */
+const paid = (value: bigint, token = USDC, from = PAYER) => ({
+  status: '0x1',
+  logs: [{ address: token, topics: [TRANSFER, pad32(from), pad32('0x9999999999999999999999999999999999999999')], data: '0x' + value.toString(16).padStart(64, '0') }],
+})
+const ok = paid(10_250_000n)
 
 function burn(o: { amount?: bigint; domain?: number; to?: string; token?: string; caller?: Hex; maxFee?: bigint; hook?: Hex } = {}) {
   return {
@@ -63,22 +70,42 @@ describe('cctpToArc with Circle fees paid upfront', () => {
     }),
   })
 
+  const okUpfront = paid(10_020_000n) // amount + Circle's fee, pulled by TokenMessengerWithFees
+
   it('credits the whole burned amount (the fee was paid separately)', () => {
-    expect(cctpToArc(upfront(), ok, USDC, SHOP)).toEqual({ amount: 10, from: PAYER, memoIds: [] })
+    expect(cctpToArc(upfront(), okUpfront, USDC, SHOP)).toEqual({ amount: 10, from: PAYER, memoIds: [] })
   })
 
   it('reads the order from the meshport-order frame', () => {
     const memo = orderMemoId('Ord9')
     const hook = concat([FORWARD_FRAME, hookFrame(ORDER_FRAME_NAME, memo)])
-    expect(cctpToArc(upfront({ hook }), ok, USDC, SHOP)?.memoIds).toEqual([memo])
+    expect(cctpToArc(upfront({ hook }), okUpfront, USDC, SHOP)?.memoIds).toEqual([memo])
   })
 
   it('needs the forward frame, Arc, this business and an open destination caller', () => {
-    expect(cctpToArc(upfront({ hook: hookFrame(ORDER_FRAME_NAME, orderMemoId('x')) }), ok, USDC, SHOP)).toBeNull()
-    expect(cctpToArc(upfront({ hook: FORWARD_HOOK }), ok, USDC, SHOP)).toBeNull() // version 0 isn't valid here
-    expect(cctpToArc(upfront({ domain: 6 }), ok, USDC, SHOP)).toBeNull()
-    expect(cctpToArc(upfront({ to: PAYER }), ok, USDC, SHOP)).toBeNull()
-    expect(cctpToArc(upfront({ caller: PAYER }), ok, USDC, SHOP)).toBeNull()
+    expect(cctpToArc(upfront({ hook: hookFrame(ORDER_FRAME_NAME, orderMemoId('x')) }), okUpfront, USDC, SHOP)).toBeNull()
+    expect(cctpToArc(upfront({ hook: FORWARD_HOOK }), okUpfront, USDC, SHOP)).toBeNull() // version 0 isn't valid here
+    expect(cctpToArc(upfront({ domain: 6 }), okUpfront, USDC, SHOP)).toBeNull()
+    expect(cctpToArc(upfront({ to: PAYER }), okUpfront, USDC, SHOP)).toBeNull()
+    expect(cctpToArc(upfront({ caller: PAYER }), okUpfront, USDC, SHOP)).toBeNull()
     expect(cctpToArc(upfront(), { status: '0x0' }, USDC, SHOP)).toBeNull()
+  })
+})
+
+describe('cctpToArc only credits USDC that really left the payer', () => {
+  it('a call that moved no USDC (no contract at that address) credits nothing', () => {
+    const noLogs = { status: '0x1', logs: [] }
+    expect(cctpToArc(burn(), noLogs, USDC, SHOP)).toBeNull()
+    const upfrontTx = {
+      from: PAYER, to: TOKEN_MESSENGER_WITH_FEES,
+      input: burnWithHookAndFeesData({ amountUnits: 10_000_000n, dstDomain: 26, mintRecipient: SHOP as Hex, usdc: USDC, hookData: FORWARD_FRAME, signedQuote: '0x0102', refundAddress: PAYER }),
+    }
+    expect(cctpToArc(upfrontTx, noLogs, USDC, SHOP)).toBeNull()
+  })
+
+  it('less than the burn amount, another token, or someone else paying: nothing', () => {
+    expect(cctpToArc(burn(), paid(10_000_000n), USDC, SHOP)).toBeNull()
+    expect(cctpToArc(burn(), paid(10_250_000n, PAYER), USDC, SHOP)).toBeNull()
+    expect(cctpToArc(burn(), paid(10_250_000n, USDC, SHOP), USDC, SHOP)).toBeNull()
   })
 })
