@@ -88,7 +88,11 @@ export function maxFeeFromIris(rows: IrisFeeRow[], amount: bigint, o: { fast: bo
   const fwd = BigInt(Math.ceil(fwdRaw ?? 0))
   // Ethereum's fee moves most between quote and burn: 50% headroom there, 20% elsewhere.
   const headroom = o.l1 ? 15n : 12n
-  return (protocol * headroom) / 10n + fwd + 1_000n
+  // A small cushion (0.001 USDC) only when MeshPort's relayer mints: there the
+  // unused part of the cap is minted to the recipient. With Circle's forwarder
+  // it would be kept as its priority fee, so the recipient got 0.001 USDC less
+  // than Review showed (amount − forwarding fee).
+  return (protocol * headroom) / 10n + fwd + (o.forward ? 0n : 1_000n)
 }
 
 // Circle's fee table per route, kept 20 s: Review and Confirm read the same one.

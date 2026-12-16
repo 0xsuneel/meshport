@@ -122,9 +122,14 @@ describe('maxFeeFromIris', () => {
     { finalityThreshold: 2000, minimumFee: 0, forwardFee: { low: 50_000, med: 60_000, high: 80_000 } },
   ]
   it('fast + forwarder: protocol bps plus the high forward fee, with headroom', () => {
-    // 100 USDC * 1.3 bps = 13_000 units; + 80_000 = 93_000; * 1.2 + 1_000
-    expect(maxFeeFromIris(rows, 100_000_000n, { fast: true, forward: true, l1: false })).toBe(76_600n)
-    expect(maxFeeFromIris(rows, 100_000_000n, { fast: true, forward: true, l1: true })).toBe(80_500n)
+    // 100 USDC * 1.3 bps = 13_000 units, * 1.2 headroom; + the med forward fee 60_000; no cushion
+    expect(maxFeeFromIris(rows, 100_000_000n, { fast: true, forward: true, l1: false })).toBe(75_600n)
+    expect(maxFeeFromIris(rows, 100_000_000n, { fast: true, forward: true, l1: true })).toBe(79_500n)
+  })
+  it("slow + forwarder (every transfer out of Arc): exactly Circle's forwarding fee, what Review shows", () => {
+    // Circle's forwarder keeps whatever of maxFee is above the protocol fee,
+    // so any cushion here would be charged to the recipient.
+    expect(maxFeeFromIris(rows, 100_000_000n, { fast: false, forward: true, l1: false })).toBe(60_000n)
   })
   it('slow, relayer mint: only the (zero) protocol fee', () => {
     expect(maxFeeFromIris(rows, 100_000_000n, { fast: false, forward: false, l1: false })).toBe(1_000n)
