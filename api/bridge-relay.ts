@@ -1914,11 +1914,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         const svcKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '').trim()
         if (!supabaseUrl || !svcKey) return res.status(500).json({ error: 'server misconfigured' })
         const r = await fetch(
-          `${supabaseUrl}/rest/v1/ub_claim_intents?id=eq.${intentId}&select=status&limit=1`,
+          `${supabaseUrl}/rest/v1/ub_claim_intents?id=eq.${intentId}&select=status,send_amount&limit=1`,
           { headers: { apikey: svcKey, Authorization: `Bearer ${svcKey}` } }
         )
         const rows = await r.json().catch(() => [])
-        return res.status(200).json({ status: (rows as any[])[0]?.status ?? null })
+        const intent = (rows as any[])[0]
+        // received: Gateway mints exactly the signed amount, once completed.
+        return res.status(200).json({
+          status: intent?.status ?? null,
+          ...(intent?.status === 'completed' && Number(intent.send_amount) > 0 ? { received: Number(intent.send_amount) } : {}),
+        })
       }
 
       // ── ub_pending_recoveries: replaces supabase.from('activity') in cctpRecovery ──

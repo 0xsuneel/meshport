@@ -16,6 +16,8 @@ import { SuccessFlash } from '@/components/ui/SuccessFlash'
 import { TravelingCheckmark } from '@/components/ui/TravelingCheckmark'
 import { isDesktopNow } from '@/lib/motion'
 import { useCctpProgress, delayReasonText } from '@/lib/cctpTracker'
+import { useArrived } from '@/hooks/useArrived'
+import { useAuthStore } from '@/store'
 import { subscribeToClaim, type Claim } from '@/lib/claimService'
 import {
   moveSteps, indexFromCctpStage, indexFromClaimStatus, indexFromUbIntent, safeFromIndex,
@@ -80,6 +82,7 @@ export function TrackedMove({ info, onClose, onViewHub, onArrived, backIcon = 'b
 
   // Unified Balance intent (Bring over UB)
   const [ubStatus, setUbStatus] = useState<string | undefined>()
+  const [ubReceived, setUbReceived] = useState<number | undefined>()
   useEffect(() => {
     if (!info.ubIntentId || info.completed) return
     let stop = false
@@ -88,6 +91,7 @@ export function TrackedMove({ info, onClose, onViewHub, onArrived, backIcon = 'b
         const r = await fetch(`/api/bridge-relay?ub_intent_status=${encodeURIComponent(info.ubIntentId!)}`, { credentials: 'include' })
         const json = r.ok ? await r.json().catch(() => null) : null
         if (!stop && json?.status) setUbStatus(json.status as string)
+        if (!stop && Number(json?.received) > 0) setUbReceived(Number(json.received))
       } catch { /* keep the last status */ }
     }
     void load()
@@ -120,6 +124,26 @@ export function TrackedMove({ info, onClose, onViewHub, onArrived, backIcon = 'b
 
   const done = current >= steps.length
   useEffect(() => { if (done && !info.completed) onArrived?.(mintTx) }, [done]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // What landed: already recorded, else read from the delivery once done.
+  const wallet = useAuthStore(s => s.walletAddress)
+  const recorded = info.arrivedAmount ?? claim?.arrivedAmount ?? ubReceived
+  const lookedUp = useArrived(
+    done && recorded == null && info.sourceTxHash ? `${kind}:${route}:${info.sourceTxHash}:${mintTx ?? ''}` : null,
+    async () => {
+      const { transferReceived, bringArrival } = await import('@/lib/moveArrived')
+      if (kind === 'transfer') {
+        return transferReceived({
+          txHash: route === 'cctp' ? info.sourceTxHash : undefined, wallet: wallet ?? undefined, token: 'USDC',
+          destChain: info.chain, destTxHash: mintTx, recipient: info.recipient,
+        })
+      }
+      const landed = route === 'cctp' ? await bringArrival(info.chain, info.sourceTxHash) : null
+      return landed == null ? null : { arrived: landed, meshportFee: 0 }
+    },
+  )
+  const arrived = recorded ?? lookedUp?.arrived
+  const meshportFee = info.meshportFee ?? (lookedUp?.meshportFee || undefined)
 
   // Landing while this page is open gets the same moment as the live flow:
   // the success flash, then its check travels into the receipt and the
@@ -168,8 +192,8 @@ export function TrackedMove({ info, onClose, onViewHub, onArrived, backIcon = 'b
     const srcHref = info.sourceTxHash ? (kind === 'transfer' ? arcExplorerTxUrl(info.sourceTxHash) : explorerTxUrl(info.chain, info.sourceTxHash)) : null
     const mintHref = mintTx ? (kind === 'transfer' ? explorerTxUrl(info.chain, mintTx) : arcExplorerTxUrl(mintTx)) : null
     const move = kind === 'transfer'
-      ? moveBreakdown('transfer', { amount: info.amount, arrivedAmount: info.arrivedAmount })
-      : moveBreakdown('bring', { amount: info.amount, arrivedAmount: info.arrivedAmount, claimedAmount: info.amount, meshportFee: info.meshportFee })
+      ? moveBreakdown('transfer', { amount: info.amount, arrivedAmount: arrived, meshportFee })
+      : moveBreakdown('bring', { amount: info.amount, arrivedAmount: arrived, claimedAmount: info.amount, meshportFee })
     // Bring: what left the source chain includes MeshPort's fee.
     const amountLabel = `${move ? formatMoveAmount(move.sent) : formatAmount(info.amount)} USDC`
     return (
@@ -183,7 +207,7 @@ export function TrackedMove({ info, onClose, onViewHub, onArrived, backIcon = 'b
           subtitle={kind === 'transfer' ? <>Moved from Arc to {to}</> : <>From {from}, now in your Arc wallet</>}
           rows={[
             { label: kind === 'transfer' ? 'You Sent' : 'Brought', value: amountLabel },
-            ...(info.arrivedAmount != null ? [{ label: kind === 'transfer' ? 'Receiver got' : 'Received', value: `${formatMoveAmount(info.arrivedAmount)} USDC`, positive: true }] : []),
+            ...(arrived != null ? [{ label: kind === 'transfer' ? 'Receiver got' : 'Received', value: `${formatMoveAmount(arrived)} USDC`, positive: true }] : []),
             ...(move ? [{ label: 'Fees paid', value: formatFee(move.fees) }] : []),
             ...(info.recipient ? [{ label: 'Recipient', value: shortAddr(info.recipient)! }] : []),
             { label: 'Route', value: route === 'ub' ? 'Unified Balance' : 'CCTP' },

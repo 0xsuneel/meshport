@@ -52,6 +52,7 @@ import { useLeaveGuard } from '@/lib/leaveGuard'
 import { moveSteps, indexFromStepStates } from '@/lib/moveSteps'
 import { MoveProgress } from '@/components/multichain/MoveProgress'
 import { TrackedMove, type TrackedMoveInfo } from '@/components/multichain/TrackedMove'
+import { useArrived } from '@/hooks/useArrived'
 import { refreshScope, notifyExternalBalanceChanged } from '@/blockchain/BlockchainManager'
 import { whenIdle } from '@/lib/idle'
 import { ScratchGift } from '@/components/rewards/ScratchGift'
@@ -303,6 +304,8 @@ function assertAllocationsMatchAmount(amount: string, allocations: Array<{ amoun
 interface SuccessInfo {
   sentAmount: number
   receiverGets: number
+  /** receiverGets was read from the delivery, not quoted. */
+  confirmed?: boolean
   totalFees: number
   completionTime: number // seconds
   // Best hash to surface as "the" transaction on the success card - the real
@@ -1229,6 +1232,34 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
   useEffect(() => { prewarmTokenRoutes() }, [])
 
   const chain = { ...baseChain, ub: effectiveUb }
+
+  // The success screen shows what reached the receiver, read once it has:
+  // Circle's record of the burn (amount - fee taken), else the delivery
+  // transaction itself. EURC / cirBTC need no look: the fee is paid on top.
+  const arrivalKey = step === 'success' && !isTokenRoute && successInfo && (successInfo.mintTxHash || successInfo.burnTxHash)
+    ? `${successInfo.burnTxHash}:${successInfo.mintTxHash}` : null
+  const arrival = useArrived(arrivalKey, async () => {
+    const { transferReceived } = await import('@/lib/moveArrived')
+    return transferReceived({
+      // Unified Balance has no CCTP burn: only the delivery to read.
+      txHash: chain.ub ? undefined : successInfo?.burnTxHash, wallet: senderAddress ?? undefined, token: 'USDC',
+      destChain: chain.sdk, destTxHash: successInfo?.mintTxHash, recipient: address,
+    })
+  })
+  useEffect(() => {
+    if (!arrival || !successInfo) return
+    const got = arrival.arrived
+    setSuccessInfo(s => s && !s.confirmed
+      // The fee actually taken replaces the quoted one.
+      ? { ...s, receiverGets: got, totalFees: Number(Math.max(0, s.totalFees + s.receiverGets - got).toFixed(6)), confirmed: true }
+      : s)
+    if (!chain.ub && successInfo.burnTxHash && senderAddress) {
+      void import('@/lib/ActivityService')
+        .then(({ setActivityArrived }) => setActivityArrived(successInfo.burnTxHash, senderAddress, got, arrival.meshportFee))
+        .catch(() => {})
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once per arrival read
+  }, [arrival])
 
   // The relayer's server, woken while the person reviews and confirms: the
   // mint request at the end then lands on a warm instance with the
@@ -3862,6 +3893,8 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
             // actually completed, so it reflects what was really charged,
             // not a live re-estimate that could've since drifted.
             const totalFeesLabel = `${trimTrailingZeros((successInfo?.totalFees ?? feeEstimate.totalFee).toFixed(4))} USDC`
+            // Exact once read back; until then a USDC CCTP figure is the quote.
+            const gotMark = !successInfo?.confirmed && !chain.ub && !isTokenRoute ? '≈ ' : ''
             // Process checklist - the actual bridge steps this transfer
             // went through (approve → burn → attestation → mint for CCTP
             // chains, or the 2-step Gateway path for ub chains), all
@@ -3884,7 +3917,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
                     const other = chain.name.replace(/\s+(Sepolia|Testnet|Fuji|Amoy|Devnet)$/i, '').trim() || chain.name
                     const toSelf = chain.sdk === 'Solana_Devnet' ? address === mySolanaAddress : address.toLowerCase() === (senderAddress ?? '').toLowerCase()
                     const sent = `${tokenChar}${fmtTok(successInfo?.sentAmount || numAmount)}`
-                    const got = `${tokenChar}${fmtTok(successInfo?.receiverGets || 0)}`
+                    const got = `${gotMark}${tokenChar}${fmtTok(successInfo?.receiverGets || 0)}`
                     const fees = successInfo?.totalFees ?? feeEstimate.totalFee
                     return shareTxDetail({
                       title: 'Transfer details', status: 'success', amountLabel: 'Amount sent', amount: sent, unit: tokenSym,
@@ -3918,7 +3951,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
                   pill={`Completed in ${transferElapsedSeconds} seconds`}
                   rows={[
                     { label: 'You Sent', value: fmtAmount },
-                    { label: 'Recipient Received', value: `${fmtTok(successInfo?.receiverGets || 0)} ${tokenSym}`, positive: true },
+                    { label: 'Recipient Received', value: `${gotMark}${fmtTok(successInfo?.receiverGets || 0)} ${tokenSym}`, positive: true },
                     // Your own wallet reads "Self", as in the history.
                     ...(address ? [{ label: 'Recipient', value: (chain.sdk === 'Solana_Devnet' ? address === mySolanaAddress : address.toLowerCase() === (senderAddress ?? '').toLowerCase()) ? 'Self' : `${address.slice(0, 6)}…${address.slice(-4)}` }] : []),
                     ...(txHash ? [{ label: 'Transaction Hash', value: shortHash, onCopy: () => copyTransferHash(txHash), copied: hashCopied }] : []),
@@ -3934,7 +3967,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
                     ...(destHref ? [{ title: chain.ub ? `View on ${chain.name}` : isTokenRoute ? `View Delivery on ${chain.name}` : `View Mint on ${chain.name}`, explorer: chain.name, hash: destMintHash, href: destHref }] : []),
                   ]}
                   linksNote={forwarderMint && sourceHref
-                    ? `${fmtTok(successInfo?.receiverGets || 0)} ${tokenSym} was delivered on ${chain.name} by Circle's Forwarding Service - there's no separate destination transaction hash to view.`
+                    ? `${gotMark}${fmtTok(successInfo?.receiverGets || 0)} ${tokenSym} was delivered on ${chain.name} by Circle's Forwarding Service - there's no separate destination transaction hash to view.`
                     : undefined}
                   onPrimary={() => navigate('/multichain')}
                   checkRef={heroCheckCallback}

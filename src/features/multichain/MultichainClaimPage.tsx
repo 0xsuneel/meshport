@@ -62,6 +62,7 @@ import { useAccountKind } from '@/lib/merchant'
 import { readExternalBalances, refreshScope, readExternalChainBalance, notifyExternalBalanceChanged, EXTERNAL_BALANCE_EVENT } from '@/blockchain/BlockchainManager'
 import { mintedOnArc as isMintedOnArc, useCctpProgress, waitForForwardTx, fastBurnAllowance, SLOW_STANDARD_CHAINS } from '@/lib/cctpTracker'
 import { delayNote } from '@/components/multichain/TrackedMove'
+import { pollUntil } from '@/hooks/useArrived'
 import { ARC_RPCS } from '@/lib/arc'
 import { UB_CLAIM_CHAINS, runUbClaim, ubBringTime, ubClaimEta, estimateUbClaimFee, ubConfirmedOn, claimDust } from '@/lib/ubClaim'
 import { RPC_BY_CHAIN_NAME as BASE_RPC_BY_CHAIN_NAME } from '@/lib/chainRpcs'
@@ -1311,8 +1312,9 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
     for (const p of chainProgress) {
       const burn = p.txHash
       if (!burn || landedOn(p) != null) continue
+      // Asked again while Circle's record isn't ready yet.
       void import('@/lib/moveArrived')
-        .then(({ bringArrival }) => bringArrival(p.chainId, burn))
+        .then(({ bringArrival }) => pollUntil(() => bringArrival(p.chainId, burn), () => live))
         .then(a => { if (live && a != null) setBurnArrived(prev => ({ ...prev, [burn]: a })) })
         .catch(() => {})
     }
