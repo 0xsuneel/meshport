@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ubFeeBreakdown, ubSpendAmount, ubSpendMargin, ubQuoteFees, ubSpendCost } from './transferFees'
+import { ubFeeBreakdown, ubSpendAmount, ubSpendMargin, ubQuoteFees, ubSpendCost, ubSpendForShown } from './transferFees'
 
 // A real forwarded Base Sepolia → Arc quote (10 USDC claim, 2026-10-10): the
 // signed burn intent's maxFee was 0.026389 = Gateway fee 0.0005 + Base's gas
@@ -74,5 +74,28 @@ describe('a forwarded spend never asks for more than was deposited', () => {
     const send = ubSpendAmount(1, ubSpendCost(base), dust)
     expect(send + maxFee).toBeLessThanOrEqual(1 + dust + 1e-9)
     expect(ubFeeBreakdown(1, base, dust).receiverGets).toBeCloseTo(send, 9)
+  })
+})
+
+describe('the receiver gets what Review showed', () => {
+  const quote = { providerFee: 0.00005, gasFee: 0.0098, kitFee: 0, forwarderFee: 0 }
+  it('sends Review\'s figure when the fee is unchanged', () => {
+    const shown = ubFeeBreakdown(1, quote).receiverGets
+    expect(ubSpendForShown(ubSpendAmount(1, ubSpendCost(quote)), shown)).toBe(shown)
+  })
+  it('still sends Review\'s figure when the fee fell since', () => {
+    const shown = ubFeeBreakdown(1, quote).receiverGets
+    const lower = { ...quote, gasFee: 0.005 }
+    const allowed = ubSpendAmount(1, ubSpendCost(lower))
+    expect(allowed).toBeGreaterThan(shown)
+    expect(ubSpendForShown(allowed, shown)).toBe(shown)
+  })
+  it('sends less only when the fee rose past what the deposit covers', () => {
+    const shown = ubFeeBreakdown(1, quote).receiverGets
+    const allowed = ubSpendAmount(1, ubSpendCost({ ...quote, gasFee: 0.02 }))
+    expect(ubSpendForShown(allowed, shown)).toBe(allowed)
+  })
+  it('uses the fresh figure when Review had none', () => {
+    expect(ubSpendForShown(0.98, 0)).toBe(0.98)
   })
 })
