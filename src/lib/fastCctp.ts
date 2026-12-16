@@ -342,6 +342,12 @@ export interface FastCctpParams {
   pollMs?: number
   /** How long to wait for Circle's attestation before handing over to "still settling". */
   attestationTimeoutMs?: number
+  /**
+   * Burn from the wallet itself (approve + depositForBurn), never through
+   * MeshPortRouter: a refund must show the business as the depositor, so
+   * merchant-refund can tie the burn to it.
+   */
+  direct?: boolean
 }
 
 type KitStep = { name: string; state: 'success' | 'error'; txHash?: string }
@@ -417,7 +423,7 @@ export async function fastCctpTransfer(p: FastCctpParams): Promise<FastCctpResul
   const approveData = encodeFunctionData({ abi: ERC20, functionName: 'approve', args: [TOKEN_MESSENGER_V2, amount] })
 
   // MeshPortRouter on Arc: one signature, nothing left approved.
-  const router = arcRouterAddress()
+  const router = p.direct ? null : arcRouterAddress()
   if (router) {
     p.onStep('approve', { values: { state: 'success' } }) // no approval: the router's one transaction covers it
     const burnHash = await routerBurn(p, router, amount, maxFee, dst)

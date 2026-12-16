@@ -17,6 +17,8 @@ export interface RefundInfo {
   when: string    // ISO
   /** Chain the refund went out on (e.g. "Arc", "Base") */
   chainLabel?: string
+  /** A refund sent from Arc to another chain: "On its way" or "Delivered". */
+  status?: string
   txUrl?: string
 }
 
@@ -236,7 +238,7 @@ export function PaymentDetailSheet({
                     <span className="min-w-0">
                       <span className="block text-sm font-semibold tabular-nums text-text-primary">{r.amount}</span>
                       <span className="block text-xs text-text-secondary truncate">
-                        {[r.reason, new Date(r.when).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' }), r.chainLabel].filter(Boolean).join(' · ')}
+                        {[r.reason, new Date(r.when).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' }), r.chainLabel, r.status].filter(Boolean).join(' · ')}
                       </span>
                     </span>
                     {r.txUrl && (
