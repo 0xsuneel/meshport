@@ -2330,6 +2330,8 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
         // below, since the retry only adds `config.retry` on top of these
         // same spendParams - amount/allocations never change between them.
         assertAllocationsMatchAmount(spendParams.amount, spendParams.from.allocations, 'unifiedBalance.spend')
+        // The value signed for the receiver - Gateway mints exactly this.
+        let signedValue = spendAmount
 
         // spend() can fail after the burn-side of the forwarder transfer has
         // already gone out (e.g. "Forwarder transfer failed: ON_CHAIN_FAILURE"
@@ -2540,6 +2542,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
               assertAllocationsMatchAmount(bumpedParams.amount, bumpedParams.from.allocations, 'unifiedBalance.spend (maxFee top-up retry)')
               logTestEvent({ runId: testRunId, flow: 'transfer', chainId: chain.id, service: testService, kind: 'note', label: 'unifiedBalance.spend maxFee top-up retry', data: { shortfall, topUp, bumpedAmount } })
               const topUpAttemptStartedAt = Date.now()
+              signedValue = Number(bumpedAmount)
               try {
                 spendResult = await kit.unifiedBalance.spend(bumpedParams)
                 logTestEvent({ runId: testRunId, flow: 'transfer', chainId: chain.id, service: testService, kind: 'result', label: 'unifiedBalance.spend maxFee top-up - SUCCESS', data: spendResult })
@@ -2601,14 +2604,15 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
         if (spendHash) setTxHash(spendHash)
 
         const completionSec = Math.round((Date.now() - bridgeStartRef.current) / 1000)
+        // A custom (kit) fee would come out of the value; MeshPort sets none.
+        const receiverGot = Number(Math.max(0, signedValue - freshEstimate.kitFee).toFixed(6))
         setSuccessInfo({
           sentAmount:     targetDepositAmount,
-          receiverGets:   freshEstimate.receiverGets,
-          totalFees:      freshEstimate.totalFee,
+          receiverGets:   receiverGot,
+          totalFees:      Number(Math.max(0, targetDepositAmount - receiverGot).toFixed(6)),
           completionTime: completionSec,
-          // UB spend always goes through Circle's forwarder, so spendHash is
-          // normally empty - fall back to the deposit hash (a real Arc tx)
-          // for the "Transaction Hash" row so it isn't just a dash.
+          // spendHash is the delivery on the destination; the deposit hash (an
+          // Arc tx) stands in when the SDK reports none.
           txHash:         spendHash || depositHash,
           mintTxHash:     spendHash || '',
           burnTxHash:     depositHash,
@@ -2624,17 +2628,22 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
         try {
           const { walletAddress: bwa } = useAuthStore.getState()
           if (depositHash || spendHash) {
-            import('@/lib/ActivityService').then(({ Activity }) => {
-              Activity.bridge({
+            import('@/lib/ActivityService').then(async ({ Activity, setActivityArrived }) => {
+              const rowTx = depositHash || spendHash
+              await Activity.bridge({
                 walletAddress:      bwa ?? '',
-                txHash:             depositHash || spendHash,
-                destinationTxHash:  depositHash ? (spendHash || undefined) : undefined,
-                amount:             numAmount,
+                txHash:             rowTx,
+                // No deposit (sent from the balance, or a retry): both hold the delivery.
+                destinationTxHash:  spendHash || undefined,
+                amount:             targetDepositAmount,
+                arrivedAmount:      receiverGot,
                 sourceChain:        ARC_CHAIN_KEY,
                 destinationChain:   chain.sdk || chain.name || selectedChain,
                 destinationAddress: address,
-              }).catch((e: any) => console.error('[MultichainSend] Activity.bridge failed:', e?.message))
-            }).catch(() => {})
+              })
+              // A row written first by someone else is kept as it is: fill in what arrived.
+              await setActivityArrived(rowTx, bwa ?? '', receiverGot)
+            }).catch((e: any) => console.error('[MultichainSend] Activity.bridge failed:', e?.message))
           }
         } catch {}
 
@@ -4240,8 +4249,8 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
                   // Circle Gateway's fee (its 0.005% + the burn intent's gas,
                   // what Gateway takes from the balance), the forwarding fee
                   // when Circle's forwarder mints, Arc gas for the deposit
-                  // (paid from the wallet), the total, and "at least" for what
-                  // arrives (Gateway's maxFee is a cap).
+                  // (paid from the wallet), the total, and what arrives: Gateway
+                  // mints exactly the signed value (maxFee only caps the fees).
                   const fee4 = (n: number) => `${trimTrailingZeros(n.toFixed(4))} USDC`
                   const ubGatewayFee = feeEstimate.bridgeFee + feeEstimate.networkFee
                   const ubTotal = ubGatewayFee + feeEstimate.forwarderFee + feeEstimate.kitFee + feeEstimate.onTop
@@ -4280,7 +4289,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
                       <div className="flex justify-between items-center px-3 py-2.5 mt-1"
                         style={{background:'color-mix(in srgb, var(--brand) 8%, transparent)', borderRadius: 14}}>
                         <span className="text-sm font-bold text-text-primary">Receiver Gets</span>
-                        {loading ? bar(92) : <span className="text-sm font-bold" style={{color:'var(--success-text)'}}>{!isTokenRoute && chain.ub ? 'At least ' : feeEstimate.approx ? '≈ ' : ''}{isTokenRoute ? `${fmtTok(feeEstimate.receiverGets)} ${tokenSym}` : `${trimTrailingZeros(feeEstimate.receiverGets.toFixed(4))} USDC`}</span>}
+                        {loading ? bar(92) : <span className="text-sm font-bold" style={{color:'var(--success-text)'}}>{feeEstimate.approx ? '≈ ' : ''}{isTokenRoute ? `${fmtTok(feeEstimate.receiverGets)} ${tokenSym}` : `${trimTrailingZeros(feeEstimate.receiverGets.toFixed(4))} USDC`}</span>}
                       </div>
                       {/* Stand-in numbers (the live fee couldn't be fetched): say so - they're retried every few seconds. */}
                       {!loading && feeEstimate.approx && (

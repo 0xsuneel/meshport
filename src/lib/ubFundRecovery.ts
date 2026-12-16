@@ -535,7 +535,7 @@ export async function resolveUbStuckTransfer(p: {
   } else {
     // Becomes the transfer it was meant to be: "Transfer to <chain> · Recovered via UB".
     await supabase.from('activity').update({
-      activity_type: 'bridge', status: 'completed', amount: out.received, usd_value: out.received, created_at: landed.created_at,
+      activity_type: 'bridge', status: 'completed', amount, usd_value: amount, arrived_amount: out.received, created_at: landed.created_at,
       destination_chain: APP_CHAIN[item.destinationChain] ?? item.destinationChain,
       counterparty_address: item.destinationAddress.toLowerCase(),
       metadata,

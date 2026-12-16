@@ -114,6 +114,8 @@ type StepFn = (stage: Stage, msg: string, pct: number, extra?: {
   txHash?: string; mintTxHash?: string
   /** MeshPort's server (ub-claim-worker) has the signed spend: safe to leave. */
   handedOff?: boolean
+  /** With 'done': the USDC that landed on Arc. */
+  received?: number
 }) => void
 
 function hashOf(r: any): string | undefined {
@@ -422,7 +424,7 @@ async function runUbClaimInner(params: {
     onStep('minting', 'Sending to your Arc wallet from your Unified Balance…', 80)
     const out = await spendUnifiedToArc({ kit, adapter, walletAddr, fromChain: sdkChainId, amount })
     await recordUbClaim({ walletAddr, sdkChainId, received: out.received, claimedAmount: amount, arcTxHash: out.txHash })
-    onStep('done', `Received ${out.received.toFixed(2)} USDC on Arc`, 100, { mintTxHash: out.txHash })
+    onStep('done', `Received ${out.received.toFixed(2)} USDC on Arc`, 100, { mintTxHash: out.txHash, received: out.received })
     return
   }
 
@@ -500,7 +502,7 @@ async function runUbClaimInner(params: {
     }
     throw e
   }
-  onStep('done', `Received ${out.received.toFixed(2)} USDC on Arc`, 100, { txHash: depositTx, mintTxHash: out.txHash })
+  onStep('done', `Received ${out.received.toFixed(2)} USDC on Arc`, 100, { txHash: depositTx, mintTxHash: out.txHash, received: out.received })
 }
 
 /**
@@ -753,7 +755,7 @@ async function followServerClaim(id: string, chainLabel: string, depositTx: stri
       onStep('minting', 'Sending to your Arc wallet…', 80, { txHash: depositTx })
     }
     if (row.status === 'completed') {
-      onStep('done', `Received ${Number(row.send_amount ?? 0).toFixed(2)} USDC on Arc`, 100, { txHash: depositTx, mintTxHash: row.mint_tx ?? undefined })
+      onStep('done', `Received ${Number(row.send_amount ?? 0).toFixed(2)} USDC on Arc`, 100, { txHash: depositTx, mintTxHash: row.mint_tx ?? undefined, received: Number(row.send_amount) || undefined })
       return
     }
     if (row.status === 'failed' || row.status === 'expired') {

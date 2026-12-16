@@ -510,6 +510,8 @@ export const Activity = {
     status?: ActivityStatus
     /** EURC / cirBTC moved through CCTPx (lib/tokenBridge); USDC when absent. */
     tokenSymbol?: string
+    /** What the receiver got, when it's known at send time (Unified Balance). */
+    arrivedAmount?: number
   }) => saveActivity({
     walletAddress:        p.walletAddress,
     userId:                p.userId,
@@ -517,11 +519,13 @@ export const Activity = {
     destinationTxHash:     p.destinationTxHash,
     activityType:          'bridge',
     amount:                p.amount,
+    arrivedAmount:         p.arrivedAmount,
     sourceChain:           p.sourceChain,
     destinationChain:      p.destinationChain,
     counterpartyAddress:   p.destinationAddress,
     status:                p.status,
-    explorerUrl:           explorerUrl(p.txHash, p.sourceChain),
+    // Only the delivery exists (Unified Balance, nothing sent on Arc): link it where it is.
+    explorerUrl:           explorerUrl(p.txHash, p.txHash === p.destinationTxHash ? p.destinationChain : p.sourceChain),
     tokenSymbol:           p.tokenSymbol,
     metadata:              p.tokenSymbol && p.tokenSymbol !== 'USDC' ? { route: 'cctpx' } : {},
   }),

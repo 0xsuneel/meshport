@@ -203,7 +203,7 @@ export function RecoveryPanel({ showHeader = false }: { showHeader?: boolean }) 
       const fee = await estimateUbClaimFee({ kit, adapter, walletAddr: walletAddress!, fromChain: chain, amount })
       const name = chain.replace(/_(Sepolia|Testnet|Fuji|Amoy_Testnet)$/, '').replace(/_/g, ' ')
       if (fee.receiveAtLeast <= 0) throw new Error(`Circle's fee to move this out of ${name} (${fee.approx ? 'up to' : 'about'} ${fee.total.toFixed(2)} USDC) is more than ${amount.toFixed(2)} USDC. Use the 7-day withdrawal instead - it has no Circle fee.`)
-      if (!window.confirm(`Send ${amount.toFixed(2)} USDC from ${name} to your Arc wallet?\n\nCircle's fee: ${fee.approx ? 'up to' : 'about'} ${fee.total.toFixed(4)} USDC\nYou receive: at least ${fee.receiveAtLeast.toFixed(4)} USDC\n\nThe 7-day withdrawal has no Circle fee.`)) { setBusy(null); return }
+      if (!window.confirm(`Send ${amount.toFixed(2)} USDC from ${name} to your Arc wallet?\n\nCircle's fee: ${fee.approx ? 'up to' : 'about'} ${fee.total.toFixed(4)} USDC\nYou receive: ${fee.approx ? '≈ ' : ''}${fee.receiveAtLeast.toFixed(4)} USDC\n\nThe 7-day withdrawal has no Circle fee.`)) { setBusy(null); return }
       const out = await finishHeldUbToArc({ kit, adapter, walletAddr: walletAddress!, chain, amount })
       setResult(p => ({ ...p, [key]: { diag: { state: 'already_minted', detail: out.serverId
         ? `Sending about ${out.received.toFixed(2)} USDC to Arc - it finishes by itself, you can leave this page.`

@@ -561,7 +561,7 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
     if (!it || it.type !== 'transfer' || it.status !== 'success' || it.arrivedAmount != null || !it.sourceTxHash || !walletAddress) return
     let live = true
     const burn = it.sourceTxHash
-    import('@/lib/moveArrived').then(({ transferArrival }) => transferArrival(burn, walletAddress, it.tokenSymbol || 'USDC')).then(a => {
+    import('@/lib/moveArrived').then(({ transferReceived }) => transferReceived({ txHash: burn, wallet: walletAddress, token: it.tokenSymbol, destChain: it.chain, destTxHash: it.destinationTxHash, recipient: it.destinationAddress })).then(a => {
       if (!a || !live) return
       setLateArrived(m => ({ ...m, [it.id]: a }))
       void import('@/lib/ActivityService').then(({ setActivityArrived }) => setActivityArrived(burn, walletAddress, a.arrived, a.meshportFee))
@@ -1551,9 +1551,10 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
         const it = selectedItem
         const isClaimItem = it.type === 'claim'
         const externalExplorerUrl = (hash: string | undefined) => it.chain ? explorerTxUrl(it.chain, hash) : null
-        // Recovered claims only know the Arc-side mint: both hashes hold that
-        // same value, so there is no real source-chain burn to link.
-        const isRecoveredClaim = isClaimItem && !!it.sourceTxHash && it.sourceTxHash === it.destinationTxHash
+        // Recovered claims only know the Arc-side mint, and a transfer paid
+        // from the Unified Balance alone only its delivery: both hashes hold
+        // that one value, so there is no source transaction to link.
+        const isRecoveredClaim = !!it.sourceTxHash && it.sourceTxHash === it.destinationTxHash
         const sourceHref      = isRecoveredClaim ? null : isClaimItem ? externalExplorerUrl(it.sourceTxHash) : arcExplorerTxUrl(it.sourceTxHash)
         const destinationHref = isClaimItem ? arcExplorerTxUrl(it.destinationTxHash) : externalExplorerUrl(it.destinationTxHash)
         const chainName = it.chainLabel || it.chain || '-'

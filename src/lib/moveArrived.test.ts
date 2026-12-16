@@ -72,3 +72,18 @@ describe('irisAmounts', () => {
     expect(irisAmounts({ message: '0x' + '00'.repeat(400), decodedMessage: { decodedMessageBody: null, decodedCctpXMessageBody: null } }, 6)).toBeNull()
   })
 })
+
+import { receivedFromReceipt } from './moveArrived'
+
+describe('receivedFromReceipt (Unified Balance delivery)', () => {
+  const usdc = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238'
+  const to = '0x0baf9b2c44f377208b3c5f833afbab8414d69d5d'
+  const log = (address: string, recipient: string, units: bigint) =>
+    ({ address, topics: [T, pad('0x0'), pad(recipient)], data: '0x' + word(units) })
+  it('reads what the mint paid the receiver', () => {
+    expect(receivedFromReceipt({ logs: [log(usdc, to, BigInt(8_890_000))] }, to, usdc, 6)).toBe(8.89)
+  })
+  it('ignores other tokens and other receivers', () => {
+    expect(receivedFromReceipt({ logs: [log(USDC, to, BigInt(5)), log(usdc, WALLET.replace('0b', '1c'), BigInt(5))] }, to, usdc, 6)).toBeNull()
+  })
+})

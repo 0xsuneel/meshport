@@ -30,6 +30,7 @@ import { TravelingCheckmark } from '@/components/ui/TravelingCheckmark'
 import { SuccessFlash } from '@/components/ui/SuccessFlash'
 import { SuccessReceipt, ReceiptAmount } from '@/components/ui/SuccessReceipt'
 import { shareTxDetail, receiptWhen } from '@/components/ui/TxDetailPage'
+import { formatMoveAmount } from '@/lib/moveFees'
 import { ChainScanner } from '@/components/ui/ChainScanner'
 import { FlashAuthIcon } from '@/components/ui/FlashAuthIcon'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -62,7 +63,7 @@ import { readExternalBalances, refreshScope, readExternalChainBalance, notifyExt
 import { mintedOnArc as isMintedOnArc, useCctpProgress, waitForForwardTx, fastBurnAllowance, SLOW_STANDARD_CHAINS } from '@/lib/cctpTracker'
 import { delayNote } from '@/components/multichain/TrackedMove'
 import { ARC_RPCS } from '@/lib/arc'
-import { UB_CLAIM_CHAINS, runUbClaim, ubBringTime, ubClaimEta, estimateUbClaimFee, ubConfirmedOn } from '@/lib/ubClaim'
+import { UB_CLAIM_CHAINS, runUbClaim, ubBringTime, ubClaimEta, estimateUbClaimFee, ubConfirmedOn, claimDust } from '@/lib/ubClaim'
 import { RPC_BY_CHAIN_NAME as BASE_RPC_BY_CHAIN_NAME } from '@/lib/chainRpcs'
 import { revealFlow } from '@/lib/revealFlow'
 import { refreshBalancesAfterTx } from '@/lib/balanceRefresh'
@@ -300,6 +301,8 @@ interface ChainProgress {
   pct:        number
   /** Unified Balance: the signed spend is with MeshPort's server. */
   handedOff?: boolean
+  /** What landed on Arc, once known. */
+  received?: number
 }
 
 type Step =
@@ -1292,6 +1295,31 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
     return selectedTotal
   }, [selectedTotal, claimsByStatus])
 
+  // What landed on Arc: from the move itself (Unified Balance, EURC / cirBTC),
+  // the claim row, or Circle's record of the burn. null until every chain is known.
+  const [burnArrived, setBurnArrived] = useState<Record<string, number>>({})
+  const landedOn = (p: ChainProgress): number | null =>
+    p.received
+    ?? Object.values(claimsByStatus).find(c => c.sourceChain === p.chainId)?.arrivedAmount
+    ?? (p.txHash ? burnArrived[p.txHash] ?? null : null)
+  const receivedTotal = chainProgress.length > 0 && chainProgress.every(p => landedOn(p) != null)
+    ? chainProgress.reduce((s, p) => s + (landedOn(p) as number), 0)
+    : null
+  useEffect(() => {
+    if (confirmPhase !== 'done' || token) return
+    let live = true
+    for (const p of chainProgress) {
+      const burn = p.txHash
+      if (!burn || landedOn(p) != null) continue
+      void import('@/lib/moveArrived')
+        .then(({ bringArrival }) => bringArrival(p.chainId, burn))
+        .then(a => { if (live && a != null) setBurnArrived(prev => ({ ...prev, [burn]: a })) })
+        .catch(() => {})
+    }
+    return () => { live = false }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [confirmPhase, chainProgress, claimsByStatus, token])
+
   const selectChain = (id: string) => {
     if (!chains.find(c => c.chainId === id)?.claimable) return
     setDirection('forward')
@@ -1436,7 +1464,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
               const startedAt = Date.now()
               void waitForArc(token, wallet.addr, before, receive, () => true).then(landed => {
                 if (landed) {
-                  setChain(chain.chainId, 'done', `${fmtCoin(receive)} ${token} is in your Arc wallet`, 100)
+                  setChain(chain.chainId, 'done', `${fmtCoin(receive)} ${token} is in your Arc wallet`, 100, { received: receive || undefined })
                   setConfirmPhase(phase => (phase === 'processing' || phase === 'submitted' || phase === 'tracking') ? 'done' : phase)
                   notifyClaimArrived(receive, chain.chainId, Date.now() - startedAt, undefined, undefined, token)
                   refreshBalancesAfterTx(wallet.addr)
@@ -1470,7 +1498,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
             const startedAt = Date.now()
             void waitForArc(token, wallet.addr, before, r.receive, () => true).then(async landed => {
               if (!landed) return
-              setChain(chain.chainId, 'done', `${fmtCoin(r.receive)} ${token} is in your Arc wallet`, 100)
+              setChain(chain.chainId, 'done', `${fmtCoin(r.receive)} ${token} is in your Arc wallet`, 100, { received: r.receive })
               setConfirmPhase(phase => (phase === 'processing' || phase === 'submitted' || phase === 'tracking') ? 'done' : phase)
               notifyClaimArrived(r.receive, chain.chainId, Date.now() - startedAt, undefined, r.txHash, token)
               const { updateActivityStatus } = await import('@/lib/ActivityService')
@@ -1743,7 +1771,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
     ? `${coinChar}${fmtCoin(claimAmt)}${token && !coinChar ? ` ${coin}` : ''} on Arc`
     : estimateReady
     // EURC / cirBTC: exactly this (Circle's fee is paid by MeshPort, not taken from it).
-    ? `${token ? '' : 'At least '}${coinChar}${fmtCoin(feeEstimate.receiverGets)}${token && !coinChar ? ` ${coin}` : ''} on Arc`
+    ? `${coinChar}${token ? fmtCoin(feeEstimate.receiverGets) : formatMoveAmount(feeEstimate.receiverGets)}${token && !coinChar ? ` ${coin}` : ''} on Arc`
     : 'Calculating…'
   const feeRowStyle: CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12, color: COLORS.muted, fontVariantNumeric: 'tabular-nums' }
   const fmtFee = (n: number) => `$${trimTrailingZeros(n.toFixed(4))} USDC`
@@ -1805,6 +1833,12 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
   )
 
   const ubFeeLive = ubFee.forKey === ubFeeKey && !ubFee.loading
+  // Leftover dust on that chain goes along after a deposit (lib/ubClaim
+  // claimDust); a Bring the balance already covers sends the amount alone.
+  const ubDustAlong = ubHeld.forKey === ubFeeKey && ubHeld.amount < claimAmt * 0.999 ? claimDust(ubHeld.amount) : 0
+  const ubReceive = ubFee.receiveAtLeast + ubDustAlong
+  // Headroom for a fee rise: not a fee, it stays in the Unified Balance.
+  const ubKept = Math.max(0, claimAmt + ubDustAlong - ubFee.total - ubReceive)
   // Unified Balance fee bigger than the amount (Ethereum: Circle charges the
   // gas to move USDC out of Ethereum, ~$1+): nothing would arrive. Bring is
   // refused up front - it used to go ahead, deposit, then fail to send,
@@ -1851,7 +1885,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
         <span style={{ fontSize: 12, color: COLORS.muted }}>You will receive</span>
         <span style={{ fontSize: 13, fontWeight: 700, color: COLORS.text }}>
           {!showClaimEstimateRow ? `$${formatAmount(claimAmt)} on Arc`
-            : ubFeeLive && !ubFee.error && !ubFee.needsUnlock ? `At least $${formatAmount(ubFee.receiveAtLeast)} on Arc`
+            : ubFeeLive && !ubFee.error && !ubFee.needsUnlock ? `${ubFee.approx ? '≈ ' : ''}$${formatMoveAmount(ubReceive)} on Arc`
             : ubFeeLive ? 'Shown on the next screen' : 'Calculating…'}
         </span>
       </div>
@@ -1877,6 +1911,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
               {ubFee.forwarderFee > 0 && <div style={feeRowStyle}><span>Forwarding fee</span><span>{fmtFee(ubFee.forwarderFee)}</span></div>}
               {ubFee.otherFee > 0 && <div style={feeRowStyle}><span>Other fees</span><span>{fmtFee(ubFee.otherFee)}</span></div>}
               <div style={{ ...feeRowStyle, color: COLORS.text, fontWeight: 600 }}><span>Total fees</span><span>Up to {fmtFee(ubFee.total)}</span></div>
+              {ubKept >= 0.0001 && <div style={feeRowStyle}><span>Stays in your Unified Balance</span><span>{fmtFee(ubKept)}</span></div>}
             </>
           )}
         </div>
@@ -2495,7 +2530,14 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
             const timeLabel = new Date().toLocaleString('en-US', {
               month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit',
             })
-            const fmtAmount = `${fmtCoin(displayTotal)} ${coin}`
+            // What left the source chain. Opened from the Hub there is no typed
+            // amount (displayTotal is what arrived): the claim rows have it.
+            const sentTotal = selectedTotal > 0 ? selectedTotal
+              : Object.values(claimsByStatus).reduce((s, c) => s + (Number(c.amount) || 0) + (Number(c.meshportFee) || 0), 0) || displayTotal
+            const fmtAmount = `${fmtCoin(sentTotal)} ${coin}`
+            const landedText = (n: number) => token ? fmtCoin(n) : formatMoveAmount(n)
+            // Brought minus landed: the fees, exact once both are known.
+            const feeExact = receivedTotal != null && !token ? Math.max(0, Number((sentTotal - receivedTotal).toFixed(6))) : null
             // Fees actually paid: MeshPort's fee, plus Circle's CCTP fee as
             // taken (burned − arrived) once the funds are on Arc - until
             // then only its cap is known, shown as "up to" (it used to be
@@ -2561,17 +2603,17 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
                   onShare: () => {
                     const sym = coin === 'USDC' ? '$' : coin === 'EURC' ? '€' : ''
                     const other = fromLabel.replace(/\s+(Sepolia|Testnet|Fuji|Amoy|Devnet)$/i, '').trim() || fromLabel
-                    const feeTotal = hasFees ? fees.meshport + (fees.final ? fees.circle : 0) : 0
-                    const got = `${sym}${fmtCoin(displayTotal)}`
+                    const feeTotal = feeExact ?? (hasFees ? fees.meshport + (fees.final ? fees.circle : 0) : 0)
+                    const got = `${sym}${receivedTotal != null ? landedText(receivedTotal) : fmtCoin(displayTotal)}`
                     const first = chainProgress[0]
                     return shareTxDetail({
-                      title: 'Bring details', status: 'success', amountLabel: 'Amount received', amount: `+${got}`, unit: coin,
+                      title: 'Bring details', status: 'success', amountLabel: receivedTotal != null ? 'Amount received' : 'Amount brought', amount: `+${got}`, unit: coin,
                       pill: { icon: 'hub', text: 'Bring to Arc' },
                       parties: [
                         { label: 'From', name: '', address: walletAddress || undefined, chain: other, addressOnly: true },
                         { label: 'To', name: '', address: walletAddress || undefined, chain: 'Arc', addressOnly: true },
                       ],
-                      flow: { sent: { label: 'You brought', value: `${sym}${fmtCoin(displayTotal + feeTotal)}` }, got: { label: 'You received', value: got },
+                      flow: { sent: { label: 'You brought', value: `${sym}${fmtCoin(sentTotal)}` }, got: { label: 'You received', value: got },
                         ...(feeTotal > 0 ? { fee: token ? `${fmtCoin(feeTotal)} ${coin}` : `$${trimTrailingZeros(feeTotal.toFixed(4))}` } : {}) },
                       steps: [], whenLabel: 'Bridged at', when: receiptWhen(),
                       hashes: chainProgress.flatMap(p => [
@@ -2587,7 +2629,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
                       ],
                     })
                   },
-                  hero: { amount: <ReceiptAmount value={`${coin === 'USDC' ? '$' : coin === 'EURC' ? '€' : ''}${fmtCoin(displayTotal)}`} unit={coin} />, line: <>From {fromLabel}, now in your Arc wallet</> } }}
+                  hero: { amount: <ReceiptAmount value={`${coin === 'USDC' ? '$' : coin === 'EURC' ? '€' : ''}${receivedTotal != null ? landedText(receivedTotal) : fmtCoin(displayTotal)}`} unit={coin} />, line: <>From {fromLabel}, now in your Arc wallet</> } }}
                   actions={[
                     { label: 'Done', onClick: () => navigate('/multichain'), primary: true },
                   ]}
@@ -2595,7 +2637,8 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
                   subtitle={<>From {fromLabel}, now in your Arc wallet</>}
                   pill={claimElapsedSeconds ? `Completed in ${claimElapsedSeconds} seconds` : undefined}
                   rows={[
-                    { label: 'Brought', value: fmtAmount, positive: true },
+                    { label: 'Brought', value: fmtAmount, positive: receivedTotal == null },
+                    ...(receivedTotal != null ? [{ label: 'You Received', value: `${landedText(receivedTotal)} ${coin}`, positive: true }] : []),
                     ...(txHash ? [{ label: 'Transaction Hash', value: shortHash, onCopy: () => copyClaimHash(txHash), copied: hashCopied }] : []),
                     { label: 'Time', value: timeLabel },
                   ]}
@@ -2610,7 +2653,7 @@ export function MultichainClaimPage({ embedded = false, onClose, initialChain, i
                       { label: 'MeshPort Fee', value: usdc(fees.meshport) },
                       { label: 'Circle Fee', value: circleFeeLabel },
                     ] : []),
-                    { label: 'Total Fees', value: hasFees ? totalFeesLabel : usdc(0) },
+                    { label: 'Total Fees', value: feeExact != null ? usdc(feeExact) : hasFees ? totalFeesLabel : usdc(0) },
                   ]}
                   links={links}
                   linksNote={mintPending && links.length > 0 ? (token ? 'The Arc delivery link appears once Circle reports it.' : 'The Arc mint link appears once the mint lands on Arc.') : undefined}

@@ -766,6 +766,10 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
   // linkable Arc transaction hash. Only actual multichain claims are
   // missing a real source hash; receives always have one.
   const isRecoveredClaim = isClaim && !!metadata?.recovered && !metadata?.hasRealSourceHash
+  // A Transfer paid from USDC already in the Unified Balance (or a retried
+  // send) made no Arc transaction: both hashes hold the delivery.
+  const isDeliveryOnly = isTransfer && !!txHash && txHash === destinationTxHash
+  const noSourceHash = isRecoveredClaim || isDeliveryOnly
   const isBulkReceived = type === 'bulk' && (record as any).metadata?.direction === 'received'
   const isFailed   = status === 'failed'
   const isSuccess  = status === 'completed'
@@ -840,7 +844,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
   // switched off the local EXPLORERS map (incomplete + several wrong URLs -
   // see chainExplorers.ts's header comment) onto the same shared, verified
   // map every other page now uses.
-  const sourceHref = isRecoveredClaim
+  const sourceHref = noSourceHash
     ? null
     : isClaim
     ? explorerTxUrl(sourceChain ?? '', txHash)
@@ -906,7 +910,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
     if (!needsArrived) return
     let live = true
     import('@/lib/moveArrived').then(m => type === 'bridge'
-      ? m.transferArrival(txHash, myWallet, tokenSymbol || 'USDC')
+      ? m.transferReceived({ txHash, wallet: myWallet, token: tokenSymbol, destChain: destinationChain, destTxHash: destinationTxHash, recipient: (record as any).counterpartyAddress })
       // A Bring: what landed on Arc; MeshPort's fee is already on the row.
       : m.bringArrival(sourceChain, txHash, tokenSymbol || 'USDC').then(n => (n == null ? null : { arrived: n, meshportFee: 0 }))).then(a => {
       if (!a || !live) return
@@ -914,7 +918,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
       void import('@/lib/ActivityService').then(({ setActivityArrived }) => setActivityArrived(txHash!, myWallet, a.arrived, a.meshportFee))
     }).catch(() => {})
     return () => { live = false }
-  }, [needsArrived, type, sourceChain, txHash, myWallet, tokenSymbol])
+  }, [needsArrived, type, sourceChain, txHash, myWallet, tokenSymbol, destinationChain, destinationTxHash]) // eslint-disable-line react-hooks/exhaustive-deps
   const move = activityMove(late ? { ...record, arrivedAmount: late.arrived, metadata: { ...(record.metadata ?? {}), ...(late.meshportFee > 0 ? { meshport_fee: late.meshportFee } : {}) } } : record)
   const moveLbl = moveLabels(isTransfer ? 'transfer' : 'bring', (record as any).counterpartyAddress, (record as any).walletAddress)
   // A payment to or from a business (order, bill, Shop QR): it has a receipt number.
@@ -979,7 +983,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
     { label: 'Time',   value: new Date(createdAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) },
     // A recovery is listed when its money landed; this is when the transfer was first tried.
     ...((metadata as any)?.started_at ? [{ label: 'First tried', value: new Date((metadata as any).started_at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) }] : []),
-    ...(txHash && !isRecoveredClaim ? [{ label: sourceHashLabel, value: txHash.slice(0,6) + '…' + txHash.slice(-6), copy: txHash }] : []),
+    ...(txHash && !noSourceHash ? [{ label: sourceHashLabel, value: txHash.slice(0,6) + '…' + txHash.slice(-6), copy: txHash }] : []),
     ...((isClaim || isTransfer) && destinationTxHash ? [{ label: destinationHashLabel, value: destinationTxHash.slice(0,6) + '…' + destinationTxHash.slice(-6), copy: destinationTxHash }] : []),
   ]
 
@@ -1173,7 +1177,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
   const whenFull = `${created.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}, ${created.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`
   const statusDetail = { label: 'Status', value: isRecovery ? 'Needs recovery' : isFailed ? 'Failed' : isSuccess ? 'Completed' : 'Processing', tone: isSuccess ? 'ok' as const : isFailed ? 'bad' as const : undefined }
   const networkDetail = { label: 'Network', value: 'Arc Testnet' }
-  const arcExplorer = txHash && !isRecoveredClaim ? [{ label: 'Explorer', value: 'View on ArcScan', href: arcExplorerTxUrl(txHash) }] : []
+  const arcExplorer = txHash && !noSourceHash ? [{ label: 'Explorer', value: 'View on ArcScan', href: arcExplorerTxUrl(txHash) }] : []
   const anyFee = (rows as { label: string; value: string }[]).find(r => /fee/i.test(r.label) && r.value)
   const moveDetails = (rows as { label: string; value: string }[]).filter(r => move && [moveLbl.sent, moveLbl.received, 'Fees paid', 'MeshPort fee', networkFeeLabel(record)].includes(r.label))
   const recoverAction = isRecovery ? { label: 'Open Recover', onClick: () => { onClose(); navigate('/multichain', { state: { tab: 'recovery' } }) } } : undefined
@@ -1314,7 +1318,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
         : [biz ? 'Settlement approved' : 'Bridge approved', <>{isCctpx ? 'Sent' : 'Burned'} on <b>{other}</b></>, <>Confirmed by <b>Circle</b></>, <>{isCctpx ? 'Delivered' : 'Minted'} on <b>Arc</b></>],
       whenLabel: out ? 'Sent at' : biz ? 'Settled at' : 'Bridged at', when: whenFull,
       hashes: [
-        ...(txHash && !isRecoveredClaim ? [{ label: `Sent on ${out ? 'Arc' : other}`, hash: txHash }] : []),
+        ...(txHash && !noSourceHash ? [{ label: `Sent on ${out ? 'Arc' : other}`, hash: txHash }] : []),
         ...(destinationTxHash ? [{ label: `Received on ${out ? other : 'Arc'}`, hash: destinationTxHash }] : []),
       ],
       detailsTitle: out ? 'Transfer details' : biz ? 'Settlement details' : 'Bring details',
@@ -1412,8 +1416,8 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
       steps: [],
       whenLabel: isIncoming ? 'Received at' : 'Sent at', when: whenFull,
       hashes: [
-        ...(txHash && !isRecoveredClaim ? [{ label: destinationTxHash ? sourceHashLabel : 'Transaction hash', hash: txHash }] : []),
-        ...(destinationTxHash && destinationTxHash !== txHash ? [{ label: 'Destination transaction', hash: destinationTxHash }] : []),
+        ...(txHash && !noSourceHash ? [{ label: destinationTxHash ? sourceHashLabel : 'Transaction hash', hash: txHash }] : []),
+        ...(destinationTxHash && (destinationTxHash !== txHash || isDeliveryOnly) ? [{ label: 'Destination transaction', hash: destinationTxHash }] : []),
       ],
       detailsTitle: 'Details',
       details: [statusDetail,
@@ -1453,7 +1457,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
       </>}
       rows={mainRows}
       detailRows={detailRowsList}
-      fullHash={txHash && !isRecoveredClaim ? txHash : undefined}
+      fullHash={txHash && !noSourceHash ? txHash : undefined}
       links={receiptLinks}
       {...(isRecovery ? { primaryLabel: 'Open Recover', onPrimary: () => { onClose(); navigate('/multichain', { state: { tab: 'recovery' } }) } } : {})}
     />

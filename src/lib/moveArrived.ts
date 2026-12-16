@@ -105,6 +105,51 @@ export function transferArrival(burnTxHash: string | undefined, wallet: string |
   return p
 }
 
+/** How much of `token` a transaction paid to `recipient` (its ERC-20 Transfer logs; a mint is one). Pure. */
+export function receivedFromReceipt(receipt: any, recipient: string, tokenAddress: string, decimals: number): number | null {
+  const logs: any[] = Array.isArray(receipt?.logs) ? receipt.logs : []
+  const to = '0x' + recipient.toLowerCase().replace(/^0x/, '').padStart(64, '0')
+  let sum = BigInt(0)
+  for (const l of logs) {
+    if (String(l?.address ?? '').toLowerCase() !== tokenAddress.toLowerCase()) continue
+    if (String(l?.topics?.[0] ?? '').toLowerCase() !== TRANSFER_TOPIC || String(l?.topics?.[2] ?? '').toLowerCase() !== to) continue
+    try { sum += BigInt(l.data) } catch { /* not a value */ }
+  }
+  return sum > BigInt(0) ? Number(sum) / 10 ** decimals : null
+}
+
+/** What the delivery transaction on `destChain` paid the receiver in USDC. EVM chains only; never throws. */
+async function deliveredOnChain(destChain?: string, destTxHash?: string, recipient?: string): Promise<number | null> {
+  if (!destChain || !destTxHash || !recipient || !/^0x[0-9a-fA-F]{64}$/.test(destTxHash)) return null
+  try {
+    const key = destChain === 'Polygon_Amoy_Testnet' ? 'Polygon_Sepolia' : destChain
+    const { EXTERNAL_CHAINS } = await import('@/blockchain/chains')
+    const chain = EXTERNAL_CHAINS[key]
+    if (!chain) return null
+    const { getClient } = await import('@/blockchain/ProviderManager')
+    const receipt = await getClient(key as never).getTransactionReceipt({ hash: destTxHash as `0x${string}` })
+    return receivedFromReceipt(receipt, recipient, chain.usdc, chain.decimals)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * transferArrival, else (USDC) what the delivery transaction paid: a Unified
+ * Balance transfer has no CCTP record, and transfer-worker only gets to it
+ * hours later (its job idles while no transfer is pending).
+ */
+export async function transferReceived(p: {
+  txHash?: string; wallet?: string; token?: string
+  destChain?: string; destTxHash?: string; recipient?: string
+}): Promise<TransferArrival | null> {
+  const token = p.token || 'USDC'
+  const circle = await transferArrival(p.txHash, p.wallet, token)
+  if (circle || token !== 'USDC') return circle
+  const arrived = await deliveredOnChain(p.destChain, p.destTxHash, p.recipient)
+  return arrived == null ? null : { arrived, meshportFee: 0 }
+}
+
 const bringLookups = new Map<string, Promise<number | null>>()
 
 /**
