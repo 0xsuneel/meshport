@@ -3,7 +3,7 @@ import { prepareSigner, getReadySigner } from '@/lib/paymentReadiness'
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react'
 import { prewarmCamera } from '@/lib/scannerPrewarm'
 import { PanelScanner } from '@/features/scanner/PanelScanner'
-import { ubFeeBreakdown, ubSpendAmount, ubQuoteFees } from '@/lib/transferFees'
+import { ubFeeBreakdown, ubSpendAmount, ubQuoteFees, ubSpendForShown } from '@/lib/transferFees'
 import { EASE_OUT, PUSH_OPEN_MS, PUSH_EASE_CSS, DESKTOP_FADE_KEYFRAMES, DESKTOP_FADE_MS } from '@/lib/motion'
 import { pushLook } from '@/lib/pushLook'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -2117,6 +2117,10 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
         // "Retry" safe after a post-deposit failure instead of stacking a
         // second deposit on funds that were never lost.
         const resumingFromPriorDeposit = ubDepositCompletedRef.current && !!ubDepositedAmountRef.current
+        // What Review's "Receiver Gets" showed for exactly this transfer: the
+        // spend below sends that much when the deposit still covers it.
+        const shownReceiverGets = feeEstimateKey === feeRequestKey && !feeEstimate.approx && !feeEstimate.error && !feeEstimate.loading
+          ? feeEstimate.receiverGets : 0
         let targetDepositAmount: number
         let depositHash = ''
 
@@ -2295,7 +2299,10 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
           await ensureSolanaUsdcAccount(address)
         }
         const spendFeeEstimate = freshEstimate.spendOverhead
-        const spendAmount = ubSpendAmount(targetDepositAmount, spendFeeEstimate, ubArcDustRef.current)
+        // Gateway mints exactly the spend, so this is what the receiver gets:
+        // Review's figure, unless Gateway's fee rose past the headroom since
+        // Review (re-quoted at Confirm) - then the lower amount the deposit covers.
+        const spendAmount = ubSpendForShown(ubSpendAmount(targetDepositAmount, spendFeeEstimate, ubArcDustRef.current), shownReceiverGets)
         // Where MeshPort's relayer delivers (gatewaySelfMintsTo), Circle's kit
         // still signs a gatewayMint transaction through the destination adapter
         // - a signature the relayed provider throws away (it sends only the

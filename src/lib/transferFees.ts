@@ -81,3 +81,14 @@ export function ubFeeBreakdown(deposit: number, f: UbFees, cushion = 0) {
   const receiverGets = Math.max(0, ubSpendAmount(deposit, spendOverhead, cushion) - f.kitFee)
   return { spendOverhead, networkFee, forwarderFee, totalFee, receiverGets }
 }
+
+/** The amount a Unified Balance transfer sends - and so what the receiver
+ *  gets, as Gateway mints exactly the spend - given what the deposit allows
+ *  now (`allowed`, ubSpendAmount on the fresh quote) and what Review showed
+ *  (`shown`). Review's figure when the deposit still covers it, so the
+ *  receiver gets exactly what Review said; less only if Gateway's fee rose
+ *  past the headroom since. A lower fee leaves the rest in the Unified
+ *  Balance as dust, which the next send uses as its headroom. */
+export function ubSpendForShown(allowed: number, shown: number): number {
+  return shown > 0 && shown <= allowed + 1e-9 ? shown : allowed
+}
