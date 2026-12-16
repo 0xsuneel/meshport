@@ -58,8 +58,7 @@ import { listMyRefunds, subscribeMyRefunds, refundPayment, chainUsdcBalance, che
 import { mergeSales } from '@/lib/businessSales'
 import { groupRefunds, refundedSum, remainingAfter, isFullyRefunded, canRefundMore, netPayments, MIN_REFUND } from '@/lib/refundTotals'
 import { makePeriod, inPeriod, inPrevious, periodTrend, savedPeriod, savePeriod, type PeriodId } from './period'
-import { useAutoSettle, autoSettleDue, noteWaiting } from './autoSettle'
-import { getReadySigner } from '@/lib/paymentReadiness'
+import { useAutoSettle } from './autoSettle'
 import { getDirectToArc, setDirectToArc } from '@/lib/shop'
 import { PaymentSettingsScreen } from './paymentSettings'
 import { TeamScreen } from './teamScreens'
@@ -613,30 +612,6 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     getDirectToArc({ wallet: walletAddress }).then(setDirectToArcState).catch(() => setDirectToArcState(true))
   }, [walletAddress, locked, directToArc])
 
-  // Automatic settle while the owner has MeshPort open: $5 or more on another
-  // chain moves to Arc at once; $1 or more once it has waited 12 hours. Waiting
-  // since = its oldest unsettled payment there, or when this device first
-  // saw it. Once per visit; a locked wallet leaves it to the reminder.
-  const autoTried = useRef(false)
-  useEffect(() => {
-    if (locked || !walletAddress || !loaded || !chains || autoTried.current) return
-    if (!settle.ready || settle.running || !settle.due.length) return
-    const seen = noteWaiting(walletAddress, chains)
-    const since: Record<string, number> = { ...seen }
-    for (const p of raw) {
-      if (!p.heldOnChain || p.settlementId) continue
-      const t = Date.parse(p.createdAt)
-      if (Number.isFinite(t) && (since[p.chain] == null || t < since[p.chain])) since[p.chain] = t
-    }
-    if (!autoSettleDue(settle.due, since)) return
-    autoTried.current = true
-    void getReadySigner(undefined, { silent: true }).then(signer => {
-      if (!signer || settle.running) return
-      toast(`Settling $${settle.total.toFixed(2)} from other networks to your Arc balance`, 'info')
-      void settle.settle()
-    })
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
-  }, [locked, walletAddress, loaded, chains, raw, settle.ready, settle.running, settle.due.length])
   // Labels follow the business's category (a café has guests, a freelancer invoices).
   const terms = useBizTerms()
   useEffect(() => {
