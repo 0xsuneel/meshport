@@ -33,6 +33,7 @@
 import { P2P_ESCROW_CONTRACT_ADDRESS } from './p2pEscrowAddress'
 
 import { ARC_EXPLORER } from './chainExplorers'
+import { CIRCLE } from './circleNetwork'
 const ARC_EXPLORER_API = `${ARC_EXPLORER}/api/v2`
 
 // Same known-internal-contracts list as deposit-scan-all's own - a
@@ -72,6 +73,8 @@ export const KNOWN_INTERNAL_CONTRACTS = new Set([
   '0x8fe6b999dc680ccfdd5bf7eb0974218be2542daa',
   '0xe737e5cebeeba77efe34d4aa090756590b1ce275',
   '0xca11bde05977b3631167028862be2a173976ca11', // Multicall3 - BulkPay routes through this
+  // Circle's Gateway / CCTP contracts for this build's network (the testnet ones are listed above).
+  CIRCLE.gatewayWallet.toLowerCase(), CIRCLE.tokenMessengerV2.toLowerCase(), CIRCLE.messageTransmitterV2.toLowerCase(),
 ])
 
 // BUG FIX: a seller withdrawing their own P2P escrow - after a release,

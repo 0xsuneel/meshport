@@ -56,6 +56,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node'
 import { EXTERNAL_CHAINS } from '../src/blockchain/chains'
 import { relayerAccount, relayerAddress, keyRelayerAccount, relayerMode } from './_lib/relayerSigner'
 import { CROSS_CHAIN_FEE, ARC_OUT_FEE, usdRule, meshportFee, feeAcceptable, arcWeiToUsdcUnits } from '../src/lib/feePolicy'
+import { CIRCLE_CONTRACTS, networkEnvOf } from '../src/lib/circleContracts'
 import { waitUntil } from '@vercel/functions'
 import { fileClaimForBurn } from './_lib/fileClaim'
 import { recordTokenBring } from './_lib/recordTokenBring'
@@ -405,10 +406,13 @@ const EXTRA_RPCS: Record<string, string> = {
 // Circle's SDK names a few chains differently from the app.
 const CHAIN_ALIASES: Record<string, string> = { Polygon_Amoy_Testnet: 'Polygon_Sepolia' }
 
-// Same address on every testnet chain.
-const GATEWAY_WALLET = '0x0077777d7eba4688bdef3e311b846f25870a19b9'
-const GATEWAY_MINTER = '0x0022222abe238cc2c7bb1f21003f0a260052475b'
-const MESSAGE_TRANSMITTER_V2 = '0xe737e5cebeeba77efe34d4aa090756590b1ce275'
+// Circle's contracts for this deployment's network (BRIDGE_NETWORK, else
+// VITE_NETWORK_ENV; testnet unless 'mainnet'), one address on every chain of
+// it (src/lib/circleContracts). Lowercase: compared to lowercased targets.
+const CIRCLE_NET = CIRCLE_CONTRACTS[networkEnvOf(process.env.BRIDGE_NETWORK || process.env.VITE_NETWORK_ENV)]
+const GATEWAY_WALLET = CIRCLE_NET.gatewayWallet.toLowerCase()
+const GATEWAY_MINTER = CIRCLE_NET.gatewayMinter.toLowerCase()
+const MESSAGE_TRANSMITTER_V2 = CIRCLE_NET.messageTransmitterV2.toLowerCase()
 
 const RELAYABLE_ABI = [
   { type: 'function', name: 'depositWithAuthorization', stateMutability: 'nonpayable', outputs: [], inputs: [

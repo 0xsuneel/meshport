@@ -930,6 +930,9 @@ export async function payWithBrowserWallet(w: BrowserWallet, chain: PayChain, me
 // accounts keep plain sends. The order's memo id rides in the hook so the
 // server can match it (supabase/functions/merchant-pay/cctpDirect.ts).
 
+/** CCTP standard finality: Circle attests once the source block is final. */
+const STANDARD_FINALITY = 2000
+
 const BURN_WITH_HOOK_ABI = [{
   type: 'function', name: 'depositForBurnWithHook', stateMutability: 'nonpayable', outputs: [],
   inputs: [
@@ -949,6 +952,8 @@ export type DirectToArcQuote = {
   upfront?: { quote: UpfrontQuote; hookData: Hex }
   /** Older route (no upfront fees on the source): fee capped inside the burn. */
   maxFee?: bigint
+  /** Older route: Fast Transfer (minFinalityThreshold 1000), or standard (2000) where Circle prices no fast fee. */
+  fast?: boolean
 }
 
 /** The hook for a payment: Circle's forward frame, and the order's memo id when there is one. */
@@ -971,11 +976,18 @@ export async function quoteDirectToArc(chainKey: string, amount: number, orderCo
   try {
     const r = await fetch(`${IRIS}/v2/burn/USDC/fees/${src}/${ARC_DOMAIN}?forward=true`)
     if (!r.ok) return null
-    const rows = await r.json()
-    const maxFee = maxFeeFromIris(Array.isArray(rows) ? rows : rows?.data ?? [], units, { fast: true, forward: true, l1: chainKey === 'Ethereum_Sepolia' })
+    const json = await r.json()
+    const rows = Array.isArray(json) ? json : json?.data ?? []
+    const l1 = chainKey === 'Ethereum_Sepolia'
+    // Fast where Circle prices it; standard otherwise, so the payment still goes
+    // through (Circle also attests a fast burn at standard speed when its Fast
+    // Transfer allowance is short - the cap holds either way).
+    const fastFee = maxFeeFromIris(rows, units, { fast: true, forward: true, l1 })
+    const fast = fastFee != null
+    const maxFee = fastFee ?? maxFeeFromIris(rows, units, { fast: false, forward: true, l1 })
     if (maxFee == null) return null
     const totalUnits = units + maxFee
-    return { amount, fee: Number(maxFee) / 1e6, total: Number(totalUnits) / 1e6, maxFee, totalUnits }
+    return { amount, fee: Number(maxFee) / 1e6, total: Number(totalUnits) / 1e6, maxFee, totalUnits, fast }
   } catch { return null }
 }
 
@@ -1017,7 +1029,7 @@ export async function payDirectToArcFromBrowserWallet(w: BrowserWallet, chain: P
   const hook = (orderCode ? concat([FORWARD_HOOK, orderMemoIdOf(orderCode)]) : FORWARD_HOOK) as Hex
   const data = encodeFunctionData({
     abi: BURN_WITH_HOOK_ABI, functionName: 'depositForBurnWithHook',
-    args: [q.totalUnits, ARC_DOMAIN, pad(recipient, { size: 32 }), chain.usdc as Hex, pad('0x0', { size: 32 }), q.maxFee, FAST_FINALITY, hook],
+    args: [q.totalUnits, ARC_DOMAIN, pad(recipient, { size: 32 }), chain.usdc as Hex, pad('0x0', { size: 32 }), q.maxFee, q.fast === false ? STANDARD_FINALITY : FAST_FINALITY, hook],
   })
   const hash: string = await w.provider.request({ method: 'eth_sendTransaction', params: [{ from, to: TOKEN_MESSENGER_V2, data }] })
   return hash

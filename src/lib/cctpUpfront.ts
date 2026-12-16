@@ -10,20 +10,27 @@
 // cctp/post-mint-actions/*.
 
 import { concat, encodeAbiParameters, encodeFunctionData, erc20Abi, pad, size, stringToHex, toHex, type Hex } from 'viem'
-import { IRIS } from './cctpTracker'
+import { IRIS, fastBurnAllowance } from './cctpTracker'
+import { CIRCLE } from './circleNetwork'
 
-/** TokenMessengerWithFees, the same address on every supported testnet. */
-export const TOKEN_MESSENGER_WITH_FEES = '0x8745D906D67C346E5eb1aEEED38Eb87F34DF0C0A' as Hex
-/** Circle's post-mint executor and deposit handler on supported testnets (Arc Testnet included). */
+/** TokenMessengerWithFees: one address on every supported chain of this build's network (lib/circleContracts). */
+export const TOKEN_MESSENGER_WITH_FEES = CIRCLE.tokenMessengerWithFees as Hex
+/** Circle's post-mint executor and deposit handler on supported testnets (Arc Testnet included).
+ *  Testnet only: Circle's docs give no mainnet addresses for these yet. */
 export const POST_MINT_EXECUTOR = '0xEdC81040756AcCfF070c21D37b265b9D0b5Ba45e' as Hex
 export const DEPOSIT_HANDLER = '0xD05E7D2E7d30b92c5F17d7d0fC575fce231F1A48' as Hex
 
-/** Sources without upfront fees (Circle docs: supported chains and domains). */
-const NO_UPFRONT = new Set(['Monad_Testnet'])
-/** Sources where Fast Transfer helps (the rest finalize quickly anyway). */
-const FAST_SOURCES = new Set([
+/** Sources without TokenMessengerWithFees, so no upfront fees (Circle docs,
+ *  CCTP contract addresses: not listed on Monad, EDGE, Injective, Morph or
+ *  Pharos testnets). These pay through TokenMessengerV2 with the fee capped in
+ *  the burn instead. Edge, Injective, Morph and Pharos added 16 Dec 2026. */
+const NO_UPFRONT = new Set(['Monad_Testnet', 'Edge_Testnet', 'Injective_Testnet', 'Morph_Testnet', 'Pharos_Testnet'])
+/** Sources where Fast Transfer helps (the rest finalize quickly anyway) - Circle
+ *  docs, supported chains: "Source (Fast transfer)". Edge and Morph added 16 Dec. */
+export const FAST_SOURCES = new Set([
   'Ethereum_Sepolia', 'Arbitrum_Sepolia', 'Base_Sepolia', 'Optimism_Sepolia', 'Linea_Sepolia',
   'Unichain_Sepolia', 'World_Chain_Sepolia', 'Ink_Testnet', 'Codex_Testnet', 'Plume_Testnet',
+  'Edge_Testnet', 'Morph_Testnet',
 ])
 
 export const upfrontFeesOn = (chainKey: string) => !NO_UPFRONT.has(chainKey)
@@ -56,11 +63,36 @@ export function vaultDepositFrame(vault: Hex, receiver: Hex): Hex {
 
 export type UpfrontQuote = { signedQuote: Hex; feeUnits: bigint; expiresAt: number | null; fast: boolean }
 
-/** Circle's signed fee quote for this exact burn (amount, hook data, destination caller). */
+/**
+ * Should this burn ask Circle for Fast Transfer? Only from a fast source, and
+ * not when Circle's Fast Transfer allowance (when it can say) is below the
+ * amount - Circle would attest it at standard speed, so the fast fee would buy
+ * nothing. Pure.
+ */
+export function wantFast(chainKey: string, amountUnits: bigint, allowanceUsdc: number | null): boolean {
+  if (!FAST_SOURCES.has(chainKey)) return false
+  return !(allowanceUsdc !== null && Number(amountUnits) / 1e6 > allowanceUsdc)
+}
+
+/**
+ * Circle's signed fee quote for this exact burn (amount, hook data, destination caller).
+ * Fast where it helps; when Circle won't quote fast for this route, a standard
+ * quote instead, so the payment still goes through (slower, no fast fee).
+ */
 export async function upfrontQuote(p: {
   chainKey: string; srcDomain: number; dstDomain: number; amountUnits: bigint; usdc: string; hookData: Hex; destinationCaller?: Hex
 }): Promise<UpfrontQuote | null> {
-  const fast = FAST_SOURCES.has(p.chainKey)
+  if (!FAST_SOURCES.has(p.chainKey)) return requestUpfrontQuote(p, false)
+  // The fast quote and Circle's allowance at once: no extra wait in the usual case.
+  const [q, allowance] = await Promise.all([requestUpfrontQuote(p, true), fastBurnAllowance()])
+  if (q && wantFast(p.chainKey, p.amountUnits, allowance)) return q
+  // No fast quote, or the allowance is short: standard (the fast quote only if that fails too).
+  return (await requestUpfrontQuote(p, false)) ?? q
+}
+
+async function requestUpfrontQuote(p: {
+  srcDomain: number; dstDomain: number; amountUnits: bigint; usdc: string; hookData: Hex; destinationCaller?: Hex
+}, fast: boolean): Promise<UpfrontQuote | null> {
   const forward: Record<string, unknown> = { hookData: p.hookData }
   if (p.destinationCaller) forward.destinationCaller = p.destinationCaller
   try {
