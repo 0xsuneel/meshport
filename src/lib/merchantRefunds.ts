@@ -24,7 +24,9 @@
 //            attests at once and charges no protocol fee - minted by Circle's
 //            forwarder, or by MeshPort's relayer where the forwarder's mint
 //            fails (transferMintPlan). The business pays the fee on top: it
-//            burns refund + maxFee, so the customer gets the refund in full.
+//            burns refund + Circle's exact fee (refundFeeFromIris, no headroom -
+//            CCTP mints any unused fee to the customer), so the customer gets
+//            exactly the refund.
 //            Removed on 8 Dec because refunds stalled where no one minted and
 //            were recorded with the fee cap as the fee; the forwarder/relayer
 //            plan and standard finality are what fix both.
@@ -327,7 +329,6 @@ async function transferOnChain(p: { chain: string; account: WalletAccount; to: H
 // burn as soon as its block exists (Arc docs, CCTP bridging: outbound) and
 // charges no protocol fee - only the forwarder's fee when Circle mints.
 const ARC_GAS_MARGIN_WEI = 50_000_000_000_000_000n // $0.05 of Arc gas (approve + burn)
-const L1_CHAINS = new Set(['Ethereum_Sepolia', 'Ethereum'])
 
 /** Can a payment on `chain` be refunded from the Arc balance over CCTP? EVM chains with a CCTP domain. */
 export function canRefundFromArc(chain: string | null | undefined): boolean {
@@ -348,7 +349,7 @@ export function arcRefundBurn(amount: bigint, maxFee: bigint): bigint {
 export type ArcRefundQuote = {
   /** USDC (6 dp) the customer receives - the refund. */
   amount: number
-  /** Circle's fee cap, paid on top by the business (USDC). */
+  /** Circle's fee, paid on top by the business (USDC); 0 where MeshPort's relayer mints. */
   fee: number
   /** Arc gas for the approval and the burn (USDC), roughly. */
   gas: number
@@ -360,6 +361,36 @@ export type ArcRefundQuote = {
   maxFeeUnits: bigint
 }
 
+type IrisFeeRow = { finalityThreshold: number; minimumFee: number; forwardFee?: { low?: number; med?: number; high?: number } }
+
+/**
+ * Circle's fee for a refund of `amount` (USDC units) at standard finality,
+ * exactly - no headroom - so the refund burns refund + fee and the customer
+ * gets the refund, not a cent more or less. Whatever of maxFee Circle doesn't
+ * charge is minted to the recipient (16 Dec: a $5 refund to Ethereum burned
+ * $5.001 with a $0.001 cap, Circle charged nothing, the customer got $5.001).
+ *   - the protocol fee: standard finality from Arc is free (minimumFee 0);
+ *     if Circle ever sets one, its bps of the amount, rounded up.
+ *   - Circle's forwarder: it spends all of maxFee left after the protocol fee
+ *     (Circle docs, Forwarding Service "Fees and execution"), so its quote
+ *     ('med', Circle's recommended level) is exactly what it takes.
+ *   - MeshPort's relayer mints: no fee.
+ * Null when Circle's table has no standard row (or no forwarder quote). Pure.
+ */
+export function refundFeeFromIris(rows: IrisFeeRow[] | null, amount: bigint, forward: boolean, onChainMin = 0n): bigint | null {
+  if (!Array.isArray(rows)) return null
+  const row = rows.find(r => r.finalityThreshold === 2000) ?? rows.find(r => r.finalityThreshold >= 2000)
+  if (!row || typeof row.minimumFee !== 'number' || row.minimumFee < 0) return null
+  const bpsX100 = BigInt(Math.ceil(row.minimumFee * 100))
+  // TokenMessengerV2's own minimum for a standard transfer (0 on Arc today) wins if higher.
+  const fromTable = (amount * bpsX100 + 999_999n) / 1_000_000n
+  const protocol = onChainMin > fromTable ? onChainMin : fromTable
+  if (!forward) return protocol
+  const fwd = row.forwardFee?.med ?? row.forwardFee?.high
+  if (typeof fwd !== 'number' || !(fwd >= 0)) return null
+  return protocol + BigInt(Math.ceil(fwd))
+}
+
 /**
  * Circle's fee for sending `amount` from Arc to `chain`, read just before
  * the refund (fees move with the destination's gas). Throws when Circle's
@@ -367,11 +398,17 @@ export type ArcRefundQuote = {
  */
 export async function quoteArcRefund(p: { chain: string; amount: number; owner: string }): Promise<ArcRefundQuote> {
   if (!canRefundFromArc(p.chain)) throw new Error(`Refunds from Arc to ${p.chain} aren't available`)
-  const { transferMintPlan, irisFeeRows, maxFeeFromIris, rpc } = await import('@/lib/fastCctp')
+  const { transferMintPlan, irisFeeRows, rpc, TOKEN_MESSENGER_V2 } = await import('@/lib/fastCctp')
   const plan = await transferMintPlan(p.chain)
   const units = BigInt(Math.round(p.amount * 1e6))
-  const [rows, gasPriceHex] = await Promise.all([irisFeeRows(p.chain, plan.forward), rpc('eth_gasPrice', []).catch(() => null)])
-  const maxFee = rows ? maxFeeFromIris(rows, units, { fast: false, forward: plan.forward, l1: L1_CHAINS.has(p.chain) }) : null
+  const [rows, gasPriceHex, minHex] = await Promise.all([
+    irisFeeRows(p.chain, plan.forward),
+    rpc('eth_gasPrice', []).catch(() => null),
+    // getMinFeeAmount(amount): TokenMessengerV2's minimum fee for a standard transfer.
+    rpc('eth_call', [{ to: TOKEN_MESSENGER_V2, data: '0x516990e3' + units.toString(16).padStart(64, '0') }, 'latest']).catch(() => null),
+  ])
+  const onChainMin = typeof minHex === 'string' && /^0x[0-9a-f]{1,64}$/i.test(minHex) ? BigInt(minHex) : 0n
+  const maxFee = refundFeeFromIris(rows, units, plan.forward, onChainMin)
   if (maxFee === null) throw new Error("Couldn't get Circle's fee for this refund right now. Nothing was sent - try again in a moment.")
   const gasPrice = gasPriceHex ? BigInt(gasPriceHex) : 20_000_000_000n
   const gas = Number(260_000n * gasPrice) / 1e18

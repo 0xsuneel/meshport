@@ -1349,9 +1349,11 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         blocked={refundBlocked}
         note2={refundShown && refundShown.chain !== 'Arc_Testnet'
           ? (refundDest === 'cctp'
-            ? `Sent from your Arc balance to their wallet on ${chainLabel(refundShown.chain)} over Circle CCTP. ${quoteNow?.quote
-              ? `Circle's fee of ${smallUsd(quoteNow.quote.fee)} is added on top, so they get the full ${money(quoteNow.quote.amount)} (${money(quoteNow.quote.total)} from Arc in all).`
-              : "Circle's fee is added on top, so they get the full amount."} Usually arrives within a minute.`
+            ? `Sent from your Arc balance to their wallet on ${chainLabel(refundShown.chain)} over Circle CCTP. ${!quoteNow?.quote
+              ? "Any Circle fee is added on top, so they get exactly the refund."
+              : quoteNow.quote.fee > 0
+                ? `Circle's fee of ${smallUsd(quoteNow.quote.fee)} is added on top, so they get exactly ${money(quoteNow.quote.amount)} (${money(quoteNow.quote.total)} from Arc in all).`
+                : `No Circle fee on this route - they get exactly ${money(quoteNow.quote.amount)}, plus a little Arc gas from you.`} Usually arrives within a minute.`
             : `Sent from your USDC on ${chainLabel(refundShown.chain)}, straight to their wallet - MeshPort pays the gas.${chainLeft === null ? '' : ` You have ${money(chainLeft)} there.`}`)
           : undefined} />
 
@@ -1381,7 +1383,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         zIndex={isDesktop ? 210 : undefined}
         // Refund: the amount; settle: the balances moved to Arc.
         subtitle={pinShown?.kind === 'refund' ? `Send ${money(Number(refundAmount) || 0)} back to ${refundShown ? who(refundShown) : 'the customer'}${refundShown && refundShown.chain !== 'Arc_Testnet' && refundDest === 'cctp'
-            ? ` on ${chainLabel(refundShown.chain)}${quoteNow?.quote ? ` (+${smallUsd(quoteNow.quote.fee)} Circle fee)` : ''}` : ''}`
+            ? ` on ${chainLabel(refundShown.chain)}${quoteNow?.quote && quoteNow.quote.fee > 0 ? ` (+${smallUsd(quoteNow.quote.fee)} Circle fee)` : ''}` : ''}`
           : pinShown?.kind === 'one' ? `Settle ${money((chains ?? []).find(c => c.id === pinShown.chainId)?.balance ?? 0)} from ${chainLabel(pinShown.chainId)} to Arc`
           : `Settle ${money(pinShown?.kind === 'settle' && pinShown.retry ? settle.run.filter(r => pinShown.retry!.includes(r.id)).reduce((s, r) => s + r.balance, 0) : settle.total)} to your Arc balance`}
         bioVerb={pinShown?.kind === 'refund' ? 'Refund' : 'Settle'}

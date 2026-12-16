@@ -45,7 +45,9 @@ describe('the Arc refund is the burn the server checks', () => {
     expect(client).toMatch(/direct: true/)
     // Standard finality from Arc: no protocol fee, attested at once.
     expect(client).toMatch(/speed: 'SLOW'/)
-    expect(client).toMatch(/fast: false/)
+    // Circle's exact fee, not a padded cap: CCTP mints any unused fee to the customer.
+    expect(client).toContain('refundFeeFromIris(rows, units, plan.forward, onChainMin)')
+    expect(client).not.toMatch(/maxFeeFromIris/)
   })
   it('records amount - maxFee only for a burn by this business to the payer on the payment chain', () => {
     expect(server).toMatch(/route === 'cctp' && addr === TOKEN_MESSENGER/)
