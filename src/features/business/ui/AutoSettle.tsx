@@ -74,7 +74,7 @@ export function AutoSettleCard({
       )}
 
       <p className="text-xs text-text-muted border-t border-border pt-3">
-        <span className="font-semibold text-text-secondary">Auto-settle is on.</span> When you open MeshPort, $5 or more on another network moves to your Arc balance right away; $1 or more moves once it has waited 12 hours.
+        Nothing moves by itself. Use Settle all, or settle one network at a time, to bring money to your Arc balance.
       </p>
     </div>
   )
