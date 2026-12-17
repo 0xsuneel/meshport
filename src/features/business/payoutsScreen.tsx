@@ -357,7 +357,7 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
         context: { ...(initial.payoutId ? { payoutId: initial.payoutId } : {}), ...(slips.length ? { salaries: slips } : {}) },
         onStatus: status => setPhase({ kind: 'sending', status, startedAt }),
         // Still confirming when shown, landed later: recorded then.
-        onLatePaid: tx => { void afterPaid(tx).then(() => { load(); toast(`Your staff payment of ${money(total)} went through`, 'success') }) },
+        onLatePaid: tx => { void afterPaid(tx).then(() => { toast(`Your staff payment of ${money(total)} went through`, 'success') }) },
       })
       if (outcome.state === 'locked') { setPhase({ kind: 'review' }); return }
       if (outcome.state === 'failed') { setPhase({ kind: 'failed', error: outcome.error }); return }
