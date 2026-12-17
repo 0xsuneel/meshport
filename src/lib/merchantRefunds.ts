@@ -66,7 +66,10 @@ export const refundRef = (id: string, n: number) => keccak256(toBytes(refundRefT
 
 export async function listMyRefunds(): Promise<MerchantRefund[]> {
   const { data } = await supabase.from('merchant_refunds').select('*').order('created_at', { ascending: false }).limit(500)
-  return (data ?? []).map(mapRefund)
+  const out = (data ?? []).map(mapRefund)
+  forgetRecorded(out.map(r => r.txHash))
+  resumeUnsavedRefunds()
+  return out
 }
 
 export function subscribeMyRefunds(onChange: () => void): () => void {
@@ -84,7 +87,99 @@ async function record(target: { paymentId?: string; receiptId?: string }, txHash
     if (!data?.pending) throw new Error(data?.error || 'Could not record the refund')
     await new Promise(r => setTimeout(r, 2000))
   }
-  throw new Error('Refund sent - it will show here in a moment')
+  throw new Error(REFUND_SENT_SAVING)
+}
+
+/** Shown when a refund went out but isn't saved yet: it keeps being saved, and can't be sent again meanwhile. */
+export const REFUND_SENT_SAVING = 'Refund sent - it will show here in a moment'
+
+// ── Refunds sent but not saved yet ─────────────────────────────────────────
+// Once a refund transaction is out, the money has left. If merchant-refund
+// can't save it yet (the chain can't be read, the network drops), the
+// payment must not look refundable again: a second Confirm would pay the
+// customer twice (the relayer and the contract only see saved refunds).
+// Every sent refund is kept here (and in this browser's storage, so a reload
+// keeps it) until merchant-refund has it, is saved again in the background,
+// and counts as refunded on this device meanwhile.
+type UnsavedRefund = { key: string; target: { paymentId?: string; receiptId?: string }; txHash: string; route: 'contract' | 'chain' | 'cctp'; reason: string; amount: number; at: number }
+const UNSAVED_STORE = 'meshport:unsaved-refunds:v1'
+const UNSAVED_KEEP_MS = 24 * 3600_000
+const unsaved = new Map<string, UnsavedRefund>()
+let unsavedLoaded = false
+const storage = (): Storage | null => { try { return typeof localStorage === 'undefined' ? null : localStorage } catch { return null } }
+function loadUnsaved() {
+  if (unsavedLoaded) return
+  unsavedLoaded = true
+  try {
+    const list = JSON.parse(storage()?.getItem(UNSAVED_STORE) ?? '[]') as UnsavedRefund[]
+    for (const u of Array.isArray(list) ? list : []) if (u?.txHash && Date.now() - Number(u.at) < UNSAVED_KEEP_MS) unsaved.set(u.txHash.toLowerCase(), u)
+  } catch { /* nothing kept */ }
+}
+function persistUnsaved() {
+  try { storage()?.setItem(UNSAVED_STORE, JSON.stringify([...unsaved.values()])) } catch { /* memory only */ }
+}
+function keepUnsaved(u: UnsavedRefund) { loadUnsaved(); unsaved.set(u.txHash.toLowerCase(), u); persistUnsaved() }
+function dropUnsaved(txHash: string) { loadUnsaved(); if (unsaved.delete(txHash.toLowerCase())) persistUnsaved() }
+function forgetRecorded(txHashes: string[]) { loadUnsaved(); let changed = false; for (const h of txHashes) if (h && unsaved.delete(h.toLowerCase())) changed = true; if (changed) persistUnsaved() }
+/** What this device has sent on a payment that merchant-refund hasn't saved yet (any route). */
+export function unrecordedRefund(paymentId: string): number {
+  loadUnsaved()
+  let sum = 0
+  for (const u of unsaved.values()) if (u.key === paymentId && Date.now() - u.at < UNSAVED_KEEP_MS) sum += u.amount
+  return sum
+}
+/** Same as unrecordedRefund (kept for refunds from Arc). */
+export const unrecordedArcRefund = unrecordedRefund
+// merchant-refund's own refusals: this transaction can never be saved as a
+// refund of this payment (or already is one), so it isn't kept. Anything else
+// (a network error, a sign-in that lapsed, the chain not readable yet) may
+// still be saved, so the refund stays kept and counted as sent.
+const refused = (msg: string) => /failed on-chain|not a refund of|already recorded|fully refunded|larger than the payment|more than what's left|must be at least|this transaction refunds|sent before the payment|more than one (transfer|burn)|blocked by USDC|payment not found|came in on|not available|no wallet to refund|paid from a contract/i.test(msg)
+const transient = (msg: string) => !refused(msg)
+const saving = new Set<string>()
+/** Saves a sent refund, retrying while merchant-refund says "not yet" (up to `forMs`); it stays kept if not saved by then. */
+async function saveSent(u: UnsavedRefund, forMs: number): Promise<MerchantRefund> {
+  const until = Date.now() + forMs
+  for (;;) {
+    try {
+      const r = await record(u.target, u.txHash, u.route, u.reason, u.amount)
+      dropUnsaved(u.txHash)
+      return r
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      // Refused outright (it doesn't match the payment, or failed on-chain): nothing left to save.
+      if (!transient(msg)) { dropUnsaved(u.txHash); throw e }
+      if (Date.now() > until) throw e
+      await new Promise(r => setTimeout(r, 5000))
+    }
+  }
+}
+/** Starts saving every refund this device sent that isn't saved yet (called when refunds are listed). */
+export function resumeUnsavedRefunds() {
+  loadUnsaved()
+  for (const u of [...unsaved.values()]) {
+    if (Date.now() - u.at >= UNSAVED_KEEP_MS) { dropUnsaved(u.txHash); continue }
+    if (saving.has(u.txHash)) continue
+    saving.add(u.txHash)
+    void saveSent(u, 5 * 60_000).catch(() => {}).finally(() => saving.delete(u.txHash))
+  }
+}
+/** Keeps a refund that is out, then saves it (a few minutes of retries here, then in the background). */
+async function recordSent(target: { paymentId?: string; receiptId?: string }, txHash: string, route: UnsavedRefund['route'], reason: string, amount: number): Promise<MerchantRefund> {
+  const u: UnsavedRefund = { key: target.paymentId ?? `rcpt_${target.receiptId}`, target, txHash, route, reason, amount, at: Date.now() }
+  keepUnsaved(u)
+  saving.add(txHash)
+  let later = false
+  try { return await saveSent(u, route === 'cctp' ? 5 * 60_000 : 0) }
+  catch (e) {
+    const msg = e instanceof Error ? e.message : String(e)
+    later = transient(msg)
+    throw later ? new Error(REFUND_SENT_SAVING) : e
+  } finally {
+    saving.delete(txHash)
+    // Not saved yet: keep trying in the background (and on the next visit).
+    if (later) resumeUnsavedRefunds()
+  }
 }
 
 /** A payment on another network goes back on that network: from the USDC there, or from Arc by CCTP. */
@@ -120,7 +215,7 @@ async function arcFees(publicClient: FeeReader): Promise<{ maxFeePerGas: bigint;
  * refund is still recorded) and this throws REFUND_STILL_CONFIRMING - never
  * "failed" for a transaction that may yet succeed.
  */
-async function sendArcTx(account: WalletAccount, to: Hex, data: Hex, value = 0n, onLate?: (hash: Hash) => void) {
+async function sendArcTx(account: WalletAccount, to: Hex, data: Hex, value = 0n, onLate?: (hash: Hash) => void, onSent?: (hash: Hash) => void) {
   const publicClient = createPublicClient({ transport: arcTransport({ retryCount: 3, timeout: 30000 }), pollingInterval: 1000 })
   const walletClient = createWalletClient({ account, chain: ARC_CHAIN_INLINE as unknown as Chain, transport: arcTransport() })
   const [nonce, gas, fees] = await Promise.all([
@@ -132,6 +227,7 @@ async function sendArcTx(account: WalletAccount, to: Hex, data: Hex, value = 0n,
     to, data, value, nonce, gas: (gas * 130n) / 100n,
     ...fees, chain: ARC_CHAIN_INLINE,
   } as unknown as Parameters<typeof walletClient.sendTransaction>[0])
+  onSent?.(hash)
   let receipt: Awaited<ReturnType<typeof publicClient.waitForTransactionReceipt>> | null = null
   try {
     receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 120_000 })
@@ -143,7 +239,7 @@ async function sendArcTx(account: WalletAccount, to: Hex, data: Hex, value = 0n,
     }
     throw new Error(REFUND_STILL_CONFIRMING)
   }
-  if (receipt.status !== 'success') throw new Error('The refund transaction failed on-chain')
+  if (receipt.status !== 'success') { dropUnsaved(hash); throw new Error('The refund transaction failed on-chain') }
   return hash
 }
 
@@ -174,7 +270,7 @@ export async function refundPayment(p: {
 }): Promise<MerchantRefund> {
   if (!(p.amount > 0)) throw new Error('Nothing to refund')
   if (p.amount + 1e-9 < MIN_REFUND) throw new Error(`A refund must be at least $${MIN_REFUND.toFixed(2)}`)
-  const remaining = p.remaining == null ? null : Math.max(0, p.remaining - unrecordedArcRefund(p.paymentId))
+  const remaining = p.remaining == null ? null : Math.max(0, p.remaining - unrecordedRefund(p.paymentId))
   if (remaining != null && p.amount > remaining + 1e-9) throw new Error(`You can refund up to $${remaining.toFixed(2)} more on this payment`)
   // A payment on another network goes back on that network, never on Arc.
   const offArc = !!p.chain && p.chain !== 'Arc_Testnet'
@@ -197,7 +293,7 @@ export async function refundPayment(p: {
   if (offArc) {
     const hash = await transferOnChain({ chain: p.chain!, account, to: p.customer as Hex, amount: p.amount, target })
     void import('@/blockchain/BlockchainManager').then(m => m.notifyExternalBalanceChanged(p.chain!, account.address, { spent: p.amount })).catch(() => {})
-    return record(target, hash, 'chain', reason, p.amount)
+    return recordSent(target, hash, 'chain', reason, p.amount)
   }
 
   const value = BigInt(Math.round(p.amount * 1e6)) * 10n ** 12n // Arc native USDC has 18 decimals
@@ -205,10 +301,11 @@ export async function refundPayment(p: {
   // The next unused reference for this payment on the contract (refund 1, 2, …).
   const n = await nextRefundNo(publicClient, account.address, refId)
   const data = encodeFunctionData({ abi: ABI, functionName: 'refund', args: [refundRef(refId, n), p.customer as Hex, reason] })
-  const hash = await sendArcTx(account, REFUNDS_CONTRACT, data, value, h => { void record(target, h, 'contract', reason, p.amount).catch(() => {}) }).catch((e: Error) => {
+  const keep = (h: string) => keepUnsaved({ key: target.paymentId ?? `rcpt_${target.receiptId}`, target, txHash: h, route: 'contract', reason, amount: p.amount, at: Date.now() })
+  const hash = await sendArcTx(account, REFUNDS_CONTRACT, data, value, h => { void recordSent(target, h, 'contract', reason, p.amount).catch(() => {}) }, keep).catch((e: Error) => {
     throw new Error(/AlreadyRefunded/i.test(e.message) ? 'Another refund of this payment just went through - check it and try again' : /insufficient/i.test(e.message) ? 'Not enough USDC on Arc for this refund' : e.message)
   })
-  return record(target, hash, 'contract', reason, p.amount)
+  return recordSent(target, hash, 'contract', reason, p.amount)
 }
 
 // ── Who can be refunded ───────────────────────────────────────────────────
@@ -436,7 +533,6 @@ async function refundFromArc(p: {
     throw new Error(`Not enough USDC on Arc: this refund needs about $${(Number(burn) / 1e6 + 0.05).toFixed(2)} with Circle's fee`)
   }
   const { fastCctpTransfer, FastCctpError } = await import('@/lib/fastCctp')
-  const key = p.target.paymentId ?? `rcpt_${p.target.receiptId}`
   let burnHash: string | null = null
   let recorded: Promise<MerchantRefund> | null = null
   // Recorded the moment the burn is out, so the payment can't be refunded
@@ -444,9 +540,7 @@ async function refundFromArc(p: {
   const onBurn = (h: string) => {
     if (burnHash) return
     burnHash = h
-    pendingArcRefunds.set(key, (pendingArcRefunds.get(key) ?? 0) + p.amount)
-    recorded = recordUntilSaved(p.target, h, p.reason, p.amount)
-      .finally(() => { const left = (pendingArcRefunds.get(key) ?? 0) - p.amount; if (left > 1e-9) pendingArcRefunds.set(key, left); else pendingArcRefunds.delete(key) })
+    recorded = recordSent(p.target, h, 'cctp', p.reason, p.amount)
     recorded.catch(() => {})
   }
   try {
@@ -467,24 +561,3 @@ async function refundFromArc(p: {
   return recorded!
 }
 
-/** Refunds from Arc sent from this device that merchant-refund hasn't recorded yet (payment id → USDC). */
-const pendingArcRefunds = new Map<string, number>()
-/** What this device has sent from Arc on a payment that isn't recorded yet. */
-export const unrecordedArcRefund = (paymentId: string) => pendingArcRefunds.get(paymentId) ?? 0
-
-/**
- * Records a refund sent from Arc, retrying for a few minutes while Arc or
- * the customer's chain can't be read: the money has already left, so the
- * record mustn't be dropped after a short wait.
- */
-async function recordUntilSaved(target: { paymentId?: string; receiptId?: string }, txHash: string, reason: string, amount: number): Promise<MerchantRefund> {
-  const until = Date.now() + 5 * 60_000
-  for (;;) {
-    try { return await record(target, txHash, 'cctp', reason, amount) } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e)
-      // Pending (or the network): try again. Refused: say why.
-      if (Date.now() > until || !/moment|try again|network|fetch|timed out/i.test(msg)) throw e
-      await new Promise(r => setTimeout(r, 5000))
-    }
-  }
-}

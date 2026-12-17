@@ -19,7 +19,7 @@ import { AmountKeypad, sanitizeAmountInput } from '@/components/ui/AmountKeypad'
 import { AmountField, quickAmounts } from '@/components/ui/AmountField'
 import { formatAmount, midShortenAddress, trimTrailingZeros } from '@/lib/utils'
 import { getResumableOperation, clearResumableOperation } from '@/lib/resumableOperation'
-import { prepareBatch, findUnpayable, sendBatch, resolvePayee, batchFee } from '@/lib/batchPay'
+import { prepareBatch, findUnpayable, sendBatch, resolvePayee, batchFee, BATCH_STILL_CONFIRMING } from '@/lib/batchPay'
 import { hasAnyActivityForTx } from '@/lib/ActivityService'
 import { searchUsersDb, getUserByWalletAddress, type DbUser } from '@/lib/supabase'
 import { isValidAddress } from '@/lib/arcService'
@@ -44,7 +44,7 @@ interface Recipient {
 }
 interface TxResult {
   recipient: Recipient; txHash: string | null
-  status: 'success' | 'failed'; error?: string
+  status: 'success' | 'failed' | 'confirming'; error?: string
 }
 
 function parseCSV(text: string): Array<{ input: string; amount: number }> {
@@ -316,16 +316,26 @@ export function BulkPayoutPage() {
     }
     setStep('processing')
     // ONE Multicall3 transaction pays everyone - all or nothing.
-    const outcome = await sendBatch(resolved, { purpose: purpose || 'Payroll', resumeKey: 'bulkpay', onStatus: setProcessingStatus, prepared })
+    const outcome = await sendBatch(resolved, {
+      purpose: purpose || 'Payroll', resumeKey: 'bulkpay', onStatus: setProcessingStatus, prepared,
+      // Sent but still confirming when shown: it may land, so nothing is offered to pay again.
+      onLatePaid: () => {
+        showToastMessage('Your bulk payment went through', 'success')
+        setResults(prev => prev.map(r => r.status === 'confirming' ? { ...r, status: 'success' } : r))
+      },
+    })
     if (outcome.state === 'locked') return
     const txResults: TxResult[] = resolved.map(r => outcome.state === 'paid'
       ? { recipient: r, txHash: outcome.txHash, status: 'success' }
-      : { recipient: r, txHash: outcome.txHash, status: 'failed', error: outcome.error })
+      : outcome.state === 'confirming'
+        ? { recipient: r, txHash: outcome.txHash, status: 'confirming' }
+        : { recipient: r, txHash: outcome.txHash, status: 'failed', error: outcome.error })
     setResults(txResults); setProcessing(false); setStep('results')
   }
 
   const successCount = results.filter(r => r.status === 'success').length
   const failCount    = results.filter(r => r.status === 'failed').length
+  const confirmingCount = results.filter(r => r.status === 'confirming').length
   // Full-screen success moment when a payout lands (skipped if nothing went through).
   const [bulkFlash, setBulkFlash] = useState(false)
   useEffect(() => {
@@ -783,6 +793,9 @@ export function BulkPayoutPage() {
           <p className="text-sm text-danger">Failed</p>
         </div>
       </div>
+      {confirmingCount > 0 && (
+        <p role="status" className="bg-warning/10 border border-warning/30 rounded-2xl p-4 text-sm text-center text-text-primary">{BATCH_STILL_CONFIRMING}</p>
+      )}
       {/* The whole payout is one transaction (Multicall3): one link for it,
           not the same link on every row. */}
       {sharedTxHash && (
@@ -794,7 +807,9 @@ export function BulkPayoutPage() {
       <div className="bg-surface soft-card rounded-2xl divide-y divide-border">
         {results.map(r => (
           <div key={r.recipient.id} className="flex items-center gap-3 px-4 py-3">
-            {r.status === 'success' ? <CheckCircle className="w-5 h-5 text-success flex-shrink-0" /> : <XCircle className="w-5 h-5 text-danger flex-shrink-0" />}
+            {r.status === 'success' ? <CheckCircle className="w-5 h-5 text-success flex-shrink-0" />
+              : r.status === 'confirming' ? <Loader2 className="w-5 h-5 text-warning animate-spin flex-shrink-0" />
+              : <XCircle className="w-5 h-5 text-danger flex-shrink-0" />}
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium truncate">
                 {isExternal(r.recipient)

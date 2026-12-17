@@ -435,17 +435,18 @@ async function recordPayment(req: Request | null, i: any, chainId: string, txHas
   // Already counted (idempotent: same answer, never a second credit).
   // (Per merchant: one tx can pay two different merchants.)
   const merchantWallet = String(i.merchant_wallet).toLowerCase()
-  const { data: dup } = await db.from('merchant_payments').select('id, intent_id').eq('source_chain', chainId).eq('tx_hash', tx).eq('merchant_wallet', merchantWallet).maybeSingle()
+  const { data: dup } = await db.from('merchant_payments').select('*').eq('source_chain', chainId).eq('tx_hash', tx).eq('merchant_wallet', merchantWallet).maybeSingle()
+  // Counted as a direct payment (no order fitted when it arrived) - it may
+  // belong to this order after all. It only moves here once every check
+  // below has passed (never on a request that is then refused, pending or
+  // unproven: the direct sale must not be lost), and not if it was refunded.
+  let moveFrom: { row: any; intentId: string } | null = null
   if (dup) {
     if (dup.intent_id === i.id) return { ok: true, duplicate: true }
-    // Counted as a direct payment (no order fitted when it arrived) - it
-    // belongs to this order after all: it moves here (not if it was refunded).
     const { data: prev } = await db.from('merchant_payment_intents').select('id, direct').eq('id', dup.intent_id).maybeSingle()
     const { data: refunded } = await db.from('merchant_refunds').select('id').eq('payment_id', dup.id).limit(1)
     if (!prev?.direct || i.direct || refunded?.length) return { error: 'This transaction was already used for another payment.', status: 409 }
-    const { error: delErr } = await db.from('merchant_payments').delete().eq('id', dup.id)
-    if (delErr) return { error: 'This transaction was already used for another payment.', status: 409 }
-    await db.from('merchant_payment_intents').delete().eq('id', prev.id)
+    moveFrom = { row: dup, intentId: String(prev.id) }
   }
 
   // Confirm against the order: the order number must be this request's,
@@ -567,6 +568,14 @@ async function recordPayment(req: Request | null, i: any, chainId: string, txHas
   const late = statusNow === 'cancelled' || statusNow === 'expired' || (expiresAt != null && minedAt > 0 && minedAt > expiresAt)
   const screenFlag = await screenSender(chainId, from)
 
+  // Every check passed: the direct sale moves to this order now.
+  if (moveFrom) {
+    const { data: refundedNow } = await db.from('merchant_refunds').select('id').eq('payment_id', moveFrom.row.id).limit(1)
+    if (refundedNow?.length) return { error: 'This transaction was already used for another payment.', status: 409 }
+    const { data: gone, error: delErr } = await db.from('merchant_payments').delete()
+      .eq('id', moveFrom.row.id).eq('intent_id', moveFrom.intentId).select('id')
+    if (delErr || !gone?.length) return { error: 'This transaction was already used for another payment.', status: 409 }
+  }
   const { error: insErr } = await db.from('merchant_payments').insert({
     intent_id: i.id, merchant_wallet: merchantWallet, source_chain: chainId, tx_hash: tx, from_address: from,
     amount, method, status: 'confirmed', customer_user_id: customerUserId, customer_username: customerUsername,
@@ -574,9 +583,12 @@ async function recordPayment(req: Request | null, i: any, chainId: string, txHas
     ...(chain.route === 'direct' ? { arc_tx_hash: tx } : {}),
   })
   if (insErr) {
+    // Put the direct sale back as it was, so a failed move loses nothing.
+    if (moveFrom) await db.from('merchant_payments').insert(moveFrom.row).then(() => {}, () => {})
     if (/duplicate|unique/i.test(insErr.message)) return { ok: true, duplicate: true }
     throw insErr
   }
+  if (moveFrom) await db.from('merchant_payment_intents').delete().eq('id', moveFrom.intentId)
   // The same transfer recorded as a plain receive on another chain is this
   // order's payment now - named, so it isn't counted (or refunded) twice.
   await db.from('merchant_chain_receipts').update({ order_number: i.order_number })

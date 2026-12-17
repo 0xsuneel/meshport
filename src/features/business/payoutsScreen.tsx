@@ -25,7 +25,7 @@ import { isFullUsername, pickerProblem } from '@/lib/userSearch'
 import { shortenAddress, copyToClipboard } from '@/lib/utils'
 import { getResumableOperation, clearResumableOperation } from '@/lib/resumableOperation'
 import { hasAnyActivityForTx } from '@/lib/ActivityService'
-import { prepareBatch, findUnpayable, sendBatch, resolvePayee, batchFee, type BatchRecipient } from '@/lib/batchPay'
+import { prepareBatch, findUnpayable, sendBatch, resolvePayee, batchFee, BATCH_STILL_CONFIRMING, type BatchRecipient } from '@/lib/batchPay'
 import {
   listPayouts, savePayout, deletePayout, payoutTotal, markPayoutPaid,
   type BusinessPayout, type PayoutRecipient, type PayoutRepeat,
@@ -52,6 +52,19 @@ const REPEATS: Array<{ id: PayoutRepeat; label: string }> = [
   { id: 'none', label: 'Once' }, { id: 'weekly', label: 'Weekly' }, { id: 'monthly', label: 'Monthly' },
 ]
 const RESUME_KEY = 'staffpay'
+
+/** A salary to record once its payment is confirmed (kept with the resume marker). */
+type SalarySlip = { staffUid: string; kind: 'salary' | 'advance'; amount: number; calc?: Parameters<typeof recordSalaryPayment>[0]['calc'] }
+// Payments whose salary slips were already written this session (the late
+// confirmation and the resume check can both see the same batch land).
+const slipsWritten = new Set<string>()
+/** Writes the salary slips of a confirmed payment, once. False if any failed. */
+async function writeSlips(slips: SalarySlip[], txHash: string | null): Promise<boolean> {
+  if (!slips.length) return true
+  if (txHash) { if (slipsWritten.has(txHash)) return true; slipsWritten.add(txHash) }
+  const results = await Promise.allSettled(slips.map(x => recordSalaryPayment({ ...x, txHash })))
+  return !results.some(x => x.status === 'rejected')
+}
 
 /** Days from today to a group's next date (negative = overdue), or null when it has none. */
 function daysToDue(p: BusinessPayout): number | null {
@@ -80,6 +93,7 @@ type Run = { id: number; payoutId: string | null; name: string; nextDue: string 
   salary?: Record<string, SalaryRunRow> }
 type Phase = { kind: 'review' } | { kind: 'sending'; status: string; startedAt: number }
   | { kind: 'done'; paid: RunRow[]; total: number; txHash: string | null; seconds: number; at: number } | { kind: 'failed'; error: string }
+  | { kind: 'confirming'; txHash: string }
 
 type DraftRow = { to: string; name: string; avatar: string | null; amount: string; label: string }
 type Draft = { id?: string; name: string; repeat: PayoutRepeat; nextDue: string; rows: DraftRow[] }
@@ -118,6 +132,9 @@ export function PayoutsScreen({ open, onBack }: { open: boolean; onBack: () => v
         clearResumableOperation(RESUME_KEY)
         const id = (marker.context as any)?.payoutId as string | undefined
         if (id) await markPayoutPaid(id).catch(() => {})
+        // Salaries paid by it: their slips (so the same period isn't shown as due again).
+        const slips = ((marker.context as any)?.salaries ?? []) as SalarySlip[]
+        if (!(await writeSlips(slips, marker.txHash))) toast('Paid - but a salary slip could not be saved. Check Attendance before paying again.', 'error')
         setResuming(null); load()
         toast(`Your staff payment of ${money(Number((marker.context as any)?.totalAmount ?? 0))} went through`, 'success')
         return
@@ -324,25 +341,28 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
         toast(refused.size === 1 ? "1 person can't be paid - untick them to continue" : `${refused.size} people can't be paid - untick them to continue`, 'error')
         return
       }
+      // Salaries: each one recorded once paid (its slip; the period starts again tomorrow).
+      const slips: SalarySlip[] = initial.salary ? chosen.filter(r => initial.salary![r.key]).map(r => {
+        const s = initial.salary![r.key]
+        return { staffUid: s.staffUid, kind: s.kind, amount: Number(r.amount), calc: s.calc }
+      }) : []
+      const afterPaid = async (tx: string | null) => {
+        if (initial.payoutId) void markPayoutPaid(initial.payoutId, { log: false }).catch(() => {})
+        // Activity log: every run (saved payouts, salaries, one-off), with what was really paid.
+        void logBusiness('payout_paid', { target: initial.name, amount: total, meta: { people: chosen.length } })
+        if (!(await writeSlips(slips, tx))) toast('Paid - but a salary slip could not be saved. Check Attendance before paying again.', 'error')
+      }
       const outcome = await sendBatch(recipients, {
         purpose: initial.name, resumeKey: RESUME_KEY, prepared, payroll: { businessName },
-        context: initial.payoutId ? { payoutId: initial.payoutId } : undefined,
+        context: { ...(initial.payoutId ? { payoutId: initial.payoutId } : {}), ...(slips.length ? { salaries: slips } : {}) },
         onStatus: status => setPhase({ kind: 'sending', status, startedAt }),
+        // Still confirming when shown, landed later: recorded then.
+        onLatePaid: tx => { void afterPaid(tx).then(() => { toast(`Your staff payment of ${money(total)} went through`, 'success') }) },
       })
       if (outcome.state === 'locked') { setPhase({ kind: 'review' }); return }
       if (outcome.state === 'failed') { setPhase({ kind: 'failed', error: outcome.error }); return }
-      if (initial.payoutId) void markPayoutPaid(initial.payoutId, { log: false }).catch(() => {})
-      // Activity log: every run (saved payouts, salaries, one-off), with what was really paid.
-      void logBusiness('payout_paid', { target: initial.name, amount: total, meta: { people: chosen.length } })
-      // Salaries: each one recorded (its slip; the period starts again tomorrow).
-      if (initial.salary) {
-        const tx = (outcome as { txHash?: string }).txHash ?? null
-        const results = await Promise.allSettled(chosen.filter(r => initial.salary![r.key]).map(r => {
-          const s = initial.salary![r.key]
-          return recordSalaryPayment({ staffUid: s.staffUid, kind: s.kind, amount: Number(r.amount), calc: s.calc, txHash: tx })
-        }))
-        if (results.some(x => x.status === 'rejected')) toast('Paid - but a salary slip could not be saved. Check Attendance before paying again.', 'error')
-      }
+      if (outcome.state === 'confirming') { setPhase({ kind: 'confirming', txHash: outcome.txHash }); return }
+      await afterPaid(outcome.txHash)
       setPhase({ kind: 'done', paid: chosen, total, txHash: (outcome as { txHash?: string }).txHash ?? null,
         seconds: Math.max(1, Math.round((Date.now() - startedAt) / 1000)), at: Date.now() })
     })
@@ -438,6 +458,17 @@ function RunScreen({ open, run: initial, onBack, onEdit }: { open: boolean; run:
     // Phone: the same full success page as Pay (drawn over this screen);
     // computer: the receipt card in the panel.
     screen = { title: 'Paid', back: onBack, step: 'done', footer: isDesktop ? undefined : undefined, body: isDesktop ? doneReceipt(phase) : <div className="h-[60vh]" aria-hidden /> }
+  } else if (phase.kind === 'confirming') {
+    // Sent, not confirmed yet: no way to pay again from here (it may still land).
+    screen = { title: initial.name, back: onBack, step: 'failed',
+      footer: <div className="flex flex-col gap-2"><PrimaryBtn onClick={onBack}>Done</PrimaryBtn></div>, body: (
+        <div className="flex flex-col items-center gap-3 px-5 pt-10 pb-6 text-center">
+          <span className="size-14 rounded-full bg-warning/10 text-warning inline-flex items-center justify-center"><Loader2 className="size-7 animate-spin" /></span>
+          <p className="text-base font-semibold text-text-primary">Still confirming</p>
+          <p className="text-sm text-text-secondary max-w-[300px]">{BATCH_STILL_CONFIRMING}</p>
+          <a href={`${ARC_EXPLORER}/tx/${phase.txHash}`} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-brand-text">View on the explorer</a>
+        </div>
+    ) }
   } else if (phase.kind === 'failed') {
     screen = { title: initial.name, back: onBack, step: 'failed',
       footer: <div className="flex flex-col gap-2"><PrimaryBtn onClick={() => setPhase({ kind: 'review' })}>Back to the list</PrimaryBtn></div>, body: (
