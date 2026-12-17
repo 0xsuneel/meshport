@@ -10,6 +10,7 @@ import { listMyPayments, listChainReceipts, listMyIntents, isOwnReceipt, type Me
 import type { Store } from './businessTeam'
 import { listMyRefunds } from './merchantRefunds'
 import { groupRefunds, refundedSum, netPayments } from './refundTotals'
+import { BUSINESS_ROWS_CAP } from '@/lib/pageAll'
 
 /** Order payments + other-chain receipts with no matching order, newest first. */
 export function mergeSales(orders: MerchantPayment[], receipts: ChainReceipt[], walletAddress: string | null | undefined): MerchantPayment[] {
@@ -43,8 +44,8 @@ export function mergeSales(orders: MerchantPayment[], receipts: ChainReceipt[], 
 /** The business's sales: refunds taken off, fully refunded and own transfers left out. */
 export async function loadBusinessSales(walletAddress: string | null | undefined): Promise<MerchantPayment[]> {
   const [orders, receipts, refunds] = await Promise.all([
-    listMyPayments(500),
-    listChainReceipts(300).catch(() => [] as ChainReceipt[]),
+    listMyPayments(BUSINESS_ROWS_CAP),
+    listChainReceipts(BUSINESS_ROWS_CAP).catch(() => [] as ChainReceipt[]),
     listMyRefunds().catch(() => []),
   ])
   const byPayment = groupRefunds(refunds)
@@ -68,7 +69,7 @@ export async function loadBusinessReport(walletAddress: string | null | undefine
   const { listStores } = await import('./businessTeam')
   const [sales, intents, stores] = await Promise.all([
     loadBusinessSales(walletAddress),
-    listMyIntents(500).catch(() => [] as MerchantIntent[]),
+    listMyIntents(BUSINESS_ROWS_CAP).catch(() => [] as MerchantIntent[]),
     listStores().catch(() => [] as Store[]),
   ])
   return { sales, stores, storeOf: storeOfSale(intents, stores) }

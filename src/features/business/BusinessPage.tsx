@@ -84,6 +84,7 @@ import {
 import { errorText } from '@/lib/errorText'
 import { markBalanceRead, useStaleBalanceLabel } from '@/lib/balanceFreshness'
 import { appLocale } from '@/lib/appLocale'
+import { BUSINESS_ROWS_CAP } from '@/lib/pageAll'
 
 type ScreenId = 'reviews' | 'offers' | 'qr' | 'receive' | 'customers' | 'reports' | 'profile' | 'receipt' | 'help' | 'cashout' | 'team' | 'payouts' | 'tools' | 'activity' | 'counters' | 'links' | 'credit' | 'checkqr' | 'attendance' | 'limits' | 'appsettings' | 'paysettings'
 /** Screens a link (?screen=) can open - all but a payment's receipt. */
@@ -95,6 +96,8 @@ const linkedScreenOf = (q: URLSearchParams): ScreenId | null => {
 
 const trimZeros = (s: string) => s.includes('.') ? s.replace(/\.?0+$/, '') : s
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+/** The Reports store picker's whole-business choice. */
+const ALL_STORES = '__all_stores'
 const who = (p: MerchantPayment) => p.method === 'own_transfer' ? 'Your transfer'
   : p.customerUsername ? `${p.customerUsername}.arc`
   : /^0x0{40}$/i.test(p.from) ? 'A bridge' : `${p.from.slice(0, 6)}…${p.from.slice(-4)}`
@@ -198,6 +201,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const cached = walletAddress ? bizCache.get(walletAddress) : undefined
   const [raw, setRaw] = useState<MerchantPayment[]>(() => cached?.raw ?? [])
   const [loaded, setLoaded] = useState(() => !!cached)
+  // More payments than the Business tab reads: the statement says so.
+  const [capped, setCapped] = useState(false)
   // What the business was paid: order payments (requests, bills, Shop QR -
   // on Arc or another chain), every USDC receipt on another chain (even with
   // no order: sent straight to the address, a bridge, ...; 'direct', counted),
@@ -213,7 +218,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const load = useCallback(async () => {
     let orders: MerchantPayment[], rcpts: Awaited<ReturnType<typeof listChainReceipts>> | null
     try {
-      [orders, rcpts] = await Promise.all([listMyPayments(500, { strict: true }), listChainReceipts(300).catch(() => null)])
+      [orders, rcpts] = await Promise.all([listMyPayments(BUSINESS_ROWS_CAP, { strict: true }), listChainReceipts(BUSINESS_ROWS_CAP).catch(() => null)])
     } catch {
       if (retry.current) clearTimeout(retry.current)
       retry.current = setTimeout(() => { retry.current = null; void load() }, 4_000)
@@ -229,6 +234,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       }
       seenReceipts.current = new Set(rcpts.map(key))
     }
+    setCapped(orders.length >= BUSINESS_ROWS_CAP || receipts.length >= BUSINESS_ROWS_CAP)
     setRaw(mergeSales(orders, receipts, walletAddress)); setLoaded(true)
   }, [walletAddress])
   useEffect(() => { void load() }, [load])
@@ -305,7 +311,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const reloadCounters = useCallback(() => { listCounters().then(setCounters).catch(() => {}).finally(() => setCountersLoaded(true)) }, [])
   const reloadLinks = useCallback(() => { listPayLinks().then(setPayLinks).catch(() => {}).finally(() => setLinksLoaded(true)) }, [])
   useEffect(() => { reloadCounters(); reloadLinks() }, [reloadCounters, reloadLinks])
-  const reloadIntents = useCallback(() => { listMyIntents(500).then(setIntents).catch(() => setIntents(l => l ?? [])) }, [])
+  const reloadIntents = useCallback(() => { listMyIntents(BUSINESS_ROWS_CAP).then(setIntents).catch(() => setIntents(l => l ?? [])) }, [])
   // Home's sales card waits for the orders (the "Waiting to be paid" line
   // and each store's sales come from them) so it doesn't grow a line when
   // they land - but never more than 4 s: a slow read then shows the rest.
@@ -333,6 +339,11 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     : (p.intentId ? intentStore.get(p.intentId) : p.orderNumber ? orderStore.get(p.orderNumber) : null) ?? mainStoreId, [intentStore, orderStore, mainStoreId, businessWide])
   const inStore = (i: MerchantIntent, id: string) => (i.storeId ?? mainStoreId) === id
   const storeRaw = useMemo(() => activeStore ? raw.filter(p => storeOf(p) === activeStore.id) : raw, [raw, activeStore, storeOf])
+  // Reports can cover the whole business: with several stores, payments to
+  // the business's username or address (and other-chain receipts) belong to
+  // no store, so a store's statement alone would leave them out.
+  const [reportAll, setReportAll] = useState(false)
+  const reportRaw = reportAll && multiStore ? raw : storeRaw
   const paymentsByStore = useMemo(() => {
     const m = new Map<string, { total: number; count: number }>()
     for (const p of netOf(raw)) { const sid = storeOf(p); if (!sid) continue; const v = m.get(sid) ?? { total: 0, count: 0 }; v.total += p.amount; v.count++; m.set(sid, v) }
@@ -393,6 +404,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     avatar: p.customerUsername ? avatars.get(p.customerUsername.toLowerCase().replace(/\.arc$/, '')) ?? null : null,
     id: p.id, from: !p.customerUsername && p.payerName ? p.payerName : who(p), amount: money(p.amount), chainLabel: chainLabel(p.chain), chainLogo: chainLogoSrc(p.chain),
     time: p.createdAt, wallet: p.from, late: !!p.late, blocked: !!p.screenFlag,
+    ...(p.method === 'own_transfer' ? { own: true } : {}),
     status: refundedIds.has(p.id) ? 'refunded' as const
       // Already moved by a Settle (its receipt carries the settlement): never
       // "to settle" again, even when newer payments wait on the same chain.
@@ -1518,12 +1530,13 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       {level('offers', <OffersScreen open={stack.includes('offers')} onBack={back} stores={stores.map(x => ({ id: x.id, name: x.name }))} />)}
       {level('reports', (
         <ReportsScreen open={stack.includes('reports')} onBack={back} loading={!loaded}
-          insights={{ payments: netOf(storeRaw), waiting: money(settle.total), period, scope: stores.length > 1 ? activeStore?.name : null, compare: storeCompare }}
-          storePick={stores.length > 1 && activeStore ? { stores: storePickList, value: activeStore.id, onChange: pickStore, onManage: open('team') } : undefined}
-          statement={{ storeName: stores.length > 1 && activeStore ? `${storeName} · ${activeStore.name}` : storeName, handle,
-            payments: storeRaw.filter(p => p.method !== 'own_transfer'), refunds: activeStore ? refunds.filter(r => storeRaw.some(p => p.id === r.paymentId)) : refunds,
+          insights={{ payments: netOf(reportRaw), waiting: money(settle.total), period, scope: reportAll ? 'All stores' : stores.length > 1 ? activeStore?.name : null, compare: storeCompare }}
+          storePick={stores.length > 1 && activeStore ? { stores: [...storePickList, { id: ALL_STORES, name: 'All stores', isDefault: false }], value: reportAll ? ALL_STORES : activeStore.id,
+            onChange: id => { if (id === ALL_STORES) setReportAll(true); else { setReportAll(false); pickStore(id) } }, onManage: open('team') } : undefined}
+          statement={{ storeName: stores.length > 1 && activeStore && !reportAll ? `${storeName} · ${activeStore.name}` : storeName, handle,
+            payments: reportRaw.filter(p => p.method !== 'own_transfer'), refunds: activeStore && !reportAll ? refunds.filter(r => storeRaw.some(p => p.id === r.paymentId)) : refunds,
             settled: (history ?? []).filter(c => c.status === 'completed').map(c => ({ amount: c.arrivedAmount ?? c.amount, createdAt: c.createdAt })),
-            waiting: (chains ?? []).reduce((s, c) => s + c.balance, 0), loading: !loaded }} />
+            waiting: (chains ?? []).reduce((s, c) => s + c.balance, 0), loading: !loaded, capped }} />
       ))}
       {level('receipt', (
         <ReceiptScreen open={stack.includes('receipt')} onBack={back} storeName={storeName} handle={handle} payment={receiptFor} refunded={!!(receiptFor && refundedIds.has(receiptFor.id))}

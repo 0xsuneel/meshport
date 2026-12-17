@@ -22,6 +22,7 @@ import { IRIS } from './cctpTracker'
 import { orderMemoId as orderMemoIdOf } from './arcMemo'
 import { FORWARD_FRAME, ORDER_FRAME_NAME, hookFrame, upfrontFeesOn, upfrontQuote, sendUpfrontBurn, type UpfrontQuote } from './cctpUpfront'
 import { supabase, invokeLinked } from './supabase'
+import { pageAll } from './pageAll'
 import { subscribeWithRetry } from './chatService'
 import { describeFunctionsError } from './describeFunctionsError'
 import { ARC_EXPLORER, ARC_CHAIN_KEY } from './chainExplorers'
@@ -544,8 +545,8 @@ export const isAskedOrder = (i: { via?: string | null }) => i.via !== 'shop_qr'
 export async function listMyIntents(limit = 200): Promise<MerchantIntent[]> {
   const uid = await myAuthUid()
   if (!uid) return []
-  const { data } = await supabase.from('merchant_payment_intents').select('*').eq('merchant_auth_uid', uid)
-    .order('created_at', { ascending: false }).limit(limit)
+  const { rows: data } = await pageAll<any>((a, b) => supabase.from('merchant_payment_intents').select('*').eq('merchant_auth_uid', uid)
+    .order('created_at', { ascending: false }).order('id', { ascending: false }).range(a, b), limit)
   // Shop QR orders the customer opened but never paid aren't the merchant's
   // requests - leave them out (paid ones are real orders and stay).
   return (data ?? []).map(mapIntent).filter(i => i.via !== 'shop_qr' || i.received > 0)
@@ -598,8 +599,8 @@ export async function listMyPayments(limit = 500, opts: { strict?: boolean } = {
   const uid = await myAuthUid()
   if (!uid) return []
   // Payments on my own orders (mp_select_own), via the intent_id foreign key.
-  const { data, error } = await supabase.from('merchant_payments').select('*, merchant_payment_intents!inner(merchant_auth_uid, kind, via, personal, note, created_by_staff, order_number, counter_id, link_id, payer_name, direct)')
-    .eq('merchant_payment_intents.merchant_auth_uid', uid).order('created_at', { ascending: false }).limit(limit)
+  const { rows: data, error } = await pageAll<any>((a, b) => supabase.from('merchant_payments').select('*, merchant_payment_intents!inner(merchant_auth_uid, kind, via, personal, note, created_by_staff, order_number, counter_id, link_id, payer_name, direct)')
+    .eq('merchant_payment_intents.merchant_auth_uid', uid).order('created_at', { ascending: false }).order('id', { ascending: false }).range(a, b), limit)
   if (error && opts.strict) throw new Error(error.message || 'Could not load payments')
   return (data ?? []).map(mapPayment)
 }
@@ -1101,8 +1102,8 @@ export async function listChainReceipts(limit = 50): Promise<ChainReceipt[]> {
   if (!uid) return []
   const wallets = await myMerchantWallets(uid)
   if (!wallets.length) return []
-  const { data } = await supabase.from('merchant_chain_receipts').select('*').in('merchant_wallet', wallets)
-    .order('created_at', { ascending: false }).limit(limit)
+  const { rows: data } = await pageAll<any>((a, b) => supabase.from('merchant_chain_receipts').select('*').in('merchant_wallet', wallets)
+    .order('created_at', { ascending: false }).order('id', { ascending: false }).range(a, b), limit)
   return (data ?? []).map((r: any) => ({
     id: r.id, chain: r.source_chain, txHash: r.tx_hash, from: r.from_address ?? null, amount: Number(r.amount),
     orderNumber: r.order_number ?? null, status: r.status, createdAt: r.created_at, convertedAt: r.converted_at ?? null,

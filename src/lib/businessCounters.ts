@@ -9,11 +9,16 @@ export type Counter = { id: string; name: string; storeId: string | null; staffU
 const fail = (e: { message: string } | null) => { if (e) throw new Error(e.message.replace(/^.*?ERROR:\s*/, '')) }
 const mapCounter = (r: any): Counter => ({ id: r.id, name: r.name, storeId: r.store_id ?? null, staffUids: r.staff_uids ?? [], createdAt: r.created_at })
 
-export async function listCounters(): Promise<Counter[]> {
+/** One business's counters: `owner`'s (a staff member's view), else the signed-in owner's own. */
+export async function listCounters(owner?: string): Promise<Counter[]> {
   if (import.meta.env.VITE_E2E === '1') {
     try { if (localStorage.getItem('meshport_e2e_business') === '1') return E2E_COUNTERS } catch { /* storage off */ }
   }
-  const { data, error } = await supabase.from('business_counters').select('*').order('created_at')
+  // The owner's own counters by default (an owner who also works at another
+  // business would otherwise get that shop's counters too).
+  const biz = owner ?? (await supabase.auth.getSession()).data.session?.user?.id ?? null
+  if (!biz) return []
+  const { data, error } = await supabase.from('business_counters').select('*').eq('owner_auth_uid', biz).order('created_at')
   fail(error)
   return (data ?? []).map(mapCounter)
 }

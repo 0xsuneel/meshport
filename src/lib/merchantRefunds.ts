@@ -36,6 +36,7 @@
 import { createPublicClient, createWalletClient, encodeFunctionData, keccak256, toBytes, parseGwei, type Chain, type Hash, type Hex } from 'viem'
 import type { WalletAccount } from '@/wallet'
 import { supabase, invokeLinked } from '@/lib/supabase'
+import { pageAll, BUSINESS_ROWS_CAP } from './pageAll'
 import { subscribeWithRetry } from '@/lib/chatService'
 import { arcTransport } from '@/lib/arc'
 import { ARC_CHAIN_INLINE } from '@/blockchain/chains'
@@ -65,7 +66,8 @@ export const paymentRef = (id: string) => keccak256(toBytes(id))
 export const refundRef = (id: string, n: number) => keccak256(toBytes(refundRefText(id, n)))
 
 export async function listMyRefunds(): Promise<MerchantRefund[]> {
-  const { data } = await supabase.from('merchant_refunds').select('*').order('created_at', { ascending: false }).limit(500)
+  const { rows: data } = await pageAll<any>((a, b) => supabase.from('merchant_refunds').select('*')
+    .order('created_at', { ascending: false }).order('id', { ascending: false }).range(a, b), BUSINESS_ROWS_CAP)
   const out = (data ?? []).map(mapRefund)
   forgetRecorded(out.map(r => r.txHash))
   resumeUnsavedRefunds()

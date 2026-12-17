@@ -32,7 +32,7 @@
 //                                marks it paid (see the migration).
 
 import { checkoutPaid, CHECKOUT_PAID_TOPIC } from './checkout.ts'
-import { cctpToArc } from './cctpDirect.ts'
+import { cctpToArc, TOKEN_MESSENGER_V2, TOKEN_MESSENGERS_WITH_FEES } from './cctpDirect.ts'
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { handleOptionsFor, jsonFor } from '../_shared/cors.ts'
 import { isCronOrLegacyServiceCaller } from '../_shared/cronAuth.ts'
@@ -452,13 +452,16 @@ async function recordPayment(req: Request | null, i: any, chainId: string, txHas
   // Confirm against the order: the order number must be this request's,
   // the amount must be exactly what's due, and a paid order takes no more.
   const due = Math.max(0, Number(i.requested_amount) - Number(i.received_amount))
-  if (effectiveStatus(i) === 'paid' || (Number(i.received_amount) > 0 && due <= 0.000001)) {
-    return { error: `${orderName(i)} is already paid.`, status: 409 }
-  }
+  // Paid again (the customer paid twice, or someone else paid it too): the
+  // money is still the business's and is recorded against the order as an
+  // overpayment, so it can be seen and refunded instead of being lost. A
+  // direct sale is never pulled onto an order that is already paid.
+  const alreadyPaid = effectiveStatus(i) === 'paid' || (Number(i.received_amount) > 0 && due <= 0.000001)
+  if (alreadyPaid && moveFrom) return { error: `${orderName(i)} is already paid.`, status: 409 }
   if (order.orderNumber && order.orderNumber.toUpperCase() !== String(i.order_number).toUpperCase()) {
     return { error: `That number doesn't match this payment (${orderName(i)}).`, status: 409 }
   }
-  if (order.amount != null && Math.abs(order.amount - due) > 0.000001) {
+  if (!alreadyPaid && order.amount != null && Math.abs(order.amount - due) > 0.000001) {
     return { error: `Amount doesn't match ${orderName(i)} - $${due.toFixed(2)} USDC is due.`, status: 409 }
   }
   let receipt: any = null
@@ -526,7 +529,9 @@ async function recordPayment(req: Request | null, i: any, chainId: string, txHas
     if (solMinedAt + 60_000 < createdAt) return { error: 'This transaction was sent before the order was created.', status: 409 }
   } else if (matchedBy === 'customer') {
     if (who?.wallet && who.wallet !== from) return { error: "This transaction wasn't sent from your wallet.", status: 409 }
-    if (i.customer_wallet && String(i.customer_wallet).toLowerCase() !== from) return { error: "This transaction wasn't sent by this order's customer.", status: 409 }
+    // Only a customer the business named locks the order; one filled in from
+    // an earlier part payment doesn't stop someone else paying the rest.
+    if (i.customer_wallet && !i.customer_wallet_from_payment && String(i.customer_wallet).toLowerCase() !== from) return { error: "This transaction wasn't sent by this order's customer.", status: 409 }
     if (!who?.wallet && order.amount == null) return { error: 'Amount is required to confirm this payment.', status: 400 }
     // Without a session nothing ties the sender to whoever is asking, so a
     // transfer only confirms here when it names this order (Arc memo).
@@ -610,6 +615,10 @@ async function recordPayment(req: Request | null, i: any, chainId: string, txHas
     await notifyMerchant(merchantWallet, 'merchant_payment_screened', m.title,
       `${label} for ${orderName(i)} came from ${short(from)}, which ${m.why}. Check before you hand over goods or refund.`)
   }
+  if (alreadyPaid) {
+    await notifyMerchant(merchantWallet, 'merchant_payment_extra', `Extra payment for ${orderName(i)}`,
+      `${label} from ${customerUsername ? `${customerUsername}.arc` : short(from)} arrived after ${orderName(i)} was already paid. Refund it from the order if it was sent by mistake.`)
+  }
   if (late && statusNow === 'cancelled') {
     await notifyMerchant(merchantWallet, 'merchant_payment_late', `Payment for cancelled ${orderName(i)}`,
       `${label} from ${customerUsername ? `${customerUsername}.arc` : short(from)} arrived after ${orderName(i)} was cancelled - reopen it in Orders to count the payment, or refund it.`)
@@ -661,6 +670,14 @@ async function scanLogs(rpcs: string[], filter: Record<string, unknown>, from: n
   }
 }
 const ZERO = '0x0000000000000000000000000000000000000000'
+// CCTP V2 DepositForBurn(address indexed burnToken, uint256 amount, address
+// indexed depositor, bytes32 mintRecipient, uint32 destinationDomain, ...):
+// a payer on another chain sending straight into a business's Arc balance.
+// Nothing lands in the business's wallet on that chain, so the Transfer scan
+// never sees it; these burns are read beside it (best effort) and recorded
+// here, not only when the payer's own browser reports them.
+const DEPOSIT_FOR_BURN_TOPIC = '0x0c8c1cbdc5190613ebd485511d4e2812cfa45eecb79d845893331fedad5130a5'
+const BURN_MESSENGERS = [TOKEN_MESSENGER_V2, ...TOKEN_MESSENGERS_WITH_FEES]
 // A CCTP mint counts as the merchant's own transfer if they sent from Arc to
 // that chain within this window (the mint lands minutes after the burn).
 const OWN_TRANSFER_WINDOW_MS = 6 * 3600_000
@@ -814,18 +831,22 @@ async function readOpenOrders(): Promise<OpenOrders> {
   // title and payer details) are matched here.
   const dayAgo = Date.now() - LATE_WINDOW_MS
   const dayAgoIso = new Date(dayAgo).toISOString()
+  // Orders paid within the last day are read too, only so a second payment
+  // that names one (Arc memo) is recorded against it as an overpayment.
   const { data: open, error } = await db.from('merchant_payment_intents').select('*')
-    .in('status', ['pending', 'partially_paid', 'expired', 'cancelled'])
+    .in('status', ['pending', 'partially_paid', 'expired', 'cancelled', 'paid'])
     .eq('direct', false)
     .or('via.is.null,via.neq.shop_qr,link_id.not.is.null')
     .gt('created_at', new Date(Date.now() - 30 * 86400_000).toISOString())
-    .or(`and(status.eq.cancelled,updated_at.gt."${dayAgoIso}"),and(status.eq.cancelled,updated_at.is.null,created_at.gt."${dayAgoIso}"),and(status.neq.cancelled,expires_at.is.null),and(status.neq.cancelled,expires_at.gt."${dayAgoIso}")`)
+    .or(`and(status.eq.paid,paid_at.gt."${dayAgoIso}"),and(status.eq.cancelled,updated_at.gt."${dayAgoIso}"),and(status.eq.cancelled,updated_at.is.null,created_at.gt."${dayAgoIso}"),and(status.not.in.(cancelled,paid),expires_at.is.null),and(status.not.in.(cancelled,paid),expires_at.gt."${dayAgoIso}")`)
   if (error) throw new Error(`open orders read failed: ${error.message}`)
-  const intents = (open ?? []).filter((i: any) => i.status === 'cancelled'
+  const intents = (open ?? []).filter((i: any) => i.status === 'paid'
+    ? !!i.paid_at && new Date(i.paid_at).getTime() > dayAgo
+    : i.status === 'cancelled'
     ? new Date(i.updated_at ?? i.created_at).getTime() > dayAgo
     : !i.expires_at || new Date(i.expires_at).getTime() > dayAgo)
   // Customer wallets for orders that name a customer.
-  const custIds = [...new Set(intents.map((i: any) => i.customer_user_id).filter(Boolean))]
+  const custIds = [...new Set(intents.map((i: any) => (i.customer_user_from_payment ? null : i.customer_user_id)).filter(Boolean))]
   const custWallet = new Map<string, string>()
   if (custIds.length) {
     const { data: us } = await db.from('users').select('id, wallet_address').in('id', custIds)
@@ -930,7 +951,7 @@ async function watchDeposits(pick?: (chainId: string) => boolean, mem?: WatchCur
   const moveCursor = (chain: string, last_block: number) => cursorRows.push({ chain, last_block, updated_at: new Date().toISOString() })
   // Read every chain at the same time (the slow part is the RPC round
   // trips), then handle the payments one chain after another.
-  type Fetched = { fromBlock: number; toBlock: number; logs: any[] | null } | { error: unknown } | null
+  type Fetched = { fromBlock: number; toBlock: number; logs: any[] | null; burns?: any[] | null } | { error: unknown } | null
   const chainMs: Array<[string, number]> = []
   const chainsToRead = Object.entries(PAY_CHAINS).filter(([id]) => !pick || pick(id))
   const fetched = new Map<string, Fetched>(await Promise.all(chainsToRead.map(async ([chainId, chain]): Promise<[string, Fetched]> => {
@@ -962,16 +983,24 @@ async function watchDeposits(pick?: (chainId: string) => boolean, mem?: WatchCur
             const end = await rpc([url], 'eth_getBlockByNumber', [hex(n), false], WATCH_RPC_TIMEOUT_MS)
             if (!end?.hash) throw new Error(`node behind block ${n}`)
           }
-          const [read] = await Promise.all([
+          // CCTP burns into Arc from this chain (best effort: a failed read
+          // only skips them, the payer's app still reports its own).
+          const burnsIn = (f: number, t: number) => chain.route !== 'ub' ? Promise.resolve(null)
+            : rpc([url], 'eth_getLogs', [{ address: BURN_MESSENGERS, topics: [DEPOSIT_FOR_BURN_TOPIC, pad(chain.usdc)], fromBlock: hex(f), toBlock: hex(t) }], WATCH_RPC_TIMEOUT_MS)
+              .then((l: any) => (Array.isArray(l) ? l : null), (e: unknown) => { console.warn('[merchant-pay/watch] burns', chainId, errText(e)); return null })
+          const [read, , burnsFull] = await Promise.all([
             scanLogs([url], {
               address: isArc ? ARC_NATIVE_EMITTER : chain.usdc,
               topics: [TRANSFER_TOPIC, null, wallets.map(pad)],
             }, fromBlock, toBlock, latest, WATCH_RPC_TIMEOUT_MS),
             hasBlock(toBlock),
+            burnsIn(fromBlock, toBlock),
           ])
           // A pruned-history skip can read past toBlock: check that end too.
           if (read.toBlock > toBlock) await hasBlock(read.toBlock)
-          return [chainId, read]
+          // The Transfer read may have covered a different range: burns for that one.
+          const burns = read.fromBlock === fromBlock && read.toBlock === toBlock ? burnsFull : await burnsIn(read.fromBlock, read.toBlock)
+          return [chainId, { ...read, burns }]
         } catch (e) {
           lastErr = e
         }
@@ -996,6 +1025,76 @@ async function watchDeposits(pick?: (chainId: string) => boolean, mem?: WatchCur
       const logs = f.logs
       scanned += 1
       const blockTime = new Map<string, number>()
+      // One CCTP burn into `to`'s Arc balance: the order it names (or the one
+      // order it exactly pays), parked for review when several could fit, or
+      // else a shop payment. Returns 1 when something was recorded.
+      const recordBurn = async (tx: string, to: string, blockNumber: string): Promise<number> => {
+        const [{ data: known }, { data: queued }] = await Promise.all([
+          db.from('merchant_payments').select('id').eq('source_chain', chainId).eq('tx_hash', tx).eq('merchant_wallet', to).maybeSingle(),
+          db.from('merchant_unmatched_deposits').select('id').eq('source_chain', chainId).eq('tx_hash', tx).eq('merchant_wallet', to).maybeSingle(),
+        ])
+        if (known || queued) return 0
+        const [t, r] = await Promise.all([
+          rpc(chain.rpcs, 'eth_getTransactionByHash', [tx]).catch(() => null),
+          rpc(chain.rpcs, 'eth_getTransactionReceipt', [tx]).catch(() => null),
+        ])
+        const via = cctpToArc(t, r, chain.usdc, to)
+        if (!via) return 0
+        const from = via.from
+        if (from === to || GATEWAY_CONTRACTS.has(from) || isKnownInternalContract(from, P2P_ESCROWS)) return 0
+        if (!blockTime.has(blockNumber)) {
+          const b = await rpc(chain.rpcs, 'eth_getBlockByNumber', [blockNumber, false]).catch(() => null)
+          blockTime.set(blockNumber, b?.timestamp ? parseInt(b.timestamp, 16) * 1000 : Date.now())
+        }
+        const at = blockTime.get(blockNumber)!
+        const mine = intents.filter((i: any) => String(i.merchant_wallet).toLowerCase() === to && new Date(i.created_at).getTime() <= at + 60_000)
+        const isLate = (i: any) => i.status === 'cancelled' || i.status === 'expired' || (!!i.expires_at && new Date(i.expires_at).getTime() < at)
+        const custOf = (i: any) => (i.customer_user_id && !i.customer_user_from_payment ? custWallet.get(String(i.customer_user_id)) : null) ?? null
+        const paidOnes = mine.filter((i: any) => i.status === 'paid')
+        const live = mine.filter((i: any) => i.status !== 'paid' && !isLate(i))
+        const lateOnes = mine.filter((i: any) => i.status !== 'paid' && isLate(i))
+        const ids = new Set(via.memoIds)
+        const byMemo = (list: any[]) => list.find((i: any) => ids.has(memoIdOf(String(i.code))) && (!custOf(i) || custOf(i) === from))
+        let target: any = ids.size ? (byMemo(live) ?? byMemo(lateOnes) ?? byMemo(paidOnes)) : undefined
+        if (!target) {
+          const dueOf = (i: any) => Number(i.requested_amount) - Number(i.received_amount)
+          const allowed = live.filter((i: any) => { const cw = custOf(i); return !cw || cw === from })
+          const exact = allowed.filter((i: any) => Math.abs(dueOf(i) - via.amount) <= 0.000001)
+          const theirs = live.filter((i: any) => custOf(i) === from)
+          const close = allowed.filter((i: any) => !custOf(i) && Math.abs(dueOf(i) - via.amount) <= Math.max(0.1 * dueOf(i), 0.01))
+          if (exact.length === 1) target = exact[0]
+          else if (theirs.length === 1) target = theirs[0]
+          else if (exact.length || theirs.length || close.length) {
+            const list = exact.length ? exact : theirs.length ? theirs : close
+            await db.from('merchant_unmatched_deposits').insert({
+              merchant_wallet: to, source_chain: chainId, tx_hash: tx, from_address: from, amount: via.amount,
+              reason: exact.length ? 'multiple_orders' : 'amount_mismatch', candidate_codes: list.map((c: any) => c.code),
+            })
+            review += 1
+            return 0
+          }
+        }
+        if (target) {
+          const out: any = await recordPayment(null, target, chainId, tx, null, { orderNumber: null, amount: null }, 'watcher', { minedAt: at })
+          if (!out?.ok || out.duplicate) return 0
+          const { data: fresh } = await db.from('merchant_payment_intents').select('*').eq('id', target.id).maybeSingle()
+          const k = intents.indexOf(target)
+          if (k >= 0) { if (fresh && ['pending', 'partially_paid', 'expired', 'paid'].includes(fresh.status)) intents[k] = fresh; else intents.splice(k, 1) }
+          return 1
+        }
+        if (!merchantWallets.has(to)) return 0
+        // No order: a shop payment into the business's Arc balance (stored as
+        // external_arc, like the payer's app reports it - see shop_pay).
+        const screen = await screenSender(chainId, from)
+        const { data: out, error: dErr } = await db.rpc('merchant_record_direct', {
+          p_wallet: to, p_tx: tx, p_from: from, p_amount: via.amount, p_screen: screen, p_chain: chainId,
+        })
+        if (dErr) { console.error('[merchant-pay/watch] burn direct', chainId, tx, dErr.message); return 0 }
+        if (out !== 'recorded') return 0
+        await db.from('merchant_payments').update({ method: 'external_arc' })
+          .eq('source_chain', chainId).eq('tx_hash', tx).eq('merchant_wallet', to).eq('method', 'external_ub')
+        return 1
+      }
       // Lowest block holding a mint we couldn't explain yet: rescanned next run.
       let holdBlock: number | null = null
       for (const log of logs ?? []) {
@@ -1053,11 +1152,13 @@ async function watchDeposits(pick?: (chainId: string) => boolean, mem?: WatchCur
         })
         const isLate = (i: any) => i.status === 'cancelled' || i.status === 'expired'
           || (!!i.expires_at && new Date(i.expires_at).getTime() < at)
-        const live = mine.filter((i: any) => !isLate(i))
-        const lateOnes = mine.filter((i: any) => isLate(i)
+        const paidOnes = mine.filter((i: any) => i.status === 'paid')
+        const live = mine.filter((i: any) => i.status !== 'paid' && !isLate(i))
+        const lateOnes = mine.filter((i: any) => i.status !== 'paid' && isLate(i)
           && (i.status === 'cancelled' || !i.expires_at || at - new Date(i.expires_at).getTime() <= LATE_WINDOW_MS))
         const dueOf = (i: any) => Number(i.requested_amount) - Number(i.received_amount)
-        const custOf = (i: any) => (i.customer_user_id ? custWallet.get(String(i.customer_user_id)) : null) ?? null
+        // The customer an order was made for (not one filled in from a part payment).
+        const custOf = (i: any) => (i.customer_user_id && !i.customer_user_from_payment ? custWallet.get(String(i.customer_user_id)) : null) ?? null
         // An order naming a customer only ever takes deposits from that customer.
         const allowed = live.filter((i: any) => { const cw = custOf(i); return !cw || cw === from })
 
@@ -1068,7 +1169,7 @@ async function watchDeposits(pick?: (chainId: string) => boolean, mem?: WatchCur
             // Refresh what's still due for the next deposit in this run.
             const { data: fresh } = await db.from('merchant_payment_intents').select('*').eq('id', i.id).maybeSingle()
             const k = intents.indexOf(i)
-            if (k >= 0) { if (fresh && ['pending', 'partially_paid', 'expired'].includes(fresh.status)) intents[k] = fresh; else intents.splice(k, 1) }
+            if (k >= 0) { if (fresh && ['pending', 'partially_paid', 'expired', 'paid'].includes(fresh.status)) intents[k] = fresh; else intents.splice(k, 1) }
           }
         }
         const park = async (list: any[], reason: 'multiple_orders' | 'amount_mismatch') => {
@@ -1080,12 +1181,13 @@ async function watchDeposits(pick?: (chainId: string) => boolean, mem?: WatchCur
         }
 
         // 0) Sent with the order attached (Arc memo): that order, whatever the
-        //    amount - also an expired or cancelled one (recorded late).
+        //    amount - also an expired or cancelled one (recorded late), or one
+        //    already paid (recorded as an overpayment).
         if (isArc && mine.length) {
           const ids = new Set(await txMemoIds(chain.rpcs, tx))
           // An order made for a named customer still only takes that customer's payment.
           const byMemo = (list: any[]) => list.find((i: any) => ids.has(memoIdOf(String(i.code))) && (!custOf(i) || custOf(i) === from))
-          const named = ids.size ? (byMemo(live) ?? byMemo(lateOnes)) : undefined
+          const named = ids.size ? (byMemo(live) ?? byMemo(lateOnes) ?? byMemo(paidOnes)) : undefined
           if (named) { await record(named); return }
         }
 
@@ -1187,6 +1289,28 @@ async function watchDeposits(pick?: (chainId: string) => boolean, mem?: WatchCur
               await notifyMerchant(to, 'merchant_payment_screened', m.title,
                 `${usd2(amount)} USDC on ${chain.label} came from ${short(sender)}, which ${m.why}. Check before you hand over goods or refund.`)
             }
+          }
+        }
+      }
+      // CCTP burns paying a business straight into its Arc balance.
+      if (!isArc && f.burns?.length) {
+        const watched = new Set([...orderWallets, ...merchantWallets])
+        const done = new Set<string>()
+        for (const bl of f.burns) {
+          const tx = String(bl?.transactionHash ?? '').toLowerCase()
+          if (!/^0x[0-9a-f]{64}$/.test(tx) || done.has(tx)) continue
+          done.add(tx)
+          // Any 32-byte word of the event that is a watched address (the
+          // mint recipient); cctpToArc below checks the burn itself.
+          const data = String(bl.data ?? '').replace(/^0x/, '').toLowerCase()
+          const recipients = new Set<string>()
+          for (let k = 0; k + 64 <= data.length; k += 64) {
+            const w = data.slice(k, k + 64)
+            if (w.startsWith('000000000000000000000000') && watched.has('0x' + w.slice(24))) recipients.add('0x' + w.slice(24))
+          }
+          for (const to of recipients) {
+            try { matched += await recordBurn(tx, to, String(bl.blockNumber)) }
+            catch (e) { console.error('[merchant-pay/watch] burn', chainId, tx, errText(e)) }
           }
         }
       }
@@ -1363,8 +1487,20 @@ Deno.serve(async (req: Request) => {
           .eq('source_chain', chainId).eq('tx_hash', tx).eq('merchant_wallet', wallet).eq('method', 'external_ub')
         if (mErr) console.error('[merchant-pay/shop_pay] cctp method', tx, mErr.message)
       }
+      // Already recorded (the background recorder got there first): tag it
+      // only while it's fresh and untagged. Anyone can call this with any old
+      // transaction, so it must not move a past payment to another store or
+      // counter.
       if (out === 'exists' && (store || counter || note)) {
-        await db.rpc('merchant_tag_direct', { p_wallet: wallet, p_tx: tx, p_store: store, p_counter: counter, p_note: note || null, p_chain: chainId })
+        const { data: pr } = await db.from('merchant_payments').select('intent_id')
+          .eq('source_chain', chainId).eq('tx_hash', tx).eq('merchant_wallet', wallet).limit(1).maybeSingle()
+        const { data: it } = pr?.intent_id
+          ? await db.from('merchant_payment_intents').select('direct, store_id, counter_id, created_at').eq('id', pr.intent_id).maybeSingle()
+          : { data: null as any }
+        const fresh = it?.created_at && Date.now() - Date.parse(String(it.created_at)) < 30 * 60_000
+        if (it?.direct && !it.store_id && !it.counter_id && fresh) {
+          await db.rpc('merchant_tag_direct', { p_wallet: wallet, p_tx: tx, p_store: store, p_counter: counter, p_note: note || null, p_chain: chainId })
+        }
       }
       return jsonFor(req, { ok: true, result: out })
     } catch (e) {
@@ -1458,7 +1594,21 @@ Deno.serve(async (req: Request) => {
           .eq('staff_auth_uid', who.authUid).eq('status', 'active').maybeSingle()).data
       if (who?.authUid !== i.merchant_auth_uid && !ownStaffCharge) return jsonFor(req, { error: 'Not found' }, 404)
       if (!['pending', 'expired'].includes(effectiveStatus(i)) || Number(i.received_amount) > 0) return jsonFor(req, { error: 'A payment was already made on this request.' }, 409)
-      await db.from('merchant_payment_intents').update({ status: 'cancelled' }).eq('id', i.id)
+      // Only from the state just read and with nothing received, so a payment
+      // that lands meanwhile is never overwritten by the cancel.
+      const { data: moved, error: cErr } = await db.from('merchant_payment_intents').update({ status: 'cancelled' })
+        .eq('id', i.id).eq('status', i.status).or('received_amount.is.null,received_amount.eq.0').select('id')
+      if (cErr) throw cErr
+      if (!moved?.length) return jsonFor(req, { error: 'A payment just arrived on this request - refresh to see it.' }, 409)
+      // A payment recorded a moment before (its total not counted yet): put
+      // the order back as it was and count it, instead of cancelling over it.
+      const { data: paidNow } = await db.from('merchant_payments').select('id').eq('intent_id', i.id).limit(1)
+      if (paidNow?.length) {
+        await db.from('merchant_payment_intents').update({ status: i.status }).eq('id', i.id).eq('status', 'cancelled')
+        const { error: rcErr } = await db.rpc('merchant_intent_recompute', { p_intent: i.id })
+        if (rcErr) throw rcErr
+        return jsonFor(req, { error: 'A payment just arrived on this request - refresh to see it.' }, 409)
+      }
       return jsonFor(req, publicView({ ...i, status: 'cancelled' }, []))
     }
 

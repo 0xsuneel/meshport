@@ -18,11 +18,12 @@ import { isMerchantClaim, useMerchant } from '@/lib/merchant'
 import { chainLogoSrc } from '@/lib/chainLogos'
 import { withChainReceipts, customersOf, customerKey } from '@/features/merchant/BusinessMoney'
 import { SkeletonRows } from '@/components/ui/Skeleton'
+import { BUSINESS_ROWS_CAP } from '@/lib/pageAll'
 
 type Period = 'week' | 'month' | 'year'
 
 const PERIOD_LABEL: Record<Period, string> = { week: 'This Week', month: 'This Month', year: 'This Year' }
-const PREV_LABEL: Record<Period, string> = { week: 'last week', month: 'last month', year: 'last year' }
+const PREV_LABEL: Record<Period, string> = { week: 'this time last week', month: 'this time last month', year: 'this time last year' }
 
 function periodRange(period: Period, back = 0): [number, number] {
   const now = new Date()
@@ -110,9 +111,9 @@ export function BusinessInsightsPage() {
     if (!walletAddress) return
     let cancelled = false
     Promise.all([
-      listMyPayments(1000).catch(() => []),
-      listMyIntents(500).catch(() => []),
-      listChainReceipts(1000).catch(() => []),
+      listMyPayments(BUSINESS_ROWS_CAP).catch(() => []),
+      listMyIntents(BUSINESS_ROWS_CAP).catch(() => []),
+      listChainReceipts(BUSINESS_ROWS_CAP).catch(() => []),
       fetchActivity(walletAddress, { limit: 300 }).catch(() => []),
     ]).then(([p, i, r, acts]) => {
       if (cancelled) return
@@ -128,7 +129,10 @@ export function BusinessInsightsPage() {
 
   const s = useMemo(() => {
     const cur = periodRange(period, 0)
-    const prev = periodRange(period, 1)
+    // The period so far vs the same stretch of the one before (1st to today's
+    // date last month), not the whole of it, which made every period look down.
+    const prevFull = periodRange(period, 1)
+    const prev: [number, number] = [prevFull[0], Math.min(prevFull[1], prevFull[0] + (Date.now() - cur[0]))]
     const curPay = payments.filter(p => inRange(p.createdAt, cur))
     const prevPay = payments.filter(p => inRange(p.createdAt, prev))
     const revenue = curPay.reduce((a, p) => a + p.amount, 0)

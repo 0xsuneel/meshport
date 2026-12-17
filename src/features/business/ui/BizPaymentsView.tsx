@@ -109,10 +109,12 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
   // A part refund counts once, in Refunded (Received used to leave out
   // fully refunded payments but keep part-refunded ones whole, and Net
   // didn't take refunds off, so it didn't match Home's total).
-  const total = shown.reduce((t, p) => t + num(p.amount), 0)
-  const refunded = Math.min(total, shown.reduce((t, p) => t + refundedOf(p.id), 0))
+  // The owner's own transfers between chains are listed but never received money.
+  const counted = shown.filter(p => !p.own)
+  const total = counted.reduce((t, p) => t + num(p.amount), 0)
+  const refunded = Math.min(total, counted.reduce((t, p) => t + refundedOf(p.id), 0))
   // Payment charges: what MeshPort kept, less what came back on refunds.
-  const charges = shown.reduce((t, p) => t + Math.max(0, (p.charges ?? 0) - (p.chargesReturned ?? 0)), 0)
+  const charges = counted.reduce((t, p) => t + Math.max(0, (p.charges ?? 0) - (p.chargesReturned ?? 0)), 0)
   const net = Math.max(0, total - refunded - charges)
   const filtered = tab !== 'all' || date !== 'all' || !!store || !!staff || !!via || !!q.trim()
   const clearFilters = () => { setTab('all'); setDate('all'); setStore(''); setStaff(''); setVia(''); setQ(''); setSearching(false) }
@@ -157,7 +159,7 @@ export function BizPaymentsView({ loading, payments, onPayment, refundedOf, open
 
       {/* Totals for what's shown */}
       <div className="mx-4 mt-3 rounded-[20px] bg-card border border-card-border px-4 py-3 grid grid-cols-3 gap-2">
-        <div><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : shown.length}</p><p className="text-[12px] text-text-muted">Payments</p></div>
+        <div><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : counted.length}</p><p className="text-[12px] text-text-muted">Payments</p></div>
         <div className="text-center"><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : usd(total)}</p><p className="text-[12px] text-text-muted">Received</p></div>
         <div className="text-right"><p className="text-[17px] font-bold tabular-nums text-text-primary">{loading ? '–' : usd(refunded)}</p><p className="text-[12px] text-text-muted">Refunded</p></div>
         {!loading && (charges > 0 || refunded > 0) && (
