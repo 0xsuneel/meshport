@@ -20,7 +20,7 @@ import {
 } from '@/lib/onchainNames'
 import { decideSignIn, foundAccountOf, type AuthMode, type AccessDecision } from '@/lib/accountRules'
 import { AccountRuleNotice } from './AccountRuleNotice'
-import { refreshMerchant } from '@/lib/merchant'
+import { primeAccountKind } from '@/lib/merchant'
 import type { User } from '@/types'
 import type { WalletAccount } from '@/wallet'
 import { CIRCLE_SOURCE } from '@/wallet/circleWallet'
@@ -456,6 +456,9 @@ export function ClaimUsernamePage() {
     // Chats ready as Home opens (the session was linked during the passcode
     // step - lib/warmSignIn).
     void import('@/lib/supabase').then(m => m.fetchConversations(existing.id)).catch(() => {})
+    // Its own type (a business opens the business app), set before Home.
+    const found = foundAccountOf(existing)
+    if (found !== 'none') primeAccountKind(found)
     clearAuthIntent()
     navigate(getAndClearReturnTo() || '/', { replace: true })
   }
@@ -592,7 +595,9 @@ export function ClaimUsernamePage() {
       .then(r => { if (r.status === 'registered') showToastMessage(`${handle}.arc is registered on Arc`, 'success') })
       .catch(() => {})
     clearAuthIntent()
-    void refreshMerchant()
+    // Home opens as the type just made (a load started before the account
+    // was a business can no longer answer "personal").
+    primeAccountKind(signupKind)
 
     setUsername(handle)
     setLoading(false)
