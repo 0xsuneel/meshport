@@ -19,23 +19,25 @@ describe('Unified Balance fees', () => {
     expect(ubSpendCost(fees)).toBeCloseTo(MAX_FEE, 9)
   })
 
-  it('Receiver Gets is exactly what the send mints: deposit − maxFee − headroom', () => {
-    const b = ubFeeBreakdown(10, fees)
-    expect(b.receiverGets).toBeCloseTo(ubSpendAmount(10, MAX_FEE), 9)
-    expect(b.receiverGets).toBeCloseTo(10 - MAX_FEE - ubSpendMargin(MAX_FEE), 9)
+  it('the receiver gets the whole amount: the fees are added on top', () => {
+    const b = ubFeeBreakdown(1.1, fees)
+    expect(b.receiverGets).toBe(1.1)
+    expect(b.deposit).toBeCloseTo(1.1 + MAX_FEE + ubSpendMargin(MAX_FEE), 5)
+    // What the deposit allows to be sent is the amount itself, not less.
+    expect(ubSpendForShown(ubSpendAmount(b.deposit, b.spendOverhead), b.receiverGets)).toBe(1.1)
   })
 
-  it('every row adds up: You Send − all rows = Receiver Gets, forwarding fee counted once', () => {
+  it('every row adds up: amount + all rows = what is deposited, forwarding fee counted once', () => {
     const b = ubFeeBreakdown(10, fees)
     expect(b.forwarderFee).toBeCloseTo(0.016389, 9)
-    expect(10 - (fees.providerFee + b.forwarderFee + b.networkFee)).toBeCloseTo(b.receiverGets, 9)
+    expect(10 + fees.providerFee + b.forwarderFee + b.networkFee).toBeCloseTo(b.deposit, 5)
     expect(b.totalFee).toBeCloseTo(MAX_FEE + ubSpendMargin(MAX_FEE), 9)
   })
 
-  it('a custom fee comes out of what is minted', () => {
+  it('a custom fee is covered by the deposit too', () => {
     const b = ubFeeBreakdown(10, { ...fees, kitFee: 0.05 })
-    expect(b.receiverGets).toBeCloseTo(ubSpendAmount(10, MAX_FEE) - 0.05, 9)
-    expect(b.totalFee).toBeCloseTo(10 - b.receiverGets, 9)
+    expect(b.receiverGets).toBe(10)
+    expect(ubSpendAmount(b.deposit, b.spendOverhead)).toBeGreaterThanOrEqual(10.05 - 1e-9)
   })
 
   it('USDC fees only; a total-only quote is used as the fee', () => {
@@ -54,7 +56,6 @@ describe('Unified Balance fees', () => {
   })
 
   it('never negative', () => {
-    expect(ubFeeBreakdown(0.01, fees).receiverGets).toBe(0)
     expect(ubSpendAmount(0.01, 1)).toBe(0)
   })
 })
@@ -71,29 +72,27 @@ describe('a forwarded spend never asks for more than was deposited', () => {
   it('value + maxFee fits in the deposit + dust', () => {
     const dust = 0.012099
     const maxFee = 0.00005 + 0.0015 + 0.052651 // what Gateway takes besides the value
-    const send = ubSpendAmount(1, ubSpendCost(base), dust)
-    expect(send + maxFee).toBeLessThanOrEqual(1 + dust + 1e-9)
-    expect(ubFeeBreakdown(1, base, dust).receiverGets).toBeCloseTo(send, 9)
+    const b = ubFeeBreakdown(1, base, dust)
+    const send = ubSpendAmount(b.deposit, ubSpendCost(base), dust)
+    expect(send).toBeGreaterThanOrEqual(1 - 1e-9)
+    expect(send + maxFee).toBeLessThanOrEqual(b.deposit + dust + 1e-9)
   })
 })
 
 describe('the receiver gets what Review showed', () => {
   const quote = { providerFee: 0.00005, gasFee: 0.0098, kitFee: 0, forwarderFee: 0 }
+  const review = ubFeeBreakdown(1, quote)
+  const allowedAt = (gasFee: number) => ubSpendAmount(review.deposit, ubSpendCost({ ...quote, gasFee }))
   it('sends Review\'s figure when the fee is unchanged', () => {
-    const shown = ubFeeBreakdown(1, quote).receiverGets
-    expect(ubSpendForShown(ubSpendAmount(1, ubSpendCost(quote)), shown)).toBe(shown)
+    expect(ubSpendForShown(allowedAt(0.0098), review.receiverGets)).toBe(1)
   })
   it('still sends Review\'s figure when the fee fell since', () => {
-    const shown = ubFeeBreakdown(1, quote).receiverGets
-    const lower = { ...quote, gasFee: 0.005 }
-    const allowed = ubSpendAmount(1, ubSpendCost(lower))
-    expect(allowed).toBeGreaterThan(shown)
-    expect(ubSpendForShown(allowed, shown)).toBe(shown)
+    expect(allowedAt(0.005)).toBeGreaterThan(1)
+    expect(ubSpendForShown(allowedAt(0.005), review.receiverGets)).toBe(1)
   })
   it('sends less only when the fee rose past what the deposit covers', () => {
-    const shown = ubFeeBreakdown(1, quote).receiverGets
-    const allowed = ubSpendAmount(1, ubSpendCost({ ...quote, gasFee: 0.02 }))
-    expect(ubSpendForShown(allowed, shown)).toBe(allowed)
+    expect(allowedAt(0.02)).toBeLessThan(1)
+    expect(ubSpendForShown(allowedAt(0.02), review.receiverGets)).toBe(allowedAt(0.02))
   })
   it('uses the fresh figure when Review had none', () => {
     expect(ubSpendForShown(0.98, 0)).toBe(0.98)

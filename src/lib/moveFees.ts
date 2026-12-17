@@ -38,6 +38,8 @@ export function moveBreakdown(kind: 'bring' | 'transfer', p: {
   /** Bring: the burned (CCTP) or deposited (Unified Balance) amount. */
   claimedAmount?: number | null
   meshportFee?: number | null
+  /** Transfer: Gateway's fee paid on top of `amount` (Unified Balance). */
+  feeOnTop?: number | null
   status?: string
 }): MoveBreakdown | null {
   if (p.status && p.status !== 'completed') return null
@@ -48,8 +50,9 @@ export function moveBreakdown(kind: 'bring' | 'transfer', p: {
     if (sent == null || arrived > sent + 0.000001) return null
     // MeshPort's fee (router transfers) is paid on top of the amount sent.
     const meshport = Math.max(0, num(p.meshportFee) ?? 0)
-    const network = micro(Math.max(0, sent - arrived))
-    return { sent: micro(sent + meshport), received: arrived, fees: micro(network + meshport), meshportFee: micro(meshport), networkFee: network }
+    const onTop = Math.max(0, num(p.feeOnTop) ?? 0)
+    const network = micro(Math.max(0, sent - arrived) + onTop)
+    return { sent: micro(sent + meshport + onTop), received: arrived, fees: micro(network + meshport), meshportFee: micro(meshport), networkFee: network }
   }
   // Bring: a completed row's amount is what arrived (Activity rewrites it on completion).
   const received = arrived ?? num(p.amount)

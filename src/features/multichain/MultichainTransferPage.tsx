@@ -3,7 +3,7 @@ import { prepareSigner, getReadySigner } from '@/lib/paymentReadiness'
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react'
 import { prewarmCamera } from '@/lib/scannerPrewarm'
 import { PanelScanner } from '@/features/scanner/PanelScanner'
-import { ubFeeBreakdown, ubSpendAmount, ubQuoteFees, ubSpendForShown } from '@/lib/transferFees'
+import { ubFeeBreakdown, ubSpendAmount, ubQuoteFees, ubSpendForShown, ubDepositFor } from '@/lib/transferFees'
 import { EASE_OUT, PUSH_OPEN_MS, PUSH_EASE_CSS, DESKTOP_FADE_KEYFRAMES, DESKTOP_FADE_MS } from '@/lib/motion'
 import { pushLook } from '@/lib/pushLook'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -235,8 +235,10 @@ interface FeeEstimate {
   totalFee: number
   /** What the wallet needs on top of the amount (the balance check). */
   onTop: number
-  /** Unified Balance only: the Gateway fee + burn gas held back from the spend (see handleConfirm). */
+  /** Unified Balance only: the Gateway fee + burn gas added to the deposit (see handleConfirm). */
   spendOverhead: number
+  /** Unified Balance only: Arc gas for the deposit transaction. */
+  arcGas?: number
   receiverGets: number
   /** The live fee couldn't be fetched - these are rough stand-in numbers, retried shortly. */
   approx?: boolean
@@ -1541,9 +1543,8 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
         // handleConfirm can actually deposit once the gas reserve is
         // carved out.
         // Three independent reads at once (they ran one after another): Arc's
-        // deposit gas, the Arc Unified Balance dust, and Circle's quote - the
-        // quote for the amount the deposit will most likely be; asked again
-        // only if the fresh gas figure changes that amount.
+        // deposit gas, the Arc Unified Balance dust, and Circle's quote - for
+        // the whole amount, which the receiver gets (the fees are on top).
         const gasP: Promise<number> = ubDepositCompletedRef.current
           ? Promise.resolve(ubDepositGasRef.current)
           : import('@/lib/arcService').then(m => m.estimateUbDepositGas()).catch(() => ubDepositGasRef.current)
@@ -1554,8 +1555,6 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
             .then(rows => rows.filter(r => r.chain === ARC_CHAIN_KEY).reduce((t, r) => t + r.confirmed, 0))
             .catch(() => 0)
           : Promise.resolve(null)
-        const targetFor = (gas: number) => Math.min(numAmount, Math.max(0, balance - gas))
-
         // `from` takes an allocations object, not a bare adapter array -
         // `[{ adapter }]` silently satisfied the `any`-typed call but isn't
         // the shape the SDK actually expects (see "Select source
@@ -1582,15 +1581,8 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
         const quoteFor = (amount: number): Promise<any> => gatewaySelfMintsTo(chain.sdk)
           ? ubQuote(amount, { chain: chain.sdk as any, recipientAddress: address, adapter, useForwarder: false }).catch(() => ubQuote(amount, forwarderTo))
           : ubQuote(amount, forwarderTo)
-        const guess = targetFor(ubDepositGasRef.current)
-        const guessQuote = quoteFor(guess)
-        guessQuote.catch(() => {}) // awaited below unless the amount changes
-        ubDepositGasRef.current = await gasP
-        const ubTargetAmount = targetFor(ubDepositGasRef.current)
-        const [est, arcUb] = await Promise.all([
-          ubTargetAmount.toFixed(6) === guess.toFixed(6) ? guessQuote : quoteFor(ubTargetAmount),
-          dustP,
-        ])
+        const [est, arcUb, gas] = await Promise.all([quoteFor(numAmount), dustP, gasP])
+        ubDepositGasRef.current = gas
         if (arcUb !== null) {
           ubArcDustRef.current = arcUb > 0 && arcUb < UB_MIN_SWEEP ? arcUb : 0
           ubArcHeldRef.current = arcUb
@@ -1601,8 +1593,8 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
         // in for the send's headroom.
         const quoted = ubQuoteFees(est)
         const { providerFee, kitFee } = quoted
-        const { spendOverhead, networkFee, forwarderFee, totalFee, receiverGets } =
-          ubFeeBreakdown(ubTargetAmount, quoted, ubArcDustRef.current)
+        const { spendOverhead, networkFee, forwarderFee, totalFee, deposit, receiverGets } =
+          ubFeeBreakdown(numAmount, quoted, ubArcDustRef.current)
 
         const fresh: FeeEstimate = {
           bridgeFee:    providerFee,
@@ -1610,9 +1602,10 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
           networkFee,
           forwarderFee,
           totalFee,
-          // Only Arc's own gas for the deposit transaction is paid from the
-          // wallet beyond the amount (the deposit is capped to leave it).
-          onTop:        ubDepositGasRef.current,
+          // Paid from the wallet beyond the amount: the Gateway fees (part of
+          // the deposit) and Arc's own gas for the deposit transaction.
+          onTop:        deposit - numAmount + ubDepositGasRef.current,
+          arcGas:       ubDepositGasRef.current,
           spendOverhead,
           receiverGets,
           loading: false,
@@ -1715,8 +1708,9 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
       const totalFee = bridgeFee + networkFee + forwarderFee
       const fresh: FeeEstimate = {
         bridgeFee, kitFee: 0, networkFee, forwarderFee, totalFee,
-        onTop: chain.ub ? ubDepositGasRef.current : totalFee, spendOverhead: bridgeFee + networkFee,
-        receiverGets: Math.max(0, (chain.ub ? Math.min(numAmount, Math.max(0, balance - ubDepositGasRef.current)) : numAmount) - totalFee),
+        onTop: chain.ub ? totalFee + ubDepositGasRef.current : totalFee, spendOverhead: bridgeFee + networkFee,
+        ...(chain.ub ? { arcGas: ubDepositGasRef.current } : {}),
+        receiverGets: chain.ub ? numAmount : Math.max(0, numAmount - totalFee),
         approx: true, loading: false, error: '',
       }
       notifyIfFeeChanged(fresh, silent)
@@ -1896,7 +1890,8 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
     // `feeEstimate` right now is what they saw and confirmed against. We
     // sign and broadcast against that number rather than firing another SDK
     // call from the passcode screen.
-    if (!validateGasBalance()) {
+    // Resuming a Unified Balance send: the deposit already left the wallet.
+    if (!(chain.ub && ubDepositCompletedRef.current) && !validateGasBalance()) {
       // validateGasBalance() only sets `gasWarning`, which is rendered on
       // the 'form' step - but by the time someone's entered their passcode
       // here on 'confirm', they're nowhere near that step. The function
@@ -2161,15 +2156,18 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
         // If that spend fails, nothing moved (no deposit was made, so no Recover
         // card either) and this session deposits as usual from then on.
         let fromHeld = false
-        if (!resumingFromPriorDeposit && !ubHeldUnusableRef.current && senderAddress && ubArcHeldRef.current >= numAmount) {
+        // What it takes from the balance: the amount and Review's fees on top.
+        const heldNeed = feeEstimateKey === feeRequestKey && !feeEstimate.approx && feeEstimate.spendOverhead > 0
+          ? ubDepositFor(numAmount + feeEstimate.kitFee, feeEstimate.spendOverhead, ubArcDustRef.current) : null
+        if (heldNeed !== null && !resumingFromPriorDeposit && !ubHeldUnusableRef.current && senderAddress && ubArcHeldRef.current >= heldNeed) {
           const stuck = await import('@/lib/ubFundRecovery').then(m => m.listUbStuckTransfers(senderAddress)).catch(() => null)
-          if (stuck) fromHeld = ubArcHeldRef.current - stuck.reduce((t, r) => t + (Number(r.amount) || 0), 0) >= numAmount
+          if (stuck) fromHeld = ubArcHeldRef.current - stuck.reduce((t, r) => t + (Number(r.amount) || 0), 0) >= heldNeed
         }
 
         if (fromHeld) {
           ubHeldUnusableRef.current = true // cleared once this spend succeeds
-          // Already in Unified Balance, so the wallet's own balance doesn't cap it.
-          targetDepositAmount = numAmount
+          // Already in Unified Balance, so nothing is deposited.
+          targetDepositAmount = heldNeed!
           logTestEvent({ runId: testRunId, flow: 'transfer', chainId: chain.id, service: testService, kind: 'note', label: 'UB - sending from the existing Unified Balance, no deposit', data: { targetDepositAmount, held: ubArcHeldRef.current } })
           moveTimerRef.current?.mark('from_held')
           setBridgeSteps(prev => prev.map(s => {
@@ -2190,17 +2188,6 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
             ? { ...s, status: 'active', message: UB_STEP_DEFS[0].activeMsg }
             : s))
 
-          // Cap the deposit the same way fetchFeeEstimate caps its estimate -
-          // leave room in `balance` for Arc's own deposit gas. Depositing the
-          // raw numAmount (unadjusted) risked leaving nothing for that gas.
-          targetDepositAmount = Math.min(numAmount, Math.max(0, balance - ubDepositGasRef.current))
-          if (targetDepositAmount <= 0) {
-            throw new Error(
-              `Insufficient USDC balance to cover the transfer plus Arc network gas. ` +
-              `Available: ${trimTrailingZeros(balance.toFixed(4))} USDC.`
-            )
-          }
-
           // The send leg must be priceable BEFORE anything moves: a deposit
           // whose spend can't be quoted (e.g. a recipient Circle rejects)
           // would sit in Unified Balance until recovered by hand.
@@ -2219,6 +2206,16 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
               ])
           if (!preDeposit || preDeposit.approx || preDeposit.receiverGets <= 0) {
             throw new Error(`Couldn't get a live fee for ${chain.name} right now - nothing was moved. Try again in a moment.`)
+          }
+
+          // The amount plus Gateway's fees, so the receiver gets the amount.
+          // Never capped to the balance: that would send less than typed.
+          targetDepositAmount = ubDepositFor(numAmount + preDeposit.kitFee, preDeposit.spendOverhead, ubArcDustRef.current)
+          if (targetDepositAmount + ubDepositGasRef.current > balance + 1e-9) {
+            throw new Error(
+              `Insufficient USDC balance: this transfer needs ${trimTrailingZeros((targetDepositAmount + ubDepositGasRef.current).toFixed(4))} USDC ` +
+              `(amount + fees) and you have ${trimTrailingZeros(balance.toFixed(4))} USDC. Nothing was moved.`
+            )
           }
 
           // In move_timings: how much of the deposit step was Circle's quote.
@@ -2293,19 +2290,11 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
           )
         }
 
-        // Spend from the DEPOSITED amount minus the balance-only fees
-        // (Gateway protocol fee + burn gas), not from freshEstimate.receiverGets.
-        // receiverGets is the recipient-side figure - it's already had the
-        // spend-reducing fees (kit/forwarder) carved out. Circle's spend()
-        // carves those same fees out of whatever `amount` it's given
-        // automatically, so passing receiverGets here subtracted the
-        // kit/forwarder fees a second time, silently shorting the
-        // recipient below what the preview promised. What spend() actually
-        // needs headroom for is the balance-only fees (provider + gas),
-        // which come out of the Unified Balance IN ADDITION to whatever
-        // amount is passed in - that's the "insufficient total maxFee
-        // across intents to cover forwarding fee"-style failure this
-        // margin exists to avoid, not the kit/forwarder deduction.
+        // The spend is the amount itself. Gateway takes its fees from the
+        // Unified Balance IN ADDITION to it (the deposit includes them), so
+        // the deposit less those fees is the most that can be sent - that's
+        // the "insufficient total maxFee across intents to cover forwarding
+        // fee"-style failure this margin exists to avoid.
         //
         // FIX: this margin used to be a single flat 0.0005 USDC for EVERY
         // chain - calibrated from one observed shortfall (0.000005 USDC)
@@ -2331,7 +2320,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
         }
         const spendFeeEstimate = freshEstimate.spendOverhead
         // Gateway mints exactly the spend, so this is what the receiver gets:
-        // Review's figure, unless Gateway's fee rose past the headroom since
+        // the typed amount, unless Gateway's fee rose past the headroom since
         // Review (re-quoted at Confirm) - then the lower amount the deposit covers.
         const spendAmount = ubSpendForShown(ubSpendAmount(targetDepositAmount, spendFeeEstimate, ubArcDustRef.current), shownReceiverGets)
         // Where MeshPort's relayer delivers (gatewaySelfMintsTo), Circle's kit
@@ -2644,8 +2633,10 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
         const completionSec = Math.round((Date.now() - bridgeStartRef.current) / 1000)
         // A custom (kit) fee would come out of the value; MeshPort sets none.
         const receiverGot = Number(Math.max(0, signedValue - freshEstimate.kitFee).toFixed(6))
+        // Paid on top of the amount (what left the wallet or balance beyond it).
+        const feeOnTop = Number(Math.max(0, targetDepositAmount - numAmount).toFixed(6))
         setSuccessInfo({
-          sentAmount:     targetDepositAmount,
+          sentAmount:     numAmount,
           receiverGets:   receiverGot,
           totalFees:      Number(Math.max(0, targetDepositAmount - receiverGot).toFixed(6)),
           completionTime: completionSec,
@@ -2673,7 +2664,8 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
                 txHash:             rowTx,
                 // No deposit (sent from the balance, or a retry): both hold the delivery.
                 destinationTxHash:  spendHash || undefined,
-                amount:             targetDepositAmount,
+                amount:             numAmount,
+                feeOnTop,
                 arrivedAmount:      receiverGot,
                 sourceChain:        ARC_CHAIN_KEY,
                 destinationChain:   chain.sdk || chain.name || selectedChain,
@@ -2687,7 +2679,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
 
         try {
           // Drops at once by the amount sent, then the chain's figure (retried while stale).
-          refreshBalancesAfterTx(senderAddress, { spent: numAmount })
+          refreshBalancesAfterTx(senderAddress, { spent: targetDepositAmount })
           // Destination chain just received USDC — update the Hub's external balance instantly.
           const destChainId = chain.sdk || chain.name || selectedChain
           refreshScope({ kind: 'external', wallet: senderAddress, chains: [destChainId] })
@@ -4293,14 +4285,17 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
                   // mints exactly the signed value (maxFee only caps the fees).
                   const fee4 = (n: number) => `${trimTrailingZeros(n.toFixed(4))} USDC`
                   const ubGatewayFee = feeEstimate.bridgeFee + feeEstimate.networkFee
-                  const ubTotal = ubGatewayFee + feeEstimate.forwarderFee + feeEstimate.kitFee + feeEstimate.onTop
+                  const arcGas = feeEstimate.arcGas ?? 0
+                  const ubTotal = ubGatewayFee + feeEstimate.forwarderFee + feeEstimate.kitFee + arcGas
                   const ubRows: Array<[string, string | null, string]> = [
                     ['You Send', `${fmtTok(numAmount)} ${tokenSym}`, 'var(--text-primary)'],
                     ['Circle Gateway fee', loading ? null : `${feeEstimate.approx ? 'Up to ' : ''}${fee4(ubGatewayFee)}`, 'var(--warning)'],
                     ...(loading || feeEstimate.forwarderFee > 0 ? [['Forwarding fee', loading ? null : fee4(feeEstimate.forwarderFee), 'var(--warning)'] as [string, string | null, string]] : []),
                     ...((!loading && feeEstimate.kitFee > 0) ? [['Service Fee', fee4(feeEstimate.kitFee), 'var(--warning)'] as [string, string | null, string]] : []),
-                    ['Arc gas (deposit)', loading ? null : feeEstimate.onTop > 0 ? fee4(feeEstimate.onTop) : '~$0.01', 'var(--success)'],
+                    ['Arc gas (deposit)', loading ? null : arcGas > 0 ? fee4(arcGas) : '~$0.01', 'var(--success)'],
                     ['Total fees', loading ? null : `Up to ${fee4(ubTotal)}`, 'var(--text-primary)'],
+                    // Fees are on top of the amount: what leaves the wallet.
+                    ['You Pay', loading ? null : `Up to ${fee4(numAmount + ubTotal)}`, 'var(--text-primary)'],
                     ['Est. Time', '~60s', 'var(--accent)'],
                   ]
                   const rows: Array<[string, string | null, string]> = !isTokenRoute && chain.ub ? ubRows : [

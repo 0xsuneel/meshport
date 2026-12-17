@@ -128,6 +128,8 @@ interface ActivityItem {
   arrivedAmount?: number
   /** CCTP bring: MeshPort's fee taken before the burn, when recorded. */
   meshportFee?: number
+  /** Unified Balance transfer: Gateway's fee paid on top of the amount. */
+  feeOnTop?: number
   chain: string
   chainLabel: string
   timestamp: number
@@ -201,7 +203,7 @@ function itemMoneyUnit(item: ActivityItem, n: number): string {
 function hubMove(item: ActivityItem): MoveBreakdown | null {
   if (item.isRecovery || item.chainReceipt || item.status !== 'success') return null
   return item.type === 'transfer'
-    ? moveBreakdown('transfer', { amount: item.amount, arrivedAmount: item.arrivedAmount, meshportFee: item.meshportFee })
+    ? moveBreakdown('transfer', { amount: item.amount, arrivedAmount: item.arrivedAmount, meshportFee: item.meshportFee, feeOnTop: item.feeOnTop })
     : moveBreakdown('bring', { amount: item.amount, arrivedAmount: item.arrivedAmount, claimedAmount: item.claimedAmount, meshportFee: item.meshportFee })
 }
 
@@ -262,6 +264,7 @@ function trackedInfo(item: ActivityItem, arrivedMint?: string): TrackedMoveInfo 
     ubIntentId: item.ubIntentId,
     arrivedAmount: item.arrivedAmount,
     meshportFee: item.meshportFee,
+    feeOnTop: item.feeOnTop,
     timestamp: item.timestamp,
   }
 }
@@ -817,6 +820,7 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
           // What the receiver got after Circle's / Gateway's fee (filled in by transfer-worker).
           arrivedAmount: item.arrivedAmount ?? undefined,
           meshportFee: item.metadata?.meshport_fee != null ? Number(item.metadata.meshport_fee) : undefined,
+          feeOnTop: item.metadata?.fee_on_top != null ? Number(item.metadata.fee_on_top) : undefined,
           chain:      item.metadata?.destinationChain || item.destinationChain || item.metadata?.toChain || item.toChain || item.metadata?.sourceChain || item.sourceChain || '',
           chainLabel: (() => {
             const raw = item.metadata?.destinationChain || item.destinationChain || item.metadata?.toChain || item.toChain || item.metadata?.chain || item.chain || item.metadata?.sourceChain || item.sourceChain || ''

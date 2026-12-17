@@ -512,6 +512,8 @@ export const Activity = {
     tokenSymbol?: string
     /** What the receiver got, when it's known at send time (Unified Balance). */
     arrivedAmount?: number
+    /** Unified Balance: Gateway's fee, paid on top of `amount`. */
+    feeOnTop?: number
   }) => saveActivity({
     walletAddress:        p.walletAddress,
     userId:                p.userId,
@@ -527,7 +529,8 @@ export const Activity = {
     // Only the delivery exists (Unified Balance, nothing sent on Arc): link it where it is.
     explorerUrl:           explorerUrl(p.txHash, p.txHash === p.destinationTxHash ? p.destinationChain : p.sourceChain),
     tokenSymbol:           p.tokenSymbol,
-    metadata:              p.tokenSymbol && p.tokenSymbol !== 'USDC' ? { route: 'cctpx' } : {},
+    metadata:              p.tokenSymbol && p.tokenSymbol !== 'USDC' ? { route: 'cctpx' }
+      : p.feeOnTop ? { fee_on_top: p.feeOnTop } : {},
   }),
 
   // Finalizes a bridge row that was already written early (as 'pending',

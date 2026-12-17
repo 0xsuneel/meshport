@@ -487,7 +487,8 @@ export function activityMove(record: ActivityRecord): MoveBreakdown | null {
   const md: any = record.metadata || {}
   if (record.activityType === 'bridge') {
     return moveBreakdown('transfer', { amount: record.amount, arrivedAmount: record.arrivedAmount, status: record.status,
-      meshportFee: md.meshport_fee != null ? Number(md.meshport_fee) : null })
+      meshportFee: md.meshport_fee != null ? Number(md.meshport_fee) : null,
+      feeOnTop: md.fee_on_top != null ? Number(md.fee_on_top) : null })
   }
   if (record.activityType === 'claim') {
     return moveBreakdown('bring', {

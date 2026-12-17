@@ -67,8 +67,17 @@ export function ubSpendAmount(deposit: number, spendOverhead: number, cushion = 
   return Math.max(0, deposit - spendOverhead - ubSpendMargin(spendOverhead, cushion))
 }
 
-/** The Review numbers for a deposit of `deposit` USDC. */
-export function ubFeeBreakdown(deposit: number, f: UbFees, cushion = 0) {
+/** What a Unified Balance transfer needs in the Unified Balance so the send
+ *  is exactly `value` (the receiver gets it in full): the value, Gateway's
+ *  maxFee and the headroom, rounded up to 6 decimals. */
+export function ubDepositFor(value: number, spendOverhead: number, cushion = 0): number {
+  return Math.ceil((value + spendOverhead + ubSpendMargin(spendOverhead, cushion)) * 1e6 - 1e-6) / 1e6
+}
+
+/** The Review numbers for a transfer of `amount` USDC: the fees are on top
+ *  (as on CCTP through MeshPort's relayer), so `deposit` covers them and the
+ *  receiver gets `amount`. */
+export function ubFeeBreakdown(amount: number, f: UbFees, cushion = 0) {
   // maxFee (Gateway fee + gas + forwarding fee): taken from the balance.
   const spendOverhead = ubSpendCost(f)
   const margin = ubSpendMargin(spendOverhead, cushion)
@@ -77,9 +86,9 @@ export function ubFeeBreakdown(deposit: number, f: UbFees, cushion = 0) {
   // forwarding fee has its own row ('gasFee' no longer contains it).
   const networkFee = f.gasFee + margin
   const totalFee = f.providerFee + forwarderFee + networkFee + f.kitFee
-  // Gateway mints exactly the spend; a custom fee comes out of it.
-  const receiverGets = Math.max(0, ubSpendAmount(deposit, spendOverhead, cushion) - f.kitFee)
-  return { spendOverhead, networkFee, forwarderFee, totalFee, receiverGets }
+  // A custom fee would come out of the value Gateway mints: sent with it.
+  const deposit = ubDepositFor(amount + f.kitFee, spendOverhead, cushion)
+  return { spendOverhead, networkFee, forwarderFee, totalFee, deposit, receiverGets: amount }
 }
 
 /** The amount a Unified Balance transfer sends - and so what the receiver

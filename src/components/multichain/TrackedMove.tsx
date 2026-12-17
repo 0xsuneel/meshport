@@ -49,6 +49,8 @@ export interface TrackedMoveInfo {
   arrivedAmount?: number
   /** Bring: MeshPort's fee taken before the burn, when recorded. */
   meshportFee?: number
+  /** Unified Balance transfer: Gateway's fee paid on top of the amount. */
+  feeOnTop?: number
   timestamp?: number
 }
 
@@ -192,7 +194,7 @@ export function TrackedMove({ info, onClose, onViewHub, onArrived, backIcon = 'b
     const srcHref = info.sourceTxHash ? (kind === 'transfer' ? arcExplorerTxUrl(info.sourceTxHash) : explorerTxUrl(info.chain, info.sourceTxHash)) : null
     const mintHref = mintTx ? (kind === 'transfer' ? explorerTxUrl(info.chain, mintTx) : arcExplorerTxUrl(mintTx)) : null
     const move = kind === 'transfer'
-      ? moveBreakdown('transfer', { amount: info.amount, arrivedAmount: arrived, meshportFee })
+      ? moveBreakdown('transfer', { amount: info.amount, arrivedAmount: arrived, meshportFee, feeOnTop: info.feeOnTop })
       : moveBreakdown('bring', { amount: info.amount, arrivedAmount: arrived, claimedAmount: info.amount, meshportFee })
     // Bring: what left the source chain includes MeshPort's fee.
     const amountLabel = `${move ? formatMoveAmount(move.sent) : formatAmount(info.amount)} USDC`
