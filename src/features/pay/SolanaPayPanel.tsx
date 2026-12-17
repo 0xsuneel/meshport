@@ -31,8 +31,12 @@ export function SolanaPayPanel({ to, amount, code, orderNumber, label, onPaid }:
   const { showToastMessage } = useUIStore()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [reference, setReference] = useState<string | null>(null)
-  const [step, setStep] = useState<'waiting' | 'confirming' | 'done'>('waiting')
+  // 'sent': seen on Solana, the business still has to confirm it.
+  // 'refused': MeshPort didn't count it for this order (or couldn't be reached).
+  const [step, setStep] = useState<'waiting' | 'confirming' | 'sent' | 'refused' | 'done'>('waiting')
   const [sig, setSig] = useState('')
+  const [problem, setProblem] = useState('')
+  const [retry, setRetry] = useState(0)
 
   useEffect(() => { if (code) solanaReference(code).then(setReference).catch(() => setReference(null)) }, [code])
   const uri = code && !reference ? '' : solanaPayUri({
@@ -48,23 +52,32 @@ export function SolanaPayPanel({ to, amount, code, orderNumber, label, onPaid }:
   }, [uri])
 
   // An order: watch for the transfer that names it, then confirm it.
+  // Paid only when MeshPort counted it: a refusal (wrong amount, order
+  // already paid or cancelled…) used to show "Paid on Solana" all the same.
   useEffect(() => {
-    if (!code || !reference || step === 'done') return
+    if (!code || !reference || step !== 'waiting') return
     let stop = false
     const tick = async () => {
       if (stop || step !== 'waiting') return
-      const s = await findSolanaPayment(reference).catch(() => null)
+      const s = sig || await findSolanaPayment(reference).catch(() => null)
       if (!s || stop) return
       setSig(s); setStep('confirming')
-      await submitPayment(code, 'Solana_Devnet', s, amount != null ? { amount } : {}).catch(() => null)
+      let out: Awaited<ReturnType<typeof submitPayment>> | null = null
+      try { out = await submitPayment(code, 'Solana_Devnet', s, amount != null ? { amount } : {}) }
+      catch (e) {
+        if (stop) return
+        setProblem(e instanceof Error && e.message ? e.message : "This payment couldn't be confirmed.")
+        setStep('refused'); return
+      }
       if (stop) return
+      if (out?.pending) { setStep('sent'); return }
       setStep('done'); onPaid?.()
     }
     const iv = setInterval(() => { void tick() }, 4000)
     void tick()
     return () => { stop = true; clearInterval(iv) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code, reference, step])
+  }, [code, reference, step, retry])
 
   const copy = async (v: string, what: string) => {
     const ok = await copyToClipboard(v)
@@ -80,6 +93,22 @@ export function SolanaPayPanel({ to, amount, code, orderNumber, label, onPaid }:
       )}
     </div>
   )
+
+  if (step === 'refused' || step === 'sent') {
+    return (
+      <div className="bg-surface border border-card-border rounded-3xl p-5 flex flex-col items-center gap-2 text-center">
+        <p className="text-base font-bold text-text-primary">{step === 'sent' ? 'Payment sent on Solana' : "Payment not confirmed"}</p>
+        <p className="text-[13px] text-text-secondary leading-snug">
+          {step === 'sent' ? `${label ?? 'The business'} will confirm it shortly.` : problem}
+        </p>
+        {sig && <a href={solanaExplorerUrl('tx', sig)} target="_blank" rel="noopener noreferrer" className="text-xs inline-flex items-center gap-1" style={{ color: 'var(--brand-text)' }}>View on Solana Explorer <ExternalLink className="w-3 h-3" /></a>}
+        {step === 'refused' && (
+          <button type="button" onClick={() => { setProblem(''); setStep('waiting'); setRetry(n => n + 1) }}
+            className="mt-1 text-sm font-semibold" style={{ color: 'var(--brand-text)' }}>Try again</button>
+        )}
+      </div>
+    )
+  }
 
   if (step === 'done') {
     return (

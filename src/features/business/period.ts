@@ -16,7 +16,7 @@ export function makePeriod(id: PeriodId, custom?: { from: string; to: string }):
   switch (id) {
     case 'yesterday': from = addDays(today, -1); to = today; label = 'Yesterday'; compareLabel = 'day before'; break
     case 'week': from = addDays(today, -6); to = addDays(today, 1); label = 'Last 7 days'; compareLabel = 'previous 7 days'; break
-    case 'month': from = new Date(today.getFullYear(), today.getMonth(), 1); to = addDays(today, 1); label = 'This month'; compareLabel = 'last month'; break
+    case 'month': from = new Date(today.getFullYear(), today.getMonth(), 1); to = addDays(today, 1); label = 'This month'; compareLabel = 'same days last month'; break
     case 'custom': {
       from = custom?.from ? dayStart(new Date(custom.from + 'T00:00')) : addDays(today, -29)
       to = custom?.to ? addDays(dayStart(new Date(custom.to + 'T00:00')), 1) : addDays(today, 1)
@@ -26,8 +26,12 @@ export function makePeriod(id: PeriodId, custom?: { from: string; to: string }):
     default: from = today; to = addDays(today, 1); label = 'Today'; compareLabel = 'yesterday'
   }
   const len = to.getTime() - from.getTime()
-  const prevTo = id === 'month' ? from : from
+  // This month so far is compared with the same days of last month (1st to
+  // today's date), not all of last month, which made every month look down.
   const prevFrom = id === 'month' ? new Date(from.getFullYear(), from.getMonth() - 1, 1) : new Date(from.getTime() - len)
+  const prevTo = id === 'month'
+    ? new Date(Math.min(new Date(prevFrom.getFullYear(), prevFrom.getMonth(), today.getDate() + 1).getTime(), from.getTime()))
+    : from
   return { id, from, to, label, compareLabel, prevFrom, prevTo }
 }
 

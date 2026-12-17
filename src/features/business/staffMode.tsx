@@ -56,7 +56,6 @@ export function StaffModePage() {
   const [me, setMe] = useState<string | null>(null)
   // The counters this staff member is added to (only theirs are visible to them).
   const [myCounters, setMyCounters] = useState<Counter[]>([])
-  useEffect(() => { listCounters().then(setMyCounters).catch(() => {}) }, [])
   // Charge or Bill: each its own page, like the owner's.
   const [collect, setCollect] = useState<'charge' | 'bill'>('charge')
   useEffect(() => { void myAuthUid().then(setMe) }, [])
@@ -78,6 +77,13 @@ export function StaffModePage() {
   }
   useEffect(() => { void load() }, [])
   const active = list?.find(m => m.id === activeId && m.status === 'active') ?? null
+  // Only the counters of the business being worked in (staff at two
+  // businesses would otherwise get the other shop's counter).
+  useEffect(() => {
+    if (!active) { setMyCounters([]); return }
+    listCounters(active.ownerAuthUid).then(setMyCounters).catch(() => setMyCounters([]))
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
+  }, [active?.id])
   useEffect(() => {
     if (!active) return
     const owner = active.ownerAuthUid

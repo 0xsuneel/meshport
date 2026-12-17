@@ -159,6 +159,36 @@ async function feesPass(limit: number) {
 const seen = (tx: string, wallet: string, result: string) =>
   db.from('business_direct_seen').upsert({ tx_hash: tx, merchant_wallet: wallet, result }, { onConflict: 'tx_hash,merchant_wallet', ignoreDuplicates: true })
 
+// An open order this transfer could be paying (the same fits merchant-pay's
+// watcher uses: exactly what's due from an allowed sender, anything from the
+// customer an order names, or within 10% of what's due with no named
+// customer). Such a transfer is left to the watcher for a few minutes, so an
+// order payment isn't filed as a plain shop payment first. After that the
+// watcher has matched it, parked it for review or passed on it.
+const ORDER_WAIT_MS = 3 * 60_000
+async function mightPayAnOrder(wallet: string, from: string, amount: number): Promise<boolean> {
+  const { data, error } = await db.from('merchant_payment_intents')
+    .select('requested_amount, received_amount, customer_user_id, customer_user_from_payment, expires_at')
+    .eq('merchant_wallet', wallet).eq('direct', false).in('status', ['pending', 'partially_paid'])
+    .or('via.is.null,via.neq.shop_qr,link_id.not.is.null')
+    .gt('created_at', new Date(Date.now() - 30 * 86400_000).toISOString())
+  if (error) { console.error('[business-direct] open orders', error.message); return false }
+  const open = (data ?? []).filter((i: any) => !i.expires_at || new Date(i.expires_at).getTime() > Date.now())
+  if (!open.length) return false
+  const ids = [...new Set(open.map((i: any) => (i.customer_user_from_payment ? null : i.customer_user_id)).filter(Boolean))]
+  const custWallet = new Map<string, string>()
+  if (ids.length) {
+    const { data: us } = await db.from('users').select('id, wallet_address').in('id', ids)
+    for (const u of us ?? []) if (u.wallet_address) custWallet.set(String(u.id), String(u.wallet_address).toLowerCase())
+  }
+  return open.some((i: any) => {
+    const due = Number(i.requested_amount) - Number(i.received_amount ?? 0)
+    const cust = i.customer_user_from_payment ? null : (i.customer_user_id ? custWallet.get(String(i.customer_user_id)) ?? null : null)
+    if (cust) return cust === from
+    return Math.abs(due - amount) <= Math.max(0.1 * due, 0.01)
+  })
+}
+
 async function pass(opts: { since: Date; quiet: boolean; limit: number }) {
   const { data, error } = await db.rpc('business_direct_candidates', {
     p_since: opts.since.toISOString(), p_min_age: '15 seconds', p_limit: opts.limit,
@@ -173,6 +203,9 @@ async function pass(opts: { since: Date; quiet: boolean; limit: number }) {
     const { amount, from } = paidInto(receipt, c.wallet)
     if (!(amount > 0) || !from) { await seen(c.tx, c.wallet, 'no_transfer'); skipped++; continue }
     if (from === c.wallet || NOT_A_CUSTOMER.has(from)) { await seen(c.tx, c.wallet, 'own_or_internal'); skipped++; continue }
+    if (!opts.quiet && Date.now() - new Date(c.at).getTime() < ORDER_WAIT_MS && await mightPayAnOrder(c.wallet, from, amount)) {
+      skipped++; continue // next passes: the watcher may give it to that order
+    }
     const screen = await blocklisted(from)
     const { data: out, error: rErr } = await db.rpc('merchant_record_direct', {
       p_wallet: c.wallet, p_tx: c.tx, p_from: from, p_amount: amount, p_screen: screen,

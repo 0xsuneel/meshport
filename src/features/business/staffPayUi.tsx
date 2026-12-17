@@ -191,7 +191,7 @@ export function StaffToday({ owner, counterName }: { owner: string; counterName:
     try {
       // Everything lands together (one render), so the card changes once.
       const i = await businessDay(owner)
-      const [d, s, p, sl] = await Promise.all([listStaffDays(addDays(i.today, -62), owner), listAttendance(7), myPayAt(owner), listSalaryPayments(owner)])
+      const [d, s, p, sl] = await Promise.all([listStaffDays(addDays(i.today, -62), owner), listAttendance(7, owner), myPayAt(owner), listSalaryPayments(owner)])
       todaySeen.set(seenKey, { info: i, days: d, shifts: s, pay: p, slips: sl })
       setInfo(i); setDays(d); setShifts(s); setPay(p); setSlips(sl)
     } catch { setShifts(s => s ?? []) }

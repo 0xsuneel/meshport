@@ -70,6 +70,7 @@ import { Sheet, ShareChannels, ListSkeleton } from './ui'
 import { errorText } from '@/lib/errorText'
 import { normalizeDecimalInput } from '@/lib/decimalInput'
 import { appLocale } from '@/lib/appLocale'
+import { BUSINESS_ROWS_CAP } from '@/lib/pageAll'
 
 /** How Charge / Payment link / Bill create requests: the owner's own
  *  (createPaymentRequest, for the active store) or, in staff mode, one that
@@ -489,7 +490,7 @@ export function RequestsList({ active, storeId, mainStoreId = null, storeName = 
   const [sharingRemind, setSharingRemind] = useState(false)
   const { copy } = useShare()
 
-  const load = () => (staff ? staffIntents(staff.owner) : listMyIntents(500)).then(setList).catch(() => setList([]))
+  const load = () => (staff ? staffIntents(staff.owner) : listMyIntents(BUSINESS_ROWS_CAP)).then(setList).catch(() => setList([]))
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   useEffect(() => { if (active) { setList(null); void load() } }, [active])
 
@@ -928,11 +929,13 @@ export function ProfileScreen({ open, onBack, handle }: { open: boolean; onBack:
 
 // ── Statement ────────────────────────────────────────────────────────────
 
-export function StatementBody({ storeName, handle, payments, refunds, settled, waiting, loading, staff }: {
+export function StatementBody({ storeName, handle, payments, refunds, settled, waiting, loading, staff, capped }: {
   storeName: string; handle: string; payments: MerchantPayment[]; refunds: MerchantRefund[]
   settled: { amount: number; createdAt: string }[]; waiting: number; loading: boolean
   /** A manager's statement: no settlement lines (settling is the owner's). */
   staff?: boolean
+  /** Only the newest payments could be read: said on the statement, not left silent. */
+  capped?: boolean
 }) {
   const t = useBizTerms()
   const [range, setRange] = useState<StatementRange>('today')
@@ -954,6 +957,11 @@ export function StatementBody({ storeName, handle, payments, refunds, settled, w
   return (
     <>
       <div className="px-5 pt-4 pb-6">
+        {capped && !loading && (
+          <p role="note" className="mb-3 rounded-2xl border border-card-border bg-surface px-4 py-3 text-[13px] text-text-secondary">
+            This statement counts the newest {BUSINESS_ROWS_CAP.toLocaleString(appLocale())} payments only. Older payments aren't in these totals or the CSV.
+          </p>
+        )}
         <StatementView range={range} onRange={setRange} loading={loading} rows={rows} periodLabel={rangeLabel(range)}
           onCsv={() => { void exportPaymentsCsv(inRange, storeName, refunds) }} onPdf={pdf} />
       </div>
@@ -1078,7 +1086,7 @@ export function HelpScreen({ open, onBack }: { open: boolean; onBack: () => void
   const [result, setResult] = useState<{ tone: 'success' | 'danger' | 'warning'; title: string; text: string }>()
 
   const load = () => {
-    listMyIntents(500).then(l => {
+    listMyIntents(BUSINESS_ROWS_CAP).then(l => {
       const open = l.filter(i => OPEN.has(i.status) && !isExpired(i))
       setOrders(open); setOrder(o => o || open[0]?.code || '')
     }).catch(() => {})

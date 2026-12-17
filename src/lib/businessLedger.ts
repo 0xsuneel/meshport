@@ -2,6 +2,7 @@
 // ("Gave credit") and what they've paid ("Got paid"). A pay link sent from
 // here is entered for you when it's paid (ledger_enter_payment).
 import { supabase } from '@/lib/supabase'
+import { pageAll } from '@/lib/pageAll'
 
 export type LedgerCustomer = { id: string; name: string; contact: string | null; username: string | null; createdAt: string }
 export type LedgerEntry = { id: string; customerId: string; kind: 'credit' | 'payment'; amount: number; note: string | null; createdAt: string; fromPayLink: boolean }
@@ -12,14 +13,16 @@ export async function listLedger(): Promise<{ customers: LedgerCustomer[]; entri
   if (import.meta.env.VITE_E2E === '1') {
     try { if (localStorage.getItem('meshport_e2e_business') === '1') return E2E_LEDGER } catch { /* storage off */ }
   }
+  // Every entry counts toward a balance, so the whole book is read (in
+  // pages; it used to stop at the newest 2,000 entries and show wrong totals).
   const [c, e] = await Promise.all([
-    supabase.from('business_ledger_customers').select('*').order('created_at'),
-    supabase.from('business_ledger_entries').select('*').order('created_at', { ascending: false }).limit(2000),
+    pageAll<any>((a, b) => supabase.from('business_ledger_customers').select('*').order('created_at').order('id').range(a, b), 100_000),
+    pageAll<any>((a, b) => supabase.from('business_ledger_entries').select('*').order('created_at', { ascending: false }).order('id').range(a, b), 1_000_000),
   ])
-  fail(c.error); fail(e.error)
+  for (const r of [c, e]) if (r.error) fail({ message: r.error.message ?? "Couldn't load the credit book" })
   return {
-    customers: (c.data ?? []).map((r: any) => ({ id: r.id, name: r.name, contact: r.contact ?? null, username: r.username ?? null, createdAt: r.created_at })),
-    entries: (e.data ?? []).map((r: any) => ({ id: r.id, customerId: r.customer_id, kind: r.kind, amount: Number(r.amount), note: r.note ?? null, createdAt: r.created_at, fromPayLink: !!r.intent_id })),
+    customers: c.rows.map((r: any) => ({ id: r.id, name: r.name, contact: r.contact ?? null, username: r.username ?? null, createdAt: r.created_at })),
+    entries: e.rows.map((r: any) => ({ id: r.id, customerId: r.customer_id, kind: r.kind, amount: Number(r.amount), note: r.note ?? null, createdAt: r.created_at, fromPayLink: !!r.intent_id })),
   }
 }
 
@@ -76,9 +79,15 @@ export type Shift = { id: string; staffUid: string; counterId: string | null; ch
   /** Metres from the shop's pin at check-in (6 Dec); null: unknown. */
   inDistanceM?: number | null }
 
-export async function listAttendance(days = 7): Promise<Shift[]> {
+/** One business's shifts: `owner`'s (a staff member's view), else the signed-in
+ *  owner's own. Without it, someone who works at two businesses (or owns one
+ *  and works at another) would see the other shop's shifts too. */
+export async function listAttendance(days = 7, owner?: string): Promise<Shift[]> {
   const since = new Date(Date.now() - days * 86_400_000).toISOString()
-  const { data, error } = await supabase.from('business_attendance').select('*').gte('check_in', since).order('check_in', { ascending: false }).limit(1000)
+  const biz = owner ?? (await supabase.auth.getSession()).data.session?.user?.id ?? null
+  if (!biz) return []
+  const q = supabase.from('business_attendance').select('*').gte('check_in', since).eq('owner_auth_uid', biz)
+  const { data, error } = await q.order('check_in', { ascending: false }).limit(1000)
   fail(error)
   return (data ?? []).map((r: any) => ({ id: r.id, staffUid: r.staff_auth_uid, counterId: r.counter_id ?? null, checkIn: r.check_in, checkOut: r.check_out ?? null, autoClosed: !!r.auto_closed, inDistanceM: r.in_distance_m == null ? null : Number(r.in_distance_m) }))
 }

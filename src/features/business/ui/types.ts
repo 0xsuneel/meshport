@@ -33,6 +33,8 @@ export interface Payment {
   store?: string | null
   staff?: string | null
   reference?: string | null
+  /** The owner's own transfer between chains: listed, never counted as received. */
+  own?: boolean
 }
 
 export type PaymentViaKind = 'shop' | 'charge' | 'bill' | 'request' | 'transfer' | 'link'
@@ -146,7 +148,7 @@ export function groupByDay(payments: Payment[]): Array<{ day: string; total: str
   }
   return Array.from(map.entries()).map(([key, items]) => {
     // Sum amounts for the day header (a refunded payment isn't money kept)
-    const sum = items.filter(p => p.status !== 'refunded').reduce((acc, p) => {
+    const sum = items.filter(p => p.status !== 'refunded' && !p.own).reduce((acc, p) => {
       const n = parseFloat(p.amount.replace(/[^0-9.]/g, ''))
       return acc + (isNaN(n) ? 0 : n)
     }, 0)
