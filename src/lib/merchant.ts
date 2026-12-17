@@ -19,7 +19,8 @@ import { deviceTimeZone } from './localCurrency'
 import { supabase } from './supabase'
 import { subscribeWithRetry } from './chatService'
 import { useAuthStore } from '@/store'
-import { businessTabFor } from './businessTab'
+import { businessTabFor, accountHintFor } from './businessTab'
+import { getChosenKind } from './onchainNames'
 
 export type MerchantStatus = 'none' | 'pending' | 'approved' | 'rejected' | 'revoked'
 
@@ -88,11 +89,9 @@ function rememberHint(approved: boolean, business: boolean) {
  *  (first load on this device). `business` is null in hints written before
  *  the account type was remembered. */
 export function readMerchantHint(): { approved: boolean; business: boolean | null } | null {
-  try {
-    const h = JSON.parse(localStorage.getItem(HINT_KEY) || 'null')
-    if (!h || h.w !== currentWallet() || !h.w) return null
-    return { approved: h.approved === true, business: typeof h.business === 'boolean' ? h.business : null }
-  } catch { return null }
+  let stored: { w?: unknown; approved?: unknown; business?: unknown } | null = null
+  try { stored = JSON.parse(localStorage.getItem(HINT_KEY) || 'null') } catch { /* storage unavailable */ }
+  return accountHintFor(stored, currentWallet(), getChosenKind())
 }
 function readHint(): boolean {
   return readMerchantHint()?.approved === true
@@ -144,6 +143,12 @@ try {
   window.addEventListener('meshport:session-bound', () => { loading = null; void refreshMerchant() })
 } catch { /* no window */ }
 
+function lookAgainUnlinked(p: Promise<void>) {
+  unlinkedTries++
+  const wait = unlinkedTries <= 6 ? 1500 : unlinkedTries <= 30 ? 10_000 : 0
+  if (wait) setTimeout(() => { if (loading === p) loading = null; void refreshMerchant() }, wait)
+}
+
 /** Loads (or reloads) this user's latest application. */
 export function refreshMerchant(): Promise<void> {
   if (loading) return loading
@@ -162,7 +167,10 @@ export function refreshMerchant(): Promise<void> {
         } catch { /* storage off */ }
       }
       const uid = await authUid()
-      if (!uid) { set({ loaded: true, status: 'none', application: null, accountType: 'personal', storeName: null, pendingName: null, shopContact: null }); return }
+      // Signed out: personal. A wallet that is signed in but has no session
+      // for a moment (one being replaced) is "not known yet" - see below.
+      if (!uid && !currentWallet()) { set({ loaded: true, status: 'none', application: null, accountType: 'personal', storeName: null, pendingName: null, shopContact: null }); return }
+      if (!uid) { lookAgainUnlinked(p); return }
       const [{ data, error }, { data: meRows, error: meErr }] = await Promise.all([
         supabase.from('merchant_applications').select('*').eq('auth_uid', uid).order('created_at', { ascending: false }).limit(1),
         // Own profile via RPC - users.auth_uid isn't readable from the app.
@@ -175,11 +183,11 @@ export function refreshMerchant(): Promise<void> {
       // A signed-in wallet whose session isn't linked to its account yet
       // (still the anonymous one) has no profile: that is "not known yet",
       // not "personal". Keep the last known state and look again shortly.
-      if (!me && currentWallet() && unlinkedTries < 6) {
-        unlinkedTries++
-        setTimeout(() => { if (loading === p) loading = null; void refreshMerchant() }, 1500)
-        return
-      }
+      // It used to give up after 6 tries (~9 s) and call the account
+      // "personal" - and remember that on this device - so a business whose
+      // session was linked a little later opened the personal app (17 Dec
+      // 2026). It never guesses now: the type known from sign-in stays.
+      if (!me && currentWallet()) { lookAgainUnlinked(p); return }
       if (me) unlinkedTries = 0
       const app = data?.[0] ? mapRow(data[0]) : null
       const accountType = me?.account_type === 'business' ? 'business' as const : 'personal' as const
@@ -231,6 +239,27 @@ function syncTimeZone() {
   void supabase.rpc('set_my_time_zone', { p_tz: tz }).then(({ error }) => {
     if (!error) { try { localStorage.setItem(TZ_KEY, key) } catch { /* storage unavailable */ } }
   })
+}
+
+/**
+ * The account's type is known as it signs in: picked on the sign-in screen,
+ * and read from its own row when it enters (or set by a new business's
+ * sign-up). Saved for this wallet at once, and anything loaded before -
+ * the signed-out screen's "personal", or a load still running for the
+ * session before - is dropped, so Home, the tabs and every screen open in
+ * this mode, not the other one first. The server's answer follows.
+ */
+export function primeAccountKind(kind: 'personal' | 'business') {
+  const w = currentWallet()
+  const business = kind === 'business'
+  const prev = readMerchantHint()
+  try {
+    if (w) localStorage.setItem(HINT_KEY, JSON.stringify({ w, approved: business && prev?.approved === true, business }))
+  } catch { /* storage unavailable */ }
+  channel?.(); channel = null; channelUid = null
+  gen++; loading = null; unlinkedTries = 0
+  set({ loaded: false, status: 'none', application: null, accountType: 'personal', storeName: null, pendingName: null, shopContact: null })
+  void refreshMerchant()
 }
 
 /** Clears cached merchant state (sign-out). */

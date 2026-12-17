@@ -2,7 +2,7 @@ import { awayPastAutoLock } from '@/lib/autoLock'
 import { useState, useEffect, Suspense } from 'react'
 import { useIsStandalone } from './hooks/useIsStandalone'
 import { createBrowserRouter, RouterProvider, Navigate, useLocation, useParams } from 'react-router-dom'
-import { useBusinessTab, useAccountKind, useMerchant } from './lib/merchant'
+import { useBusinessTab, useAccountKind, useMerchant, primeAccountKind } from './lib/merchant'
 import { decideSignIn, foundAccountOf } from './lib/accountRules'
 import { getChosenKind } from './lib/onchainNames'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -251,6 +251,9 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
           const firstTime = !useAuthStore.getState().username
           const allowed = !firstTime || decideSignIn(getChosenKind(), foundAccountOf(profile)).kind === 'allow'
           if (profile && allowed) {
+            // First sign-in here: the account's own type, set before Home
+            // opens, so a business never sees the personal app first.
+            if (firstTime) { const found = foundAccountOf(profile); if (found !== 'none') primeAccountKind(found) }
             if (profile.username) setUsername(profile.username)
             // Always update user with fresh DB data - avatar, displayName etc
             const current = useAuthStore.getState().user

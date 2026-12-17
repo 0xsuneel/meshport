@@ -15,3 +15,23 @@ export function businessTabFor(
   if (s.isMerchant || s.status === 'pending' || s.accountType === 'business') return true
   return !s.loaded && hint?.business === true
 }
+
+export type AccountHint = { approved: boolean; business: boolean | null }
+
+/** What this device knows of the account before the server answers. The
+ *  hint saved for this wallet wins; with none (first sign-in on this device,
+ *  or before the wallet is open), the type picked on the sign-in screen
+ *  decides, so the app opens in that mode from the first frame (17 Dec 2026:
+ *  a business sign-in opened the personal Home and only switched later).
+ *  The picked type can be trusted: an account of the other type is refused
+ *  at sign-in (accountRules.decideSignIn). */
+export function accountHintFor(
+  stored: { w?: unknown; approved?: unknown; business?: unknown } | null,
+  wallet: string,
+  chosen: 'personal' | 'business' | null,
+): AccountHint | null {
+  if (stored && wallet && stored.w === wallet) {
+    return { approved: stored.approved === true, business: typeof stored.business === 'boolean' ? stored.business : null }
+  }
+  return chosen ? { approved: false, business: chosen === 'business' } : null
+}
