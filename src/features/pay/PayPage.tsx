@@ -27,8 +27,7 @@ import { SOLANA_PAY_OPTION } from '@/lib/solanaPay'
 import { TokenLogo } from '@/components/ui/TokenLogo'
 import { ShopPayPage } from './ShopPayPage'
 import { getShopInfo, type ShopInfo } from '@/lib/shop'
-import { AnimatePresence } from 'framer-motion'
-import { TokenMenu } from '@/components/ui/TokenMenu'
+import { ChainChips } from '@/components/ui/ChainChips'
 import { MERCHANT_QR_CHAINS, MERCHANT_QR_EXTERNAL, merchantQrChain } from '@/lib/merchantQrChains'
 import { ARC_PAY_CHAIN, type PayChain } from '@/lib/merchantPayBasics'
 
@@ -103,7 +102,6 @@ export function PayPage() {
   // business payments. Those wait under the business's Settlements until it
   // settles them to Arc.
   const [netId, setNetId] = useState('Arc_Testnet')
-  const [netMenu, setNetMenu] = useState(false)
   // The recipient's Solana address (users.solana_address), read on its own so
   // a lookup error only means no Solana option.
   const [recipientSolana, setRecipientSolana] = useState<string | null>(null)
@@ -119,10 +117,8 @@ export function PayPage() {
   const onArc = !personal || (!onSolana && !!net.native)
   const payChain: PayChain = net.native ? ARC_PAY_CHAIN
     : { id: net.id, label: net.label, chainId: net.chainId, usdc: net.usdc ?? '', route: 'ub' }
-  const netOptions = [...[MERCHANT_QR_CHAINS[0], ...MERCHANT_QR_EXTERNAL], ...(recipientSolana ? [SOLANA_PAY_OPTION] : [])].map(c => ({
-    id: c.id, label: c.label,
-    icon: <img decoding="async" src={c.logo} alt="" width={22} height={22} style={{ borderRadius: '50%' }} onError={e => { (e.currentTarget as HTMLImageElement).src = '/logos/chains/_fallback.svg' }} />,
-  }))
+  const netChips = [...[MERCHANT_QR_CHAINS[0], ...MERCHANT_QR_EXTERNAL], ...(recipientSolana ? [SOLANA_PAY_OPTION] : [])]
+    .map(c => ({ id: c.id, label: c.label, logo: c.logo }))
 
   useEffect(() => {
     if (!clean) { setShop(null); setNotFound(true); setLoading(false); return }
@@ -236,23 +232,11 @@ export function PayPage() {
             account: pay from the wallet - Arc added if needed. */}
         {/* (USDC only - the wallet-app send is a USDC transfer.) */}
         {!isAuthenticated && recipient.wallet_address && token === 'USDC' && personal && (
-          // Which network to pay on - the same pill + list as Pay's token picker.
+          // Which network to pay on - the chain chips of Transfer Funds.
           <div className="flex flex-col gap-2">
             <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>Pay on network</p>
-            <div style={{ position: 'relative', zIndex: netMenu ? 41 : undefined }}>
-              <button type="button" onClick={e => { e.stopPropagation(); setNetMenu(v => !v) }} aria-expanded={netMenu} aria-label={`Network: ${net.label}`}
-                className="w-full flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full active:opacity-70"
-                style={{ background: 'color-mix(in srgb, var(--brand) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 35%, transparent)' }}>
-                <img decoding="async" src={net.logo} alt="" width={22} height={22} style={{ borderRadius: '50%' }} />
-                <span className="flex-1 min-w-0 truncate text-left text-sm font-bold text-text-primary">{net.label}</span>
-                <svg className="w-2.5 h-2.5 flex-shrink-0" style={{ color: 'var(--brand-text)', transform: netMenu ? 'rotate(180deg)' : undefined, transition: 'transform 0.15s' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6" /></svg>
-              </button>
-              <AnimatePresence>
-                {netMenu && (
-                  <TokenMenu ariaLabel="Choose network" maxHeight={320} selected={netId} options={netOptions} onSelect={setNetId} onClose={() => setNetMenu(false)} />
-                )}
-              </AnimatePresence>
-            </div>
+            {/* Every chain as a chip in one sliding row, the same as Transfer Funds - Arc first. */}
+            <ChainChips ariaLabel="Pay on network" selected={netId} onSelect={setNetId} chains={netChips} />
             {/* Every provider's #1 warning: the right token on the right network. */}
             <p className="text-[12px] leading-snug" style={{ color: 'var(--text-muted)' }}>
               Send only <b style={{ color: 'var(--text-primary)' }}>USDC on {net.label}</b> - other tokens or networks won't reach {displayName}.

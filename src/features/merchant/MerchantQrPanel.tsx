@@ -20,31 +20,17 @@ import { SOLANA_USDC_MINT } from '@/lib/solana'
 import { useSolanaWallet } from '@/wallet/useSolanaWallet'
 import { drawMeshportQr } from '@/lib/qrLogo'
 import { AmountHero } from '@/components/ui/AmountHero'
+import { ChainChips } from '@/components/ui/ChainChips'
 import { errorText } from '@/lib/errorText'
 
 
 const box: React.CSSProperties = { background: 'var(--surface)', border: '1px solid var(--soft-edge)', boxShadow: 'var(--soft-card)', borderRadius: 16 }
 const label: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }
 
+// The network for a wallet QR: the chain chips of Transfer Funds.
 export function ChainPicker({ value, onChange, extra = [] }: { value: string; onChange: (id: string) => void; extra?: Array<{ id: string; label: string; logo: string }> }) {
-  return (
-    <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2, scrollbarWidth: 'none' }}>
-      {[...MERCHANT_QR_EXTERNAL, ...extra].map(c => {
-        const on = c.id === value
-        return (
-          <button key={c.id} type="button" onClick={() => onChange(c.id)}
-            style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 6, padding: '7px 11px 7px 8px', borderRadius: 999, cursor: 'pointer',
-              border: on ? '1px solid var(--brand)' : '1px solid var(--border)',
-              background: on ? 'color-mix(in srgb, var(--brand) 14%, transparent)' : 'transparent',
-              color: on ? 'var(--brand-text)' : 'var(--text-secondary)', fontSize: 13, fontWeight: 700 }}>
-            <img decoding="async" src={c.logo} alt="" width={18} height={18} style={{ borderRadius: '50%' }}
-              onError={e => { (e.currentTarget as HTMLImageElement).src = '/logos/chains/_fallback.svg' }} />
-            {c.label}
-          </button>
-        )
-      })}
-    </div>
-  )
+  return <ChainChips ariaLabel="Network" selected={value} onSelect={onChange}
+    chains={[...MERCHANT_QR_EXTERNAL, ...extra].map(c => ({ id: c.id, label: c.label, logo: c.logo }))} style={{ paddingBottom: 2 }} />
 }
 
 /** How to scan + the payment written out, for wallets that ignore the QR's details. */
