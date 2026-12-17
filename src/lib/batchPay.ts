@@ -144,6 +144,8 @@ export async function findUnpayable(resolved: BatchRecipient[]): Promise<Map<str
 export type BatchOutcome =
   | { state: 'paid'; txHash: string }
   | { state: 'failed'; txHash: string | null; error: string }
+  /** Sent, but not confirmed in time: it may still land, so it must not be sent again. */
+  | { state: 'confirming'; txHash: string }
   /** No signer on this device: the app was locked to ask for the passcode. */
   | { state: 'locked' }
 
@@ -158,7 +160,12 @@ export interface SendBatchOptions {
   payroll?: { businessName: string }
   /** Kept with the resume marker (e.g. which saved payout this was). */
   context?: Record<string, unknown>
+  /** A batch that was still confirming landed later (this screen may be gone). */
+  onLatePaid?: (txHash: string) => void
 }
+
+/** A batch that is out but not confirmed yet: say so, never offer to pay again. */
+export const BATCH_STILL_CONFIRMING = 'Sent - still confirming on Arc. Check Activity before paying anyone again.'
 
 const arcLabel = (u: string) => u.endsWith('.arc') ? u : u + '.arc'
 
@@ -194,6 +201,22 @@ export async function sendBatch(resolved: BatchRecipient[], opts: SendBatchOptio
   }
 
   let bulkTxHash: `0x${string}` | null = null
+  let stillConfirming = false
+  // Out but not confirmed: it may still land. Never reported as failed (a
+  // retry would pay everyone twice): the resume marker stays, and the batch
+  // is recorded here if it lands while the app is open.
+  const stillOut = (hash: string): BatchOutcome => {
+    stillConfirming = true
+    void import('@/lib/arcService').then(({ waitForConfirmation }) => waitForConfirmation(hash, 15 * 60_000)).then(late => {
+      if (late.state === 'success') {
+        clearResumableOperation(opts.resumeKey)
+        void recordPaid(resolved, hash, opts)
+        refreshBalancesAfterTx(activeSigner.address)
+        opts.onLatePaid?.(hash)
+      } else if (late.state === 'failed') clearResumableOperation(opts.resumeKey)
+    }).catch(() => {})
+    return { state: 'confirming', txHash: hash }
+  }
   try {
     status('Connecting to Arc Testnet...')
     const account = activeSigner
@@ -254,10 +277,12 @@ export async function sendBatch(resolved: BatchRecipient[], opts: SendBatchOptio
       const conf = sent.state === 'pending' ? await waitForConfirmation(sent.txHash, 45_000) : sent
       if (!bulkTxHash && conf.state !== 'pending') onSent(sent.txHash)
       if (conf.state === 'failed') throw new Error('Multicall3 transaction reverted')
-      if (conf.state === 'pending') throw new Error('Not confirmed yet - it may still complete. Check Activity before retrying.')
+      if (conf.state === 'pending') { onSent(sent.txHash); return stillOut(bulkTxHash ?? sent.txHash) }
     } catch (e) {
       // Reverted → definite (real hash kept); "Not confirmed yet" → uncertain, not recorded.
       const failure = classifyFailure(e)
+      // Out, but how it ended isn't known: may still land, so never "failed".
+      if (bulkTxHash && !failure.definite) return stillOut(bulkTxHash)
       const error = failure.definite ? noteBatchFailed(failure, failure.code === 'reverted' ? bulkTxHash : null) : failure.message
       return { state: 'failed', txHash: bulkTxHash, error }
     }
@@ -267,7 +292,7 @@ export async function sendBatch(resolved: BatchRecipient[], opts: SendBatchOptio
     // Only reached before the batch was sent (the send has its own catch above).
     return { state: 'failed', txHash: null, error: noteBatchFailed(classifyPreBroadcastFailure(err)) }
   } finally {
-    clearResumableOperation(opts.resumeKey)
+    if (!stillConfirming) clearResumableOperation(opts.resumeKey)
   }
 
   const txHash: string = bulkTxHash!

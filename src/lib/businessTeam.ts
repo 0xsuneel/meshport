@@ -177,10 +177,17 @@ export async function declineInvite(id: string): Promise<void> {
   fail(error)
 }
 
-export async function staffCreateRequest(owner: string, p: { amount: number; note?: string; expiresInMinutes?: number | null; storeId?: string | null; items?: InvoiceItem[]; customer?: string }): Promise<MerchantIntent> {
+export async function staffCreateRequest(owner: string, p: { amount: number; note?: string; expiresInMinutes?: number | null; storeId?: string | null; items?: InvoiceItem[]; customer?: string
+  /** A bill's tax, discount and someone not on MeshPort - as on the owner's own bill. */
+  taxPercent?: number; taxName?: string | null; taxInclusive?: boolean
+  discountType?: 'percent' | 'amount' | null; discountValue?: number
+  billToName?: string | null; billToContact?: string | null }): Promise<MerchantIntent> {
+  const bill = staffBillDetails(p)
   const { data, error } = await supabase.rpc('staff_create_request', {
     p_owner: owner, p_amount: Number(p.amount.toFixed(6)), p_note: p.note ?? null, p_expires_minutes: p.expiresInMinutes ?? 0,
     p_store: p.storeId ?? null, p_items: p.items?.length ? p.items : null, p_customer: p.customer?.replace(/^@/, '') || null,
+    // Only sent when the bill has any (the server checks and works them out).
+    ...(bill ? { p_bill: bill } : {}),
   })
   fail(error)
   const r = data as any
@@ -188,6 +195,19 @@ export async function staffCreateRequest(owner: string, p: { amount: number; not
     customerUsername: r.customer_username, customerWallet: null, status: r.status, sourceChain: null, paymentMethod: null, createdAt: r.created_at,
     expiresAt: r.expires_at, paidAt: null, kind: r.kind === 'invoice' ? 'invoice' : 'request', items: r.items ?? null,
     completedByMerchant: false, completedNote: null, storeId: r.store_id ?? null }
+}
+
+/** A staff bill's tax, discount and "Bill to", as the server takes them (null: none). */
+export function staffBillDetails(p: { items?: InvoiceItem[]; customer?: string; taxPercent?: number; taxName?: string | null; taxInclusive?: boolean
+  discountType?: 'percent' | 'amount' | null; discountValue?: number; billToName?: string | null; billToContact?: string | null }): Record<string, unknown> | null {
+  if (!p.items?.length) return null
+  const tax = p.taxPercent && p.taxPercent > 0 ? Math.min(100, p.taxPercent) : 0
+  const b: Record<string, unknown> = {
+    ...(tax ? { tax_percent: tax, tax_name: p.taxName?.trim().slice(0, 20) || null, tax_inclusive: !!p.taxInclusive } : {}),
+    ...(p.discountType && p.discountValue && p.discountValue > 0 ? { discount_type: p.discountType, discount_value: p.discountValue } : {}),
+    ...(!p.customer?.trim() && p.billToName?.trim() ? { bill_to_name: p.billToName.trim().slice(0, 80), bill_to_contact: p.billToContact?.trim().slice(0, 120) || null } : {}),
+  }
+  return Object.keys(b).length ? b : null
 }
 
 /** A manager's Requests: the business's requests and bills for their store

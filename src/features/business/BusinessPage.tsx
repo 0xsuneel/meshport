@@ -54,7 +54,7 @@ import { recoverSettlementLeg } from '@/lib/settlementRecovery'
 import { legRows, needsAttention } from './settlementRows'
 import { settlementDetail, settlementRecordDetail } from './settlementDetail'
 import { TxDetailPage } from '@/components/ui/TxDetailPage'
-import { listMyRefunds, subscribeMyRefunds, refundPayment, chainUsdcBalance, checkRefundableSender, canRefundFromArc, quoteArcRefund, arcRefundDelivery, type ArcRefundQuote, type SenderCheck, REFUND_REASONS, type MerchantRefund, type RefundRoute } from '@/lib/merchantRefunds'
+import { listMyRefunds, subscribeMyRefunds, refundPayment, unrecordedRefund, REFUND_SENT_SAVING, chainUsdcBalance, checkRefundableSender, canRefundFromArc, quoteArcRefund, arcRefundDelivery, type ArcRefundQuote, type SenderCheck, REFUND_REASONS, type MerchantRefund, type RefundRoute } from '@/lib/merchantRefunds'
 import { mergeSales } from '@/lib/businessSales'
 import { groupRefunds, refundedSum, remainingAfter, isFullyRefunded, canRefundMore, netPayments, MIN_REFUND } from '@/lib/refundTotals'
 import { makePeriod, inPeriod, inPrevious, periodTrend, savedPeriod, savePeriod, type PeriodId } from './period'
@@ -745,7 +745,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   }
   const [refundAmount, setRefundAmount] = useState('')
   // What can still go back on the payment being refunded.
-  const refundLeft = refundFor ? kept(refundFor) : 0
+  // Minus a refund this device sent that isn't saved yet (it can't go out twice).
+  const refundLeft = refundFor ? Math.max(0, kept(refundFor) - unrecordedRefund(refundFor.id)) : 0
   // What the refund / passcode / date sheets show while they slide away -
   // reading the live values they went blank or changed title as they closed.
   const refundShown = useLatched(refundFor)
@@ -764,13 +765,17 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       if (!(amount + 1e-9 >= MIN_REFUND) || amount > refundLeft + 1e-9) throw new Error(`Enter ${money(MIN_REFUND)} to ${money(refundLeft)}`)
       // Back to the payer on the network it was paid on (from Arc by CCTP when picked).
       const route: RefundRoute = refundFor.chain === 'Arc_Testnet' ? 'arc' : refundDest
-      await refundPayment({ paymentId: refundFor.id, customer: refundFor.from, amount, reason, signer, route, chain: refundFor.chain, remaining: refundLeft })
+      await refundPayment({ paymentId: refundFor.id, customer: refundFor.from, amount, reason, signer, route, chain: refundFor.chain, remaining: kept(refundFor) })
       await loadRefunds()
       refreshArc(true)
       toast(route === 'cctp' ? `Refund of ${money(amount)} sent to ${who(refundFor)} - arriving on ${chainLabel(refundFor.chain)}`
         : `Refunded ${money(amount)} to ${who(refundFor)} on ${chainLabel(refundFor.chain)}`, 'success')
       setRefundFor(null)
-    } catch (e) { setRefundError(errorText(e, 'Refund failed')) }
+    } catch (e) {
+      // The refund is out and still being saved: close the sheet so it can't be sent again.
+      if (e instanceof Error && e.message === REFUND_SENT_SAVING) { toast(REFUND_SENT_SAVING, 'success'); setRefundFor(null); void loadRefunds() }
+      else setRefundError(errorText(e, 'Refund failed'))
+    }
     setRefundBusy(false)
   }
   // From Arc: Circle's fee for this amount, read again as the amount changes.
