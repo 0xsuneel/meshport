@@ -118,20 +118,49 @@ async function build(urls: string[], chainKey: string, chainId?: number) {
     if (!tx.to || !isRelayable(tx)) throw new Error('This step needs gas on this chain and cannot be relayed')
     const { authApiHeaders } = await import('./supabase')
     const requestStartedAt = performance.now()
-    const r = await fetch('/api/bridge-relay', {
-      method: 'POST', headers: await authApiHeaders(),
-      body: JSON.stringify({ action: 'call', chain: chainKey, to: tx.to, data: tx.data }),
-    })
-    const out = await r.json().catch(() => null) as { txHash?: string; error?: string; timing?: import('./relayTiming').RelayServerTiming } | null
+    let r: Response | null = null
+    let netErr: unknown = null
+    try {
+      r = await fetch('/api/bridge-relay', {
+        method: 'POST', headers: await authApiHeaders(),
+        body: JSON.stringify({ action: 'call', chain: chainKey, to: tx.to, data: tx.data }),
+      })
+    } catch (e) { netErr = e }
+    const out = r ? await r.json().catch(() => null) as { txHash?: string; error?: string; timing?: import('./relayTiming').RelayServerTiming } | null : null
     // Which call: a Gateway mint or deposit, a CCTP mint (by its selector).
     const sel = String(tx.data).slice(0, 10).toLowerCase()
     const what = sel === '0x9fb01cc5' ? 'gateway-mint' : sel === '0x57ecfd28' ? 'cctp-mint' : 'relayed-call'
     void import('./relayTiming').then(m => m.reportRelayTiming(what, chainKey, {
-      requestMs: performance.now() - requestStartedAt, server: out?.timing, ok: r.ok && !!out?.txHash,
+      requestMs: performance.now() - requestStartedAt, server: out?.timing, ok: !!r?.ok && !!out?.txHash,
     })).catch(() => {})
-    if (!r.ok || !out?.txHash) throw new Error(out?.error || 'Relayer did not accept the transaction')
+    if (!r?.ok || !out?.txHash) {
+      // A Gateway mint whose request failed may still have landed (17 Dec:
+      // mined, then the request errored and the resume was refused as
+      // already used) - the attestation's AttestationUsed log says so.
+      if (sel === '0x9fb01cc5') {
+        const landed = await landedGatewayMint(tx.to, String(tx.data))
+        if (landed) {
+          aliases.set(tx.hash!.toLowerCase(), { relayed: landed, tx })
+          return tx.hash!
+        }
+      }
+      if (netErr) throw netErr
+      throw new Error(out?.error || 'Relayer did not accept the transaction')
+    }
     aliases.set(tx.hash!.toLowerCase(), { relayed: out.txHash, tx })
     return tx.hash!
+  }
+
+  // The mint can land a block or two before an RPC shows it: ask a few times.
+  async function landedGatewayMint(minter: string, data: string): Promise<string | null> {
+    const { findLandedGatewayMint, gatewayMintSpec } = await import('./gatewayMintLanded')
+    if (!gatewayMintSpec(data)) return null
+    for (let i = 0; i < 3; i++) {
+      if (i > 0) await new Promise(res => setTimeout(res, 2500))
+      const hash = await findLandedGatewayMint(rpcOne, minter, data).catch(() => null)
+      if (hash) return hash
+    }
+    return null
   }
 
   // The relayer's receipt, asked of every RPC in turn. An RPC that errors or
