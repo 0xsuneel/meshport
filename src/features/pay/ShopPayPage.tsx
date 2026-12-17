@@ -17,12 +17,13 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { AmountKeypad, sanitizeAmountInput } from '@/components/ui/AmountKeypad'
 import { errorText } from '@/lib/errorText'
 import { openPayLinkOrder, type PublicPayLink } from '@/lib/businessCounters'
-import { MERCHANT_QR_CHAINS, MERCHANT_QR_EXTERNAL, merchantQrChain, type MerchantQrChain } from '@/lib/merchantQrChains'
+import { MERCHANT_QR_CHAINS, MERCHANT_QR_EXTERNAL, merchantQrChain } from '@/lib/merchantQrChains'
 import { ARC_PAY_CHAIN, type PayChain } from '@/lib/merchantPayBasics'
 import { lazyRetry } from '@/lib/lazyRetry'
 import { ShopStrip } from '@/features/shop/shopBits'
 import type { BrowserWallet } from '@/lib/merchantPay'
 import { intoArcFrom } from '@/lib/merchantPayBasics'
+import { ChainChips } from '@/components/ui/ChainChips'
 
 const WalletPayPanel = lazyRetry(() => import('./WalletPayPanel').then(m => ({ default: m.WalletPayPanel })), 'WalletPayPanel')
 
@@ -106,35 +107,6 @@ function ShopAmount({ value, onType, onTap, balance, compact = false, approx }: 
 }
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-
-function NetLogo({ c, size }: { c: MerchantQrChain; size: number }) {
-  return <img decoding="async" src={c.logo} alt="" width={size} height={size} style={{ borderRadius: '50%', flexShrink: 0 }}
-    onError={e => { (e.currentTarget as HTMLImageElement).src = '/logos/chains/_fallback.svg' }} />
-}
-
-// "Pay on network": every chain as a chip in one sliding row, the same as the
-// Hub's Transfer page - slide and tap to switch, Arc first.
-function NetworkChips({ chains, selected, onSelect }: { chains: MerchantQrChain[]; selected: string; onSelect: (id: string) => void }) {
-  return (
-    <div role="radiogroup" aria-label="Pay on network" className="flex gap-2 overflow-x-auto" style={{ scrollbarWidth: 'none', paddingBottom: 2 }}>
-      {chains.map(c => {
-        const on = c.id === selected
-        return (
-          <button key={c.id} type="button" role="radio" aria-checked={on} onClick={() => onSelect(c.id)}
-            className="active:scale-[.97] transition-transform"
-            style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 8, height: 44, padding: '0 14px 0 8px', borderRadius: 999, cursor: 'pointer',
-              fontSize: 14, fontWeight: on ? 700 : 600, whiteSpace: 'nowrap',
-              background: on ? 'var(--brand)' : 'color-mix(in srgb, var(--text-primary) 5%, transparent)',
-              color: on ? '#fff' : 'var(--text-primary)', border: on ? '1px solid var(--brand)' : '1px solid var(--border)' }}>
-            <NetLogo c={c} size={28} />
-            {c.label}
-            {c.native && <span style={{ fontSize: 11, fontWeight: 600, opacity: 0.75 }}>MeshPort</span>}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
 
 // The single pay screen for a shop's fixed QR (no order).
 function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopInfo; wallet: string; counterId: string | null; initialAmount?: string | null }) {
@@ -298,7 +270,9 @@ function ShopWalletPay({ shop, wallet, counterId, initialAmount }: { shop: ShopI
         )}
         <div className="flex flex-col gap-2">
           <p className="text-xs font-semibold text-text-secondary">Pay on network</p>
-          <NetworkChips chains={netChains} selected={netId} onSelect={chooseNet} />
+          {/* Every chain as a chip in one sliding row, the same as Transfer Funds - Arc first. */}
+          <ChainChips ariaLabel="Pay on network" selected={netId} onSelect={chooseNet}
+            chains={netChains.map(c => ({ id: c.id, label: c.label, logo: c.logo, tag: c.native ? 'MeshPort' : undefined }))} />
           <p className="text-[12px] leading-snug text-text-muted">
             {directToArc && intoArcFrom(payChain.id)
               ? <>Pay with <b className="text-text-primary">USDC on {net.label}</b> - it lands in {shopTitle(shop)}'s Arc balance.</>

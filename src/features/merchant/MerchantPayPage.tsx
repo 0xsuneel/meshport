@@ -6,8 +6,7 @@
 // the wallet's send with address, amount and network filled in.
 // The server (merchant-pay) confirms every payment from the chain itself.
 import { useEffect, useRef, useState } from 'react'
-import { AnimatePresence } from 'framer-motion'
-import { TokenMenu } from '@/components/ui/TokenMenu'
+import { ChainChips } from '@/components/ui/ChainChips'
 import { MERCHANT_QR_CHAINS, MERCHANT_QR_EXTERNAL, merchantQrChain } from '@/lib/merchantQr'
 import { chainLogoSrc } from '@/lib/chainLogos'
 import { MeshLoader } from '@/components/ui/MeshLoader'
@@ -81,15 +80,13 @@ export function MerchantPayPage() {
   // network - Arc, or any network MeshPort watches for payments (a business
   // settles those to Arc; a person brings them to Arc from the Multichain Hub).
   const [netId, setNetId] = useState('Arc_Testnet')
-  const [netMenu, setNetMenu] = useState(false)
   // Solana: offered when the payee has a Solana address (merchant-pay lists it).
   const solanaTo = view?.merchantSolana && view.chains?.some(v => v.id === SOLANA_PAY_OPTION.id) ? view.merchantSolana : null
   const onSolana = (wantChain || netId) === SOLANA_PAY_OPTION.id && !!solanaTo
   const net = onSolana ? { ...SOLANA_PAY_OPTION } : merchantQrChain(netId)
-  const netOptions = [...[MERCHANT_QR_CHAINS[0], ...MERCHANT_QR_EXTERNAL]
+  const netChips = [...[MERCHANT_QR_CHAINS[0], ...MERCHANT_QR_EXTERNAL]
     .filter(c => c.native || view?.chains?.some(v => v.id === c.id)), ...(solanaTo ? [SOLANA_PAY_OPTION] : [])]
-    .map(c => ({ id: c.id, label: c.label,
-      icon: <img decoding="async" src={c.logo} alt="" width={22} height={22} style={{ borderRadius: '50%' }} onError={e => { (e.currentTarget as HTMLImageElement).src = '/logos/chains/_fallback.svg' }} /> }))
+    .map(c => ({ id: c.id, label: c.label, logo: c.logo }))
   const pickedChain = wantChain || netId
   const payChain = (pickedChain && view?.chains?.find(c => c.id === pickedChain)) || ARC_PAY_CHAIN
   const onArc = payChain.id === ARC_PAY_CHAIN.id
@@ -205,22 +202,12 @@ export function MerchantPayPage() {
         {/* Pay */}
         {!closed && !isMerchantSelf && (
           <>
-            {!isAuthenticated && !chainOnly && remaining > 0 && !walletPaid && netOptions.length > 1 && (
-              // Which network to pay on - the same pill + list as Pay's token picker.
+            {!isAuthenticated && !chainOnly && remaining > 0 && !walletPaid && netChips.length > 1 && (
+              // Which network to pay on - the chain chips of Transfer Funds.
               <div className="flex flex-col gap-2">
                 <p className="text-xs font-semibold text-text-secondary">Pay on network</p>
-                <div style={{ position: 'relative', zIndex: netMenu ? 41 : undefined }}>
-                  <button type="button" onClick={e => { e.stopPropagation(); setNetMenu(v => !v) }} aria-expanded={netMenu} aria-label={`Network: ${net.label}`}
-                    className="w-full flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full active:opacity-70"
-                    style={{ background: 'color-mix(in srgb, var(--brand) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 35%, transparent)' }}>
-                    <img decoding="async" src={net.logo} alt="" width={22} height={22} style={{ borderRadius: '50%' }} />
-                    <span className="flex-1 min-w-0 truncate text-left text-sm font-bold text-text-primary">{net.label}</span>
-                    <svg className="w-2.5 h-2.5 flex-shrink-0" style={{ color: 'var(--brand-text)', transform: netMenu ? 'rotate(180deg)' : undefined, transition: 'transform 0.15s' }} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6" /></svg>
-                  </button>
-                  <AnimatePresence>
-                    {netMenu && <TokenMenu ariaLabel="Choose network" maxHeight={320} selected={netId} options={netOptions} onSelect={setNetId} onClose={() => setNetMenu(false)} />}
-                  </AnimatePresence>
-                </div>
+                {/* Every chain as a chip in one sliding row, the same as Transfer Funds - Arc first. */}
+                <ChainChips ariaLabel="Pay on network" selected={netId} onSelect={setNetId} chains={netChips} />
                 <p className="text-[12px] leading-snug text-text-muted">
                   {!view.personal && directToArc && intoArcFrom(payChain.id)
                     ? <>Pay with <b className="text-text-primary">USDC on {net.label}</b> - it lands in {view.merchantName ?? 'their'}{view.merchantName ? "'s" : ''} Arc balance.</>

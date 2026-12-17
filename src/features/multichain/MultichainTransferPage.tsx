@@ -40,6 +40,7 @@ import { logTestEvent, newRunId, type TestService } from '@/lib/multichainTestLo
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { AmountField, quickAmounts, percentAmounts } from '@/components/ui/AmountField'
 import { TokenMenu } from '@/components/ui/TokenMenu'
+import { ChainChips } from '@/components/ui/ChainChips'
 import { prewarmTokenRoutes, type CctpxToken, KIT_CCTPX_CHAINS, BRIDGE_TOKENS, bridgeTokenDecimals, bridgeTokenInfo, useTokenRouteChains, type BridgeToken } from '@/lib/tokenBridge'
 import { ARC_TOKENS } from '@/blockchain/chains'
 import { revealFlow } from '@/lib/revealFlow'
@@ -872,16 +873,6 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
   // Arc burn at standard finality (2000) and signed it 4.6 s later. No
   // user-facing speed selector.
   const selectedSpeed = 'standard' as SpeedId
-  // Destination chip row: keep the selected chain's chip in view (it can sit
-  // off-screen when the chain was restored or set from elsewhere).
-  const chipRowRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const row = chipRowRef.current
-    const el = row?.querySelector<HTMLElement>('[aria-checked="true"]')
-    if (!row || !el) return
-    const left = el.offsetLeft - row.offsetLeft, right = left + el.offsetWidth
-    if (left < row.scrollLeft || right > row.scrollLeft + row.clientWidth) row.scrollTo({ left: Math.max(0, left - 20), behavior: 'smooth' })
-  }, [selectedChain, formSheet])
   // Recipient field grows to fit the address (one or two lines).
   const recipientRef = useRef<HTMLTextAreaElement>(null)
   useLayoutEffect(() => {
@@ -895,23 +886,6 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
     ro.observe(el)
     return () => ro.disconnect()
   }, [address, formSheet, step])
-  // A plain mouse wheel (vertical only) slides the chip row sideways while
-  // the pointer is over it, so desktop users can reach every chain too.
-  useEffect(() => {
-    const row = chipRowRef.current
-    if (!row) return
-    const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
-      const max = row.scrollWidth - row.clientWidth
-      if (max <= 0) return
-      const next = Math.min(max, Math.max(0, row.scrollLeft + e.deltaY))
-      if (next === row.scrollLeft) return
-      e.preventDefault()
-      row.scrollLeft = next
-    }
-    row.addEventListener('wheel', onWheel, { passive: false })
-    return () => row.removeEventListener('wheel', onWheel)
-  }, [formSheet, step])
   // The destination chip row shows every chain's logo; fetch and decode them
   // while the form is open so the chips appear complete instead of popping in.
   useEffect(() => {
@@ -3472,31 +3446,18 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
       if (address) handleAddressChange(address)
     }
   }
+  // The chip row itself is shared (ChainChips) with every pay page that picks a chain.
   const formChainChips = (
-      <div ref={chipRowRef} role="radiogroup" aria-label="Destination chain"
-        style={{ display: 'flex', gap: 8, overflowX: 'auto', scrollbarWidth: 'none', margin: '10px -14px 0', padding: '10px 14px 0', borderTop: '1px solid var(--border)' }}>
-        {isTokenRoute && (tokenRoutes.loading || !OFFERED_CHAINS.length) && (
-          <span style={{ fontSize: 13, color: tokenRoutes.error || !tokenRoutes.loading ? 'var(--warning-text)' : 'var(--text-secondary)', padding: '10px 2px' }}>
-            {tokenRoutes.loading ? `Checking which chains take ${tokenSym}…`
-              : tokenRoutes.error ? `Couldn't check where ${tokenSym} can go - try again in a moment`
-              : `No chain takes ${tokenSym} from Arc right now`}
-          </span>
-        )}
-        {OFFERED_CHAINS.map(c => {
-          const on = c.id === chain.id
-          return (
-            <button key={c.id} role="radio" aria-checked={on} onClick={() => pickChain(c.id as ChainId)}
-              className="active:scale-[.97] transition-transform"
-              style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 7, height: 34, padding: '0 12px 0 5px', borderRadius: 999, cursor: 'pointer',
-                fontSize: 14, fontWeight: on ? 700 : 600, whiteSpace: 'nowrap',
-                background: on ? 'var(--brand)' : 'color-mix(in srgb, var(--text-primary) 5%, transparent)',
-                color: on ? '#fff' : 'var(--text-primary)', border: on ? '1px solid var(--brand)' : '1px solid var(--border)' }}>
-              <ChainLogoImg id={c.id} size={24}/>
-              {c.name}
-            </button>
-          )
-        })}
-      </div>
+    <ChainChips ariaLabel="Destination chain" selected={chain.id} onSelect={id => pickChain(id as ChainId)}
+      style={{ margin: '10px -14px 0', padding: '10px 14px 0', borderTop: '1px solid var(--border)' }}
+      chains={OFFERED_CHAINS.map(c => ({ id: c.id, label: c.name, logo: <ChainLogoImg id={c.id} size={24}/> }))}
+      before={isTokenRoute && (tokenRoutes.loading || !OFFERED_CHAINS.length) && (
+        <span style={{ fontSize: 13, color: tokenRoutes.error || !tokenRoutes.loading ? 'var(--warning-text)' : 'var(--text-secondary)', padding: '10px 2px' }}>
+          {tokenRoutes.loading ? `Checking which chains take ${tokenSym}…`
+            : tokenRoutes.error ? `Couldn't check where ${tokenSym} can go - try again in a moment`
+            : `No chain takes ${tokenSym} from Arc right now`}
+        </span>
+      )} />
   )
   // The form's cards (14 Dec 2026): white on the page, like Home's.
   const formCard: React.CSSProperties = {
