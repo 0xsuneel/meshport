@@ -1633,16 +1633,27 @@ export async function registerTradeViaOperator(offerId: string, sellerAddress: s
   return relayEscrowCall(data, 'Could not start the order on-chain', { p2pTradeId: tradeId })
 }
 
+/** What a buyer signs to cancel `tradeId`. Must match P2PMeshportEscrowV3.cancelDigest(). */
+export async function buyerCancelDigest(tradeId: string): Promise<`0x${string}`> {
+  if (!CONTRACT_ADDRESS) throw new Error('P2P escrow contract is not configured (VITE_P2P_ESCROW_CONTRACT unset)')
+  const { keccak256, encodeAbiParameters, toBytes } = await import('@/lib/viemLazy')
+  return keccak256(encodeAbiParameters(
+    [{ type: 'address' }, { type: 'uint256' }, { type: 'bytes32' }, { type: 'bytes32' }],
+    [CONTRACT_ADDRESS as `0x${string}`, 5042002n, keccak256(toBytes('MESHPORT_P2P_CANCEL')), tradeKeyFor(tradeId)],
+  ))
+}
+
+/** The seller's cancelTrade() call for `tradeId`: escrow address and calldata. */
+export function sellerCancelCall(tradeId: string): { to: string; data: `0x${string}` } {
+  if (!CONTRACT_ADDRESS) throw new Error('P2P escrow contract is not configured (VITE_P2P_ESCROW_CONTRACT unset)')
+  return { to: CONTRACT_ADDRESS, data: encodeFunctionData({ abi: ESCROW_ABI, functionName: 'cancelTrade', args: [tradeKeyFor(tradeId)] }) }
+}
+
 /** Buyer cancels an unpaid order gas-free: signs cancelDigest(tradeKey), the relayer submits it. */
 export async function cancelTradeAsBuyerOnChain(signer: WalletAccount, tradeId: string): Promise<string> {
   if (!CONTRACT_ADDRESS) throw new Error('P2P escrow contract is not configured (VITE_P2P_ESCROW_CONTRACT unset)')
-  const { keccak256, encodeAbiParameters, toBytes } = await import('@/lib/viemLazy')
   const key = tradeKeyFor(tradeId)
-  // Must match P2PMeshportEscrowV3.cancelDigest().
-  const digest = keccak256(encodeAbiParameters(
-    [{ type: 'address' }, { type: 'uint256' }, { type: 'bytes32' }, { type: 'bytes32' }],
-    [CONTRACT_ADDRESS as `0x${string}`, 5042002n, keccak256(toBytes('MESHPORT_P2P_CANCEL')), key],
-  ))
+  const digest = await buyerCancelDigest(tradeId)
   const signature = await signer.signMessage({ message: { raw: digest } })
   return relayEscrowCall(encodeFunctionData({ abi: AUTO_ACCEPT_ABI, functionName: 'cancelTradeFor', args: [key, signature] }), 'Could not cancel the order on-chain')
 }

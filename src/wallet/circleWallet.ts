@@ -13,6 +13,7 @@
 import { setWalletOpener } from '@/lib/restoreWallet'
 import type { ChatIdentity } from '@/lib/chatCrypto'
 import type { WalletAccount } from './account'
+import { listenForGestures } from './signingConsent'
 
 export const CIRCLE_SOURCE = 'circle' as const
 
@@ -87,6 +88,8 @@ async function chatIdentity(walletAddress: string): Promise<ChatIdentity | null>
 // ── Opening after a reload; sign-out ───────────────────────────────────────
 /** Plug the Circle wallet into the app. Called once at start. */
 export function installCircleWallet() {
+  // From the start, so the tap that opens a payment counts (signingConsent.ts).
+  listenForGestures()
   setWalletOpener(async address => {
     const { useAuthStore } = await import('@/store')
     if (useAuthStore.getState().walletSource !== CIRCLE_SOURCE) return null

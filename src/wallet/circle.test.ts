@@ -54,12 +54,14 @@ vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
 
 import { circleAccount, CircleSessionExpiredError, circleTxObject } from './circle'
 import { saveCircleSession } from './circleSession'
+import { __test as consent, noteUserGesture, SigningNotConfirmedError } from './signingConsent'
 
 const tx = { chainId: 5042002, nonce: 3, to: '0x2222222222222222222222222222222222222222' as Hex, value: 0n, data: '0xabcd' as Hex, gas: 60_000n, maxFeePerGas: parseGwei('160'), maxPriorityFeePerGas: parseGwei('1'), type: 'eip1559' as const }
 
 describe('Circle wallet account', () => {
   beforeEach(() => {
     mem.clear(); calls = []; challenges.clear(); signer = key; tamper = null; nextError = null
+    consent.reset(); noteUserGesture()   // the person just tapped
     saveCircleSession({ deviceId: 'device-1', userToken: 'ut', encryptionKey: 'ek', refreshToken: 'rt', issuedAt: Date.now(), address: key.address.toLowerCase(), walletId: '3077130c-ef06-5204-aa4c-b46e1a9aeb3d' })
   })
 
@@ -106,5 +108,17 @@ describe('Circle wallet account', () => {
     expect(circleTxObject({ chainId: 1, nonce: 0, gas: 21000n, gasPrice: 5n, to: '0x2222222222222222222222222222222222222222' }))
       .toMatchObject({ maxFeePerGas: '5', maxPriorityFeePerGas: '5', value: '0', data: '0x' })
     expect(() => circleTxObject({ chainId: 1, gas: 1n, gasPrice: 1n })).toThrow(/nonce/)
+  })
+
+  it('with no tap or passcode step, signs nothing and asks Circle for nothing', async () => {
+    consent.reset()
+    await expect(circleAccount(key.address).signTransaction(tx)).rejects.toBeInstanceOf(SigningNotConfirmedError)
+    await expect(circleAccount(key.address).signMessage({ message: 'hello' })).rejects.toBeInstanceOf(SigningNotConfirmedError)
+    expect(calls).toHaveLength(0)
+  })
+
+  it("MeshPort's own sign-in message still signs with no tap", async () => {
+    consent.reset()
+    await expect(circleAccount(key.address).signMessage({ message: 'MeshPort sign-in\nwallet: x' })).resolves.toMatch(/^0x/)
   })
 })

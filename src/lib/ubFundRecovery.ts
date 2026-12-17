@@ -106,7 +106,7 @@ export async function getArcProvider() {
 // block pace makes the real unlock land hours later. Starting a new
 // withdrawal also moves the unlock block for everything being withdrawn.
 // So readiness is read from the contract itself.
-const GATEWAY_WALLET = CIRCLE.gatewayWallet
+export const GATEWAY_WALLET = CIRCLE.gatewayWallet
 const ARC_USDC = '0x3600000000000000000000000000000000000000'
 export type UbWithdrawalStatus = {
   /** USDC currently in the withdrawal (all pending withdrawals together). */

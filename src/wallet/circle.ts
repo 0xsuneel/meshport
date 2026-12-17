@@ -20,6 +20,10 @@
 //   several times behind that single confirmation. (If the console setting
 //   is left on, Circle shows its screen for each signature - it still works.)
 //
+//   With Circle's screens off, nothing on Circle's side stops app code from
+//   signing by itself, so every signature first passes signingConsent.ts:
+//   it needs a real tap, or the passcode / biometric step, just before.
+//
 // SAFETY CHECKS
 //   Each signature is checked here before use: a signed transaction must be
 //   exactly the one asked for, signed by this wallet; a message or typed-data
@@ -32,6 +36,7 @@ import {
 import { toAccount } from 'viem/accounts'
 import type { W3SSdk } from '@circle-fin/w3s-pw-web-sdk'
 import type { WalletAccount } from './account'
+import { assertSigningAllowed, listenForGestures, type SignKind } from './signingConsent'
 import {
   loadCircleSession, saveCircleSession, loadDeviceLogin, saveDeviceLogin, sessionExpired, isGoogleReturn,
   RENEW_AFTER_MS, type CircleSession, type CircleDeviceLogin,
@@ -231,7 +236,9 @@ async function freshSession(address: string): Promise<CircleSession> {
   return renewing
 }
 
-async function sign(address: string, action: string, payload: Record<string, unknown>): Promise<any> {
+async function sign(address: string, action: SignKind, payload: Record<string, unknown>): Promise<any> {
+  // Refused (nothing asked of Circle) unless the person just acted.
+  assertSigningAllowed(action, payload)
   try {
     const t0 = performance.now()
     const s = await freshSession(address)
@@ -302,6 +309,7 @@ const jsonSafe = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === 'big
 
 /** The Circle wallet at `address` as the app's WalletAccount. */
 export function circleAccount(address: string): WalletAccount {
+  listenForGestures()
   const addr = address.toLowerCase() as Hex
   const account = toAccount({
     address: addr,

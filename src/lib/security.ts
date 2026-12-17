@@ -10,6 +10,8 @@
  * Format: "v2:<base64-salt>:<base64-hash>"
  */
 
+import { noteUserConfirmed, closeSigning } from '@/wallet/signingConsent'
+
 const PBKDF2_ITERATIONS = 100000
 // Current records ("v3"): 600,000 iterations - the OWASP figure for
 // PBKDF2-SHA256. Native WebCrypto keeps it fast on phones.
@@ -136,6 +138,9 @@ async function sessionTag(passcode: string, storedHash: string): Promise<string>
 export async function markPasscodeVerified(passcode: string, storedHash: string): Promise<void> {
   if (!passcode || !storedHash) return
   verifiedThisSession.add(await sessionTag(passcode, storedHash))
+  // The person just confirmed: the wallet may sign for a while
+  // (wallet/signingConsent.ts).
+  noteUserConfirmed()
 }
 
 /** True when this exact passcode already passed for this stored hash this session. */
@@ -147,6 +152,7 @@ export async function isPasscodeVerifiedThisSession(passcode: string, storedHash
 /** Forget every session verification (lock, sign-out). */
 export function forgetVerifiedPasscodes(): void {
   verifiedThisSession.clear()
+  closeSigning()
 }
 
 // ─── Verify passcode against stored hash ─────────────────────────────────────
@@ -156,6 +162,7 @@ export async function verifyPasscode(passcode: string, storedHash: string): Prom
 
   if (await isPasscodeVerifiedThisSession(passcode, storedHash)) {
     if (lockout.failCount) writeLockoutState({ failCount: 0, lockedUntil: 0 })
+    noteUserConfirmed()
     return true
   }
 

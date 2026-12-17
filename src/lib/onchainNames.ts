@@ -87,7 +87,10 @@ export async function registerNameOnchain(p: {
   const deadline = BigInt(Math.floor(Date.now() / 1000) + DEADLINE_SEC)
   if (account.address.toLowerCase() !== p.walletAddress.toLowerCase()) return { status: 'no-key' }
 
-  const signature = await account.signTypedData({
+  // Reviewed background signing (wallet/signingConsent.ts): Home registers
+  // the person's own username with no tap; this signature moves no money.
+  const { backgroundSigning, typedData } = await import('@/wallet/signingConsent')
+  const signature = await backgroundSigning(typedData('MeshPortNames', 'Register'), () => account.signTypedData({
     domain: { name: 'MeshPortNames', version: '1', chainId: Number(info.chainId), verifyingContract: info.contract },
     types: {
       Register: [
@@ -104,7 +107,7 @@ export async function registerNameOnchain(p: {
       name: p.name, account: account.address, kind: KIND_INDEX[p.kind],
       displayName, nonce: BigInt(info.nonce), deadline,
     },
-  })
+  }))
 
   const { data, error } = await supabase.functions.invoke('name-register', {
     body: {

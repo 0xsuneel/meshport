@@ -40,6 +40,27 @@ Circle's docs say that with its screens off the app must get the user's
 consent itself. MeshPort does: no payment, swap, settlement or refund signs
 without the passcode step, and the Terms say so.
 
+The wallet enforces this too, not just the screens. `src/wallet/signingConsent.ts`
+sits in front of every Circle signature and refuses one (nothing is sent to
+Circle) unless the person just tapped or typed in the page (a trusted browser
+event, 1 minute) or just passed the passcode / Face ID step (30 minutes, so a
+move that waits on a chain can finish). A flow that keeps signing stays open
+2 minutes after each signature, up to 10 minutes after the tap. App lock and
+sign-out close it.
+
+Only these sign with no step:
+
+- MeshPort's own sign-in and chat-key messages (fixed text, move nothing);
+- reviewed background jobs, each limited to the exact signature it needs
+  (`backgroundSigning`): paying a finished Unified Balance withdrawal back to
+  the same wallet (a transaction to the Gateway wallet contract), the P2P
+  expiry sweep's cancel of that one trade, and registering the person's own
+  username (`MeshPortNames` typed data).
+
+A new silent signature has to be added there on purpose. This stops MeshPort's
+own code from signing by itself; it does not stop code injected into the page.
+Only Circle's confirmation screen, which runs in Circle's frame, does that.
+
 Before any signature is used, `src/wallet/circle.ts` checks it: a signed
 transaction must be exactly the one asked for and signed by this wallet; a
 message or typed-data signature must recover to this wallet.

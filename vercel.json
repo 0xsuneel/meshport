@@ -152,7 +152,7 @@
       ]
     }
   ],
-  "installCommand": "npm install --legacy-peer-deps",
+  "installCommand": "npm ci --legacy-peer-deps",
   "framework": "vite",
   "fluid": true
 }

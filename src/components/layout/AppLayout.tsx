@@ -556,8 +556,11 @@ export function AppLayout() {
   useEffect(() => {
     if (!walletAddress || !signer) return
     const runCheck = () => {
-      import('@/lib/ubFundRecovery').then(({ checkAndCompleteUBRecoveries }) =>
-        checkAndCompleteUBRecoveries({ walletAddress, signer }))
+      // Reviewed background signing (wallet/signingConsent.ts): it only pays
+      // a finished withdrawal out of the Gateway to this same wallet, so only
+      // a transaction to the Gateway wallet contract goes ahead with no tap.
+      Promise.all([import('@/lib/ubFundRecovery'), import('@/wallet/signingConsent')]).then(([{ checkAndCompleteUBRecoveries, GATEWAY_WALLET }, { backgroundSigning, transactionTo }]) =>
+        backgroundSigning(transactionTo(GATEWAY_WALLET), () => checkAndCompleteUBRecoveries({ walletAddress, signer })))
         .catch(() => { /* best-effort - will retry on next trigger */ })
     }
     runCheck()

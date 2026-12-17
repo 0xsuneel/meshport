@@ -1944,15 +1944,23 @@ async function releaseAbandonedSellReservation(trade: P2PTrade): Promise<boolean
       // without it a plain cancel fell through to the dispute queue.
       const signer = await p2pReadySigner()
       const { walletAddress } = useAuthStore.getState()
+      // Reviewed background signing (wallet/signingConsent.ts): the expiry
+      // sweep runs this with no tap, and both cancels only release the
+      // trade's reservation - no USDC leaves anyone's wallet. Only this
+      // trade's exact cancel goes ahead with no tap.
+      const { backgroundSigning, transactionCall, exactMessage } = await import('@/wallet/signingConsent')
       if (signer && walletAddress && walletAddress.toLowerCase() === trade.sellerWallet.toLowerCase()) {
-        await cancelTradeOnChain(signer, trade.id)
+        const { sellerCancelCall } = await import('./p2pEscrowContract')
+        const call = sellerCancelCall(trade.id)
+        await backgroundSigning(transactionCall(call.to, call.data), () => cancelTradeOnChain(signer, trade.id))
         return true
       }
       // Escrow V3: the buyer cancels their own unpaid order gas-free (signed,
       // relayed) - no admin review needed.
-      const { cancelTradeAsBuyerOnChain } = await import('./p2pEscrowContract')
+      const { cancelTradeAsBuyerOnChain, buyerCancelDigest } = await import('./p2pEscrowContract')
       if (signer && walletAddress && walletAddress.toLowerCase() === trade.buyerWallet.toLowerCase()) {
-        await cancelTradeAsBuyerOnChain(signer, trade.id)
+        const digest = await buyerCancelDigest(trade.id)
+        await backgroundSigning(exactMessage(digest), () => cancelTradeAsBuyerOnChain(signer, trade.id))
         return true
       }
     }
