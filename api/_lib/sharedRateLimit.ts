@@ -14,14 +14,14 @@ const SUPABASE_URL = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABA
 const SERVICE_KEY = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '').trim()
 const TIMEOUT_MS = 1500
 
-export async function sharedAllow(key: string, max: number, windowSeconds: number, n = 1): Promise<boolean | null> {
+export async function sharedAllow(key: string, max: number, windowSeconds: number, n = 1, timeoutMs = TIMEOUT_MS): Promise<boolean | null> {
   if (!SUPABASE_URL || !SERVICE_KEY) return null
   try {
     const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/rate_limit_hit`, {
       method: 'POST',
       headers: { apikey: SERVICE_KEY, Authorization: `Bearer ${SERVICE_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ p_key: key, p_max: max, p_window_seconds: windowSeconds, p_n: n }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     })
     if (!r.ok) return null
     const v = await r.json()

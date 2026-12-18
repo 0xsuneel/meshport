@@ -65,6 +65,13 @@ describe('perf trace', () => {
     expect(reports[1]).not.toContain('session')
   })
 
+  it('a payment line shows the ping time and whether the SDK was warm', async () => {
+    noteSignParts({ session: 2, ask: 800, circle: 3100, ping: 140, warm: true })
+    reportPayment({ sign: 3902 }, 'success')
+    await vi.waitFor(() => expect(reports.length).toBe(1))
+    expect(reports[0]).toContain('[session 0.00 ask 0.80 circle 3.10 ping 0.14 warm yes]')
+  })
+
   it('a payment line carries stage durations and the outcome only', async () => {
     reportPayment({ prepare: 120, sign: 900, broadcast: 650 }, 'success')
     await flush()

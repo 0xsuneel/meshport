@@ -145,18 +145,65 @@ export async function runCircleAction(body: any): Promise<{ status: number; json
   }
 }
 
+// Rate limiting, kept off the signing path. The in-memory counter answers at
+// once; the shared (Supabase) counter runs alongside the Circle call instead of
+// before it, and with a short timeout, so it never adds its round trip to a
+// signature. If it says "over the limit" after the fact, that response is
+// dropped (429) and the IP's next request is refused too. If it can't be
+// reached (null), the in-memory counter alone decides, as before.
+//
+// REGION: vercel.json pins "regions" to sin1. That should match where most
+// users and Circle's API are (each signature makes several round trips to
+// Circle from this function). Left unchanged - that call is yours to make.
+const LIMIT = 120, WINDOW_S = 60
+const SHARED_TIMEOUT_MS = 500
+const hits = new Map<string, { n: number; resetAt: number }>()
+const sharedBlocked = new Map<string, number>() // ip -> when the mark lapses
+
+function localAllow(ip: string, now = Date.now()): boolean {
+  if (hits.size > 5000) for (const [k, v] of hits) if (v.resetAt <= now) hits.delete(k)
+  const h = hits.get(ip)
+  if (!h || h.resetAt <= now) { hits.set(ip, { n: 1, resetAt: now + WINDOW_S * 1000 }); return true }
+  return ++h.n <= LIMIT
+}
+
+/** Exported for tests. */
+export function resetCircleLimits() { hits.clear(); sharedBlocked.clear() }
+
 export async function handleCircleWallet(req: VercelRequest, res: VercelResponse) {
   res.setHeader('Cache-Control', 'no-store')
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
   if (!originAllowed(req.headers.origin as string | undefined)) return res.status(403).json({ error: 'Origin not allowed' })
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown'
-  // Generous: a swap or settlement signs a few times in a row.
-  if ((await sharedAllow(`circle-wallet:${ip}`, 120, 60)) === false) return res.status(429).json({ error: 'Too many requests - try again in a minute' })
   const body = typeof req.body === 'string' ? (() => { try { return JSON.parse(req.body) } catch { return null } })() : req.body
+  const action = typeof body?.action === 'string' ? body.action : ''
+  const tooMany = () => res.status(429).json({ error: 'Too many requests - try again in a minute' })
+
+  // "ping" is a no-op wake-up and "wallets" is the setup poll: neither touches
+  // the shared counter (Supabase).
+  const shared: { v: boolean | null } = { v: null }
+  if (action !== 'ping') {
+    // Generous: a swap or settlement signs a few times in a row.
+    if (!localAllow(ip)) return tooMany()
+    if (action !== 'wallets') {
+      const until = sharedBlocked.get(ip)
+      if (until !== undefined) {
+        sharedBlocked.delete(ip) // the next request only
+        if (until > Date.now()) return tooMany()
+      }
+      void sharedAllow(`circle-wallet:${ip}`, LIMIT, WINDOW_S, 1, SHARED_TIMEOUT_MS).then(v => {
+        shared.v = v
+        if (v === false) sharedBlocked.set(ip, Date.now() + WINDOW_S * 1000)
+      })
+    }
+  }
+
   try {
     const r = await runCircleAction(body)
+    if (shared.v === false) return tooMany() // over the limit everywhere: drop the answer
     return res.status(r.status).json(r.json)
   } catch (e: any) {
+    if (shared.v === false) return tooMany()
     const status = e instanceof CircleError ? (e.status >= 400 && e.status < 600 ? e.status : 502) : 500
     return res.status(status).json({ error: e?.message || 'Circle request failed', code: e?.code ?? null })
   }

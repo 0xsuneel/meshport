@@ -155,8 +155,9 @@ export function payStep(name: string): void {
 // Where the wallet's signing time went (in ms) (Circle: our server asking Circle for
 // the signature, then Circle's own frame signing it), for the payment line.
 let signParts: { at: number; text: string } | null = null
-export function noteSignParts(parts: Record<string, number>): void {
-  signParts = { at: now(), text: Object.entries(parts).map(([k, v]) => `${k} ${s(v)}`).join(' ') }
+// Numbers are ms (shown in seconds); a boolean is a yes/no detail (e.g. `warm yes`).
+export function noteSignParts(parts: Record<string, number | boolean>): void {
+  signParts = { at: now(), text: Object.entries(parts).map(([k, v]) => `${k} ${typeof v === 'boolean' ? (v ? 'yes' : 'no') : s(v)}`).join(' ') }
 }
 
 /** A payment's stages, in seconds: before the send, prepare (preflight), sign, broadcast → hash, confirmation. */

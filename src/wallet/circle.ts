@@ -39,7 +39,7 @@ import type { WalletAccount } from './account'
 import { assertSigningAllowed, listenForGestures, type SignKind } from './signingConsent'
 import {
   loadCircleSession, saveCircleSession, loadDeviceLogin, saveDeviceLogin, sessionExpired, isGoogleReturn,
-  RENEW_AFTER_MS, type CircleSession, type CircleDeviceLogin,
+  RENEW_AFTER_MS, SESSION_LIFETIME_MS, type CircleSession, type CircleDeviceLogin,
 } from './circleSession'
 
 const WALLET_CHAIN = 'EVM-TESTNET'
@@ -64,6 +64,8 @@ async function api<T = any>(body: Record<string, unknown>): Promise<T> {
 type LoginResult = { userToken: string; encryptionKey: string; refreshToken?: string }
 let loginWaiter: { resolve: (r: LoginResult) => void; reject: (e: Error) => void } | null = null
 let sdkPromise: Promise<W3SSdk> | null = null
+/** True once Circle's session is open (so a signature doesn't wait for it). */
+let sdkReady = false
 
 /** Where Google sends the person back (register it as a redirect URI in Google Cloud). */
 export function googleRedirectUri(): string {
@@ -111,9 +113,10 @@ function sdk(): Promise<W3SSdk> {
   sdkPromise ??= sdkBase()
     .then(async s => {
       await withTimeout(s.getDeviceId(), 20_000, 'Couldn’t reach Circle - check your connection and try again.')
+      sdkReady = true
       return s
     })
-    .catch(e => { sdkPromise = null; throw e })
+    .catch(e => { sdkPromise = null; sdkReady = false; throw e })
   return sdkPromise
 }
 
@@ -175,6 +178,9 @@ export async function startGoogleLogin(): Promise<void> {
   await s.performLogin('Google' as any)
 }
 
+/** Waits between the wallet checks after the first (which has none), then the last one repeats. */
+const WALLET_POLL_WAITS_MS = [500, 1000, 1500]
+
 interface CircleWallet { id: string; address: string; blockchain: string }
 
 /** The wallet this account signs with: created on the first sign-in. */
@@ -184,9 +190,10 @@ async function setUpWallet(auth: { userToken: string; encryptionKey: string }): 
     const ready = r.wallets.find(w => w.blockchain === WALLET_CHAIN)
     if (ready) return { address: ready.address.toLowerCase(), walletId: ready.id }
     if (r.challengeId) await runChallenge(auth, r.challengeId)
-    // Circle creates the wallet a moment after the challenge.
+    // Circle creates the wallet a moment after the challenge: look straight
+    // away, then wait a little longer between each look.
     for (let i = 0; i < 15; i++) {
-      await new Promise(res => setTimeout(res, 1500))
+      if (i > 0) await new Promise(res => setTimeout(res, WALLET_POLL_WAITS_MS[Math.min(i - 1, WALLET_POLL_WAITS_MS.length - 1)]))
       const { wallets } = await api<{ wallets: CircleWallet[] }>({ action: 'wallets', userToken: auth.userToken })
       const w = wallets.find(x => x.blockchain === WALLET_CHAIN)
       if (w) return { address: w.address.toLowerCase(), walletId: w.id }
@@ -220,11 +227,14 @@ export async function finishGoogleLogin(): Promise<{ address: string; account: W
 
 // ── The session, kept fresh ─────────────────────────────────────────────────
 let renewing: Promise<CircleSession> | null = null
+/** Within this long of the end, signing waits for the renewal. */
+const AWAIT_RENEW_WITHIN_MS = 3600_000
 async function freshSession(address: string): Promise<CircleSession> {
   const s = loadCircleSession()
   if (!s || s.address !== address.toLowerCase()) throw new CircleSessionExpiredError()
   if (sessionExpired(s)) throw new CircleSessionExpiredError()
-  if (Date.now() - s.issuedAt < RENEW_AFTER_MS || !s.refreshToken) return s
+  const age = Date.now() - s.issuedAt
+  if (age < RENEW_AFTER_MS || !s.refreshToken) return s
   renewing ??= api<{ userToken: string; encryptionKey: string | null; refreshToken: string }>(
     { action: 'refresh', userToken: s.userToken, refreshToken: s.refreshToken, deviceId: s.deviceId },
   ).then(r => {
@@ -233,6 +243,9 @@ async function freshSession(address: string): Promise<CircleSession> {
     return next
   }).catch(() => s) // still valid for now; renewal is tried again next time
     .finally(() => { renewing = null })
+  // Still valid: sign now and renew in the background. Only the last hour
+  // waits for the new session, so it can't end under the signature.
+  if (SESSION_LIFETIME_MS - age > AWAIT_RENEW_WITHIN_MS) return s
   return renewing
 }
 
@@ -241,6 +254,7 @@ async function sign(address: string, action: SignKind, payload: Record<string, u
   assertSigningAllowed(action, payload)
   try {
     const t0 = performance.now()
+    const wasWarm = sdkReady
     const s = await freshSession(address)
     const t1 = performance.now()
     // Open Circle's session while the server asks for the challenge, not after.
@@ -251,7 +265,7 @@ async function sign(address: string, action: SignKind, payload: Record<string, u
     const out = await runChallenge(s, challengeId)
     // Where a slow signature's time went (lib/perfTrace, the payment's line).
     if (action === 'sign-transaction') {
-      void import('@/lib/perfTrace').then(m => m.noteSignParts({ session: t1 - t0, ask: t2 - t1, circle: performance.now() - t2 })).catch(() => {})
+      void import('@/lib/perfTrace').then(m => m.noteSignParts({ session: t1 - t0, ask: t2 - t1, circle: performance.now() - t2, ...(lastPingMs == null ? {} : { ping: lastPingMs }), warm: wasWarm })).catch(() => {})
     }
     return out
   } catch (e) {
@@ -350,19 +364,20 @@ export function openCircleWallet(address: string): WalletAccount | null {
   const s = loadCircleSession()
   if (!s || s.address !== address.toLowerCase() || sessionExpired(s)) return null
   warmCircle()
+  warmCircleSigning() // wakes /api/circle-wallet too (once per 30 s)
   return circleAccount(s.address)
 }
 
 /**
- * Opens Circle's session ahead of the first signature, a moment after the app
- * loads, so a payment doesn't wait for it. Never on the page Google sends the
+ * Opens Circle's session ahead of the first signature, as soon as the wallet
+ * opens, so a payment doesn't wait for it. Never on the page Google sends the
  * person back to: there the SDK's frame is checking the Google answer.
  */
 let warmed = false
 function warmCircle() {
   if (warmed || loginWaiter || isGoogleReturn()) return
   warmed = true
-  setTimeout(() => { void sdk().catch(() => { warmed = false }) }, 1500)
+  void sdk().catch(() => { warmed = false })
 }
 
 /**
@@ -371,13 +386,16 @@ function warmCircle() {
  * start cold. Nothing is signed or sent. Never throws.
  */
 let lastSigningWarm = 0
+/** How long the last ping took, round trip (ms); reported with a signature's timing. */
+let lastPingMs: number | null = null
 export function warmCircleSigning(): void {
   if (loginWaiter || isGoogleReturn()) return
   // Once per 30 s is plenty (every passcode pad calls this as it opens).
   if (Date.now() - lastSigningWarm < 30_000) return
   lastSigningWarm = Date.now()
   void sdk().catch(() => {})
-  void api({ action: 'ping' }).catch(() => {})
+  const p0 = performance.now()
+  void api({ action: 'ping' }).then(() => { lastPingMs = performance.now() - p0 }).catch(() => {})
 }
 
 export const __test = { setUpWallet, runChallenge, freshSession }
