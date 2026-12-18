@@ -69,7 +69,7 @@ message or typed-data signature must recover to this wallet.
 
 | File | What it does |
 |---|---|
-| `api/_lib/circleUser.ts` (`/api/circle-wallet`) | Holds `CIRCLE_API_KEY`. Device token, session refresh, wallet set-up, and the challenges for sign-transaction / sign-message / sign-typed-data. Every call carries the user's own `userToken`; it only *creates* challenges - the browser must run them with the `encryptionKey`, which never reaches the server. Same-site only, rate limited. |
+| `api/circle-wallet.ts` → `api/_lib/circleUser.ts` (`/api/circle-wallet`) | Holds `CIRCLE_API_KEY`. Device token, session refresh, wallet set-up, and the challenges for sign-transaction / sign-message / sign-typed-data. Every call carries the user's own `userToken`; it only *creates* challenges - the browser must run them with the `encryptionKey`, which never reaches the server. Same-site only, rate limited. |
 | `src/wallet/circle.ts` | The Circle Web SDK (loaded only when needed), Google sign-in, wallet set-up, the `WalletAccount`, session renewal. |
 | `src/wallet/circleSession.ts` | The session saved on this device (`meshport_circle_v1`). |
 | `src/wallet/circleWallet.ts` | Plugs the wallet into the app at start: reopening after a reload (`setWalletOpener`), the chat key (`setChatIdentitySource`), sign-out. |

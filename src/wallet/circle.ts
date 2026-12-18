@@ -226,48 +226,84 @@ export async function finishGoogleLogin(): Promise<{ address: string; account: W
 }
 
 // ── The session, kept fresh ─────────────────────────────────────────────────
-let renewing: Promise<CircleSession> | null = null
+// A session past RENEW_AFTER_MS is renewed in the background: signing doesn't
+// wait for it. Circle may stop accepting the old userToken once a new one is
+// issued, so:
+//   - a signature that starts just after a renewal began (under 2 s) waits for
+//     it and uses the new session;
+//   - one that fails with "session ended" (155104) because a renewal finished
+//     meanwhile is asked for again, once, with the new session.
+let renewing: { p: Promise<CircleSession>; at: number } | null = null
+/** How many renewals have finished (a signature compares it before and after). */
+let renewals = 0
 /** Within this long of the end, signing waits for the renewal. */
 const AWAIT_RENEW_WITHIN_MS = 3600_000
+/** A renewal that began this recently is waited for by a signature that arrives meanwhile. */
+const JOIN_RENEW_WITHIN_MS = 2000
+
 async function freshSession(address: string): Promise<CircleSession> {
   const s = loadCircleSession()
   if (!s || s.address !== address.toLowerCase()) throw new CircleSessionExpiredError()
   if (sessionExpired(s)) throw new CircleSessionExpiredError()
   const age = Date.now() - s.issuedAt
   if (age < RENEW_AFTER_MS || !s.refreshToken) return s
-  renewing ??= api<{ userToken: string; encryptionKey: string | null; refreshToken: string }>(
-    { action: 'refresh', userToken: s.userToken, refreshToken: s.refreshToken, deviceId: s.deviceId },
-  ).then(r => {
-    const next: CircleSession = { ...s, userToken: r.userToken, encryptionKey: r.encryptionKey || s.encryptionKey, refreshToken: r.refreshToken, issuedAt: Date.now() }
-    saveCircleSession(next)
-    return next
-  }).catch(() => s) // still valid for now; renewal is tried again next time
-    .finally(() => { renewing = null })
-  // Still valid: sign now and renew in the background. Only the last hour
-  // waits for the new session, so it can't end under the signature.
-  if (SESSION_LIFETIME_MS - age > AWAIT_RENEW_WITHIN_MS) return s
-  return renewing
+  const joining = renewing !== null // another signature already started it
+  if (!renewing) {
+    const p = api<{ userToken: string; encryptionKey: string | null; refreshToken: string }>(
+      { action: 'refresh', userToken: s.userToken, refreshToken: s.refreshToken, deviceId: s.deviceId },
+    ).then(r => {
+      const next: CircleSession = { ...s, userToken: r.userToken, encryptionKey: r.encryptionKey || s.encryptionKey, refreshToken: r.refreshToken, issuedAt: Date.now() }
+      saveCircleSession(next)
+      renewals++
+      return next
+    }).catch(() => s) // still valid for now; renewal is tried again next time
+      .finally(() => { renewing = null })
+    renewing = { p, at: Date.now() }
+  }
+  // The last hour waits for the new session, so it can't end under the signature.
+  if (SESSION_LIFETIME_MS - age <= AWAIT_RENEW_WITHIN_MS) return renewing!.p
+  // Otherwise: sign now with this session (renewing in the background), unless a
+  // renewal began moments ago - then use its new session.
+  if (joining && Date.now() - renewing!.at < JOIN_RENEW_WITHIN_MS) return renewing!.p
+  return s
 }
 
 async function sign(address: string, action: SignKind, payload: Record<string, unknown>): Promise<any> {
-  // Refused (nothing asked of Circle) unless the person just acted.
+  // Refused (nothing asked of Circle) unless the person just acted. Once per
+  // user action: a retry below doesn't ask again.
   assertSigningAllowed(action, payload)
   try {
     const t0 = performance.now()
     const wasWarm = sdkReady
+    const renewalsBefore = renewals
     const s = await freshSession(address)
     const t1 = performance.now()
     // Open Circle's session while the server asks for the challenge, not after.
     void sdk().catch(() => {})
-    const { challengeId } = await api<{ challengeId: string | null }>({ action, userToken: s.userToken, walletId: s.walletId, ...payload })
-    if (!challengeId) throw new Error('Circle didn’t start the signature - try again.')
-    const t2 = performance.now()
-    const out = await runChallenge(s, challengeId)
+    // One try: a new challenge for this payload, then the browser runs it.
+    const attempt = async (session: CircleSession) => {
+      const { challengeId } = await api<{ challengeId: string | null }>({ action, userToken: session.userToken, walletId: session.walletId, ...payload })
+      if (!challengeId) throw new Error('Circle didn’t start the signature - try again.')
+      const t2 = performance.now()
+      const out = await runChallenge(session, challengeId)
+      return { out, ask: t2 - t1, circle: performance.now() - t2 }
+    }
+    let done: { out: any; ask: number; circle: number }
+    try {
+      done = await attempt(s)
+    } catch (e) {
+      // Only "session ended", only if a renewal finished meanwhile (the old
+      // token may be what Circle just refused), only with a different token,
+      // and only once. A signature that completed is never asked for again.
+      const again = e instanceof CircleSessionExpiredError && renewals > renewalsBefore ? loadCircleSession() : null
+      if (!again || again.address !== address.toLowerCase() || sessionExpired(again) || again.userToken === s.userToken) throw e
+      done = await attempt(again)
+    }
     // Where a slow signature's time went (lib/perfTrace, the payment's line).
     if (action === 'sign-transaction') {
-      void import('@/lib/perfTrace').then(m => m.noteSignParts({ session: t1 - t0, ask: t2 - t1, circle: performance.now() - t2, ...(lastPingMs == null ? {} : { ping: lastPingMs }), warm: wasWarm })).catch(() => {})
+      void import('@/lib/perfTrace').then(m => m.noteSignParts({ session: t1 - t0, ask: done.ask, circle: done.circle, ...(lastPingMs == null ? {} : { ping: lastPingMs }), warm: wasWarm })).catch(() => {})
     }
-    return out
+    return done.out
   } catch (e) {
     // The Google sign-in ended: the bar at the top offers signing in again.
     if (e instanceof CircleSessionExpiredError) void noteSessionEnded(address)
