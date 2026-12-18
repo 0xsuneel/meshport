@@ -870,7 +870,7 @@ async function readOpenOrders(): Promise<OpenOrders> {
     const us = await viaSql('customer wallets', sql => jsonRows(sql`
       select coalesce(json_agg(t), '[]')::text as j from (
         select id, wallet_address from public.users
-         where id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(custIds)}::jsonb))
+         where id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(custIds)}::text::jsonb))
       ) t`), async () => (await db.from('users').select('id, wallet_address').in('id', custIds)).data)
     for (const u of us ?? []) if (u.wallet_address) custWallet.set(String(u.id), String(u.wallet_address).toLowerCase())
   }
@@ -905,7 +905,7 @@ async function saveWatchCursors(mem: WatchCursors) {
     await sql`
       insert into public.merchant_deposit_cursors (chain, last_block, updated_at)
       select chain, last_block, updated_at
-        from json_to_recordset(${JSON.stringify(rows)}::json) as r(chain text, last_block bigint, updated_at timestamptz)
+        from json_to_recordset(${JSON.stringify(rows)}::text::json) as r(chain text, last_block bigint, updated_at timestamptz)
       on conflict (chain) do update set last_block = excluded.last_block, updated_at = excluded.updated_at`
     return null
   }, async () => (await db.from('merchant_deposit_cursors').upsert(rows)).error)
@@ -956,7 +956,7 @@ async function watchSolana() {
   const { data: us, error } = await viaSql<{ data: any[] | null; error: unknown }>('solana addresses', async sql => ({ data: await jsonRows(sql`
     select coalesce(json_agg(t), '[]')::text as j from (
       select id, solana_address from public.users
-       where id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))
+       where id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(ids)}::text::jsonb))
          and solana_address is not null
     ) t`), error: null }), async () => await db.from('users').select('id, solana_address').in('id', ids).not('solana_address', 'is', null))
   if (error) return { scanned: 0, matched: 0 } // column not added yet

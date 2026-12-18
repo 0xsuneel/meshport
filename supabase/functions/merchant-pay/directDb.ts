@@ -10,6 +10,9 @@
 // Same data, same shape: each read selects coalesce(json_agg(t), '[]') - the
 // JSON encoding PostgREST itself uses - and parses it, so numbers, bigints,
 // timestamps and nulls reach the caller exactly as the REST rows did.
+// A JSON value passed in is cast ::text first (`${JSON.stringify(x)}::text::jsonb`):
+// with a bare ::jsonb the server types the parameter as jsonb and postgres.js
+// encodes the string a second time, so it arrives as one JSON string.
 //
 // The REST call stays as the fallback: no SUPABASE_DB_URL, a failed connect
 // or a failed query means that read goes over the API (as before), and the
