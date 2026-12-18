@@ -404,7 +404,7 @@ There is no `.env.example` checked in; the tables below are compiled directly fr
 | Variable | Used for | Required? |
 |---|---|---|
 | `SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL for service-role calls | Yes |
-| `SUPABASE_SERVICE_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | Full-privilege Supabase key (bypasses RLS) — used by `api/activity.ts`, `api/transactions.ts`, `api/chat.ts`, `api/profile.ts` | Yes |
+| `SUPABASE_SERVICE_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | Full-privilege Supabase key (bypasses RLS) — used by `api/chat.ts`, `api/profile.ts` | Yes |
 | `SUPABASE_ANON_KEY` | Fallback for endpoints that don't strictly need service-role | No |
 | `DRPC_KEY` | dRPC.live authenticated Arc RPC key (higher rate limits) | Recommended |
 | `ARC_RPC_URL` | Explicit authenticated Arc RPC override (never `VITE_`-prefixed) | No |
@@ -608,8 +608,6 @@ The `P2PMeshportEscrowV2` address above is the current, live contract the client
 | `/api/relay-gas` | POST | Funds gas directly on chains not covered by Circle's own forwarder allow-list | `RELAY_PRIVATE_KEY` |
 | `/api/relay-deposit` | POST | Gasless deposit into Circle Unified Balance via `depositFor()`, relay pays gas | `RELAY_PRIVATE_KEY`, `DRPC_KEY`/`ARC_RPC_URL` |
 | `/api/swap-proxy` | POST | Swap quote + execution proxy (USDC/EURC/cirBTC) | `DRPC_KEY`, `ARC_RPC_URL`/`ALCHEMY_ARC_KEY`, Supabase service key (activity write) |
-| `/api/activity` | GET | Reads `bulk_payments` metadata using the service key (bypasses RLS for wallet-only users) | `SUPABASE_SERVICE_KEY` |
-| `/api/transactions` | GET, POST | Fetch/save transaction records by wallet address | `SUPABASE_SERVICE_KEY` |
 | `/api/profile` | GET, POST | Fetch/update a user's public profile | `SUPABASE_SERVICE_ROLE_KEY` |
 | `/api/chat` | POST (`?action=create\|send\|touch`) | Conversation create/send/touch, merged into one function to stay under Vercel's function-count limit | `SUPABASE_SERVICE_KEY` |
 | `/api/push` | POST (`?action=subscribe\|unsubscribe\|send\|send-internal\|broadcast\|feed`) | Web Push subscription management and dispatch | `VAPID_*`, `PUSH_INTERNAL_SECRET` |
@@ -659,7 +657,7 @@ Schema history lives in `supabase/migrations/` (apply in filename order). Tables
 | `support_tickets` | In-app support ticket submissions |
 | `transaction_notes` | Free-text notes attached to a transaction, if used |
 
-RLS (Row Level Security) policies are defined per-table in the migrations that create or alter them — several Vercel API routes exist specifically because a wallet-only (non-Supabase-auth) user needs the service-role key to bypass RLS for their own data (`api/activity.ts`, `api/transactions.ts`). See `docs/PHASE_1_SCHEMA_DESIGN.md`, `docs/LEDGER_SCHEMA_GAP_AUDIT.md`, and `docs/ACTIVITY_WRITER_AUDIT.md` for the schema's design rationale and known gaps as of those audits.
+RLS (Row Level Security) policies are defined per-table in the migrations that create or alter them — several Vercel API routes exist specifically because a wallet-only (non-Supabase-auth) user needs the service-role key to bypass RLS for their own data (formerly `api/activity.ts` and `api/transactions.ts`, removed Dec 2026 - both were disabled). See `docs/PHASE_1_SCHEMA_DESIGN.md`, `docs/LEDGER_SCHEMA_GAP_AUDIT.md`, and `docs/ACTIVITY_WRITER_AUDIT.md` for the schema's design rationale and known gaps as of those audits.
 
 ## Developer Guide — Where to Start
 

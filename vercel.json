@@ -20,6 +20,9 @@
     },
     "api/profile.ts": {
       "maxDuration": 30
+    },
+    "api/circle-wallet.ts": {
+      "maxDuration": 30
     }
   },
   "rewrites": [
@@ -30,10 +33,6 @@
     {
       "source": "/api/osm-health",
       "destination": "/api/profile?view=osm"
-    },
-    {
-      "source": "/api/circle-wallet",
-      "destination": "/api/profile?view=circle"
     },
     {
       "source": "/api/(.*)",

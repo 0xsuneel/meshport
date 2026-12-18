@@ -1,5 +1,5 @@
-// Circle user-controlled wallets: the server half (/api/circle-wallet, a
-// vercel.json rewrite to /api/profile?view=circle).
+// Circle user-controlled wallets: the server half (/api/circle-wallet, served
+// by api/circle-wallet.ts).
 //
 // The app signs in with Google through Circle's Web SDK. Circle's API needs
 // MeshPort's API key, which must stay on the server, so every Circle call
