@@ -37,6 +37,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { handleOptionsFor, jsonFor } from '../_shared/cors.ts'
 import { isCronOrLegacyServiceCaller } from '../_shared/cronAuth.ts'
 import { isKnownInternalContract } from '../_shared/knownInternalContracts.ts'
+import { jsonRows, viaSql } from './directDb.ts'
 
 const DRPC_KEY = Deno.env.get('DRPC_KEY') ?? ''
 const ARC_RPCS = [
@@ -833,13 +834,30 @@ async function readOpenOrders(): Promise<OpenOrders> {
   const dayAgoIso = new Date(dayAgo).toISOString()
   // Orders paid within the last day are read too, only so a second payment
   // that names one (Arc memo) is recorded against it as an overpayment.
-  const { data: open, error } = await db.from('merchant_payment_intents').select('*')
-    .in('status', ['pending', 'partially_paid', 'expired', 'cancelled', 'paid'])
-    .eq('direct', false)
-    .or('via.is.null,via.neq.shop_qr,link_id.not.is.null')
-    .gt('created_at', new Date(Date.now() - 30 * 86400_000).toISOString())
-    .or(`and(status.eq.paid,paid_at.gt."${dayAgoIso}"),and(status.eq.cancelled,updated_at.gt."${dayAgoIso}"),and(status.eq.cancelled,updated_at.is.null,created_at.gt."${dayAgoIso}"),and(status.not.in.(cancelled,paid),expires_at.is.null),and(status.not.in.(cancelled,paid),expires_at.gt."${dayAgoIso}")`)
-  if (error) throw new Error(`open orders read failed: ${error.message}`)
+  const monthAgoIso = new Date(Date.now() - 30 * 86400_000).toISOString()
+  // Same filter over Postgres (no API log line per pass) or, as before, the API.
+  const open = await viaSql('open orders', sql => jsonRows(sql`
+    select coalesce(json_agg(t), '[]')::text as j from (
+      select * from public.merchant_payment_intents
+       where status in ('pending', 'partially_paid', 'expired', 'cancelled', 'paid')
+         and direct = false
+         and (via is null or via <> 'shop_qr' or link_id is not null)
+         and created_at > ${monthAgoIso}::timestamptz
+         and ((status = 'paid' and paid_at > ${dayAgoIso}::timestamptz)
+           or (status = 'cancelled' and updated_at > ${dayAgoIso}::timestamptz)
+           or (status = 'cancelled' and updated_at is null and created_at > ${dayAgoIso}::timestamptz)
+           or (status not in ('cancelled', 'paid') and expires_at is null)
+           or (status not in ('cancelled', 'paid') and expires_at > ${dayAgoIso}::timestamptz))
+    ) t`), async () => {
+    const { data, error } = await db.from('merchant_payment_intents').select('*')
+      .in('status', ['pending', 'partially_paid', 'expired', 'cancelled', 'paid'])
+      .eq('direct', false)
+      .or('via.is.null,via.neq.shop_qr,link_id.not.is.null')
+      .gt('created_at', monthAgoIso)
+      .or(`and(status.eq.paid,paid_at.gt."${dayAgoIso}"),and(status.eq.cancelled,updated_at.gt."${dayAgoIso}"),and(status.eq.cancelled,updated_at.is.null,created_at.gt."${dayAgoIso}"),and(status.not.in.(cancelled,paid),expires_at.is.null),and(status.not.in.(cancelled,paid),expires_at.gt."${dayAgoIso}")`)
+    if (error) throw new Error(`open orders read failed: ${error.message}`)
+    return data
+  })
   const intents = (open ?? []).filter((i: any) => i.status === 'paid'
     ? !!i.paid_at && new Date(i.paid_at).getTime() > dayAgo
     : i.status === 'cancelled'
@@ -849,7 +867,11 @@ async function readOpenOrders(): Promise<OpenOrders> {
   const custIds = [...new Set(intents.map((i: any) => (i.customer_user_from_payment ? null : i.customer_user_id)).filter(Boolean))]
   const custWallet = new Map<string, string>()
   if (custIds.length) {
-    const { data: us } = await db.from('users').select('id, wallet_address').in('id', custIds)
+    const us = await viaSql('customer wallets', sql => jsonRows(sql`
+      select coalesce(json_agg(t), '[]')::text as j from (
+        select id, wallet_address from public.users
+         where id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(custIds)}::jsonb))
+      ) t`), async () => (await db.from('users').select('id, wallet_address').in('id', custIds)).data)
     for (const u of us ?? []) if (u.wallet_address) custWallet.set(String(u.id), String(u.wallet_address).toLowerCase())
   }
   return { intents, custWallet }
@@ -859,19 +881,34 @@ async function readOpenOrders(): Promise<OpenOrders> {
 // on Base"). It stays on that chain until the merchant's auto-convert.
 // Business accounts too (approved or not): their Business tab shows these.
 async function readMerchantWallets(): Promise<Set<string>> {
-  const [apps, biz] = await Promise.all([
-    db.from('merchant_applications').select('wallet_address').eq('status', 'approved'),
-    db.from('users').select('wallet_address').eq('account_type', 'business').not('wallet_address', 'is', null),
-  ])
-  if (apps.error || biz.error) throw new Error(`merchant wallets read failed: ${(apps.error ?? biz.error)!.message}`)
-  return new Set([...(apps.data ?? []), ...(biz.data ?? [])].map((a: any) => String(a.wallet_address ?? '').toLowerCase()).filter(Boolean))
+  const rows = await viaSql('merchant wallets', sql => jsonRows(sql`
+    select coalesce(json_agg(t), '[]')::text as j from (
+      select wallet_address from public.merchant_applications where status = 'approved'
+      union all
+      select wallet_address from public.users where account_type = 'business' and wallet_address is not null
+    ) t`), async () => {
+    const [apps, biz] = await Promise.all([
+      db.from('merchant_applications').select('wallet_address').eq('status', 'approved'),
+      db.from('users').select('wallet_address').eq('account_type', 'business').not('wallet_address', 'is', null),
+    ])
+    if (apps.error || biz.error) throw new Error(`merchant wallets read failed: ${(apps.error ?? biz.error)!.message}`)
+    return [...(apps.data ?? []), ...(biz.data ?? [])]
+  })
+  return new Set(rows.map((a: any) => String(a.wallet_address ?? '').toLowerCase()).filter(Boolean))
 }
 async function saveWatchCursors(mem: WatchCursors) {
   if (mem.dirty.size === 0) return
   const rows = [...mem.dirty.values()]
   mem.dirty.clear()
   mem.savedAt = Date.now()
-  const { error } = await db.from('merchant_deposit_cursors').upsert(rows)
+  const error = await viaSql('cursor save', async sql => {
+    await sql`
+      insert into public.merchant_deposit_cursors (chain, last_block, updated_at)
+      select chain, last_block, updated_at
+        from json_to_recordset(${JSON.stringify(rows)}::json) as r(chain text, last_block bigint, updated_at timestamptz)
+      on conflict (chain) do update set last_block = excluded.last_block, updated_at = excluded.updated_at`
+    return null
+  }, async () => (await db.from('merchant_deposit_cursors').upsert(rows)).error)
   if (error) {
     console.error('[merchant-pay/watch] cursor save failed:', error.message)
     // Try again next time, unless a newer position came in meanwhile.
@@ -879,8 +916,12 @@ async function saveWatchCursors(mem: WatchCursors) {
   }
 }
 const readWatchCursors = async () => {
-  const { data, error } = await db.from('merchant_deposit_cursors').select('chain, last_block')
-  if (error) throw new Error(`cursor read failed: ${error.message}`)
+  const data = await viaSql('cursor read', sql => jsonRows(sql`
+    select coalesce(json_agg(t), '[]')::text as j from (select chain, last_block from public.merchant_deposit_cursors) t`), async () => {
+    const { data, error } = await db.from('merchant_deposit_cursors').select('chain, last_block')
+    if (error) throw new Error(`cursor read failed: ${error.message}`)
+    return data
+  })
   return new Map((data ?? []).map((c: any) => [c.chain, Number(c.last_block)]))
 }
 
@@ -894,17 +935,30 @@ const SOLANA_WATCH_MAX = 25
 const SOLANA_PASS_MS = 15_000
 let solanaRotate = 0
 async function watchSolana() {
-  const { data: open } = await db.from('merchant_payment_intents').select('*')
+  const twoDaysAgoIso = new Date(Date.now() - 2 * 86400_000).toISOString()
+  const open = await viaSql('solana orders', sql => jsonRows(sql`
+    select coalesce(json_agg(t), '[]')::text as j from (
+      select * from public.merchant_payment_intents
+       where status in ('pending', 'partially_paid', 'expired', 'cancelled')
+         and created_at > ${twoDaysAgoIso}::timestamptz
+       order by created_at asc
+    ) t`), async () => (await db.from('merchant_payment_intents').select('*')
     .in('status', ['pending', 'partially_paid', 'expired', 'cancelled'])
-    .gt('created_at', new Date(Date.now() - 2 * 86400_000).toISOString())
-    .order('created_at', { ascending: true })
+    .gt('created_at', twoDaysAgoIso)
+    .order('created_at', { ascending: true })).data)
   const dayAgo = Date.now() - LATE_WINDOW_MS
   const live = (open ?? []).filter((i: any) => i.merchant_user_id && (i.status === 'cancelled'
     ? new Date(i.updated_at ?? i.created_at).getTime() > dayAgo
     : !i.expires_at || new Date(i.expires_at).getTime() > dayAgo))
   if (!live.length) return { scanned: 0, matched: 0 }
   const ids = [...new Set(live.map((i: any) => i.merchant_user_id))]
-  const { data: us, error } = await db.from('users').select('id, solana_address').in('id', ids).not('solana_address', 'is', null)
+  // deno-lint-ignore no-explicit-any
+  const { data: us, error } = await viaSql<{ data: any[] | null; error: unknown }>('solana addresses', async sql => ({ data: await jsonRows(sql`
+    select coalesce(json_agg(t), '[]')::text as j from (
+      select id, solana_address from public.users
+       where id in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))
+         and solana_address is not null
+    ) t`), error: null }), async () => await db.from('users').select('id, solana_address').in('id', ids).not('solana_address', 'is', null))
   if (error) return { scanned: 0, matched: 0 } // column not added yet
   const sol = new Map((us ?? []).map((u: any) => [String(u.id), String(u.solana_address)]))
   const candidates = live.filter((i: any) => sol.has(String(i.merchant_user_id)))
@@ -1353,7 +1407,8 @@ Deno.serve(async (req: Request) => {
     const loop = (async () => {
       let got = false
       while (!got && Date.now() - callStart < WATCH_HANDOVER_MS) {
-        const { data } = await db.rpc('merchant_watch_lock_acquire', { p_seconds: 70 })
+        const data = await viaSql('watch lock', async sql => (await sql`select public.merchant_watch_lock_acquire(${70}::int) as ok`)[0]?.ok,
+          async () => (await db.rpc('merchant_watch_lock_acquire', { p_seconds: 70 })).data)
         got = data === true
         if (!got) await new Promise(r => setTimeout(r, 3_000))
       }
@@ -1379,7 +1434,8 @@ Deno.serve(async (req: Request) => {
         }))
       } finally {
         await saveWatchCursors(cursors).catch(e => console.error('[merchant-pay/watch] cursor flush failed:', e instanceof Error ? e.message : e))
-        await db.rpc('merchant_watch_lock_release').then(() => {}, () => {})
+        await viaSql('watch unlock', async sql => { await sql`select public.merchant_watch_lock_release()` },
+          () => db.rpc('merchant_watch_lock_release').then(() => {}, () => {})).catch(() => {})
       }
     })()
     // In the background - the cron caller hangs up after a few seconds.
