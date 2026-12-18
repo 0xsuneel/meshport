@@ -10,7 +10,7 @@ import { startMoveTimer, type MoveTimer } from '@/lib/moveTimings'
 import { TokenMenu } from '@/components/ui/TokenMenu'
 import { HistoryIcon } from '@/components/ui/HistoryRow'
 import { PinSheet } from '@/components/ui/PinSheet'
-import { AmountKeypad, sanitizeAmountInput, tokenDecimals } from '@/components/ui/AmountKeypad'
+import { AmountKeypad, sanitizeAmountInput, tokenDecimals, floorToDecimals } from '@/components/ui/AmountKeypad'
 import { DesktopTwoColumn } from '@/components/layout/DesktopTwoColumn'
 import { AmountField } from '@/components/ui/AmountField'
 import { TransactionComplete } from '@/components/ui/TransactionComplete'
@@ -1475,8 +1475,7 @@ export function SwapPage() {
     const maxSendable = Math.max(0, inBalance - (tokenIn.id === 'USDC' ? gasNeeded : 0))
     // Round down, never to nearest: rounding up asked for more than the
     // balance (or ate into the gas reserve) and disabled Swap.
-    const scale = 10 ** swapTokenDecimals(tokenIn.id)
-    setAmountIn(String(Math.floor(maxSendable * part * scale + 1e-9) / scale))
+    setAmountIn(floorToDecimals(maxSendable * part, swapTokenDecimals(tokenIn.id)))
     setEstimate(null)
   }
   const gasShortfall  = Math.max(0, gasNeeded - usdcAfterSwap)

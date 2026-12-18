@@ -45,6 +45,19 @@ export function sanitizeAmountInput(raw: string, decimals: number): string {
 
 /** How many decimals an amount in this token can be typed with (on-chain
  *  precision): USDC/EURC 6, cirBTC 8. */
+/**
+ * `value` cut (never rounded up) to `decimals` places, as a plain string.
+ * Max-style buttons use it: toFixed rounds to nearest, which half the time
+ * asked for a hair more than balance minus fee and showed a balance error.
+ */
+export function floorToDecimals(value: number, decimals: number): string {
+  if (!(value > 0)) return '0'
+  const scale = 10 ** decimals
+  // toFixed (not String) so a tiny cirBTC amount isn't written as 1e-7.
+  const fixed = (Math.floor(value * scale + 1e-6) / scale).toFixed(decimals)
+  return fixed.includes('.') ? fixed.replace(/\.?0+$/, '') : fixed
+}
+
 export function tokenDecimals(token = 'USDC'): number {
   return String(token).toUpperCase() === 'CIRBTC' ? 8 : 6
 }
@@ -268,7 +281,7 @@ export function AmountKeypad({
             // feeReserve=0 (the default), which keeps the old
             // "fill in the whole balance" behavior untouched.
             const maxSendable = Math.max(0, balance - feeReserve)
-            const trimmed = parseFloat(maxSendable.toFixed(decimals)).toString()
+            const trimmed = floorToDecimals(maxSendable, decimals)
             onChange(trimmed)
           }}
           style={{

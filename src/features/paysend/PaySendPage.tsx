@@ -22,7 +22,7 @@ import { useKeypadLift, KEYPAD_SPRING } from '@/hooks/useKeypadLift'
 import { PanelScanner } from '@/features/scanner/PanelScanner'
 import { Avatar } from '@/components/ui/Avatar'
 import { PinSheet } from '@/components/ui/PinSheet'
-import { AmountKeypad, sanitizeAmountInput } from '@/components/ui/AmountKeypad'
+import { AmountKeypad, sanitizeAmountInput, floorToDecimals } from '@/components/ui/AmountKeypad'
 import { DesktopTwoColumn } from '@/components/layout/DesktopTwoColumn'
 import { AmountField, quickAmounts } from '@/components/ui/AmountField'
 import { useWalletStore, useAuthStore, useUIStore } from '@/store'
@@ -1638,10 +1638,10 @@ export function PaySendPage() {
                 }
                 ariaLabel={`Amount in ${token}`}
                 // Same fee-safe ceiling as the keypad's Max (maxSpendable).
-                onMax={merchantPayCode ? undefined : () => { setAmount(parseFloat(maxSpendable.toFixed(tokenDisplayDecimals(token))).toString()); setAmountError('') }}
+                onMax={merchantPayCode ? undefined : () => { setAmount(floorToDecimals(maxSpendable, tokenDisplayDecimals(token))); setAmountError('') }}
                 quick={merchantPayCode ? [] : token === 'cirBTC'
                   ? [0.25, 0.5, 0.75].map(f => ({ label: `${f * 100}%`, disabled: maxSpendable <= 0,
-                      onClick: () => { setAmount(parseFloat((maxSpendable * f).toFixed(tokenDisplayDecimals(token))).toString()); setAmountError('') } }))
+                      onClick: () => { setAmount(floorToDecimals(maxSpendable * f, tokenDisplayDecimals(token))); setAmountError('') } }))
                   : quickAmounts(QUICK_AMOUNTS, tokenSymbolChar(token), v => { setAmount(v); setAmountError('') }, maxSpendable)}
               />
               </div>

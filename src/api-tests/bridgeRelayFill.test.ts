@@ -28,3 +28,21 @@ describe("the relayer never takes gas / fees from the node's eth_fillTransaction
     expect(req.maxFeePerGas > 1_000_000_000n).toBe(true)
   })
 })
+
+// Field 17 Dec 07:15: a gatewayMint's signed bytes reached a node a second
+// time and the node answered "already known"; the relay threw a 500 for a
+// mint that had gone out.
+describe('a resend answered "already known" counts as sent', () => {
+  const raw = '0x02f86b8204d2808477359400847735940082520894000000000000000000000000000000000000000080c0'
+  it('returns the hash of the signed bytes', async () => {
+    const { keccak256 } = await import('viem')
+    const base = custom({ request: async () => { throw Object.assign(new Error('ALREADY_EXISTS: already known'), { code: -32000 }) } })
+    const t: any = withoutNodeFill(base)({ chain: undefined, retryCount: 0 })
+    await expect(t.request({ method: 'eth_sendRawTransaction', params: [raw] })).resolves.toBe(keccak256(raw))
+  })
+  it('any other send error still fails', async () => {
+    const base = custom({ request: async () => { throw Object.assign(new Error('nonce too low'), { code: -32000 }) } })
+    const t: any = withoutNodeFill(base)({ chain: undefined, retryCount: 0 })
+    await expect(t.request({ method: 'eth_sendRawTransaction', params: [raw] })).rejects.toThrow()
+  })
+})

@@ -307,6 +307,7 @@ export function rpcListFor(chainKey: string, primary: string | undefined): strin
   const K = `BRIDGE_RPC_${chainKey.toUpperCase()}`
   return [...new Set([env(K), env(`${K}_2`), primary ?? '', ...(EXTERNAL_CHAINS[chainKey]?.rpcs ?? [])].filter(Boolean))]
 }
+const ALREADY_SENT = /already known|known transaction|already imported/i
 /**
  * A transport that answers eth_fillTransaction with "method not found", so
  * viem fills gas, fees and nonce itself (estimateGas, estimateFeesPerGas,
@@ -324,6 +325,21 @@ export function withoutNodeFill<T extends (...a: any[]) => any>(base: T): T {
       request: async (args: any, opts?: any) => {
         if (args?.method === 'eth_fillTransaction') {
           throw Object.assign(new Error('eth_fillTransaction is not available'), { code: -32601 })
+        }
+        if (args?.method === 'eth_sendRawTransaction') {
+          try { return await t.request(args, opts) } catch (e: any) {
+            // The same signed bytes reaching a node twice (a retry, or the
+            // next RPC in the list after a slow first one) answer "already
+            // known": the transaction IS out. Its hash is the hash of those
+            // bytes. Thrown, the relay answered 500 for a mint that went
+            // through (17 Dec, gatewayMint on Arc).
+            const raw = Array.isArray(args.params) ? args.params[0] : undefined
+            if (typeof raw === 'string' && ALREADY_SENT.test(`${e?.details ?? ''} ${e?.message ?? ''} ${e?.cause?.message ?? ''}`)) {
+              const { keccak256 } = await import('viem')
+              return keccak256(raw as `0x${string}`)
+            }
+            throw e
+          }
         }
         return t.request(args, opts)
       },
