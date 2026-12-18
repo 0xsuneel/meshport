@@ -1309,7 +1309,16 @@ export async function confirmSellTradeOnChain(trade: P2PTrade): Promise<{ succes
     }
     return { success: false, message: `Could not confirm this trade on-chain: ${raw}` }
   }
-  const claimed = await updateTradeStatusIf(trade.id, ['awaiting_seller_confirmation'], { status: 'waiting_for_buyer' })
+  // trade.expiresAt was already set from the offer's own tradeWindowMinutes
+  // back in createTrade() - derive the window from it here rather than the
+  // fallback constant, so this message matches whatever was actually picked.
+  const windowMinutes = Math.round((new Date(trade.expiresAt).getTime() - new Date(trade.createdAt).getTime()) / 60000)
+  // The buyer's payment window starts now, when the seller accepts: kept from
+  // creation, a late accept left the buyer only the minutes that were left.
+  const claimed = await updateTradeStatusIf(trade.id, ['awaiting_seller_confirmation'], {
+    status: 'waiting_for_buyer',
+    ...(windowMinutes > 0 ? { expires_at: new Date(Date.now() + windowMinutes * 60_000).toISOString() } : {}),
+  })
   if (!claimed) {
     // Someone/something else already moved it on (e.g. it expired and got
     // cancelled between the on-chain call succeeding and this write) -
@@ -1317,10 +1326,6 @@ export async function confirmSellTradeOnChain(trade: P2PTrade): Promise<{ succes
     // to leave in place either way.
     return { success: false, message: 'This trade is no longer waiting for confirmation.' }
   }
-  // trade.expiresAt was already set from the offer's own tradeWindowMinutes
-  // back in createTrade() - derive the window from it here rather than the
-  // fallback constant, so this message matches whatever was actually picked.
-  const windowMinutes = Math.round((new Date(trade.expiresAt).getTime() - new Date(trade.createdAt).getTime()) / 60000)
   void sendTradeMessage(trade.id, 'system', `Trade confirmed on-chain - ${currencySymbol(trade.currency)}${trade.amountFiat} for ${trade.amountUsdc} USDC. Payment window: ${formatTradeWindow(windowMinutes)}.`, true)
   // notifyP2P removed here (2026-09-21) - duplicated p2p_notify_trade_event's
   // seller_confirmed case, which fires on this exact status transition

@@ -17,6 +17,7 @@ export function StuckPaymentsBanner() {
   const [confirming, setConfirming] = useState(false)
   const [step, setStep] = useState('')
   const [result, setResult] = useState<Record<number, CancelOutcome> | null>(null)
+  const [cancelError, setCancelError] = useState(false)
 
   useEffect(() => {
     if (!key || !signer || checked.has(key)) return
@@ -33,6 +34,7 @@ export function StuckPaymentsBanner() {
   const cancel = async () => {
     if (!signer || !stuck) return
     setConfirming(false)
+    setCancelError(false)
     setStep('Signing')
     try {
       const ready = await getReadySigner()
@@ -43,8 +45,10 @@ export function StuckPaymentsBanner() {
       checked.set(key, null)
       setStuck(null)
     } catch (e) {
+      // Nothing was sent (wallet not open, or signing refused): keep the
+      // button so they can try again, rather than "Cancel finished".
       setStep('')
-      setResult({ [-1]: 'unknown' })
+      setCancelError(true)
       console.warn('[stuck payments] cancel failed:', e)
     }
   }
@@ -72,6 +76,9 @@ export function StuckPaymentsBanner() {
         <span style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' }}>{title}</span>
       </div>
       <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.4 }}>{text}</div>
+      {cancelError && !result && !step && (
+        <div style={{ fontSize: 13, color: 'var(--danger)', marginTop: 8, lineHeight: 1.4 }}>Couldn't cancel - nothing was sent. Open your wallet and try again.</div>
+      )}
       {!result && (
         <button type="button" disabled={!!step} onClick={() => (confirming ? void cancel() : setConfirming(true))}
           style={{ marginTop: 12, minHeight: 40, padding: '0 16px', borderRadius: 12, border: 'none', background: confirming ? 'var(--danger)' : 'var(--brand)', color: '#fff', fontSize: 13, fontWeight: 700, cursor: step ? 'default' : 'pointer', opacity: step ? 0.7 : 1 }}>

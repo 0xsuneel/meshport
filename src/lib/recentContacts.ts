@@ -91,13 +91,18 @@ export async function fetchRecentContacts(
     const { authHeaders } = await import('./chatService')
     const headers = await authHeaders()
     const [sentRes, recvRes] = await Promise.all([
-      fetch(`${SUPA_URL}/rest/v1/activity?wallet_address=eq.${myAddr}&activity_type=eq.send&status=neq.failed&order=created_at.desc&limit=${activityLimit}&select=counterparty_address,amount,created_at,metadata`, { headers }),
-      fetch(`${SUPA_URL}/rest/v1/activity?wallet_address=eq.${myAddr}&activity_type=eq.receive&status=neq.failed&order=created_at.desc&limit=${activityLimit}&select=counterparty_address,amount,created_at,metadata`, { headers }),
+      fetch(`${SUPA_URL}/rest/v1/activity?wallet_address=eq.${myAddr}&activity_type=eq.send&status=neq.failed&order=created_at.desc&limit=${activityLimit}&select=counterparty_address,amount,created_at,metadata,token_symbol`, { headers }),
+      fetch(`${SUPA_URL}/rest/v1/activity?wallet_address=eq.${myAddr}&activity_type=eq.receive&status=neq.failed&order=created_at.desc&limit=${activityLimit}&select=counterparty_address,amount,created_at,metadata,token_symbol`, { headers }),
     ])
     ;[sentRows, recvRows] = await Promise.all([sentRes.json(), recvRes.json()])
   }
 
-  const rows = [...(Array.isArray(sentRows) ? sentRows : []), ...(Array.isArray(recvRows) ? recvRows : [])]
+  // Both directions order the list, but only payments I SENT count toward
+  // "paid" figures (Total sent, N payments, last amount).
+  const rows = [
+    ...(Array.isArray(sentRows) ? sentRows : []).map((r: any) => ({ ...r, _sent: true })),
+    ...(Array.isArray(recvRows) ? recvRows : []),
+  ]
     .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
 
   // Merge & dedup by most recent, while keeping per-address stats
@@ -121,7 +126,8 @@ export async function fetchRecentContacts(
     // cancelled (lib/stuckPayments.ts), not a payment.
     if (addr === myAddr && !(parseFloat(r.amount || 0) > 0)) continue
     if (!stats.has(addr)) stats.set(addr, { amounts: [], dates: [] })
-    stats.get(addr)!.amounts.push(parseFloat(r.amount || 0))
+    // Dollar figures add USDC only (10 EURC is not $10).
+    if (r._sent && (r.token_symbol || 'USDC') === 'USDC') stats.get(addr)!.amounts.push(parseFloat(r.amount || 0))
     stats.get(addr)!.dates.push(r.created_at)
     if (!seen.has(addr)) { seen.add(addr); addrs.push(addr) }
   }

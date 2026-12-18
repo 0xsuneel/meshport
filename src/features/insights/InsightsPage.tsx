@@ -67,8 +67,9 @@ function filterPrevPeriod(txs: ActivityRecord[], period: 'month' | 'week' | 'yea
       endOfWeek(prev, { weekStartsOn: 1 })))
   }
   const prevYear = new Date(now.getFullYear() - 1, 0, 1)
+  // End of 31 Dec, not its first moment (the whole last day was left out).
   return txs.filter(tx => safeInterval(new Date(tx.createdAt || tx.timestamp), prevYear,
-    new Date(now.getFullYear() - 1, 11, 31)))
+    new Date(now.getFullYear() - 1, 11, 31, 23, 59, 59, 999)))
 }
 
 function pctChange(curr: number, prev: number) {
@@ -242,7 +243,10 @@ export function InsightsPage() {
   // Load activity from Supabase
   useEffect(() => {
     if (!walletAddress) return
-    fetchActivity(walletAddress, { limit: 200 }).then(records => {
+    // Everything since 1 Jan last year (the Year view compares with it), not
+    // just the newest 200 rows, which cut the totals short for busy wallets.
+    const since = new Date(new Date().getFullYear() - 1, 0, 1).toISOString()
+    fetchActivity(walletAddress, { limit: 1000, since }).then(records => {
       // Failed rows moved no money (lib/failure.ts) - history only, never totals.
       setTransactions(records.filter(r => r.status !== 'failed') as any)
     })
@@ -260,18 +264,26 @@ export function InsightsPage() {
     const curr = filterByPeriod(all, period)
     const prev = filterPrevPeriod(all, period)
 
+    // Salary or a bulk payout paid TO me is stored as a 'bulk' row with
+    // direction 'received': money in, not money paid.
+    const bulkIn = (t: any) => t.activityType === 'bulk' && t.metadata?.direction === 'received'
+    const isSent = (t: any) => !bulkIn(t) && (t.activityType === 'send' || t.activityType === 'bulk' || t.type === 'sent' || t.type === 'bulk_payout')
+    const isRecv = (t: any) => bulkIn(t) || t.activityType === 'receive' || t.type === 'received' || t.type === 'rewards'
+    // Dollar totals add USDC only: 10 EURC is not $10, 0.01 cirBTC not $0.01.
+    const usd = (list: any[]) => list.reduce((s, t) => s + ((t.tokenSymbol || 'USDC') === 'USDC' ? t.amount : 0), 0)
+
     // Sent
-    const sentTxs  = curr.filter((t: any) => t.activityType === 'send' || t.activityType === 'bulk' || t.type === 'sent' || t.type === 'bulk_payout')
-    const sentPrev  = prev.filter((t: any) => t.activityType === 'send' || t.activityType === 'bulk' || t.type === 'sent' || t.type === 'bulk_payout')
-    const sentVol   = sentTxs.reduce((s, t) => s + t.amount, 0)
-    const sentPrevV = sentPrev.reduce((s, t) => s + t.amount, 0)
+    const sentTxs  = curr.filter(isSent)
+    const sentPrev  = prev.filter(isSent)
+    const sentVol   = usd(sentTxs)
+    const sentPrevV = usd(sentPrev)
     const sentPct   = pctChange(sentVol, sentPrevV)
 
     // Received
-    const recvTxs  = curr.filter((t: any) => t.activityType === 'receive' || t.type === 'received' || t.type === 'rewards')
-    const recvPrev  = prev.filter((t: any) => t.activityType === 'receive' || t.type === 'received' || t.type === 'rewards')
-    const recvVol   = recvTxs.reduce((s, t) => s + t.amount, 0)
-    const recvPrevV = recvPrev.reduce((s, t) => s + t.amount, 0)
+    const recvTxs  = curr.filter(isRecv)
+    const recvPrev  = prev.filter(isRecv)
+    const recvVol   = usd(recvTxs)
+    const recvPrevV = usd(recvPrev)
     const recvPct   = pctChange(recvVol, recvPrevV)
 
     // Total volume
@@ -439,7 +451,7 @@ export function InsightsPage() {
       const tooltip = counts[maxIdx] > 0
         ? { label: `${monthName} ${maxDay}`, value: counts[maxIdx] }
         : null
-      return { bars: counts.slice(0, 28), labels, highlightIdx: maxIdx, tooltip }
+      return { bars: counts, labels, highlightIdx: maxIdx, tooltip }
     }
 
     if (actTab === 'weekly') {

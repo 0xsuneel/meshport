@@ -412,9 +412,16 @@ export function SwapPage() {
     if (!settingsLoaded) return
     const enabled = SWAP_TOKENS.filter(t => isCoinEnabled(settingsMap, t.id))
     if (enabled.length < 2) return // not enough coins to swap - page itself stays gated by FeatureGate
-    if (!enabled.find(t => t.id === tokenIn.id))  setTokenIn(enabled[0])
-    if (!enabled.find(t => t.id === tokenOut.id)) setTokenOut(enabled.find(t => t.id !== tokenIn.id) ?? enabled[1])
-  }, [settingsLoaded, settingsMap, tokenIn.id, tokenOut.id])
+    // Work both sides out together, so replacing one never lands on the coin
+    // the other side already holds (EURC -> EURC, nothing to swap).
+    const inOk  = enabled.some(t => t.id === tokenIn.id)
+    const outOk = enabled.some(t => t.id === tokenOut.id)
+    if (inOk && outOk) return
+    const nextIn  = inOk ? tokenIn : (enabled.find(t => t.id !== tokenOut.id || !outOk) ?? enabled[0])
+    const nextOut = outOk && tokenOut.id !== nextIn.id ? tokenOut : (enabled.find(t => t.id !== nextIn.id) ?? enabled[1])
+    if (nextIn.id !== tokenIn.id) setTokenIn(nextIn)
+    if (nextOut.id !== tokenOut.id) setTokenOut(nextOut)
+  }, [settingsLoaded, settingsMap, tokenIn, tokenOut])
   const [amountIn,     setAmountIn]     = useState('')
   const [showAmountPad, setShowAmountPad] = useState(false)
   const amountBoxRef = useRef<HTMLDivElement>(null)
@@ -435,7 +442,7 @@ export function SwapPage() {
       const { estimatePriceImpactBps } = await import('@/lib/swapService')
       const bps = await estimatePriceImpactBps({
         signer, tokenIn: tokenIn.id, tokenOut: tokenOut.id,
-        amountIn: parseFloat(amountIn).toFixed(6), amountOut: out, slippageBps: slippage,
+        amountIn: parseFloat(amountIn).toFixed(tokenDecimals(tokenIn.id)), amountOut: out, slippageBps: slippage,
       })
       if (!cancelled) setImpactBps(bps)
     })()
@@ -523,7 +530,11 @@ export function SwapPage() {
         // Couldn't confirm either way within a reasonable window - don't
         // spin forever, and don't silently drop the marker either. Point
         // at Activity, the real source of truth, instead of guessing.
+        // Leave "Swapping" for the can't-confirm screen: the error alone is
+        // hidden while swapping, so the page used to spin here for good.
         setError('Still confirming - check Activity for the latest status.')
+        setIsUncertainFailure(true)
+        setStep('failed')
         return
       }
       setTimeout(poll, 1500)
@@ -775,7 +786,7 @@ export function SwapPage() {
 
     const tokenInId   = extraParams?.tokenIn  ?? tokenIn.id
     const tokenOutId  = extraParams?.tokenOut ?? tokenOut.id
-    const amountInStr = extraParams?.amountIn ?? parseFloat(amountIn).toFixed(6)
+    const amountInStr = extraParams?.amountIn ?? parseFloat(amountIn).toFixed(tokenDecimals(tokenIn.id))
 
     // Same timeout protection the old fetch-based version had - if the SDK
     // call stalls (e.g. waiting on a tx that never confirms), this stops the
@@ -879,7 +890,7 @@ export function SwapPage() {
     setLiveQuoteLoading(true)
     try {
       const est = await timeQuote(`swap ${tokenIn.id}->${tokenOut.id}${auth.signer ? '' : ' (wallet not open yet)'}`, () => callProxy('estimate', {
-        tokenIn: tokenIn.id, tokenOut: tokenOut.id, amountIn: amt.toFixed(6),
+        tokenIn: tokenIn.id, tokenOut: tokenOut.id, amountIn: amt.toFixed(tokenDecimals(tokenIn.id)),
       }))
       if (liveQuoteReqId.current !== myReqId) return // amount/token changed since this fired - drop it
       const gasFee = (est.gasFees ?? []).reduce((s: number, f: any) => s + (parseFloat(f.amount) || 0), 0)
@@ -984,7 +995,7 @@ export function SwapPage() {
       if (!amt || amt <= 0) return
       try {
         const est = await callProxy('estimate', {
-          tokenIn: tokenIn.id, tokenOut: tokenOut.id, amountIn: amt.toFixed(6),
+          tokenIn: tokenIn.id, tokenOut: tokenOut.id, amountIn: amt.toFixed(tokenDecimals(tokenIn.id)),
         })
         if (cancelled) return
         const gasFee = (est.gasFees ?? []).reduce((s: number, f: any) => s + (parseFloat(f.amount) || 0), 0)
@@ -1047,7 +1058,7 @@ export function SwapPage() {
     setStep('estimating'); setError('')
     try {
       const est = await timeQuote(`swap ${tokenIn.id}->${tokenOut.id}${useAuthStore.getState().signer ? '' : ' (wallet not open yet)'}`, () => callProxy('estimate', {
-        tokenIn: tokenIn.id, tokenOut: tokenOut.id, amountIn: amt.toFixed(6),
+        tokenIn: tokenIn.id, tokenOut: tokenOut.id, amountIn: amt.toFixed(tokenDecimals(tokenIn.id)),
       }))
       const gasFee = (est.gasFees ?? []).reduce((s: number, f: any) => s + (parseFloat(f.amount) || 0), 0)
       const freshTotalFees = (est.fees ?? []).reduce((s: number, f: any) => s + (parseFloat(f.amount) || 0), 0)
@@ -1166,7 +1177,7 @@ export function SwapPage() {
       attemptId = intentResult.attemptId
       moveTimerRef.current?.mark('intent')
       const result = await callProxy('swap', {
-        tokenIn: tokenIn.id, tokenOut: tokenOut.id, amountIn: parseFloat(amountIn).toFixed(6),
+        tokenIn: tokenIn.id, tokenOut: tokenOut.id, amountIn: parseFloat(amountIn).toFixed(tokenDecimals(tokenIn.id)),
         onProgress: onSwapProgress, attemptId: intentResult.attemptId, intentId: intentResult.intentId,
         // The minimum shown on Review ("At least …") is the one enforced -
         // as a decimal amount (App Kit converts it to base units itself).
@@ -1462,7 +1473,10 @@ export function SwapPage() {
   // out of this same balance, so Max holds back gasNeeded for it).
   const setSwapPart = (part: number) => {
     const maxSendable = Math.max(0, inBalance - (tokenIn.id === 'USDC' ? gasNeeded : 0))
-    setAmountIn(parseFloat((maxSendable * part).toFixed(swapTokenDecimals(tokenIn.id))).toString())
+    // Round down, never to nearest: rounding up asked for more than the
+    // balance (or ate into the gas reserve) and disabled Swap.
+    const scale = 10 ** swapTokenDecimals(tokenIn.id)
+    setAmountIn(String(Math.floor(maxSendable * part * scale + 1e-9) / scale))
     setEstimate(null)
   }
   const gasShortfall  = Math.max(0, gasNeeded - usdcAfterSwap)

@@ -890,6 +890,10 @@ export function P2POfferDetailPage() {
     return null
   })()
   const [offer, setOffer] = useState<P2POffer | null>(() => listed?.offer ?? null)
+  // Set when the fresh copy can't be read (gone, or the request failed), so
+  // the page shows why instead of loading cards forever.
+  const [offerLoadError, setOfferLoadError] = useState(false)
+  const [offerLoadKey, setOfferLoadKey] = useState(0)
   const [remainingAmt, setRemainingAmt] = useState<number | null>(() => listed?.remaining ?? null)
   const [rating, setRating] = useState<{ avg: number; count: number } | null>(null)
   const [reputation, setReputation] = useState<UserReputation | null>(null)
@@ -922,8 +926,10 @@ export function P2POfferDetailPage() {
   useEffect(() => {
     if (!offerId) return
     ;(async () => {
-      const found = await fetchOfferById(offerId)
+      setOfferLoadError(false)
+      const found = await fetchOfferById(offerId).catch(() => null)
       setOffer(found)
+      if (!found) setOfferLoadError(true)
       if (found) {
         // Everything else the page needs, asked for together (the price and
         // payment options used to wait for the rating/reputation round trip).
@@ -945,7 +951,7 @@ export function P2POfferDetailPage() {
         }
       }
     })()
-  }, [offerId])
+  }, [offerId, offerLoadKey])
   // Selling into a buy ad: the buyer will pay one of YOUR saved accounts.
   useEffect(() => {
     if (offer?.offerType !== 'buy' || !user?.id) return
@@ -958,7 +964,9 @@ export function P2POfferDetailPage() {
     if (!inFiat) { setAmount(typed); return }
     if (!livePrice) { setAmount(''); return }
     // Rounded down to 4 decimals, so "You receive" never shows more than you get.
-    setAmount(String(Math.floor((v / livePrice) * 1e4) / 1e4))
+    // toFixed(8) first drops float noise (400.2 / 80.04 = 4.99999...), which
+    // otherwise floored a typed minimum to just under it and blocked the order.
+    setAmount(String(Math.floor(Number((v / livePrice).toFixed(8)) * 1e4) / 1e4))
   }, [typed, inFiat, livePrice])
 
   const isOwnOffer = !!(offer && user?.id && offer.userId === user.id)
@@ -1049,7 +1057,9 @@ export function P2POfferDetailPage() {
       {/* Same title the loaded page will have (known from the list), so it
           doesn't change after the page has slid in. */}
       <Header title={offerTypeHint === 'sell' ? 'Buy USDC' : offerTypeHint === 'buy' ? 'Sell USDC' : 'Offer'} onBack={goBack} />
-      <SkeletonCards count={4} className="pt-2" />
+      {offerLoadError
+        ? <ErrorState title="This ad isn't available" description="It may have been closed, or the connection dropped. Try again or pick another ad." onRetry={() => setOfferLoadKey(k => k + 1)} />
+        : <SkeletonCards count={4} className="pt-2" />}
     </div>
   )
 
@@ -1227,6 +1237,8 @@ export function P2PTradePage() {
   const storedPasscode = useAuthStore(s => s.passcode)
   const { showToastMessage } = useUIStore()
   const [trade, setTrade] = useState<P2PTrade | null>(null)
+  const [tradeLoadError, setTradeLoadError] = useState(false)
+  const [tradeLoadKey, setTradeLoadKey] = useState(0)
   const [messages, setMessages] = useState<P2PMessage[]>([])
   const [input, setInput] = useState('')
   // Trade chat composer: failed sends (retry) and the growing text box.
@@ -1276,12 +1288,17 @@ export function P2PTradePage() {
 
   useEffect(() => {
     if (!tradeId) return
-    fetchTrade(tradeId).then(setTrade)
-    fetchTradeMessages(tradeId).then(setMessages)
+    setTradeLoadError(false)
+    // A failed or empty read used to leave the page on loading cards for good
+    // (the re-poll below only starts once a trade is known).
+    fetchTrade(tradeId)
+      .then(t => { if (t) setTrade(t); else setTradeLoadError(true) })
+      .catch(() => setTradeLoadError(true))
+    fetchTradeMessages(tradeId).then(setMessages).catch(() => {})
     const unsubMsg = subscribeToTradeMessages(tradeId, m => setMessages(prev => prev.some(x => x.id === m.id) ? prev : [...prev, m]))
     const unsubTrade = subscribeToTradeUpdates(tradeId, setTrade)
     return () => { unsubMsg(); unsubTrade() }
-  }, [tradeId])
+  }, [tradeId, tradeLoadKey])
   // Backup for the live update: while the trade is still moving, read it
   // again every few seconds (screen on), so the other side's step (paid,
   // released) shows even if the realtime connection dropped.
@@ -1373,7 +1390,9 @@ export function P2PTradePage() {
   if (!trade || !user) return (
     <div className="lg:max-w-[900px]" style={{ background: COLORS.bg, minHeight: '100%', height: '100%', overflowY: 'auto', overflowX: 'hidden' }}>
       <Header title="Trade Details" onBack={goBack} />
-      <SkeletonCards count={4} className="pt-2" />
+      {tradeLoadError && !trade
+        ? <ErrorState title="Couldn't load this trade" description="Check your connection and try again." onRetry={() => setTradeLoadKey(k => k + 1)} />
+        : <SkeletonCards count={4} className="pt-2" />}
     </div>
   )
 

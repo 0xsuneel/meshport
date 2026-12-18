@@ -175,9 +175,11 @@ export function RecentPaidPage() {
                   </div>
                 </div>
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
-                    ${formatAmount(p.last_amount)}
-                  </div>
+                  {p.times_sent > 0 && (
+                    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+                      ${formatAmount(p.last_amount)}
+                    </div>
+                  )}
                   {p.times_sent > 1 && (
                     <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
                       ${formatAmount(p.total_sent)} total
@@ -231,7 +233,7 @@ export function RecentPaidPage() {
   // Activity, instead of one list stretched across the whole page.
   const others = people.filter(p => !p.isSelf)
   const totalSent = others.reduce((sum, p) => sum + (p.total_sent || 0), 0)
-  const mostPaid = [...others].sort((a, b) => b.total_sent - a.total_sent).slice(0, 3)
+  const mostPaid = [...others].filter(p => p.total_sent > 0).sort((a, b) => b.total_sent - a.total_sent).slice(0, 3)
   const card: React.CSSProperties = { background: 'var(--surface)', border: '1px solid var(--soft-edge)', boxShadow: 'var(--soft-card)', borderRadius: 16 }
   // The shared desktop layout (DesktopTwoColumn): each column scrolls on its
   // own, so the summary stays in view beside a long list.

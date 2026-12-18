@@ -1548,8 +1548,10 @@ function filterForTab(tab: ActivityTab): ActivityType | undefined {
   if (tab === 'p2p') return 'p2p' as ActivityType        // handled in fetchActivity
   // 'merchant' isn't an activity_type - fetch everything and narrow client-side (displayed below).
   if (tab === 'merchant') return undefined
-  // Rewards claimed to USDC are receives; narrowed client-side below.
-  if (tab === 'rewards') return 'receive'
+  // Receive and Rewards fetch everything too and narrow client-side: a swap's
+  // output leg and an Earn withdrawal's USDC are also stored as receives, and
+  // they're only recognised (and hidden) when the swap / earn rows are loaded.
+  if (tab === 'receive' || tab === 'rewards') return undefined
   return tab as ActivityType
 }
 
@@ -1668,7 +1670,9 @@ export function ActivityPage() {
   // this page mid-scroll).
   const groups = useMemo(() => {
     const earnHashes = new Set(records.filter(r => r.activityType === 'earn' && r.txHash).map(r => r.txHash!.toLowerCase()))
-    const displayed = (tokenFilter
+    // De-duplicate before the tab filter: dropping a swap's output leg needs
+    // the swap row itself, which the Receive tab would otherwise filter out.
+    const displayed = dedupeAndSortActivityRecords(tokenFilter
       ? records.filter(r => recordMovesToken(r, tokenFilter))
       : records
     ).filter(r => {
@@ -1693,9 +1697,7 @@ export function ActivityPage() {
       return true
     })
 
-    const deduped = dedupeAndSortActivityRecords(displayed)
-    const sorted = deduped
-    const groups = groupByDate(sorted)
+    const groups = groupByDate(displayed)
     return groups
   }, [records, tokenFilter, activeTab])
   const listView = useMemo(() => isDesktop ? (<>

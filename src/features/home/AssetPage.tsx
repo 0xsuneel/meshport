@@ -96,10 +96,12 @@ export function AssetPage() {
     return () => { cancelled = true }
   }, [token, walletAddress])
   useEffect(() => {
-    if (token !== 'cirBTC') return
+    // Each page fetches its own coin's price (EURC's was only ever fetched on
+    // the cirBTC page, so /asset/EURC could sit on "Fetching…").
+    if (token !== 'cirBTC' && token !== 'EURC') return
     let cancelled = false
-    fetchBtcPriceUsd().then(p => { if (!cancelled && p) setBtcPrice(p) }).catch(() => {})
-    fetchEurcPriceUsd().then(p => { if (!cancelled && p) setEurcPrice(p) }).catch(() => {})
+    if (token === 'cirBTC') fetchBtcPriceUsd().then(p => { if (!cancelled && p) setBtcPrice(p) }).catch(() => {})
+    if (token === 'EURC') fetchEurcPriceUsd().then(p => { if (!cancelled && p) setEurcPrice(p) }).catch(() => {})
     return () => { cancelled = true }
   }, [token])
 

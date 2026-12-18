@@ -14,7 +14,7 @@ import { useAuthStore } from '@/store'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { COLORS, Header, statusMeta } from './P2PPage'
 import {
-  fetchMyTrades, fetchCounterpartyProfiles, currencySymbol,
+  fetchMyTrades, fetchCounterpartyProfiles, currencySymbol, isTradeExpired,
   type P2PTrade, type CounterpartyProfile,
 } from '@/lib/p2pService'
 import { TxDetailPage } from '@/components/ui/TxDetailPage'
@@ -45,6 +45,12 @@ type CategoryTab = 'all' | 'buy' | 'sell' | 'completed' | 'cancelled' | 'dispute
 // finishes as completed/cancelled/etc., the Buy and Sell tabs matched
 // nothing at all. Fixed by giving each tab its own independent predicate -
 // tapping "Buy" checks only "was I the buyer", regardless of status.
+// A trade whose payment window ran out but that the auto-expiry hasn't
+// rewritten yet reads as expired here too, as it does in My Trades.
+function shownStatus(t: P2PTrade): P2PTrade['status'] {
+  return isTradeExpired(t) ? 'expired' : t.status
+}
+
 function matchesCategory(t: P2PTrade, myUserId: string | undefined, category: CategoryTab): boolean {
   switch (category) {
     case 'all':       return true
@@ -52,7 +58,7 @@ function matchesCategory(t: P2PTrade, myUserId: string | undefined, category: Ca
     case 'sell':      return t.sellerId === myUserId
     // Completed = released on-chain. 'released' alone is still releasing.
     case 'completed': return t.status === 'completed'
-    case 'cancelled': return t.status === 'expired' || (t.status === 'cancelled' && t.offerType !== 'buy')
+    case 'cancelled': return shownStatus(t) === 'expired' || (t.status === 'cancelled' && t.offerType !== 'buy')
     case 'disputed':  return t.disputeStatus === 'open'
     case 'refunded':  return t.status === 'cancelled' && t.offerType === 'buy'
     default:          return true
@@ -66,7 +72,7 @@ function matchesCategory(t: P2PTrade, myUserId: string | undefined, category: Ca
 function badgeMeta(t: P2PTrade): { label: string; color: string } {
   if (t.disputeStatus === 'open') return { label: 'Disputed', color: COLORS.warning }
   if (t.status === 'cancelled' && t.offerType === 'buy') return { label: 'Refunded', color: 'var(--accent-text)' }
-  return statusMeta(t.status)
+  return statusMeta(shownStatus(t))
 }
 
 // A P2P trade reopened as a receipt: the buyer gets the receiver version
@@ -78,7 +84,7 @@ function TradeReceipt({ t, isBuyer, label, counterparty, counterpartyWallet, onO
   onOpenTrade: () => void; onClose: () => void
 }) {
   const disputed = t.disputeStatus === 'open'
-  const status = disputed ? 'pending' : t.status === 'completed' ? 'success' : t.status === 'cancelled' ? 'failed' : 'pending'
+  const status = disputed ? 'pending' : t.status === 'completed' ? 'success' : t.status === 'cancelled' || shownStatus(t) === 'expired' ? 'failed' : 'pending'
   const hash = t.txHash || null
   // The same P2P details card as Activity (18 Nov 2026).
   return (
@@ -198,7 +204,7 @@ export function P2PHistoryPage() {
     return {
       total: trades.length,
       completed: done.length,
-      open: trades.filter(t => !isDone(t) && t.status !== 'cancelled' && t.status !== 'expired').length,
+      open: trades.filter(t => !isDone(t) && t.status !== 'cancelled' && shownStatus(t) !== 'expired').length,
       bought: usdc(done.filter(t => t.buyerId === user?.id)),
       sold: usdc(done.filter(t => t.sellerId === user?.id)),
     }
@@ -258,7 +264,7 @@ export function P2PHistoryPage() {
 
           const done = t.status === 'completed'
           const tone = t.disputeStatus === 'open' ? 'attention' : done ? (isBuyer ? 'in' : 'out')
-            : t.status === 'cancelled' || t.status === 'expired' ? 'muted' : 'pending'
+            : t.status === 'cancelled' || shownStatus(t) === 'expired' ? 'muted' : 'pending'
           return (
             <HistoryRow key={t.id} flash={t.id === receiptFlash.flashId}
               onClick={() => { receiptFlash.opened(); setReceiptTrade(t) }}

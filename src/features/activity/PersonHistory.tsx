@@ -39,7 +39,12 @@ export function PersonHistory({ who, onClose }: { who: HistoryWith; onClose: () 
   useEffect(() => {
     if (!wallet || !/^0x[0-9a-f]{40}$/.test(addr)) { setRecords([]); return }
     let live = true
-    fetchActivity(wallet, { search: addr, limit: 200 })
+    // fetchActivity doesn't throw on a failed request: it returns [] and sets
+    // meta.failed, which is what tells "couldn't load" from "no payments".
+    const meta: { failed?: boolean } = {}
+    setFailed(false)
+    fetchActivity(wallet, { search: addr, limit: 200, meta })
+      .then(rows => { if (meta.failed) throw new Error('history load failed'); return rows })
       .then(rows => resolveCounterpartyNames(rows.filter(r => (r.counterpartyAddress || '').toLowerCase() === addr)))
       .then(rows => { if (live) setRecords(dedupeAndSortActivityRecords(rows)) })
       .catch(() => { if (live) { setFailed(true); setRecords([]) } })
