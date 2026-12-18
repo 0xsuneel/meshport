@@ -112,11 +112,12 @@ const domain = (contract: Address) => ({ name: 'MeshPortNames', version: '1', ch
 type UserRow = {
   id: string; username: string | null; wallet_address: string | null; account_type: string; store_name: string | null
   name_onchain_status: string; name_onchain_tx: string | null; name_onchain_request: Record<string, unknown> | null
+  name_onchain_error?: string | null
 }
 
 async function userByWallet(wallet: string): Promise<UserRow | null> {
   const { data } = await db.from('users')
-    .select('id, username, wallet_address, account_type, store_name, name_onchain_status, name_onchain_tx, name_onchain_request')
+    .select('id, username, wallet_address, account_type, store_name, name_onchain_status, name_onchain_tx, name_onchain_request, name_onchain_error')
     .ilike('wallet_address', wallet).limit(1).maybeSingle()
   return (data as UserRow) ?? null
 }
@@ -125,11 +126,23 @@ async function setStatus(id: string, patch: Record<string, unknown>) {
   await db.from('users').update(patch).eq('id', id)
 }
 
+/** Marks a request failed - unless the row already says exactly that (18 Dec
+ *  2026: the 10-minute sync rewrote the same failed status for the same stuck
+ *  requests every run, one API log line each, changing nothing). */
+async function setFailed(u: UserRow, error: string) {
+  if (u.name_onchain_status === 'failed' && u.name_onchain_error === error) return
+  await setStatus(u.id, { name_onchain_status: 'failed', name_onchain_error: error })
+}
+
 /** Expected on-chain kind/verified for a user, from users + merchant_applications. */
-async function expectedBusiness(u: UserRow): Promise<{ kind: number; verified: boolean }> {
-  const { data } = await db.from('merchant_applications').select('status')
-    .ilike('wallet_address', u.wallet_address ?? '').order('created_at', { ascending: false }).limit(1).maybeSingle()
-  const approved = data?.status === 'approved'
+/** `latestApp`: each wallet's newest application status, read once per sync
+ *  (lowercased wallet -> status); without it the row is read here as before. */
+async function expectedBusiness(u: UserRow, latestApp?: Map<string, string>): Promise<{ kind: number; verified: boolean }> {
+  const status = latestApp
+    ? latestApp.get((u.wallet_address ?? '').toLowerCase())
+    : (await db.from('merchant_applications').select('status')
+      .ilike('wallet_address', u.wallet_address ?? '').order('created_at', { ascending: false }).limit(1).maybeSingle()).data?.status
+  const approved = status === 'approved'
   return { kind: approved || u.account_type === 'business' ? KIND.business : KIND.personal, verified: approved }
 }
 
@@ -145,11 +158,11 @@ async function sendRegister(contract: Address, u: UserRow): Promise<{ status: st
     return { status: 'registered' }
   }
   if (owner !== '0x0000000000000000000000000000000000000000') {
-    await setStatus(u.id, { name_onchain_status: 'failed', name_onchain_error: 'Name is held by another wallet on-chain' })
+    await setFailed(u, 'Name is held by another wallet on-chain')
     return { status: 'failed', error: 'taken' }
   }
   if (BigInt(r.deadline) < BigInt(Math.floor(Date.now() / 1000))) {
-    await setStatus(u.id, { name_onchain_status: 'failed', name_onchain_error: 'Signature expired - the app asks the user to sign again' })
+    await setFailed(u, 'Signature expired - the app asks the user to sign again')
     return { status: 'failed', error: 'expired' }
   }
 
@@ -175,18 +188,18 @@ async function sendRegister(contract: Address, u: UserRow): Promise<{ status: st
     }
   } catch (e) {
     const msg = (e as { shortMessage?: string })?.shortMessage ?? (e instanceof Error ? e.message : String(e))
-    await setStatus(u.id, { name_onchain_status: 'failed', name_onchain_error: msg.slice(0, 300) })
+    await setFailed(u, msg.slice(0, 300))
     return { status: 'failed', error: msg.slice(0, 120) }
   }
 }
 
 /** Brings a registered name's Business kind / verified flag in line with the DB. */
-async function reconcileBusiness(contract: Address, u: UserRow): Promise<string> {
+async function reconcileBusiness(contract: Address, u: UserRow, latestApp?: Map<string, string>): Promise<string> {
   if (!u.username) return 'no-name'
   const rec = await pub.readContract({ address: contract, abi: ABI, functionName: 'recordOf', args: [u.username] }) as
     { owner: Address; kind: number; verified: boolean }
   if (!rec || rec.owner.toLowerCase() !== (u.wallet_address ?? '').toLowerCase()) return 'not-registered'
-  const want = await expectedBusiness(u)
+  const want = await expectedBusiness(u, latestApp)
   if (Number(rec.kind) === want.kind && rec.verified === want.verified) return 'in-sync'
   const account = await registrar()
   const wc = createWalletClient({ account, chain: arc, transport: http(RPC) })
@@ -299,7 +312,7 @@ Deno.serve(async (req) => {
 
     if (action === 'sync') {
       const { data } = await db.from('users')
-        .select('id, username, wallet_address, account_type, store_name, name_onchain_status, name_onchain_tx, name_onchain_request')
+        .select('id, username, wallet_address, account_type, store_name, name_onchain_status, name_onchain_tx, name_onchain_request, name_onchain_error')
         .in('name_onchain_status', ['pending', 'failed']).not('name_onchain_request', 'is', null).limit(25)
       const out: Record<string, string> = {}
       for (const u of (data ?? []) as UserRow[]) {
@@ -312,9 +325,23 @@ Deno.serve(async (req) => {
       }
       // Business flags for registered merchants.
       const { data: biz } = await db.from('users')
-        .select('id, username, wallet_address, account_type, store_name, name_onchain_status, name_onchain_tx, name_onchain_request')
+        .select('id, username, wallet_address, account_type, store_name, name_onchain_status, name_onchain_tx, name_onchain_request, name_onchain_error')
         .eq('name_onchain_status', 'registered').eq('account_type', 'business').limit(50)
-      for (const u of (biz ?? []) as UserRow[]) out['biz:' + u.username] = await reconcileBusiness(contract, u).catch(() => 'error')
+      // Every application's status in one read (a handful of rows), newest
+      // first, instead of one read per registered business each run.
+      let latestApp: Map<string, string> | undefined
+      if ((biz ?? []).length) {
+        const { data: apps, error: appsErr } = await db.from('merchant_applications')
+          .select('wallet_address, status').order('created_at', { ascending: false }).limit(1000)
+        if (!appsErr && (apps ?? []).length < 1000) {
+          latestApp = new Map()
+          for (const a of apps ?? []) {
+            const w = String(a.wallet_address ?? '').toLowerCase()
+            if (w && !latestApp.has(w)) latestApp.set(w, String(a.status))
+          }
+        }
+      }
+      for (const u of (biz ?? []) as UserRow[]) out['biz:' + u.username] = await reconcileBusiness(contract, u, latestApp).catch(() => 'error')
       return json({ result: out })
     }
 
@@ -322,7 +349,7 @@ Deno.serve(async (req) => {
       const open = await pub.readContract({ address: contract, abi: ABI, functionName: 'migrationOpen' }) as boolean
       if (!open) return json({ error: 'Migration already closed' }, 409)
       const { data } = await db.from('users')
-        .select('id, username, wallet_address, account_type, store_name, name_onchain_status, name_onchain_tx, name_onchain_request')
+        .select('id, username, wallet_address, account_type, store_name, name_onchain_status, name_onchain_tx, name_onchain_request, name_onchain_error')
         .not('username', 'is', null).not('wallet_address', 'is', null).neq('name_onchain_status', 'registered')
       const rows: UserRow[] = []
       for (const u of (data ?? []) as UserRow[]) {

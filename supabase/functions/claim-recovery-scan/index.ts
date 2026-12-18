@@ -741,6 +741,26 @@ async function recordExternalReceive(supabase: SupabaseClient, walletAddress: st
 // deliberate: a single-address query is cheap enough to run synchronously
 // on every app-open/tab-focus, whereas scanning raw blocks for every known
 // wallet on every trigger would not be.
+// Is there already a receive row recv_<hash> for this wallet? (18 Dec 2026)
+// A scan re-checks every past deposit of the wallet, one API call each (~35
+// per scan, each a ~3 KB API log line). The wallet's recv_ keys are read once
+// per scan; a key found there is the same answer the single-row check gives,
+// and a key not found there is still checked one by one, as before, so a row
+// written meanwhile by another writer is never missed.
+function recvChecker(supabase: SupabaseClient, walletAddress: string): (txHash: string) => Promise<boolean> {
+  const w = walletAddress.toLowerCase()
+  let known: Promise<Set<string>> | null = null
+  return async (txHash: string) => {
+    known ??= Promise.resolve(supabase.from('activity').select('tx_hash').eq('wallet_address', w).like('tx_hash', 'recv_%').limit(1000))
+      .then(({ data, error }) => (error ? new Set<string>() : new Set<string>((data ?? []).map((r: { tx_hash: string }) => String(r.tx_hash)))))
+      .catch(() => new Set<string>())
+    const key = `recv_${txHash}`
+    if ((await known).has(key)) return true
+    const { data } = await supabase.from('activity').select('id').eq('tx_hash', key).eq('wallet_address', w).maybeSingle()
+    return !!data
+  }
+}
+
 async function fetchNativeDepositsViaExplorer(walletAddress: string): Promise<Array<{ txHash: string; fromAddr: string; amount: number }>> {
   const url = `${ARC_EXPLORER_API}/addresses/${walletAddress}/transactions?filter=to`
   const res = await fetch(url, { signal: AbortSignal.timeout(15000) })
@@ -784,6 +804,7 @@ Deno.serve(async (req: Request) => {
   if (!walletAddress || !/^0x[0-9a-fA-F]{40}$/.test(walletAddress)) return json({ success: false, error: 'walletAddress required' }, 400)
 
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY)
+  const hasRecvRow = recvChecker(supabase, walletAddress)
 
   try {
     const recipientTopic = '0x' + walletAddress.toLowerCase().replace(/^0x/, '').padStart(64, '0')
@@ -886,13 +907,7 @@ Deno.serve(async (req: Request) => {
       // external-deposit case. Check it isn't already tracked as a receive,
       // then record it as one.
       if (!isMint) {
-        const { data: existingRecv } = await supabase
-          .from('activity')
-          .select('id')
-          .eq('tx_hash', `recv_${txHash}`)
-          .eq('wallet_address', walletAddress.toLowerCase())
-          .maybeSingle()
-        if (existingRecv) continue
+        if (await hasRecvRow(txHash)) continue
 
         const fromAddress = '0x' + fromTopic.slice(-40)
         if (fromAddress.toLowerCase() === walletAddress.toLowerCase()) continue // self-transfer, not a real incoming payment
@@ -1180,13 +1195,7 @@ Deno.serve(async (req: Request) => {
         try { amount = Number(BigInt(log.data)) / (10 ** token.decimals) } catch { continue }
         if (!Number.isFinite(amount) || amount <= 0) continue
 
-        const { data: existingRecv } = await supabase
-          .from('activity')
-          .select('id')
-          .eq('tx_hash', `recv_${txHash}`)
-          .eq('wallet_address', walletAddress.toLowerCase())
-          .maybeSingle()
-        if (existingRecv) continue
+        if (await hasRecvRow(txHash)) continue
 
         const fromAddress = '0x' + fromTopic.slice(-40)
         if (fromAddress.toLowerCase() === walletAddress.toLowerCase()) continue // self-transfer, not a real incoming payment
@@ -1242,13 +1251,7 @@ Deno.serve(async (req: Request) => {
         for (const dep of nativeDeposits) {
           if (recovered.includes(dep.txHash)) continue // already handled above (shouldn't overlap, but stay safe)
 
-          const { data: existingRecv } = await supabase
-            .from('activity')
-            .select('id')
-            .eq('tx_hash', `recv_${dep.txHash}`)
-            .eq('wallet_address', walletAddress.toLowerCase())
-            .maybeSingle()
-          if (existingRecv) continue
+          if (await hasRecvRow(dep.txHash)) continue
 
           // Same reasoning as the ERC20 branch above: a swap that outputs
           // native USDC would otherwise get double-counted alongside its own
