@@ -21,12 +21,13 @@ import { searchTerm } from '@/lib/searchTerm'
 import { contactOf } from '@/lib/shareLinks'
 import { chainLogoSrc } from '@/lib/chainLogos'
 import { SearchField } from '@/components/ui/SearchField'
+import { searchUsersDb } from '@/lib/supabase'
 import { paymentLink, orderTitle, type MerchantIntent, type MerchantPayment } from '@/lib/merchantPay'
 import { dueText, canRemindAt, remindBill as remindBillApi, remindCustomer } from '@/lib/businessBills'
 import { isOutstanding } from '@/lib/businessKhata'
 import { logBusiness } from '@/lib/businessActivity'
 import { getRegisteredBusinessName } from '@/lib/orderLabels'
-import { saveLedgerCustomer, deleteLedgerCustomer, deleteLedgerEntry, mergeCustomers, DuplicateCustomerError, cleanMeshName,
+import { saveLedgerCustomer, deleteLedgerCustomer, deleteLedgerEntry, mergeCustomers, DuplicateCustomerError, cleanMeshName, looksLikeMeshName, FULL_NAME_HINT,
   type LedgerCustomer, type LedgerEntry } from '@/lib/businessLedger'
 import type { Sale } from '@/lib/counterSales'
 import { buildCustomers, savedList, owesList, newPayers, letterOf, mergeSuggestions, customerHistory, shortWallet,
@@ -75,11 +76,23 @@ function EditCustomer({ row, all, onSaved, onMerged, onCancel }: {
   const [f, setF] = useState({ name: s?.name ?? (row.username ? `${row.username}.arc` : ''), contact: s?.contact ?? '', username: s?.username ?? row.username ?? '', note: s?.note ?? '' })
   const [busy, setBusy] = useState(false)
   const [clash, setClash] = useState<LedgerCustomer | null>(null)
+  const [nameErr, setNameErr] = useState<string | null>(null)
+  // A MeshPort name is fixed once linked; for someone not linked yet it's
+  // checked against real accounts before it's saved (never a made-up name).
+  const linked = !!row.username
+  const typed = cleanMeshName(f.username)
+  const badName = !typed && looksLikeMeshName(f.name)
   const save = async () => {
-    setBusy(true); setClash(null)
+    setBusy(true); setClash(null); setNameErr(null)
     try {
-      onSaved(await saveLedgerCustomer({ id: s?.id, name: f.name, contact: f.contact, username: f.username, note: f.note,
-        ...(!s && row.wallet ? { wallet: row.wallet } : {}) }))
+      let wallet: string | null | undefined = !s && row.wallet ? row.wallet : undefined
+      if (!linked && typed) {
+        const [u] = await searchUsersDb(`${typed}.arc`)
+        if (!u) { setNameErr(`No one on MeshPort is called ${typed}.arc. Leave it empty if they're not on MeshPort.`); return }
+        wallet = u.wallet_address || wallet
+      }
+      onSaved(await saveLedgerCustomer({ id: s?.id, name: f.name, contact: f.contact, username: linked ? row.username : typed, note: f.note,
+        ...(wallet !== undefined ? { wallet } : {}) }))
     } catch (e) {
       if (e instanceof DuplicateCustomerError && e.field === 'username') setClash(all.find(c => c.username === cleanMeshName(f.username)) ?? null)
       if (!(e instanceof DuplicateCustomerError) || !s) toast(errorText(e, 'Could not save'), 'error')
@@ -102,9 +115,13 @@ function EditCustomer({ row, all, onSaved, onMerged, onCancel }: {
   )
   return (
     <div className={`${card} p-4 flex flex-col gap-3`}>
-      {field('Name', 'name', { placeholder: 'e.g. Ravi Kumar', max: 80 })}
+      <div>{field(linked ? 'Name' : 'Full name', 'name', { placeholder: 'e.g. John K', max: 80 })}
+        {badName && <p className="text-[12px] text-danger mt-1 px-0.5">{FULL_NAME_HINT}</p>}</div>
       {field('Phone or email', 'contact', { placeholder: 'Phone (with country code) or email', max: 120, hint: '(for reminders)', mode: 'email' })}
-      {field('MeshPort name', 'username', { placeholder: 'e.g. ravi.arc', max: 44, hint: '(optional)' })}
+      {linked
+        ? <div><span className={fieldLabel}>MeshPort name</span><p className="h-12 flex items-center px-4 rounded-2xl bg-border/30 text-[15px] text-text-secondary">{row.username}.arc</p></div>
+        : <div>{field('MeshPort name', 'username', { placeholder: 'Only if they are on MeshPort, e.g. ravi.arc', max: 44, hint: '(optional)' })}
+            {nameErr && <p className="text-[12px] text-danger mt-1 px-0.5">{nameErr}</p>}</div>}
       {field('Note', 'note', { placeholder: 'e.g. Prefers delivery after 6 PM', max: 200, hint: '(only you see it)' })}
       {clash && s && (
         <div className="rounded-xl bg-warning/10 px-3.5 py-3 text-[13px] text-text-secondary">
@@ -114,7 +131,7 @@ function EditCustomer({ row, all, onSaved, onMerged, onCancel }: {
       )}
       <div className="grid grid-cols-2 gap-2.5">
         <Primary tone="quiet" onClick={onCancel}>Cancel</Primary>
-        <Primary busy={busy} disabled={!f.name.trim()} onClick={() => void save()}>Save</Primary>
+        <Primary busy={busy} disabled={!f.name.trim() || badName} onClick={() => void save()}>Save</Primary>
       </div>
     </div>
   )

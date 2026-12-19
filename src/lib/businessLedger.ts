@@ -39,6 +39,12 @@ const toCustomer = (r: any): LedgerCustomer => ({ id: r.id, name: r.name, contac
 /** "@Meera", "meera.arc" → "meera". */
 export const cleanMeshName = (v: string | null | undefined) => (v ?? '').trim().replace(/^@/, '').replace(/\.arc$/i, '').toLowerCase().slice(0, 40) || null
 
+/** A name typed like a MeshPort name ("ravi.arc", "@ravi"). Someone not on
+ *  MeshPort is saved by their full name; a MeshPort name is only ever
+ *  picked from a real account, never typed in. */
+export const looksLikeMeshName = (v: string) => /\.arc$/i.test(v.trim()) || /^@/.test(v.trim())
+export const FULL_NAME_HINT = 'Type their full name, e.g. John K. Someone on MeshPort: find them by their MeshPort name.'
+
 /** Thrown when a MeshPort name or wallet is already saved as another customer. */
 export class DuplicateCustomerError extends Error { constructor(public field: 'username' | 'wallet') {
   super(field === 'username' ? 'That MeshPort name is already saved as another customer' : 'That wallet is already saved as another customer') } }
@@ -46,6 +52,7 @@ export class DuplicateCustomerError extends Error { constructor(public field: 'u
 export async function saveLedgerCustomer(c: { id?: string; name: string; contact?: string | null; username?: string | null; note?: string | null; wallet?: string | null }): Promise<LedgerCustomer> {
   const name = c.name.trim().slice(0, 80)
   if (!name) throw new Error('Add their name')
+  if (!cleanMeshName(c.username) && looksLikeMeshName(name)) throw new Error(FULL_NAME_HINT)
   const row: Record<string, string | null> = { name, contact: c.contact?.trim().slice(0, 120) || null, username: cleanMeshName(c.username) }
   if (c.note !== undefined) row.note = c.note?.trim().slice(0, 200) || null
   if (c.wallet !== undefined) row.wallet = c.wallet?.trim().toLowerCase() || null

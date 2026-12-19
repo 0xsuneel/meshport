@@ -7,7 +7,7 @@ import { useUIStore, useAuthStore } from '@/store'
 import { searchPeopleDb, searchUsersDb, type DbUser } from '@/lib/supabase'
 import { arcHandle, bareHandle, isFullUsername } from '@/lib/userSearch'
 import { errorText } from '@/lib/errorText'
-import { addLedgerEntry, deleteLedgerCustomer, deleteLedgerEntry, ledgerBalance, saveLedgerCustomer, DuplicateCustomerError, type LedgerCustomer, type LedgerEntry, type PayMethod } from '@/lib/businessLedger'
+import { addLedgerEntry, deleteLedgerCustomer, deleteLedgerEntry, ledgerBalance, saveLedgerCustomer, DuplicateCustomerError, looksLikeMeshName, FULL_NAME_HINT, type LedgerCustomer, type LedgerEntry, type PayMethod } from '@/lib/businessLedger'
 import { createPaymentRequest, paymentLink } from '@/lib/merchantPay'
 import { contactOf } from '@/lib/shareLinks'
 import { card, input, fieldLabel, RED, GREEN, Primary, MoneyField } from './counterUi'
@@ -189,6 +189,7 @@ export function AddCustomerForm({ onAdded, onCancel, initial = '', word = 'custo
     }, 250)
     return () => clearTimeout(h)
   }, [find, picked, me])
+  const badName = !picked && looksLikeMeshName(name)
   const pick = (u: DbUser) => { setPicked(u); setName(u.display_name || arcHandle(u.username)); setFound([]) }
   const add = async () => {
     setBusy(true)
@@ -218,16 +219,17 @@ export function AddCustomerForm({ onAdded, onCancel, initial = '', word = 'custo
                 </button>
               ))}
               {searching && !found.length && <p className="px-3 py-2.5 text-[12px] text-text-muted">Searching…</p>}
-              {!searching && !found.length && <p className="px-3 py-2.5 text-[12px] text-text-muted">No one on MeshPort is called {find.trim()}. Add them by name below.</p>}
+              {!searching && !found.length && <p className="px-3 py-2.5 text-[12px] text-text-muted">No one on MeshPort is called {find.trim()}. Not on MeshPort? Add them by their full name below.</p>}
             </div>
           )}</div>
       )}
-      <div><span className={fieldLabel}>Name</span><input className={input} value={name} maxLength={80} placeholder="e.g. Ravi Kumar" aria-label="Name" onChange={e => setName(e.target.value)} /></div>
+      <div><span className={fieldLabel}>{picked ? 'Name' : 'Full name'}</span><input className={input} value={name} maxLength={80} placeholder="e.g. John K" aria-label="Name" onChange={e => setName(e.target.value)} />
+        {badName && <p className="text-[12px] text-danger mt-1 px-0.5">{FULL_NAME_HINT}</p>}</div>
       <div><span className={fieldLabel}>Phone or email <span className="font-normal text-text-muted">(for reminders)</span></span>
         <input className={input} value={contact} maxLength={120} inputMode="email" placeholder="Phone (with country code) or email" aria-label="Phone or email" onChange={e => setContact(e.target.value)} /></div>
       <div className="grid grid-cols-2 gap-2.5">
         <Primary tone="quiet" onClick={onCancel}>Cancel</Primary>
-        <Primary busy={busy} disabled={!name.trim()} onClick={() => void add()}>Add {word}</Primary>
+        <Primary busy={busy} disabled={!name.trim() || badName} onClick={() => void add()}>Add {word}</Primary>
       </div>
     </div>
   )
