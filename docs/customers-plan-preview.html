@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Customers plan</title>
+<meta name="claude:search" content="A plan and preview for how MeshPort's Business account handles customers: a saved customer list separate from people who only paid, an Owes you list and a New payers list, plus one page per customer with all their sales, bills and credit. Phone mock-ups in the app's navy and pastel style sit beside a screenshot of today's Customers tab, followed by saving rules and build steps. Also called a CRM plan or customer directory proposal.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F4F6F9,#000);--card:light-dark(#fff,#1C1C1E);--ink:light-dark(#1B1D1F,#fff);--mut:light-dark(#5C6064,#9a9a9a);
+--line:light-dark(#E3E7EE,#2c2c2e);--brand:light-dark(#303D50,#33445A);--btext:light-dark(#303D50,#A8B9D0);
+--red:light-dark(#C41C29,#FF6B70);--redbg:light-dark(#FBE3E4,#3a1517);--green:light-dark(#1d8b6f,#4fd1a5);--greenbg:light-dark(#DDF3EC,#123329);
+--warn:light-dark(#9a5b10,#f0b35a);
+--peach:light-dark(#F8E7DB,#2B1C14);--peachi:light-dark(#A4532A,#F0A57C);--sky:light-dark(#E1ECF8,#14243A);--skyi:light-dark(#2F5E93,#8DB8EA);
+--mint:light-dark(#E6EAF1,#262D37);--minti:light-dark(#303D50,#A8B9D0);--butter:light-dark(#F8EDC9,#2A2210);--buti:light-dark(#8A6510,#E9BC4C)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+html{scroll-padding-top:72px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 14px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 10px;font-weight:800;letter-spacing:-.01em}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.hero{background:var(--brand);color:#fff}.hero p{color:#dfe6ef}
+.lead{font-size:18px}
+.nums{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0 4px}
+.num{background:rgba(255,255,255,.1);border-radius:18px;padding:14px 18px;min-width:150px;flex:1}
+.num b{display:block;font-size:34px;line-height:1.1}.num span{font-size:14px;color:#cfd8e4}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding:12px max(5vw,16px);background:var(--card);border-bottom:1px solid var(--line)}
+.scroll a{flex:none;color:var(--btext);font-weight:600;font-size:14px;text-decoration:none;padding:8px 12px;border-radius:999px;background:var(--mint)}
+.scroll a:focus-visible{outline:3px solid var(--skyi);outline-offset:2px}
+@media(min-width:900px){.scroll{position:sticky;top:0;z-index:2}}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+/* gaps */
+.gaps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,196px),1fr));gap:12px;margin-top:16px}
+.gap{background:var(--card);border-radius:18px;padding:16px}
+.gap b{display:block;font-size:17px;margin-bottom:4px}.gap span{color:var(--mut);font-size:14px}
+.gap i{font-style:normal;display:inline-flex;width:28px;height:28px;border-radius:50%;align-items:center;justify-content:center;background:var(--redbg);color:var(--red);font-weight:800;font-size:14px;margin-bottom:8px}
+/* phones */
+.compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:28px;align-items:start;margin-top:18px}
+.four{grid-template-columns:minmax(0,1fr)}@media(min-width:700px){.four{grid-template-columns:repeat(2,minmax(0,340px));justify-content:start;column-gap:48px}}
+.cap{font-weight:700;margin:0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag{font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px}
+.tag.bad{background:var(--redbg);color:var(--red)}.tag.good{background:var(--greenbg);color:var(--green)}
+.phone,.shot{width:100%;max-width:340px;background:var(--bg);border:10px solid light-dark(#1b1d1f,#3a3a3c);border-radius:42px;box-shadow:0 18px 40px rgba(20,30,50,.18)}
+.phone{padding:14px 12px 16px}
+.shot{overflow:hidden;display:block}.shot img{display:block;width:100%;height:auto;aspect-ratio:400/860}
+.ph-top{display:flex;justify-content:space-between;align-items:center;padding:0 4px 10px;font-weight:800;font-size:17px}
+.ph-top small{font-size:12px;font-weight:700;color:var(--btext);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:14px;padding:3px;margin-bottom:10px}
+.seg span{text-align:center;font-size:12px;font-weight:700;color:var(--mut);padding:7px 2px;border-radius:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg .on{background:var(--brand);color:#fff}
+.search{display:flex;gap:6px;margin-bottom:10px}
+.search span{flex:1;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:13px;color:var(--mut)}
+.search b{white-space:nowrap;background:var(--brand);color:#fff;border-radius:999px;padding:8px 12px;font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.chip{font-size:12px;font-weight:700;border-radius:999px;padding:5px 10px;background:var(--card);border:1px solid var(--line)}
+.chip.on{background:var(--mint);border-color:var(--btext)}
+.letter{font-size:12px;font-weight:800;color:var(--mut);margin:8px 6px 4px}
+.list{background:var(--card);border-radius:16px;overflow:hidden}
+.li{display:flex;align-items:center;gap:10px;padding:9px 11px;border-top:1px solid var(--line);font-size:14px}
+.li:first-child{border-top:0}
+.av{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none;font-size:14px}
+.li .t{flex:1;font-weight:600}.li .t small{display:block;color:var(--mut);font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.amt{text-align:right;font-weight:800;font-size:14px;flex:none}.amt small{display:block;font-size:12px;font-weight:700}
+.due{color:var(--warn)}.red{color:var(--red)}.grn{color:var(--green)}
+.save{flex:none;font-size:12px;font-weight:800;color:var(--btext);border:1px solid var(--line);border-radius:999px;padding:5px 10px}
+.badge{font-size:11px;font-weight:800;border-radius:999px;padding:1px 7px;background:var(--sky);color:var(--skyi);margin-left:4px;vertical-align:1px}
+.box{background:var(--card);border-radius:16px;padding:12px;font-size:14px;margin-bottom:10px}
+.sum{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;margin-bottom:10px;background:var(--card);border-radius:16px;padding:12px}
+.sum b{font-size:22px}
+.btn{background:var(--brand);color:#fff;text-align:center;border-radius:14px;padding:11px;font-weight:700;font-size:14px}
+.p{background:var(--peach);color:var(--peachi)}.s{background:var(--sky);color:var(--skyi)}.m{background:var(--mint);color:var(--minti)}.b{background:var(--butter);color:var(--buti)}
+.head{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:16px;padding:12px;margin-bottom:10px}
+.head .av{width:46px;height:46px;font-size:18px}
+.head .t{flex:1;font-weight:800;font-size:16px}.head .t small{display:block;font-weight:500;font-size:12px;color:var(--mut)}
+.edit{font-size:12px;font-weight:800;color:var(--btext)}
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.acts span{background:var(--card);border-radius:14px;padding:9px 2px;text-align:center;font-size:12px;font-weight:700}
+.acts i{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:10px;margin:0 auto 4px}.acts svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.owes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.owes div{background:var(--card);border-radius:14px;padding:8px 10px;font-size:12px;color:var(--mut)}
+.owes b{display:block;font-size:15px;color:var(--ink)}
+.h4{font-weight:800;font-size:14px;margin:10px 4px 6px}
+.field{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 11px;font-size:14px;margin-bottom:8px}
+.field small{display:block;color:var(--mut);font-size:11px;font-weight:700}
+/* flow + rules */
+.flow{display:grid;gap:10px;margin-top:16px}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);gap:10px;align-items:center}
+.fr div{background:var(--card);border-radius:16px;padding:12px 14px;font-size:15px}
+.fr div small{display:block;color:var(--mut);font-size:13px}
+.fr .arrow{background:none;padding:0;text-align:center;color:var(--mut);font-weight:800}
+.fr .to{border-left:4px solid var(--green)}
+.fr .to.no{border-left-color:var(--line)}
+@media(max-width:600px){.fr{grid-template-columns:minmax(0,1fr)}.fr .arrow{display:none}}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:16px}
+.rule{background:var(--card);border-radius:18px;padding:16px}
+.rule b{display:block;margin-bottom:4px}.rule span{font-size:14px;color:var(--mut)}
+.db{background:var(--mint)}
+.dbrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;background:var(--card);border-radius:16px;padding:14px 16px;margin-top:10px;font-size:15px}
+.dbrow code{font-size:13px;color:var(--btext);overflow-wrap:anywhere}
+@media(max-width:600px){.dbrow{grid-template-columns:minmax(0,1fr);gap:4px}}
+.ask{background:var(--brand);color:#fff}.ask p{color:#dfe6ef}
+.steps{display:grid;gap:10px;margin-top:14px}
+.st{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:rgba(255,255,255,.08);border-radius:16px;padding:14px 16px}
+.st i{font-style:normal;width:36px;height:36px;border-radius:50%;background:#fff;color:var(--brand);display:flex;align-items:center;justify-content:center;font-weight:800}
+.st b{display:block}.st span{font-size:14px;color:#cfd8e4}
+.st em{font-style:normal;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:rgba(255,255,255,.14);color:#fff;white-space:nowrap}
+@media(max-width:600px){.st{grid-template-columns:36px minmax(0,1fr)}.st em{grid-column:2;justify-self:start}}
+</style>
+</head>
+<body>
+
+<section class="band hero"><div class="wrap">
+<h1>Customers get their own saved list, and every sale, bill and credit links to it.</h1>
+<p class="lead">Today the Customers tab is one mixed list: MeshPort payers, raw wallet addresses, credit book names and bill names together. New sale and bills can't pick someone who only paid in USDC, and a customer's page leaves out their cash and card sales. The plan: one saved record per customer, three clear lists, and one page with everything about that person.</p>
+<div class="nums">
+<div class="num"><b>3</b><span>lists: Saved, Owes you, New payers</span></div>
+<div class="num"><b>1</b><span>record per customer, used everywhere</span></div>
+<div class="num"><b>5</b><span>gaps closed</span></div>
+<div class="num"><b>4</b><span>build steps, each shippable alone</span></div>
+</div>
+</div></section>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#gaps">Today's gaps</a><a href="#lists">Three lists</a><a href="#page">Customer page</a><a href="#saving">How a customer is saved</a><a href="#data">Behind the screens</a><a href="#plan">Build plan</a>
+</nav>
+
+<section class="band" id="gaps"><div class="wrap">
+<h2>Today: five gaps in how customers are handled</h2>
+<p>MeshPort learns about customers in four ways: USDC payments, bills, credit entries and counter sales. Each keeps its own idea of who the customer is.</p>
+<div class="gaps" id="gapList"></div>
+</div></section>
+
+<section class="band" id="lists"><div class="wrap">
+<h2>The Customers tab gets three separate lists</h2>
+<p><b>Saved</b> is your customer list, A to Z, and the only list New sale, bills and credit pick from. <b>Owes you</b> is who has to pay you. <b>New payers</b> is people who paid but aren't saved yet, each with a Save button, so wallet addresses and one-off payers stop cluttering your list.</p>
+<p class="note">"Now" is a screenshot from the app in test mode. The other phones are mock-ups. All names and amounts are sample data.</p>
+<div class="compare four">
+ <div><p class="cap">Now <span class="tag bad">1 mixed list</span></p>
+  <div class="shot"><img src="customers-plan/now.jpg" alt="Today's Customers tab: search, totals Paid $63.79, Repeat 0 of 7, Owes you $146.50, sort chips, and one list mixing Ravi Kumar from the credit book and meera.arc who paid in USDC." loading="lazy"></div></div>
+ <div><p class="cap">Saved <span class="tag good">your list, A–Z</span></p><div class="phone" id="pMine"></div></div>
+ <div><p class="cap">Owes you <span class="tag good">bills + credit</span></p><div class="phone" id="pOwes"></div></div>
+ <div><p class="cap">New payers <span class="tag good">save or ignore</span></p><div class="phone" id="pNew"></div></div>
+</div>
+</div></section>
+
+<section class="band" id="page"><div class="wrap">
+<h2>One page per customer, with everything in one history</h2>
+<p>Tap any saved customer: their details (editable), what they owe split into bills and credit, one-tap actions, what they spent across USDC, cash and card, and one timeline of sales, payments, bills and credit. Today the page shows USDC payments only.</p>
+<div class="compare">
+ <div><p class="cap">Customer page <span class="tag good">all activity</span></p><div class="phone" id="pPage"></div></div>
+ <div><p class="cap">Edit details <span class="tag good">new</span></p><div class="phone" id="pEdit"></div></div>
+</div>
+</div></section>
+
+<section class="band" id="saving"><div class="wrap">
+<h2>How a customer gets saved</h2>
+<p>Anything you do with a name saves the customer. Money that only arrives waits in New payers until you decide.</p>
+<div class="flow" id="flow"></div>
+<div class="rules" id="rules"></div>
+</div></section>
+
+<section class="band db" id="data"><div class="wrap">
+<h2>Behind the screens: three small database changes</h2>
+<p>The saved list already exists (the credit book's customer table), and counter sales already store their customer. Nothing existing is deleted; the changes only add.</p>
+<div id="dbList"></div>
+</div></section>
+
+<section class="band ask" id="plan"><div class="wrap">
+<h2>Build plan</h2>
+<p>Four steps in this order. Each one is useful on its own, and you can stop after any of them.</p>
+<div class="steps" id="steps"></div>
+<p class="note" style="color:#cfd8e4">Left out for now: customer groups or tags (Wholesale, Regular), birthdays, loyalty points and importing phone contacts. Each can be added on top of the saved list later.</p>
+</div></section>
+
+<script>
+{
+const gaps=[
+ ['One mixed list','MeshPort payers, raw wallet addresses (0x…), bridge payments and typed-in credit names all sit in the same list, sorted together.'],
+ ['New sale can\'t find USDC payers','New sale, bills and credit pick only from typed-in names. Someone who paid by QR has to be added again by hand.'],
+ ['Customer page misses cash and card','A customer\'s page and "Total paid" count USDC payments only. Their counter sales paid in cash, card or on credit aren\'t shown.'],
+ ['Some bills are linked to no one','A bill to someone not on MeshPort keeps only a typed name, so it never shows under that customer or in "Owes you".'],
+ ['No editing, possible duplicates','A customer\'s name and phone can\'t be changed, and the same MeshPort name can be saved twice, splitting their balance.']
+];
+document.getElementById('gapList').innerHTML=gaps.map((g,i)=>`<div class="gap"><i>${i+1}</i><b>${g[0]}</b><span>${g[1]}</span></div>`).join('');
+
+const T=['b','s','p','m'];
+const av=(n,i)=>`<span class="av ${T[i%4]}">${n[0].toUpperCase()}</span>`;
+const seg=(on,n)=>`<div class="seg">${[['mine',`Saved · ${n[0]}`],['owes',`Owes you · ${n[1]}`],['new',`New payers · ${n[2]}`]].map(([k,l])=>`<span class="${k===on?'on':''}">${l}</span>`).join('')}</div>`;
+const top=(t,x)=>`<div class="ph-top"><span>${t}</span>${x?`<small>${x}</small>`:''}</div>`;
+const N=[9,3,4];
+const row=(c,i,right)=>`<div class="li">${av(c.n,i)}<span class="t">${c.n}${c.u?'<span class="badge">MeshPort</span>':''}<small>${c.s}</small></span>${right}</div>`;
+
+const mine=[
+ {l:'A',c:[{n:'arjun.arc',u:1,s:'6 visits · last 2 days ago',sp:'$184.00'}]},
+ {l:'D',c:[{n:'Dana Lee',s:'+1 415 555 0182 · 3 visits',sp:'$41.50'}]},
+ {l:'K',c:[{n:'kiran.arc',u:1,s:'11 visits · today',sp:'$312.40'}]},
+ {l:'M',c:[{n:'meera.arc',u:1,s:'4 visits · 1 unpaid bill',sp:'$96.20',due:'$54.50'}]},
+ {l:'R',c:[{n:'Ravi Kumar',s:'+971 50 222 1188 · credit',sp:'$230.00',due:'$92.00'},{n:'riya.arc',u:1,s:'2 visits · yesterday',sp:'$25.00'}]}
+];
+let k=0;
+document.getElementById('pMine').innerHTML=top('Customers','Chats')+seg('mine',N)+
+ `<div class="search"><span>Search name or phone</span><b>+ Add</b></div>`+
+ `<div class="chips"><span class="chip on">A–Z</span><span class="chip">Top spent</span><span class="chip">Recent</span></div>`+
+ mine.map(g=>`<div class="letter">${g.l}</div><div class="list">${g.c.map(c=>row(c,k++,`<span class="amt">${c.sp}${c.due?`<small class="due">${c.due} due</small>`:''}</span>`)).join('')}</div>`).join('');
+
+const owes=[
+ {n:'Ravi Kumar',s:'Credit $92.00 · last paid 18 Dec',a:'$92.00'},
+ {n:'meera.arc',u:1,s:'1 bill · due 24 Dec',a:'$54.50'},
+ {n:'Sam Carter',s:'1 bill · overdue 3 days',a:'$18.75',od:1}
+];
+document.getElementById('pOwes').innerHTML=top('Customers','Chats')+seg('owes',N)+
+ `<div class="sum"><span>Owed to you<br><small style="color:var(--mut)">Bills $73.25 · Credit $92.00</small></span><b class="due">$165.25</b></div>`+
+ `<div class="list">${owes.map((c,i)=>row(c,i,`<span class="amt ${c.od?'red':'due'}">${c.a}<small style="color:var(--btext)">Remind</small></span>`)).join('')}</div>`+
+ `<div class="btn" style="margin-top:10px">Remind all 3 on WhatsApp or MeshPort</div>`;
+
+const fresh=[
+ {n:'leo.arc',u:1,s:'Paid $12.50 by QR · today'},
+ {n:'0x8f3a…91c2',s:'Paid $40.00 from a wallet · Mon'},
+ {n:'nina.arc',u:1,s:'Paid $6.80 by pay link · Sun'},
+ {n:'Bridge payment',s:'Paid $25.00 from another network'}
+];
+document.getElementById('pNew').innerHTML=top('Customers','Chats')+seg('new',N)+
+ `<p style="font-size:13px;color:var(--mut);margin:0 4px 10px">Paid you, not saved yet. Save the ones you know; the rest stay in Payments.</p>`+
+ `<div class="list">${fresh.map((c,i)=>row(c,i+1,`<span class="save">${c.n.startsWith('0x')?'Name & save':c.n.startsWith('Bridge')?'Hide':'Save'}</span>`)).join('')}</div>`;
+
+const hist=[
+ ['Sale #41 · Rice 5 kg, Milk 2 L','Today 9:12 AM · Cash','$8.20',''],
+ ['USDC payment','Yesterday · by QR','$12.29',''],
+ ['Bill · 3 items','17 Dec · due 24 Dec · unpaid','$54.50','due'],
+ ['Paid back credit','15 Dec · Cash','−$10.00','grn'],
+ ['Gave credit · Groceries','12 Dec','+$10.00','red']
+];
+document.getElementById('pPage').innerHTML=
+ `<div class="head">${av('meera',1)}<span class="t">meera.arc<span class="badge">MeshPort</span><small>+1 212 555 0147 · Customer since Nov</small></span><span class="edit">Edit</span></div>`+
+ `<div class="owes"><div>Bills<b class="due">$54.50</b></div><div>Credit<b>$0.00</b></div><div>Owes you<b class="due">$54.50</b></div></div>`+
+ `<div class="acts">${[['New sale','p','<path d="M3 4h2l2.5 11h11L21 7H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/>'],['Bill','b','<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>'],['Credit','s','<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>'],['Chat','m','<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>']].map(a=>`<span><i class="${a[1]}"><svg viewBox="0 0 24 24">${a[2]}</svg></i>${a[0]}</span>`).join('')}</div>`+
+ `<div class="box" style="display:flex;justify-content:space-between;gap:8px"><span>Spent<br><b style="font-size:20px">$96.20</b></span><span style="text-align:right;color:var(--mut);font-size:13px">USDC $62.79<br>Cash $27.41 · Card $6.00</span></div>`+
+ `<div class="h4">History</div><div class="list">${hist.map(h=>`<div class="li"><span class="t">${h[0]}<small>${h[1]}</small></span><span class="amt ${h[3]}">${h[2]}</span></div>`).join('')}</div>`;
+
+document.getElementById('pEdit').innerHTML=top('Edit customer')+
+ [['Name','Meera Shah'],['Phone or email','+1 212 555 0147'],['MeshPort name','meera.arc'],['Note','Prefers delivery after 6 PM']].map(f=>`<div class="field"><small>${f[0]}</small>${f[1]}</div>`).join('')+
+ `<p style="font-size:12px;color:var(--mut);margin:2px 4px 10px">The MeshPort name links her USDC payments and bills. Only one saved customer can have it.</p>`+
+ `<div class="btn" style="margin-bottom:8px">Save</div>`+
+ `<div class="box" style="font-size:13px;margin:0"><b>Merge with another customer</b><br><span style="color:var(--mut)">"Meera" (phone +1 212 555 0147) looks like the same person. Merge moves her sales, bills and credit here.</span></div>`;
+
+const flow=[
+ ['New sale with a customer picked or added','Already happens','Saved',1],
+ ['Bill sent to a name or MeshPort user','Today: name kept on the bill only','Saved, bill linked to them',1],
+ ['Gave credit to someone new','Already happens','Saved',1],
+ ['A MeshPort user pays your QR or pay link','Shows in New payers','Saved when you tap Save, or automatically once you bill them or give credit',1],
+ ['A wallet with no MeshPort name pays','Shows in New payers as 0x…','Saved only if you add a name',1],
+ ['Walk-in sale with no name','No customer','Counts in your sales totals only',0]
+];
+document.getElementById('flow').innerHTML=flow.map(f=>`<div class="fr"><div>${f[0]}<small>${f[1]}</small></div><div class="arrow">→</div><div class="to${f[3]?'':' no'}">${f[2]}</div></div>`).join('');
+
+const rules=[
+ ['One record per MeshPort name','Payments and bills to meera.arc always land on the same saved customer. A second record with that name is refused.'],
+ ['Phone numbers suggest merges','When a new name has the same phone as a saved customer, MeshPort suggests merging instead of saving twice.'],
+ ['Delete only when settled','A customer who owes nothing can be deleted; their past sales stay in reports under the name they had.'],
+ ['Owes you = bills + credit','The same figure on Home, in Owes you and on the customer page, as it is now.']
+];
+document.getElementById('rules').innerHTML=rules.map(r=>`<div class="rule"><b>${r[0]}</b><span>${r[1]}</span></div>`).join('');
+
+const db=[
+ ['One MeshPort name per shop, per saved customer','A unique rule on the saved customer table. Any duplicates already saved are merged first.'],
+ ['Bills remember the saved customer','A new optional link from a bill to the saved customer, so bills to people not on MeshPort show on their page and in Owes you.'],
+ ['A note on each customer','One optional text field, up to 200 characters.']
+];
+document.getElementById('dbList').innerHTML=db.map(d=>`<div class="dbrow"><b>${d[0]}</b><span>${d[1]}</span></div>`).join('');
+
+const steps=[
+ ['Three lists','Saved A–Z with Add, Owes you with Remind all, New payers with Save. New sale\'s picker searches the same saved list.','Screens only'],
+ ['One customer page','Edit name, phone, MeshPort name and note. Actions row. One history with counter sales, USDC payments, bills and credit. Spent includes cash and card.','+ note field'],
+ ['Link every bill to a customer','Bills from New sale and chat store the saved customer, so every unpaid bill counts in Owes you, including people not on MeshPort.','+ bill link'],
+ ['No duplicates','One saved customer per MeshPort name, merge suggestions by phone, and a Merge button that moves sales, bills and credit.','+ unique rule']
+];
+document.getElementById('steps').innerHTML=steps.map((s,i)=>`<div class="st"><i>${i+1}</i><div><b>${s[0]}</b><span>${s[1]}</span></div><em>${s[2]}</em></div>`).join('');
+}
+</script>
+</body>
+</html>
