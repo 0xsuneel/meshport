@@ -8,11 +8,13 @@
 //     each product's history - sales, voids, deliveries, returns, spoiled
 //     and counts, with when and the running count.
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Trash2, Package, PackagePlus, ClipboardCheck, Undo2, Ban, Pencil } from 'lucide-react'
+import { Plus, Trash2, Package, PackagePlus, ClipboardCheck, Undo2, Ban, Pencil, ScanBarcode } from 'lucide-react'
+import { BarcodeScanner } from '@/features/merchant/BarcodeScanner'
+import { lookupBarcode, priceForMargin, MARGINS } from '@/lib/productLookup'
 import { SearchField } from '@/components/ui/SearchField'
 import { useUIStore } from '@/store'
 import { errorText } from '@/lib/errorText'
-import { changeStock, countStock, deleteItem, isLowStock, isOutOfStock, listStockMoves, saveItem, stockValue, daysLeft, UNITS, DEFAULT_LOW_STOCK, STOCK_REASON,
+import { itemForBarcode, changeStock, countStock, deleteItem, isLowStock, isOutOfStock, listStockMoves, saveItem, stockValue, daysLeft, UNITS, DEFAULT_LOW_STOCK, STOCK_REASON,
   type ItemUnit, type SavedItem, type StockMove } from '@/lib/businessItems'
 import { usd, qtyText, UNIT_LABEL } from '@/lib/counterSales'
 import { guessProduct, iconChoices, iconOf, groupOf, matchesProduct } from '@/lib/productIcons'
@@ -74,6 +76,9 @@ export function ProductsScreen({ open, onBack, items, loading, onChanged, staff 
   const [find, setFind] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [moves, setMoves] = useState<StockMove[]>([])
+  // Scan to add (19 Dec): the barcode, and the name from the public product lists.
+  const [scanOpen, setScanOpen] = useState(false)
+  const [found, setFound] = useState<{ busy: boolean; text: string | null }>({ busy: false, text: null })
   useEffect(() => { if (!open) { setView({ k: 'list' }); setFind('') } }, [open])
 
   const tracked = items.filter(i => i.stock != null)
@@ -103,6 +108,19 @@ export function ProductsScreen({ open, onBack, items, loading, onChanged, staff 
     return { ...f, name, icon: f.own.icon ? f.icon : g?.icon ?? '', group: f.own.group ? f.group : g?.group ?? '', unit: f.own.unit || f.id ? f.unit : g?.unit ?? f.unit }
   })
 
+  const onScanned = (code: string) => {
+    setScanOpen(false)
+    const have = itemForBarcode(items, code)
+    if (have && have.id !== form.id) { toast(`${have.name} is already in your ${model.catalogue.toLowerCase()}`, 'info'); setView({ k: 'item', id: have.id }); return }
+    set({ barcode: code })
+    if (form.name.trim()) return
+    setFound({ busy: true, text: null })
+    void lookupBarcode(code).then(f => {
+      // A packed product (it has a size, e.g. 500 ml) is sold by the piece, not by the litre.
+      if (f) { setName(f.name); if (f.size) setForm(x => x.own.unit ? x : { ...x, unit: 'pc' }); setFound({ busy: false, text: 'Name from the barcode - check it, then add your price' }) }
+      else setFound({ busy: false, text: 'Not in the public product list - type its name' })
+    })
+  }
   const save = async () => {
     setBusy(true)
     try {
@@ -146,7 +164,7 @@ export function ProductsScreen({ open, onBack, items, loading, onChanged, staff 
 
   return (
     <BusinessScreen open={open} title={title} onBack={back} step={view.k === 'list' ? '' : view.k}
-      footer={view.k === 'list' && staff ? undefined : view.k === 'list' ? <Primary onClick={() => { setForm(blankForm(model.stock)); setView({ k: 'edit' }) }}><span className="inline-flex items-center gap-1.5"><Plus className="size-4" /> Add {model.item}</span></Primary>
+      footer={view.k === 'list' && staff ? undefined : view.k === 'list' ? <Primary onClick={() => { setForm(blankForm(model.stock)); setFound({ busy: false, text: null }); setView({ k: 'edit' }) }}><span className="inline-flex items-center gap-1.5"><Plus className="size-4" /> Add {model.item}</span></Primary>
         : view.k === 'edit' ? <Primary busy={busy} disabled={!form.name.trim() || !(num(form.price) > 0)} onClick={() => void save()}>{form.id ? 'Save' : `Add ${model.item}`}</Primary>
         : view.k === 'move' ? <Primary busy={busy} disabled={view.reason === 'count' ? qty.trim() === '' : !(num(qty) > 0)} onClick={() => void saveMove()}>{view.reason === 'count' ? 'Save count' : 'Save'}</Primary>
         : undefined}>
@@ -264,7 +282,13 @@ export function ProductsScreen({ open, onBack, items, loading, onChanged, staff 
 
       {view.k === 'edit' && (
         <div className="px-5 pt-2 pb-6 flex flex-col gap-4">
-          <div><span className={fieldLabel}>Name</span><input autoFocus={!form.id} className={input} value={form.name} maxLength={80} placeholder={model.example} aria-label="Name" onChange={e => setName(e.target.value)} /></div>
+          {model.stock && !form.id && !form.barcode && (
+            <button type="button" onClick={() => setScanOpen(true)} className={`${card} h-12 inline-flex items-center justify-center gap-2 text-[14px] font-bold text-brand-text active:opacity-80`}>
+              <ScanBarcode className="size-5" /> Scan barcode
+            </button>
+          )}
+          <div><span className={fieldLabel}>Name</span><input autoFocus={!form.id && !model.stock} className={input} value={form.name} maxLength={80} placeholder={found.busy ? 'Looking up the name…' : model.example} aria-label="Name" onChange={e => setName(e.target.value)} />
+            {found.text && <p className="text-[12px] text-text-muted mt-1 px-0.5">{found.text}</p>}</div>
           <div>
             <span className={fieldLabel}>Icon {form.name.trim() && !form.own.icon && guessProduct(form.name) && <span className="font-normal text-text-muted">· picked from the name</span>}</span>
             <div className="flex gap-2 flex-wrap">
@@ -286,6 +310,16 @@ export function ProductsScreen({ open, onBack, items, loading, onChanged, staff 
               : model.capacity ? <div><span className={fieldLabel}>How many</span><input className={input} value={form.capacity} inputMode="numeric" placeholder="e.g. 10 rooms" aria-label="Capacity" onChange={e => set({ capacity: e.target.value.replace(/\D/g, '').slice(0, 6) })} /></div>
               : <div><span className={fieldLabel}>You pay <span className="font-normal text-text-muted">(opt.)</span></span><MoneyField label="Purchase price" value={form.cost} onChange={c => set({ cost: c })} /></div>}
           </div>
+          {/* Selling price from the purchase price (19 Dec): tap a margin. */}
+          {num(form.cost) > 0 && !model.duration && !model.capacity && (
+            <div className="flex items-center gap-2 flex-wrap -mt-2 px-0.5">
+              <span className="text-[12px] text-text-muted">Sell at</span>
+              {MARGINS.map(m => { const p = priceForMargin(num(form.cost), m); return (
+                <button key={m} type="button" aria-pressed={num(form.price) === p} onClick={() => set({ price: p.toFixed(2) })}
+                  className={`h-8 px-3 rounded-full border text-[12px] font-bold tabular-nums ${num(form.price) === p ? 'border-brand bg-brand/10 text-brand-text' : 'border-border bg-card'}`}>{usd(p)} · +{m}%</button>
+              ) })}
+            </div>
+          )}
           {margin != null && !model.duration && !model.capacity && <p className="text-[12px] px-0.5 -mt-2" style={{ color: margin >= 0 ? GREEN : RED }}>{margin >= 0 ? 'Profit' : 'Loss'} {usd(Math.abs(margin))} per {UNIT_LABEL[form.unit]}</p>}
           <label className="flex items-center justify-between gap-3 px-0.5">
             <span><span className="block text-[14px] font-semibold text-text-primary">Count stock</span><span className="block text-[12px] text-text-muted">{model.stock ? 'Sales take it out of stock' : `For ${model.catalogue.toLowerCase()} you also sell as goods`}</span></span>
@@ -301,10 +335,13 @@ export function ProductsScreen({ open, onBack, items, loading, onChanged, staff 
           )}
           {form.track && form.id && <p className="text-[12px] text-text-muted -mt-2 px-0.5">Changing the number here is saved as an edit. Use Delivery or Count on the {model.item} for a clearer history.</p>}
           {model.stock && <div><span className={fieldLabel}>Barcode <span className="font-normal text-text-muted">(optional)</span></span>
-            <input className={input} value={form.barcode} maxLength={64} placeholder="Scan or type" aria-label="Barcode" onChange={e => set({ barcode: e.target.value })} /></div>}
+            <div className="flex gap-2"><input className={input} value={form.barcode} maxLength={64} placeholder="Scan or type" aria-label="Barcode" onChange={e => set({ barcode: e.target.value })} />
+              <button type="button" aria-label="Scan barcode" onClick={() => setScanOpen(true)} className="shrink-0 size-12 rounded-2xl border border-border bg-card grid place-items-center text-brand-text"><ScanBarcode className="size-5" /></button></div></div>}
           {!form.id && <p className="text-[12px] text-text-muted px-0.5">{one}s are listed in New sale{model.stock ? ' and Stock' : ''}.</p>}
         </div>
       )}
+      <BarcodeScanner open={scanOpen} items={items} onClose={() => setScanOpen(false)} onCode={onScanned}
+        onAdd={() => {}} onSaveNew={() => Promise.reject(new Error('Not here'))} />
     </BusinessScreen>
   )
 }

@@ -9,11 +9,14 @@ import { nativeBarcodeDetector, detectNativeBarcode, zxingReader, luminance, cen
 import { cleanBarcode, itemForBarcode, type SavedItem } from '@/lib/businessItems'
 import { errorText } from '@/lib/errorText'
 import { normalizeDecimalInput } from '@/lib/decimalInput'
+import { lookupBarcode } from '@/lib/productLookup'
 
 const SAME_CODE_MS = 2200 // the same barcode held in view counts once
 const TICK_MS = 140
 
-export function BarcodeScanner({ open, items, onAdd, onSaveNew, onClose }: {
+export function BarcodeScanner({ open, items, onAdd, onSaveNew, onClose, onCode }: {
+  /** Products → Add (19 Dec): just read one barcode, hand it back and close. */
+  onCode?: (code: string) => void
   open: boolean
   /** Saved products (with their barcodes) */
   items: SavedItem[]
@@ -36,6 +39,8 @@ export function BarcodeScanner({ open, items, onAdd, onSaveNew, onClose }: {
   const [formError, setFormError] = useState<string | null>(null)
   // Read in the camera loop without restarting it.
   const itemsRef = useRef(items); itemsRef.current = items
+  const onCodeRef = useRef(onCode); onCodeRef.current = onCode
+  const [finding, setFinding] = useState(false)
   const pausedRef = useRef(false); pausedRef.current = !!unknown || manual
   const lastCode = useRef<{ code: string; at: number } | null>(null)
 
@@ -46,12 +51,15 @@ export function BarcodeScanner({ open, items, onAdd, onSaveNew, onClose }: {
     if (lastCode.current && lastCode.current.code === c && now - lastCode.current.at < SAME_CODE_MS) return
     lastCode.current = { code: c, at: now }
     try { navigator.vibrate?.(35) } catch { /* no vibration */ }
+    if (onCodeRef.current) { onCodeRef.current(c); return }
     const it = itemForBarcode(itemsRef.current, c)
     if (it) {
       onAdd(it); setAdded(n => n + 1)
       setLast({ text: `Added ${it.name} · $${it.price.toFixed(2)}`, tone: 'ok' })
     } else {
-      setUnknown(c); setName(''); setPrice(''); setFormError(null)
+      setUnknown(c); setName(''); setPrice(''); setFormError(null); setFinding(true)
+      // Its name from the public product lists, if it's there (never a price).
+      void lookupBarcode(c).then(f => { if (f) setName(n => n.trim() ? n : f.name) }).finally(() => setFinding(false))
     }
   }
   const handleRef = useRef(handle); handleRef.current = handle
@@ -157,7 +165,7 @@ export function BarcodeScanner({ open, items, onAdd, onSaveNew, onClose }: {
           <div className="flex flex-col gap-2.5">
             <p className="text-[15px] font-bold text-text-primary">New product</p>
             <p className="text-xs text-text-muted -mt-1.5">Barcode {unknown} · saved for next time</p>
-            <input className={input} placeholder="Name" value={name} maxLength={80} autoFocus onChange={e => { setName(e.target.value); setFormError(null) }} />
+            <input className={input} placeholder={finding ? 'Looking up the name…' : 'Name'} value={name} maxLength={80} autoFocus onChange={e => { setName(e.target.value); setFormError(null) }} />
             <input className={input} placeholder="Price (USDC)" inputMode="decimal" value={price}
               onChange={e => { setPrice(normalizeDecimalInput(e.target.value).replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1')); setFormError(null) }}
               onKeyDown={e => { if (e.key === 'Enter') void saveNew() }} />
@@ -183,7 +191,7 @@ export function BarcodeScanner({ open, items, onAdd, onSaveNew, onClose }: {
             <div className="flex items-center gap-2.5 min-h-[22px]">
               <ScanLine size={18} className="text-brand-text shrink-0" />
               <p className={`text-sm font-medium truncate ${last?.tone === 'warn' ? 'text-warning' : 'text-text-primary'}`}>
-                {last?.text ?? 'Scan each item - it goes straight on the bill'}
+                {last?.text ?? (onCode ? 'Scan the product\'s barcode' : 'Scan each item - it goes straight on the bill')}
               </p>
             </div>
             <div className="flex gap-2.5">
