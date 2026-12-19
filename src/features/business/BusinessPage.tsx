@@ -27,7 +27,7 @@ import { getUserByUsername, getOrCreateConversation } from '@/lib/supabase'
 import { ArrowLeft } from 'lucide-react'
 import { copyToClipboard } from '@/lib/utils'
 import { useArcAssets } from './useArcAssets'
-import { QrCode, BadgeDollarSign, ReceiptText, Link2, Store as StoreIcon, Users, BarChart2, Banknote, Send, BookOpen, ArrowLeftRight, Undo2, ScanLine, UserRound, ChevronRight, X, BadgeCheck, Globe, ShoppingCart, LayoutDashboard, Package } from 'lucide-react'
+import { QrCode, BadgeDollarSign, ReceiptText, Link2, Store as StoreIcon, Users, BarChart2, Banknote, Send, ArrowLeftRight, Undo2, ScanLine, UserRound, ChevronRight, X, BadgeCheck, Globe, ShoppingCart, LayoutDashboard, Package } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { ActionSheet } from '@/components/ui/ActionSheet'
 import type { PaymentVia } from './ui/types'
@@ -42,7 +42,8 @@ import { listMyPayments, listMyIntents, isAskedOrder, listChainReceipts, subscri
 import { listStores, listStaff, activeStoreId, setActiveStoreId, type Store, type StaffMember } from '@/lib/businessTeam'
 import { listCounters, listPayLinks, type Counter, type PayLink } from '@/lib/businessCounters'
 import { CountersScreen, PayLinksScreen } from './countersLinks'
-import { CreditBookScreen, CheckQrScreen, LimitsScreen } from './creditStaff'
+import { CheckQrScreen, LimitsScreen } from './creditStaff'
+import { ledgerOwedTotal } from './ledgerPanel'
 import { ProductsScreen } from './productsScreen'
 import { CheckoutScreen } from './checkoutScreen'
 import { CounterSalesScreen } from './counterSalesScreen'
@@ -91,9 +92,9 @@ import { markBalanceRead, useStaleBalanceLabel } from '@/lib/balanceFreshness'
 import { appLocale } from '@/lib/appLocale'
 import { BUSINESS_ROWS_CAP } from '@/lib/pageAll'
 
-type ScreenId = 'checkout' | 'products' | 'counter' | 'reviews' | 'offers' | 'qr' | 'receive' | 'customers' | 'reports' | 'profile' | 'receipt' | 'help' | 'cashout' | 'team' | 'payouts' | 'tools' | 'activity' | 'counters' | 'links' | 'credit' | 'checkqr' | 'attendance' | 'limits' | 'appsettings' | 'paysettings'
+type ScreenId = 'checkout' | 'products' | 'counter' | 'reviews' | 'offers' | 'qr' | 'receive' | 'customers' | 'reports' | 'profile' | 'receipt' | 'help' | 'cashout' | 'team' | 'payouts' | 'tools' | 'activity' | 'counters' | 'links' | 'checkqr' | 'attendance' | 'limits' | 'appsettings' | 'paysettings'
 /** Screens a link (?screen=) can open - all but a payment's receipt. */
-const LINKABLE: ScreenId[] = ['checkout', 'products', 'counter', 'reviews', 'offers', 'qr', 'receive', 'customers', 'reports', 'profile', 'help', 'cashout', 'team', 'payouts', 'tools', 'activity', 'counters', 'links', 'credit', 'checkqr', 'attendance', 'limits', 'appsettings', 'paysettings']
+const LINKABLE: ScreenId[] = ['checkout', 'products', 'counter', 'reviews', 'offers', 'qr', 'receive', 'customers', 'reports', 'profile', 'help', 'cashout', 'team', 'payouts', 'tools', 'activity', 'counters', 'links', 'checkqr', 'attendance', 'limits', 'appsettings', 'paysettings']
 const linkedScreenOf = (q: URLSearchParams): ScreenId | null => {
   const v = q.get('screen') as ScreenId | null
   return v && LINKABLE.includes(v) ? v : null
@@ -303,6 +304,10 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   // Loaded once (or failed): until then the screens show placeholders, not "None yet".
   const [ledgerLoaded, setLedgerLoaded] = useState(false)
   const reloadLedger = useCallback(() => { listLedger().then(setLedger).catch(() => {}).finally(() => setLedgerLoaded(true)) }, [])
+  // Home's Owed to you and the Customers tab both count the credit book.
+  useEffect(() => { if (isMerchant && (root === 'home' || root === 'customers')) reloadLedger() }, [isMerchant, root, reloadLedger])
+  // The old Credit book link (search, bookmarks): it's Customers → Owes you now.
+  useEffect(() => { if (query.get('screen') === 'credit') navigate('/biz/customers?owes=1', { replace: true }) }, [location.search]) // eslint-disable-line react-hooks/exhaustive-deps
   // Shop counter (19 Dec): products with stock, and counter sales (the last 62 days: every period the Counter shows).
   const [shopItems, setShopItems] = useState<SavedItem[]>([])
   const [itemsLoaded, setItemsLoaded] = useState(false)
@@ -614,7 +619,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   // Back from Cash out or Payouts: USDC may have moved (escrow, staff pay).
   // Credit book, attendance and limits load when their screen opens.
   useEffect(() => {
-    if (screen === 'credit') reloadLedger()
+    if (screen === 'customers') reloadLedger()
     if (screen === 'checkout') { reloadItems(); reloadLedger() }
     if (screen === 'products') reloadItems()
     if (screen === 'counter') { reloadSales(); reloadLedger() }
@@ -961,6 +966,9 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     && (!i.expiresAt || Date.parse(i.expiresAt) > Date.now()) && (!activeStore || inStore(i, activeStore.id)))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
     .reduce((t, i) => t + Math.max(0, i.amount - i.received), 0), [intents, activeStore, mainStoreId])
+  // Owed to you (19 Dec): unpaid bills + the credit book - the same figure Customers → Owes you adds up.
+  const owedTotal = Math.round((pendingCredit + ledgerOwedTotal(ledger.customers, ledger.entries)) * 100) / 100
+  const openOwed = () => navigate('/biz/customers?owes=1')
 
   // Order → its payments (badges and refunds on Manage orders).
   const paymentsByIntent = useMemo(() => {
@@ -1054,8 +1062,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       hint: `${money(pending.due)} due · remind or check them`, tone: 'warn' as const, onClick: openOrders }] : []),
     ...(settle.total > 0 ? [{ id: 'arriving', label: `${money(settle.total)} on other networks`, hint: 'Settle it to Arc to use it',
       onClick: () => navigate('/biz/balance') }] : []),
-    ...(pendingCredit > 0 ? [{ id: 'credit', label: `${money(pendingCredit)} owed in your credit book`, hint: `${terms.customers} you billed`,
-      tone: 'warn' as const, onClick: open('credit') }] : []),
+    ...(owedTotal > 0 ? [{ id: 'credit', label: `${money(owedTotal)} owed to you`, hint: `Unpaid bills and credit · see who owes`,
+      tone: 'warn' as const, onClick: openOwed }] : []),
     ...(pinNudge ? [pinNudge] : []),
   ]
   // The right column, by page (desktop).
@@ -1186,7 +1194,6 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                   { id: 'sale', icon: ShoppingCart, label: 'New sale', tint: 'peach', onClick: open('checkout') },
                   { id: 'counter', icon: LayoutDashboard, label: 'Counter', tint: 'mint', onClick: open('counter') },
                   { id: 'products', icon: Package, label: 'Products', tint: 'butter', onClick: open('products') },
-                  { id: 'credit', icon: BookOpen, label: 'Credit book', tint: 'sky', onClick: open('credit') },
                 ] },
                 { id: 'manage', title: 'Manage business', items: [
                   // Nothing that's already a tab below (Customers, Balance) - 28 Nov.
@@ -1260,7 +1267,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                 <DesktopTiles tiles={[
                   { label: 'Payments', value: String(today.count), onClick: () => navigate(`/biz/payments?date=${period.id === 'custom' ? 'all' : period.id}`) },
                   { label: terms.customers, value: String(today.customers), onClick: () => navigate('/biz/customers') },
-                  { label: 'Owed to you', value: money(pendingCredit), tone: pendingCredit > 0 ? 'warn' : undefined, onClick: open('credit') },
+                  { label: 'Owed to you', value: money(owedTotal), tone: owedTotal > 0 ? 'warn' : undefined, onClick: openOwed },
                 ]} />
                 <PaymentMixCard periodLabel={period.label} rows={mix.map(m => ({ label: m.label, amount: money(m.total), pct: m.pct }))} />
               </div>
@@ -1476,7 +1483,6 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               { id: 'links', label: 'Payment links', hint: payLinks.length ? `${payLinks.filter(l => l.active).length} active` : 'Sell a product or a fixed price by link' },
               { id: 'reviews', label: 'Reviews', hint: 'What customers say · reply to them' },
               { id: 'offers', label: 'Offers & notices', hint: 'On your shop page and pay screen' },
-              { id: 'credit', label: 'Credit book', hint: 'Who owes you · reminders and pay links' },
               { id: 'checkout', label: 'New sale', hint: 'Ring up a sale · cash, card, USDC, credit or split' },
               { id: 'counter', label: 'Counter', hint: 'Sales, profit, cash in drawer, credit recovered' },
               { id: 'products', label: 'Products & stock', hint: shopItems.some(isLowStock) ? `${shopItems.filter(isLowStock).length} low on stock` : 'Prices, purchase prices and stock' },
@@ -1496,7 +1502,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
           ] : [
             { title: 'Business', rows: [
               { id: 'team', label: `${terms.stores} & staff`, hint: stores.length ? `${stores.length} store${stores.length === 1 ? '' : 's'} · cashiers and managers` : 'Add outlets, invite cashiers' },
-              { id: 'customers', label: terms.customers, hint: pendingCredit > 0 ? `${money(pendingCredit)} outstanding · history and reminders` : 'Everyone who paid, with their history' },
+              { id: 'customers', label: terms.customers, hint: owedTotal > 0 ? `${money(owedTotal)} owed to you · credit, history and reminders` : 'Everyone who paid, with their history' },
               { id: 'reviews', label: 'Reviews', hint: 'What customers say · reply to them' },
               { id: 'offers', label: 'Offers & notices', hint: 'On your shop page and pay screen' },
               { id: 'reports', label: 'Reports', hint: 'Insights and statement · CSV and PDF' },
@@ -1545,10 +1551,12 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
           shopQr={{ handle, outlet: stores.length > 1 ? qrStore?.publicName : null }} storePick={screenStorePick} avatar={qrStore?.publicLogoUrl ?? userAvatar} />
       ))}
       {level('customers', (
-        <CustomersScreen open={stack.includes('customers')} onBack={back} loading={!loaded}
+        <CustomersScreen open={stack.includes('customers')} onBack={back} loading={!loaded || !ledgerLoaded}
           onChats={rootScreen === 'customers' ? () => navigate('/chat') : undefined} chatsUnread={chatsUnread} payments={storeRaw.filter(p => p.method !== 'own_transfer').map(p => refundedOf(p.id) > 0 && !refundedIds.has(p.id) ? { ...p, amount: kept(p) } : p)} refundedIds={refundedIds}
           onPayment={p => setDetail(toRow(p))} onChat={u => { close(); void openChat(u) }}
           orders={(intents ?? []).filter(i => !activeStore || inStore(i, activeStore.id))} onOrdersChanged={reloadIntents}
+          ledgerCustomers={ledger.customers} ledgerEntries={ledger.entries} onLedgerChanged={reloadLedger} storeName={storeName}
+          owedKey={query.get('owes') === '1' ? location.key : null}
           detailTarget={isDesktop && root === 'customers' ? sideEl : undefined}
           emptyDetail={<SidePlaceholder icon={<Users className="size-6 text-brand-text" />} title={`Pick a ${terms.customer.toLowerCase()}`}
             hint="Their payments, what they owe and reminders open here." />} />
@@ -1623,9 +1631,6 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         <PayLinksScreen open={stack.includes('links')} onBack={back} loading={!linksLoaded} links={payLinks} counters={counters} payments={raw}
           handle={handle} storeName={storeName} onChanged={reloadLinks} />
       ))}
-      {level('credit', (
-        <CreditBookScreen open={stack.includes('credit')} onBack={back} customers={ledger.customers} entries={ledger.entries} storeName={storeName} onChanged={reloadLedger} loading={!ledgerLoaded} />
-      ))}
       {level('checkout', (
         <CheckoutScreen open={stack.includes('checkout')} onBack={back} items={shopItems} customers={ledger.customers} entries={ledger.entries}
           storeName={storeName} storeId={activeStore?.id ?? null} onItemsChanged={reloadItems} onLedgerChanged={reloadLedger} onRecorded={() => reloadSales()} />
@@ -1635,7 +1640,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       ))}
       {level('counter', (
         <CounterSalesScreen open={stack.includes('counter')} onBack={back} sales={counterSales} entries={ledger.entries} customers={ledger.customers}
-          loading={!salesLoaded} storeName={storeName} onNewSale={() => child('checkout')} onCreditBook={() => child('credit')} onChanged={() => { reloadSales(); reloadItems(); reloadLedger() }} />
+          loading={!salesLoaded} storeName={storeName} onNewSale={() => child('checkout')} billsOwed={pendingCredit} onCreditBook={openOwed} onChanged={() => { reloadSales(); reloadItems(); reloadLedger() }} />
       ))}
       {level('checkqr', (
         <CheckQrScreen open={stack.includes('checkqr')} onBack={back} me={{ username: handle, wallet: walletAddress }} counters={counters} storeName={storeName} onPrint={() => { back(); open('qr')() }} />

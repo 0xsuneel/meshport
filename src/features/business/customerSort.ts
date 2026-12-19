@@ -3,7 +3,7 @@
 export type CustomerSort = 'owed' | 'spent' | 'recent' | 'visits'
 
 export const CUSTOMER_SORTS: { id: CustomerSort; label: string }[] = [
-  { id: 'owed', label: 'Unpaid bills' },
+  { id: 'owed', label: 'Owes you' },
   { id: 'spent', label: 'Top spent' },
   { id: 'recent', label: 'Recent' },
   { id: 'visits', label: 'Most visits' },
@@ -12,7 +12,7 @@ export const CUSTOMER_SORTS: { id: CustomerSort; label: string }[] = [
 export type SortableCustomer = { key: string; total: number; last: string; visits: number }
 
 /**
- * owed   - only those with an unpaid bill, who owes the most first
+ * owed   - only those who owe you (bills or credit), most first
  * spent  - total paid, highest first
  * recent - last payment or bill, newest first
  * visits - number of payments, then total paid

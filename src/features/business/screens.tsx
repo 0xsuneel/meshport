@@ -22,7 +22,7 @@ import { createPortal } from 'react-dom'
 import { shopPayLink } from '@/lib/payLinks'
 import { qrCardFile } from '@/lib/qrCardImage'
 import { staffIntents } from '@/lib/businessTeam'
-import { Clock, Printer, Download, Share2, MessageCircle, X } from 'lucide-react'
+import { Clock, Printer, Download, Share2, MessageCircle, X, Plus } from 'lucide-react'
 import { useAuthStore, useUIStore } from '@/store'
 import { useMerchant, useBusinessTab, setBusinessName, setShopContact } from '@/lib/merchant'
 import { receiptNumber } from '@/lib/receiptNumber'
@@ -64,7 +64,9 @@ import { chainLabel } from './settlement'
 import { dueText, canRemindAt, remindBill, remindCustomer } from '@/lib/businessBills'
 import { getRegisteredBusinessName } from '@/lib/orderLabels'
 import { logBusiness, type ActivityAction } from '@/lib/businessActivity'
-import { khataByCustomer, customerKey, isOutstanding, totalOutstanding } from '@/lib/businessKhata'
+import { khataByCustomer, customerKey, isOutstanding } from '@/lib/businessKhata'
+import { ledgerBalance, type LedgerCustomer, type LedgerEntry } from '@/lib/businessLedger'
+import { LedgerPanel, AddCustomerForm } from './ledgerPanel'
 import { sortCustomers, repeatCount, CUSTOMER_SORTS, type CustomerSort } from './customerSort'
 import { Sheet, ShareChannels, ListSkeleton } from './ui'
 import { errorText } from '@/lib/errorText'
@@ -1144,6 +1146,8 @@ type Customer = {
   first: string
   /** Payments that count (refunded ones don't) */
   visits: number
+  /** Their credit book (19 Dec: the Credit book lives in Customers) */
+  ledger?: LedgerCustomer
 }
 
 const ZERO_WALLET = /^0x0{40}$/i
@@ -1174,7 +1178,12 @@ function SpendingCard({ payments, refundedIds }: { payments: MerchantPayment[]; 
   )
 }
 
-export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment, onChat, orders = [], onOrdersChanged, onChats, chatsUnread = 0, detailTarget, emptyDetail, loading = false }: {
+export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment, onChat, orders = [], onOrdersChanged, onChats, chatsUnread = 0, detailTarget, emptyDetail, loading = false,
+  ledgerCustomers = [], ledgerEntries = [], onLedgerChanged, storeName = '', owedKey = null }: {
+  /** The credit book: people who buy on credit (on MeshPort or not) and their entries. */
+  ledgerCustomers?: LedgerCustomer[]; ledgerEntries?: LedgerEntry[]; onLedgerChanged?: () => void; storeName?: string
+  /** Changes when "who owes you" is asked for (Home's Owed to you): the Owes you filter. */
+  owedKey?: string | null
   open: boolean; onBack: () => void; payments: MerchantPayment[]
   /** Payments still loading: placeholder rows, not "No customers yet". */
   loading?: boolean
@@ -1201,10 +1210,11 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
   const [selected, setSelected] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [sortBy, setSortBy] = useState<CustomerSort>('spent')
-  useEffect(() => { if (!open) { setQuery(''); setSelected(null) } }, [open])
+  const [adding, setAdding] = useState(false)
+  useEffect(() => { if (!open) { setQuery(''); setSelected(null); setAdding(false) } }, [open])
+  useEffect(() => { if (owedKey) { setQuery(''); setSelected(null); setSortBy('owed') } }, [owedKey])
 
   const khata = useMemo(() => khataByCustomer(orders.map(toKhataOrder)), [orders])
-  const outstanding = totalOutstanding(khata)
 
   const customers = useMemo(() => {
     const m = new Map<string, Customer>()
@@ -1234,12 +1244,39 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
         if (Date.parse(i.createdAt) < Date.parse(c.first)) c.first = i.createdAt
       }
     }
+    // Credit book customers: matched by MeshPort name, else listed on their own.
+    for (const lc of ledgerCustomers) {
+      const key = lc.username ? customerKey(lc.username) : `l:${lc.id}`
+      const lastEntry = ledgerEntries.find(e => e.customerId === lc.id)?.createdAt ?? lc.createdAt
+      const c = m.get(key)
+      if (c) {
+        c.ledger = lc
+        if (Date.parse(lastEntry) > Date.parse(c.last)) c.last = lastEntry
+      } else {
+        m.set(key, { key, bridge: false, username: lc.username, wallet: null, name: lc.username ? `${lc.username.replace(/\.arc$/i, '')}.arc` : lc.name,
+          payments: [], total: 0, last: lastEntry, refunded: 0, first: lc.createdAt, visits: 0, ledger: lc })
+      }
+    }
     return [...m.values()]
-  }, [payments, refundedIds, orders, khata])
+  }, [payments, refundedIds, orders, khata, ledgerCustomers, ledgerEntries])
+  // What each customer owes: unpaid bills + their credit book balance (an advance counts as 0).
+  const owed = useMemo(() => {
+    const m = new Map<string, { bills: number; book: number; total: number }>()
+    for (const c of customers) {
+      const bills = khata.get(c.key)?.outstanding ?? 0
+      const book = c.ledger ? ledgerBalance(ledgerEntries, c.ledger.id) : 0
+      m.set(c.key, { bills, book, total: Math.round((bills + Math.max(0, book)) * 100) / 100 })
+    }
+    return m
+  }, [customers, khata, ledgerEntries])
+  const owedOf = (key: string) => owed.get(key)?.total ?? 0
+  const outstanding = Math.round([...owed.values()].reduce((t, o) => t + o.total, 0) * 100) / 100
   // The chip filters/orders the rows only; stats and the open customer use everyone.
-  const listed = useMemo(() => sortCustomers(customers, sortBy, k => khata.get(k)?.outstanding ?? 0), [customers, khata, sortBy])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- owedOf reads `owed`
+  const listed = useMemo(() => sortCustomers(customers, sortBy, owedOf), [customers, owed, sortBy])
   const q = searchTerm(query)
-  const shown = q ? listed.filter(c => c.name.toLowerCase().includes(q) || (c.username ?? '').toLowerCase().includes(q) || (c.wallet ?? '').toLowerCase().includes(q)) : listed
+  const shown = q ? listed.filter(c => c.name.toLowerCase().includes(q) || (c.username ?? '').toLowerCase().includes(q) || (c.wallet ?? '').toLowerCase().includes(q)
+    || (c.ledger?.name ?? '').toLowerCase().includes(q) || (c.ledger?.contact ?? '').toLowerCase().includes(q)) : listed
   const current = customers.find(c => c.key === selected) ?? null
   const split = !!detailTarget
   const currentKhata = current ? khata.get(current.key) : undefined
@@ -1272,11 +1309,12 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
   const avatar = (c: Customer, size: number) => (
     <span className="shrink-0 rounded-full p-[2px] bg-brand" style={{ width: size, height: size }}>
       <span className="flex items-center justify-center w-full h-full rounded-full bg-brand text-white font-bold text-sm">
-        {c.bridge ? '⇄' : c.username ? c.username[0].toUpperCase() : '0x'}
+        {c.bridge ? '⇄' : c.username ? c.username[0].toUpperCase() : c.ledger ? (c.name.trim()[0] || '?').toUpperCase() : '0x'}
       </span>
     </span>
   )
-  const sub = (c: Customer) => `${c.username ? '' : c.bridge ? 'Through a bridge · ' : 'Not on MeshPort · '}${c.payments.length} payment${c.payments.length === 1 ? '' : 's'}${c.refunded ? ` · ${c.refunded} refunded` : ''}`
+  const sub = (c: Customer) => !c.payments.length && c.ledger ? [c.ledger.contact || (c.username ? null : 'Not on MeshPort'), 'Credit book'].filter(Boolean).join(' · ')
+    : `${c.username ? '' : c.bridge ? 'Through a bridge · ' : 'Not on MeshPort · '}${c.payments.length} payment${c.payments.length === 1 ? '' : 's'}${c.refunded ? ` · ${c.refunded} refunded` : ''}`
   const stat = (label: string, value: string, tone = 'text-text-primary', onClick?: () => void) => onClick ? (
     <button type="button" onClick={onClick} className="rounded-2xl bg-surface soft-card px-4 py-3 min-w-0 text-left active:scale-[0.98] transition-transform">
       <p className="text-xs text-text-muted truncate">{label} ›</p>
@@ -1296,23 +1334,24 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
             <span className="flex-1 min-w-0">
               <span className="block text-[15px] font-bold text-text-primary truncate">{current.name}</span>
               <span className="block text-xs text-text-muted truncate">{[
+                current.ledger?.contact,
                 !current.username && (current.bridge ? 'Through a bridge' : 'Not on MeshPort'),
                 `Customer since ${new Date(current.first).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}`,
                 current.refunded > 0 && `${current.refunded} refunded`,
               ].filter(Boolean).join(' · ')}</span>
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-2.5">
+          {current.payments.length > 0 && <div className="grid grid-cols-2 gap-2.5">
             {stat('Total paid', money(current.total))}
             {stat('Payments', String(current.visits))}
             {stat('Usual spend', money(current.visits ? current.total / current.visits : 0))}
             {stat('Last visit', timeAgo(current.last))}
-          </div>
+          </div>}
           {current.visits > 0 && <SpendingCard payments={current.payments} refundedIds={refundedIds} />}
           {currentKhata && currentKhata.billed > 0 && (
             <div className="flex flex-col gap-3">
               <div className="flex items-baseline justify-between">
-                <p className="text-base font-bold text-text-primary">Credit book</p>
+                <p className="text-base font-bold text-text-primary">Bills</p>
                 {currentKhata.overdue > 0 && <span className="text-xs font-semibold text-danger">{currentKhata.overdue} overdue</span>}
               </div>
               <div className="grid grid-cols-3 gap-2">
@@ -1348,6 +1387,11 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
               )}
             </div>
           )}
+          {(current.username || current.ledger) && onLedgerChanged && (
+            <LedgerPanel key={current.key} customer={current.ledger ?? null} create={{ name: current.name, username: current.username }}
+              entries={ledgerEntries} storeName={storeName} onChanged={onLedgerChanged}
+              onRemoved={current.ledger && !current.payments.length && !currentKhata?.billed ? () => setSelected(null) : undefined} />
+          )}
           {current.username ? (
             <PrimaryBtn onClick={() => onChat(current.username!)}>Chat with {current.name}</PrimaryBtn>
           ) : current.wallet ? (
@@ -1375,13 +1419,20 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
   ) : null
   const listView = (
         <div className="flex flex-col gap-4 px-5 pt-2 pb-6">
-          <SearchField value={query} onChange={setQuery} ariaLabel={`Search ${t.customers.toLowerCase()}`} placeholder={['Search name or wallet', 'Search']} />
+          <div className="flex items-center gap-2">
+            <div className="flex-1 min-w-0"><SearchField value={query} onChange={setQuery} ariaLabel={`Search ${t.customers.toLowerCase()}`} placeholder={['Search name, phone or wallet', 'Search']} /></div>
+            {onLedgerChanged && !adding && (
+              <button type="button" onClick={() => setAdding(true)} aria-label={`Add ${t.customer.toLowerCase()}`}
+                className="shrink-0 inline-flex items-center gap-1.5 h-11 px-3.5 rounded-full bg-brand text-white text-[13px] font-semibold active:opacity-90"><Plus className="size-4" /> Add</button>
+            )}
+          </div>
+          {adding && <AddCustomerForm onCancel={() => setAdding(false)} onAdded={c => { setAdding(false); onLedgerChanged?.(); setSelected(`l:${c.id}`) }} />}
           {customers.length > 0 && (
             <div className="grid grid-cols-3 gap-2">
               {stat(`Paid · ${customers.length}`, money(customers.reduce((s, c) => s + c.total, 0)))}
               {stat('Repeat', `${repeatCount(customers)} of ${customers.length}`)}
-              {/* Tap: who owes you, most first (the Unpaid bills chip). */}
-              {stat('Unpaid bills', money(outstanding), outstanding > 0 ? 'text-warning' : 'text-text-primary', outstanding > 0 ? () => { setQuery(''); setSortBy('owed') } : undefined)}
+              {/* Tap: who owes you, most first (the Owes you chip). Bills + credit book. */}
+              {stat('Owes you', money(outstanding), outstanding > 0 ? 'text-warning' : 'text-text-primary', outstanding > 0 ? () => { setQuery(''); setSortBy('owed') } : undefined)}
             </div>
           )}
           {customers.length > 1 && (
@@ -1398,8 +1449,8 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
           )}
           {loading && customers.length === 0 ? <ListSkeleton rows={5} /> : shown.length === 0 ? (
             <div className="flex flex-col items-center text-center py-16">
-              <p className="text-sm font-medium text-text-secondary">{q ? `No ${t.customer.toLowerCase()} matches` : customers.length ? 'No unpaid bills' : `No ${t.customers.toLowerCase()} yet`}</p>
-              {!q && <p className="text-xs text-text-muted mt-1">{customers.length ? 'Nobody owes you right now.' : 'People who pay you show up here.'}</p>}
+              <p className="text-sm font-medium text-text-secondary">{q ? `No ${t.customer.toLowerCase()} matches` : customers.length ? 'Nobody owes you' : `No ${t.customers.toLowerCase()} yet`}</p>
+              {!q && <p className="text-xs text-text-muted mt-1">{customers.length ? 'Unpaid bills and credit show up here.' : 'People who pay you show up here. Tap Add for someone who buys on credit.'}</p>}
               {customers.length > 0 && (q || sortBy === 'owed') && (
                 <button type="button" onClick={() => { setQuery(''); setSortBy('spent') }}
                   className="mt-4 h-10 px-4 rounded-full text-[14px] font-semibold text-white bg-brand active:opacity-90">
@@ -1411,17 +1462,18 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
             <div className="rounded-2xl bg-surface soft-card overflow-hidden divide-y divide-border">
               {shown.map(c => {
                 const k = khata.get(c.key)
+                const due = owedOf(c.key)
                 return (
                   <button key={c.key} type="button" onClick={() => setSelected(c.key)} aria-current={split && c.key === selected ? 'true' : undefined}
                     className={`w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20 ${split && c.key === selected ? 'bg-brand/10' : ''}`}>
                     {avatar(c, 42)}
                     <span className="flex-1 min-w-0">
                       <span className="block text-sm font-semibold text-text-primary truncate">{c.name}</span>
-                      <span className="block text-xs text-text-muted truncate">{c.payments.length || !k ? sub(c) : `${k.open} open ${(k.open === 1 ? t.order : t.orders).toLowerCase()}`} · {timeAgo(c.last)}</span>
+                      <span className="block text-xs text-text-muted truncate">{c.payments.length || !k?.open ? sub(c) : `${k.open} open ${(k.open === 1 ? t.order : t.orders).toLowerCase()}`} · {timeAgo(c.last)}</span>
                     </span>
                     <span className="flex flex-col items-end shrink-0">
                       <span className="text-sm font-semibold tabular-nums text-text-primary">{money(c.total)}</span>
-                      {k && k.outstanding > 0 && <span className={`text-[12px] font-semibold tabular-nums ${k.overdue ? 'text-danger' : 'text-warning'}`}>{money(k.outstanding)} due</span>}
+                      {due > 0 && <span className={`text-[12px] font-semibold tabular-nums ${k?.overdue ? 'text-danger' : 'text-warning'}`}>{money(due)} due</span>}
                     </span>
                   </button>
                 )

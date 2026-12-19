@@ -15,7 +15,9 @@ import { card, RED, GREEN, Chips, Primary, Empty } from './counterUi'
 
 const BAR: Record<string, string> = { cash: 'var(--brand)', card: '#5b7cfa', usdc: '#2775ca', other: '#8a8f98', credit: 'var(--danger)' }
 
-export function CounterSalesScreen({ open, onBack, sales, entries, customers, loading, storeName, onNewSale, onCreditBook, onChanged }: {
+export function CounterSalesScreen({ open, onBack, sales, entries, customers, loading, storeName, onNewSale, onCreditBook, onChanged, billsOwed = 0 }: {
+  /** Unpaid bills, so Owed to you matches Home and Customers. */
+  billsOwed?: number
   open: boolean; onBack: () => void
   sales: Sale[]; entries: LedgerEntry[]; customers: LedgerCustomer[]; loading: boolean; storeName: string
   onNewSale: () => void; onCreditBook: () => void; onChanged: () => void
@@ -26,7 +28,7 @@ export function CounterSalesScreen({ open, onBack, sales, entries, customers, lo
   const [busy, setBusy] = useState(false)
   const period = useMemo(() => makePeriod(pid), [pid])
   const s = useMemo(() => counterSummary(sales, entries, period.from, period.to), [sales, entries, period])
-  const owed = useMemo(() => customers.reduce((t, c) => t + Math.max(0, ledgerBalance(entries, c.id)), 0), [customers, entries])
+  const owed = useMemo(() => billsOwed + customers.reduce((t, c) => t + Math.max(0, ledgerBalance(entries, c.id)), 0), [customers, entries, billsOwed])
   const list = useMemo(() => sales.filter(x => { const t = Date.parse(x.createdAt); return t >= period.from.getTime() && t < period.to.getTime() }), [sales, period])
   const sale = openSale ? sales.find(x => x.id === openSale) ?? null : null
 
@@ -53,7 +55,7 @@ export function CounterSalesScreen({ open, onBack, sales, entries, customers, lo
         </div> : <Primary tone="quiet" onClick={() => void share(sale)}>Share</Primary>)
         : <div className="grid grid-cols-2 gap-2.5">
             <Primary onClick={onNewSale}><span className="inline-flex items-center gap-1.5"><Plus className="size-4" /> New sale</span></Primary>
-            <Primary tone="credit" onClick={onCreditBook}><span className="inline-flex items-center gap-1.5"><BookOpen className="size-4" /> Credit payment</span></Primary>
+            <Primary tone="credit" onClick={onCreditBook}><span className="inline-flex items-center gap-1.5"><BookOpen className="size-4" /> Who owes you</span></Primary>
           </div>}>
       {!sale && (
         <div className="px-5 pt-1 pb-6 flex flex-col gap-3">
