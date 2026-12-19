@@ -174,13 +174,17 @@ export function ubBalanceShort(err: any): boolean {
  * 0.015218" (field 1 Nov 14:53) and the 1 USDC sat in Recover. True once
  * counted; false after `timeoutMs` (the spend then goes ahead as before).
  */
-export async function waitForUbCredit(kit: any, walletAddr: string, needed: number, timeoutMs = 20_000, pollMs = 700): Promise<boolean> {
+export async function waitForUbCredit(kit: any, walletAddr: string, needed: number, timeoutMs = 20_000, pollMs = 700, baseline = 0): Promise<boolean> {
+  // `baseline`: what the Arc Unified Balance held before this deposit. With
+  // it, the wait is for the deposit itself (baseline + needed): money already
+  // there (a Recover card's, an earlier failed send's) used to end the wait at
+  // once, and the spend was then refused as short.
   const deadline = Date.now() + timeoutMs
   for (;;) {
     try {
       const rows = await getUnifiedBalances(kit, walletAddr)
       const arc = rows.find(r => r.chain === ARC_CHAIN_KEY)
-      if (arc && arc.confirmed + 1e-6 >= needed) return true
+      if (arc && arc.confirmed + 1e-6 >= baseline + needed) return true
     } catch { /* Gateway unreachable for a moment: ask again */ }
     if (Date.now() + pollMs > deadline) return false
     await new Promise(r => setTimeout(r, pollMs))

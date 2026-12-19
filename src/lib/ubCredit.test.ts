@@ -31,4 +31,12 @@ describe('Gateway counts a deposit a moment after Arc confirms it (field 1 Nov 1
   it('gives up after the timeout', async () => {
     expect(await waitForUbCredit(kitWith(0.015218), '0xa', 0.99915, 50, 10)).toBe(false)
   })
+  it('with money already held there, waits for this deposit (baseline + deposit)', async () => {
+    // 5 USDC from a Recover card was already counted; a 1 USDC deposit lands on the third read.
+    const kit = kitWith(5, 5, 6.000001)
+    expect(await waitForUbCredit(kit, '0xa', 1, 1_000, 10, 5)).toBe(true)
+    expect(kit.unifiedBalance.getBalances).toHaveBeenCalledTimes(3)
+    // Without the baseline the old check passed at once on the 5 USDC.
+    expect(await waitForUbCredit(kitWith(5), '0xa', 1, 50, 10, 5)).toBe(false)
+  })
 })

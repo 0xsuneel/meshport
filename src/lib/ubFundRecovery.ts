@@ -427,15 +427,20 @@ export type UbStuckTransfer = {
   metadata: Record<string, any>
 }
 
+/** The stuck-transfer row's key (activity.tx_hash): its deposit, or a fresh id. */
+export function ubStuckKey(depositTx?: string): string {
+  return `ubstuck_${(depositTx || crypto.randomUUID()).toLowerCase()}`
+}
+
 export async function recordUbStuckTransfer(p: {
   walletAddress: string; amount: string; destinationChain: string; destinationLabel: string
-  destinationAddress: string; depositTx?: string
+  destinationAddress: string; depositTx?: string; key?: string
 }): Promise<boolean> {
   try {
     const { supabase } = await import('@/lib/supabase')
     const { error } = await supabase.from('activity').upsert({
       wallet_address: p.walletAddress.toLowerCase(),
-      tx_hash: `ubstuck_${(p.depositTx || crypto.randomUUID()).toLowerCase()}`,
+      tx_hash: p.key ?? ubStuckKey(p.depositTx),
       activity_type: 'withdraw',
       amount: parseFloat(p.amount),
       usd_value: parseFloat(p.amount),
@@ -457,6 +462,34 @@ export async function recordUbStuckTransfer(p: {
     return true
   } catch (e) {
     console.error('[ubFundRecovery] recordUbStuckTransfer failed:', e instanceof Error ? e.message : e)
+    return false
+  }
+}
+
+/**
+ * A resumed send delivered the stuck deposit after all: its Recover card goes.
+ * The row leaves Recover and Activity (ub_stuck_transfer off, still pending,
+ * which history skips); the resumed send's own row is the transfer. Left as
+ * it was, Recover kept offering to send money that had already arrived.
+ */
+export async function closeUbStuckOnResume(walletAddress: string, key: string, spendTx?: string): Promise<boolean> {
+  try {
+    const { supabase } = await import('@/lib/supabase')
+    const wallet = walletAddress.toLowerCase()
+    const { data, error } = await supabase.from('activity')
+      .select('id, metadata')
+      .eq('wallet_address', wallet).eq('tx_hash', key).eq('status', 'pending')
+      .contains('metadata', { ub_stuck_transfer: true })
+    if (error) throw error
+    for (const row of data ?? []) {
+      const { error: upErr } = await supabase.from('activity').update({
+        metadata: { ...(row.metadata ?? {}), ub_stuck_transfer: false, resolution: 'sent_on_resume', completed_tx_hash: spendTx ?? null, completed_at: new Date().toISOString() },
+      }).eq('id', row.id)
+      if (upErr) throw upErr
+    }
+    return true
+  } catch (e) {
+    console.error('[ubFundRecovery] closeUbStuckOnResume failed:', e instanceof Error ? e.message : e)
     return false
   }
 }

@@ -1008,6 +1008,9 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
   // once (first attempt + a manual retry) can't kick off two parallel 7-day
   // recoveries for the same Unified Balance funds.
   const ubRecoveryStartedRef = useRef(false)
+  // The Recover card this attempt wrote (its key, and the write itself), so a
+  // resume that then succeeds can take it away again.
+  const ubStuckRecordRef = useRef<{ key: string; written: Promise<boolean> } | null>(null)
 
   // Clear all UB deposit/recovery bookkeeping. Called only at genuine
   // "this is a brand-new transfer" boundaries (navigating back to the form,
@@ -1017,6 +1020,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
     ubDepositedAmountRef.current = null
     ubDepositCompletedRef.current = false
     ubRecoveryStartedRef.current = false
+    ubStuckRecordRef.current = null
   }
 
   // ── Wavy-tank processing visual ──────────────────────────────────────────────
@@ -2124,6 +2128,11 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
           ? feeEstimate.receiverGets : 0
         let targetDepositAmount: number
         let depositHash = ''
+        // What Gateway counted on Arc before this attempt's deposit (null: no
+        // fresh deposit, or it couldn't be read). The credit wait below waits
+        // for baseline + deposit, not just for "enough", which money already
+        // held there met at once.
+        let arcBeforeDeposit: number | null = null
 
         // Already enough in the Unified Balance on Arc: send from it - no
         // deposit (two signatures and ~9 s less). Never the part an unfinished
@@ -2162,6 +2171,13 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
           setBridgeSteps(prev => prev.map(s => s.name === 'deposit'
             ? { ...s, status: 'active', message: UB_STEP_DEFS[0].activeMsg }
             : s))
+          // Read alongside the quote below (no added wait); capped at 3 s.
+          const arcBeforeP: Promise<number | null> = senderAddress
+            ? Promise.race([
+                getUnifiedBalances(kit, senderAddress).then(rows => rows.find(r => r.chain === ARC_CHAIN_KEY)?.confirmed ?? 0),
+                new Promise<null>(resolve => setTimeout(() => resolve(null), 3_000)),
+              ]).catch(() => null)
+            : Promise.resolve(null)
 
           // The send leg must be priceable BEFORE anything moves: a deposit
           // whose spend can't be quoted (e.g. a recipient Circle rejects)
@@ -2193,6 +2209,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
             )
           }
 
+          arcBeforeDeposit = await arcBeforeP
           // In move_timings: how much of the deposit step was Circle's quote.
           moveTimerRef.current?.mark('ub_quote')
           setStage('deposit')
@@ -2505,7 +2522,9 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
         // 14:53). Wait until it shows (at once when already counted).
         if (!fromHeld && senderAddress) {
           setStage('ub credit')
-          const credited = await waitForUbCredit(kit, senderAddress, Number(spendParams.amount))
+          const credited = arcBeforeDeposit !== null
+            ? await waitForUbCredit(kit, senderAddress, targetDepositAmount, 20_000, 700, arcBeforeDeposit)
+            : await waitForUbCredit(kit, senderAddress, Number(spendParams.amount))
           moveTimerRef.current?.mark(credited ? 'ub_credited' : 'ub_credit_timeout')
         }
 
@@ -2581,7 +2600,10 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
             // deposit yet. Wait for it, then the same spend once more.
             logTestEvent({ runId: testRunId, flow: 'transfer', chainId: chain.id, service: testService, kind: 'note', label: 'unifiedBalance.spend: balance not counted yet - waiting, then once more', data: { message: spendErr?.message } })
             moveTimerRef.current?.mark('ub_short_retry')
-            if (!(await waitForUbCredit(kit, senderAddress, Number(spendParams.amount), 30_000))) throw spendErr
+            const counted = arcBeforeDeposit !== null
+              ? await waitForUbCredit(kit, senderAddress, targetDepositAmount, 30_000, 700, arcBeforeDeposit)
+              : await waitForUbCredit(kit, senderAddress, Number(spendParams.amount), 30_000)
+            if (!counted) throw spendErr
             spendResult = await ubSpend(kit, spendParams)
           } else {
             // Uses the same tryResumeSpend helper the maxFee top-up retry's
@@ -2670,6 +2692,18 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
 
         logTestEvent({ runId: testRunId, flow: 'transfer', chainId: chain.id, service: testService, kind: 'result', label: 'SUCCESS', data: { spendHash } })
         stopTicker()
+        // A resume delivered a deposit that a Recover card was written for:
+        // take the card away (after its write, if that's still going).
+        const stuckRecord = ubStuckRecordRef.current
+        if (stuckRecord && senderAddress) {
+          ubStuckRecordRef.current = null
+          setUbRecoveryInitiated(false)
+          void stuckRecord.written.then(async ok => {
+            if (!ok || !stuckRecord.key) return
+            const { closeUbStuckOnResume } = await import('@/lib/ubFundRecovery')
+            await closeUbStuckOnResume(senderAddress, stuckRecord.key, spendHash || undefined)
+          }).catch(() => {})
+        }
         // Transfer fully landed - the deposited funds now have a completed
         // forward path, so clear the "resume from prior deposit" bookkeeping.
         resetUBTransientState()
@@ -3319,16 +3353,23 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
           // Record where the money was going; the user then chooses in
           // Multichain Hub → Recover: send it on to this same destination,
           // or back to their own wallet (no 7-day lock).
-          import('@/lib/ubFundRecovery').then(({ recordUbStuckTransfer }) =>
-            recordUbStuckTransfer({
+          const stuckAmount = ubDepositedAmountRef.current!
+          const depositTx = ubDepositTxRef.current ?? undefined
+          const written = import('@/lib/ubFundRecovery').then(({ recordUbStuckTransfer, ubStuckKey }) => {
+            const key = ubStuckKey(depositTx)
+            if (ubStuckRecordRef.current) ubStuckRecordRef.current.key = key
+            return recordUbStuckTransfer({
               walletAddress: wAddr,
-              amount: ubDepositedAmountRef.current!,
+              amount: stuckAmount,
               destinationChain: chain.sdk,
               destinationLabel: chain.name,
               destinationAddress: address,
-              depositTx: ubDepositTxRef.current ?? undefined,
+              depositTx,
+              key,
             })
-          ).then(ok => setUbRecoveryInitiated(ok)).catch(() => {})
+          }).catch(() => false)
+          ubStuckRecordRef.current = { key: '', written }
+          written.then(ok => setUbRecoveryInitiated(ok)).catch(() => {})
         }
       }
     }
