@@ -18,6 +18,7 @@ import { UserPlus, Footprints, ChevronRight, ScanBarcode, Plus, Trash2, Banknote
 import { useUIStore } from '@/store'
 import { errorText } from '@/lib/errorText'
 import { isOutOfStock, saveBarcodeItem, type SavedItem } from '@/lib/businessItems'
+import { searchUsersDb } from '@/lib/supabase'
 import { ledgerBalance, saveLedgerCustomer, type LedgerCustomer, type LedgerEntry } from '@/lib/businessLedger'
 import { createPaymentRequest, cancelPayment, paymentLink, type MerchantIntent } from '@/lib/merchantPay'
 import type { StoreTax } from '@/lib/businessTeam'
@@ -216,7 +217,17 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
     // "meera.arc" or "@meera": a MeshPort customer (a bill reaches them in the app).
     const handle = /^@?([a-z0-9_]{3,30})(\.arc)?$/i.exec(newCust.name.trim())
     const username = handle && (newCust.name.trim().startsWith('@') || handle[2]) ? handle[1].toLowerCase() : null
-    try { const c = await saveLedgerCustomer({ name: username ? `${username}.arc` : newCust.name, contact: newCust.contact, username }); onLedgerChanged(); setCustomer(c); setFind(''); setStep('products') }
+    try {
+      // Only a real MeshPort account becomes a MeshPort customer; a made-up name.arc is refused.
+      let wallet: string | null = null
+      if (username) {
+        const [u] = await searchUsersDb(`${username}.arc`)
+        if (!u) throw new Error(`No one on MeshPort is called ${username}.arc. Not on MeshPort? Type their full name, e.g. John K.`)
+        wallet = u.wallet_address || null
+      }
+      const c = await saveLedgerCustomer({ name: username ? `${username}.arc` : newCust.name, contact: newCust.contact, username, ...(wallet ? { wallet } : {}) })
+      onLedgerChanged(); setCustomer(c); setFind(''); setStep('products')
+    }
     catch (e) { toast(errorText(e, 'Could not add them'), 'error') } finally { setBusy(false) }
   }
   const addCustom = () => {
@@ -317,7 +328,7 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
 
       {step === 'newcustomer' && (
         <div className="px-5 pb-6 flex flex-col gap-4">
-          <div><span className={fieldLabel}>Name</span><input autoFocus className={input} value={newCust.name} maxLength={80} placeholder="e.g. Sam Carter, or meera.arc if they're on MeshPort" aria-label="Name" onChange={e => setNewCust({ ...newCust, name: e.target.value })} /></div>
+          <div><span className={fieldLabel}>Name</span><input autoFocus className={input} value={newCust.name} maxLength={80} placeholder="Full name, e.g. John K, or their MeshPort name" aria-label="Name" onChange={e => setNewCust({ ...newCust, name: e.target.value })} /></div>
           <div><span className={fieldLabel}>WhatsApp or phone <span className="font-normal text-text-muted">(for receipts and reminders)</span></span>
             <input className={input} value={newCust.contact} maxLength={120} inputMode="tel" placeholder="With country code" aria-label="Phone" onChange={e => setNewCust({ ...newCust, contact: e.target.value })} /></div>
         </div>
