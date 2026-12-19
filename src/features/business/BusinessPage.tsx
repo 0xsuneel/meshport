@@ -50,7 +50,7 @@ import { CounterSalesScreen, SalesReportCard } from './counterSalesScreen'
 import { listItems, isLowStock, type SavedItem } from '@/lib/businessItems'
 import { listSales, offChainSales, type Sale } from '@/lib/counterSales'
 import { AttendanceScreen } from './staffPayUi'
-import { listLedger, listAttendance, type LedgerCustomer, type LedgerEntry, type Shift } from '@/lib/businessLedger'
+import { listLedger, listAttendance, autosaveCustomers, type LedgerCustomer, type LedgerEntry, type Shift } from '@/lib/businessLedger'
 import { getShopLimits } from '@/lib/shop'
 import { StorePicker } from '@/features/merchant/StorePicker'
 import { useVoiceAlerts, setVoiceAlerts, speakPayment, spokenLine, MIN_AMOUNTS } from '@/lib/voiceAlerts'
@@ -79,7 +79,8 @@ import { lastRead, shownBalanceNotice, storedGoal, rememberGoal } from './lastRe
 import { useUIStore } from '@/store'
 import { PinSheet } from '@/components/ui/PinSheet'
 import { DesktopHistoryPanel, DesktopHistoryEmpty, DesktopHistorySkeleton } from '@/components/ui/DesktopHistoryPanel'
-import { RequestMaker, ShopQrScreen, ReceiveScreen, RequestsList, CustomersScreen, ReportsScreen, ProfileScreen, ReceiptScreen, HelpScreen } from './screens'
+import { CustomersScreen } from './customersScreen'
+import { RequestMaker, ShopQrScreen, ReceiveScreen, RequestsList, ReportsScreen, ProfileScreen, ReceiptScreen, HelpScreen } from './screens'
 import {
   BusinessHeader, SetupBanner, BizHomeView, BizBalanceView, BizPaymentsView, paymentsDateParam, SummarySheet, LockedHubView, PaymentsView, PaymentDetailSheet, PaymentRow,
   SettlementsView, SettleProgressSheet, VoiceSheet, RefundSheet, TrendChip,
@@ -319,7 +320,23 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     listSales(since).then(setCounterSales).catch(() => {}).finally(() => setSalesLoaded(true))
   }, [])
   // Home's sales total counts counter sales too.
-  useEffect(() => { if (isMerchant && root === 'home') reloadSales() }, [isMerchant, root, reloadSales])
+  useEffect(() => { if (isMerchant && (root === 'home' || root === 'customers')) reloadSales() }, [isMerchant, root, reloadSales])
+  // MeshPort users who paid you or got a bill are saved customers (19 Dec):
+  // saved once the payments, bills and saved list have loaded. Tried once per
+  // set of names, so a failure doesn't retry in a loop.
+  const autosaveTried = useRef('')
+  useEffect(() => {
+    if (!isMerchant || !loaded || !ledgerLoaded || intents === null) return
+    const have = new Set(ledger.customers.map(c => c.username).filter(Boolean))
+    const names = [...new Set([...raw.map(p => p.customerUsername), ...intents.filter(i => i.kind === 'invoice' || i.customerUsername).map(i => i.customerUsername)]
+      .filter((u): u is string => !!u).map(u => u.replace(/^@/, '').replace(/\.arc$/i, '').toLowerCase()))].filter(u => !have.has(u)).sort()
+    const sig = names.join(',')
+    if (!names.length || autosaveTried.current === sig) return
+    autosaveTried.current = sig
+    autosaveCustomers(names).then(n => { if (n > 0) reloadLedger() }).catch(e => console.warn('[customers] autosave', e))
+  }, [isMerchant, loaded, ledgerLoaded, intents, raw, ledger.customers, reloadLedger])
+  // New sale / Bill from a customer's page: Checkout starts with them.
+  const [checkoutStart, setCheckoutStart] = useState<{ customerId: string; method: 'sale' | 'bill'; key: number } | null>(null)
   const [shifts, setShifts] = useState<Shift[]>([])
   const reloadShifts = useCallback(() => { listAttendance(7).then(setShifts).catch(() => {}) }, [])
   const [shopLimits, setShopLimitsState] = useState<{ min: number | null; max: number | null }>({ min: null, max: null })
@@ -629,7 +646,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   // Back from Cash out or Payouts: USDC may have moved (escrow, staff pay).
   // Credit book, attendance and limits load when their screen opens.
   useEffect(() => {
-    if (screen === 'customers') reloadLedger()
+    if (screen === 'customers') { reloadLedger(); reloadSales() }
     if (screen === 'checkout') { reloadItems(); reloadLedger() }
     if (screen === 'products') reloadItems()
     if (screen === 'counter' || screen === 'reports') { reloadSales(); reloadLedger() }
@@ -972,7 +989,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   }, [intents, activeStore, mainStoreId])
   const openOrders = () => { setPayView('requests'); setTab('payments') }
   // Still owed by named customers (credit ledger), for the Customers row.
-  const pendingCredit = useMemo(() => (intents ?? []).filter(i => i.customerUsername && (i.status === 'pending' || i.status === 'partially_paid')
+  const pendingCredit = useMemo(() => (intents ?? []).filter(i => (i.customerUsername || i.savedCustomerId) && (i.status === 'pending' || i.status === 'partially_paid')
     && (!i.expiresAt || Date.parse(i.expiresAt) > Date.now()) && (!activeStore || inStore(i, activeStore.id)))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
     .reduce((t, i) => t + Math.max(0, i.amount - i.received), 0), [intents, activeStore, mainStoreId])
@@ -1545,6 +1562,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
           onPayment={p => setDetail(toRow(p))} onChat={u => { close(); void openChat(u) }}
           orders={(intents ?? []).filter(i => !activeStore || inStore(i, activeStore.id))} onOrdersChanged={reloadIntents}
           ledgerCustomers={ledger.customers} ledgerEntries={ledger.entries} onLedgerChanged={reloadLedger} storeName={storeName}
+          sales={counterSales.filter(s => saleInStore(s, false))} onNewSale={(customerId, method) => { setCheckoutStart({ customerId, method, key: Date.now() }); child('checkout') }}
           owedKey={query.get('owes') === '1' ? location.key : null}
           detailTarget={isDesktop && root === 'customers' ? sideEl : undefined}
           emptyDetail={<SidePlaceholder icon={<Users className="size-6 text-brand-text" />} title={`Pick a ${terms.customer.toLowerCase()}`}
@@ -1623,7 +1641,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
           handle={handle} storeName={storeName} onChanged={reloadLinks} />
       ))}
       {level('checkout', (
-        <CheckoutScreen open={stack.includes('checkout')} onBack={back} items={shopItems} customers={ledger.customers} entries={ledger.entries}
+        <CheckoutScreen start={checkoutStart} open={stack.includes('checkout')} onBack={() => { back(); setCheckoutStart(null) }} items={shopItems} customers={ledger.customers} entries={ledger.entries}
           storeName={storeName} storeId={activeStore?.id ?? null} onItemsChanged={reloadItems} onLedgerChanged={reloadLedger} onRecorded={() => reloadSales()}
           storeTax={(activeStore ?? stores.find(st => st.isDefault))?.tax ?? null} onBillSent={reloadIntents} />
       ))}

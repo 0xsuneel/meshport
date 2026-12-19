@@ -333,6 +333,8 @@ export type MerchantIntent = {
   billToContact?: string | null
   /** The staff member (auth uid) who made it, when staff did. */
   createdByStaff?: string | null
+  /** The saved customer the bill is for (19 Dec). */
+  savedCustomerId?: string | null
 }
 export type MerchantPayment = {
   id: string; intentId: string; chain: string; txHash: string; from: string; amount: number
@@ -433,7 +435,7 @@ export function mapIntent(r: any): MerchantIntent {
     bill: r.kind === 'invoice' ? mapBillDetails({ subtotal: r.subtotal_amount, discountType: r.discount_type, discountValue: r.discount_value,
       discountAmount: r.discount_amount, taxName: r.tax_name, taxInclusive: r.tax_inclusive, taxAmount: r.tax_amount,
       billToName: r.bill_to_name, footer: r.footer_note, storeAddress: null }) : null,
-    billToName: r.bill_to_name ?? null, billToContact: r.bill_to_contact ?? null,
+    billToName: r.bill_to_name ?? null, billToContact: r.bill_to_contact ?? null, savedCustomerId: r.saved_customer_id ?? null,
     items: Array.isArray(r.items) ? r.items.map((i: any) => ({ name: i.name, qty: Number(i.qty), price: Number(i.price), total: Number(i.total) })) : null,
   }
 }
@@ -512,6 +514,8 @@ export async function createPaymentRequest(p: { amount: number; customer?: strin
   billToName?: string | null; billToContact?: string | null
   /** A pay link from the credit book: entered there when it's paid. */
   ledgerCustomerId?: string | null
+  /** The saved customer a bill is for (19 Dec): it shows on their page and in Owes you. */
+  savedCustomerId?: string | null
   /** Pay-by date (YYYY-MM-DD) */ dueDate?: string | null }): Promise<MerchantIntent> {
   const items = p.items?.filter(i => i.name.trim() && i.qty > 0 && i.price >= 0).map(i => ({ name: i.name.trim().slice(0, 80), qty: i.qty, price: i.price }))
   const amount = items?.length ? invoiceTotal(items) : p.amount
@@ -523,6 +527,7 @@ export async function createPaymentRequest(p: { amount: number; customer?: strin
     ...(taxPercent ? { tax_percent: taxPercent, tax_name: p.taxName?.trim().slice(0, 20) || null, tax_inclusive: !!p.taxInclusive } : {}),
     ...(items?.length && p.discountType && p.discountValue && p.discountValue > 0 ? { discount_type: p.discountType, discount_value: p.discountValue } : {}),
     ...(p.ledgerCustomerId ? { ledger_customer_id: p.ledgerCustomerId } : {}),
+    ...(p.savedCustomerId ? { saved_customer_id: p.savedCustomerId } : {}),
     ...(items?.length && !p.customer && p.billToName?.trim() ? { bill_to_name: p.billToName.trim().slice(0, 80), bill_to_contact: p.billToContact?.trim().slice(0, 120) || null } : {}),
     customer_username: p.customer?.trim().replace(/^@/, '') || null,
     note: p.note?.trim().slice(0, 140) || null,

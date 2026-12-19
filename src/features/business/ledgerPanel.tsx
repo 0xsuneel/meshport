@@ -1,7 +1,7 @@
 // Business → Customers: one customer's credit book (what they took on credit
 // and what they paid back). Part of their customer page - there is no
 // separate Credit book screen any more (19 Dec).
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { MessageCircle, Link2, FileText, Trash2 } from 'lucide-react'
 import { useUIStore } from '@/store'
 import { errorText } from '@/lib/errorText'
@@ -24,7 +24,11 @@ export function withBalance(entries: LedgerEntry[], id: string) {
 export const ledgerOwedTotal = (customers: LedgerCustomer[], entries: LedgerEntry[]) =>
   Math.round(customers.reduce((t, c) => t + Math.max(0, ledgerBalance(entries, c.id)), 0) * 100) / 100
 
-export function LedgerPanel({ customer, create, entries, storeName, onChanged, onRemoved }: {
+export function LedgerPanel({ customer, create, entries, storeName, onChanged, onRemoved, hideEntries = false, creditKey = 0 }: {
+  /** The entries show in the customer's History instead (19 Dec). */
+  hideEntries?: boolean
+  /** Changes when "Credit" is tapped on the customer page: opens Gave credit. */
+  creditKey?: number
   /** Their credit book; null if they don't have one yet. */
   customer: LedgerCustomer | null
   /** A MeshPort customer with no book yet: one is made on their first entry. */
@@ -46,6 +50,7 @@ export function LedgerPanel({ customer, create, entries, storeName, onChanged, o
     setKind(k); setNote(''); setMethod('cash')
     setAmount(k === 'payment' && bal > 0 ? String(bal) : '')
   }
+  useEffect(() => { if (creditKey) start('credit') }, [creditKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => {
     if (!kind) return
     setBusy(true)
@@ -133,7 +138,7 @@ export function LedgerPanel({ customer, create, entries, storeName, onChanged, o
           </div>
         )}
       </div>
-      {rows.length > 0 && (
+      {rows.length > 0 && !hideEntries && (
         <div className={`${card} overflow-hidden divide-y divide-border`}>
           {rows.map(({ e, after }) => (
             <div key={e.id} className="flex items-center gap-3 px-4 py-3">
@@ -146,7 +151,7 @@ export function LedgerPanel({ customer, create, entries, storeName, onChanged, o
           ))}
         </div>
       )}
-      {rows.length > 0 && <p className="text-[12px] text-text-muted px-0.5">A payment through the pay link is entered for you. Credit from a sale comes out if you void the sale.</p>}
+      {rows.length > 0 && !hideEntries && <p className="text-[12px] text-text-muted px-0.5">A payment through the pay link is entered for you. Credit from a sale comes out if you void the sale.</p>}
       {customer && onRemoved && (
         <button type="button" onClick={() => void deleteLedgerCustomer(customer.id).then(() => { onChanged(); onRemoved() }).catch(err => toast(errorText(err, 'Could not remove'), 'error'))}
           className="self-start inline-flex items-center gap-1.5 text-[14px] font-semibold text-danger"><Trash2 className="size-4" /> Remove {customer.name}</button>

@@ -52,8 +52,10 @@ function Progress({ step }: { step: Step }) {
   )
 }
 
-export function CheckoutScreen({ open, onBack, items, customers, entries, storeName, storeId, onItemsChanged, onLedgerChanged, onRecorded, storeTax = null, onBillSent }: {
+export function CheckoutScreen({ open, onBack, items, customers, entries, storeName, storeId, onItemsChanged, onLedgerChanged, onRecorded, storeTax = null, onBillSent, start = null }: {
   open: boolean; onBack: () => void
+  /** Opened from a customer's page (New sale / Bill): starts with them picked. */
+  start?: { customerId: string; method: 'sale' | 'bill'; key: number } | null
   /** The store's tax, put on a bill (Bill · pay later). */
   storeTax?: StoreTax | null
   /** A bill was sent (refresh the orders). */
@@ -91,6 +93,14 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
   }
   // A finished sale doesn't greet the next one.
   useEffect(() => { if (open && (step === 'done' || step === 'billsent')) reset() }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  // From a customer's page: that customer, straight to Products (Bill: paid later).
+  useEffect(() => {
+    if (!open || !start) return
+    const c = customers.find(x => x.id === start.customerId)
+    if (!c) return
+    reset(); setCustomer(c); setStep('products')
+    if (start.method === 'bill') setMethod('bill')
+  }, [open, start?.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const discount = num(discValue) > 0 ? { type: discType, value: num(discValue) } : null
   const totals = saleTotals(lines, discount)
@@ -152,7 +162,7 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
       const i = await createPaymentRequest({ amount: due, items: lines.map(l => ({ name: l.name, qty: l.qty, price: l.price })), storeId,
         discountType: discount?.type ?? null, discountValue: discount?.value,
         ...(tax ? { taxPercent: tax.rate, taxName: tax.name, taxInclusive: tax.inclusive } : {}),
-        note: `Bill · ${storeName}`, customer: username ?? undefined,
+        note: `Bill · ${storeName}`, customer: username ?? undefined, savedCustomerId: customer?.id ?? null,
         billToName: username || !customer ? null : customer.name, billToContact: username || !customer ? null : customer.contact,
         dueDate: billDue || null, expiresInMinutes: billDue ? null : 7 * 24 * 60 })
       setBill(i); setStep('billsent'); onBillSent?.()
@@ -456,7 +466,7 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
                 : <><b>{customer.name}</b> gets a pay link - any wallet, no app needed.</>}{tax ? ` ${tax.name} ${tax.rate}% is ${tax.inclusive ? 'included in the prices' : 'added to the total'}.` : ''}</p>
               <div><span className={fieldLabel}>Pay by <span className="font-normal text-text-muted">(optional - otherwise open for 7 days)</span></span>
                 <input type="date" className={input} value={billDue} min={new Date().toLocaleDateString('en-CA')} aria-label="Pay by" onChange={e => setBillDue(e.target.value)} /></div>
-              <p className="text-[12px] text-text-muted">{customer.username ? 'Shows under Owes you until it\'s paid. ' : 'Track it in Payments → Orders until it\'s paid. '}Stock isn't changed by a bill.</p>
+              <p className="text-[12px] text-text-muted">Shows under Owes you on their page until it's paid. Stock isn't changed by a bill.</p>
             </div>
           ) : (
             <div className={`${card} px-4 py-3.5 flex flex-col gap-3`}>

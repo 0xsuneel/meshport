@@ -4,7 +4,11 @@
 import { supabase } from '@/lib/supabase'
 import { pageAll } from '@/lib/pageAll'
 
-export type LedgerCustomer = { id: string; name: string; contact: string | null; username: string | null; createdAt: string }
+/** A saved customer (19 Dec: the Customers list; the credit book is part of it).
+ *  username: their MeshPort name, when they have one (one record per name).
+ *  wallet: an address named in New payers, so its payments land here. */
+export type LedgerCustomer = { id: string; name: string; contact: string | null; username: string | null; createdAt: string
+  note?: string | null; wallet?: string | null }
 export type PayMethod = 'cash' | 'card' | 'usdc' | 'other'
 export type LedgerEntry = { id: string; customerId: string; kind: 'credit' | 'payment'; amount: number; note: string | null; createdAt: string; fromPayLink: boolean
   /** How a payment came (null on older entries). */ method?: PayMethod | null
@@ -24,19 +28,48 @@ export async function listLedger(): Promise<{ customers: LedgerCustomer[]; entri
   ])
   for (const r of [c, e]) if (r.error) fail({ message: r.error.message ?? "Couldn't load the credit book" })
   return {
-    customers: c.rows.map((r: any) => ({ id: r.id, name: r.name, contact: r.contact ?? null, username: r.username ?? null, createdAt: r.created_at })),
+    customers: c.rows.map(toCustomer),
     entries: e.rows.map((r: any) => ({ id: r.id, customerId: r.customer_id, kind: r.kind, amount: Number(r.amount), note: r.note ?? null, createdAt: r.created_at, fromPayLink: !!r.intent_id, method: r.method ?? null, saleId: r.sale_id ?? null })),
   }
 }
 
-export async function saveLedgerCustomer(c: { id?: string; name: string; contact?: string | null; username?: string | null }): Promise<LedgerCustomer> {
+const toCustomer = (r: any): LedgerCustomer => ({ id: r.id, name: r.name, contact: r.contact ?? null, username: r.username ?? null, createdAt: r.created_at,
+  note: r.note ?? null, wallet: r.wallet ?? null })
+
+/** "@Meera", "meera.arc" → "meera". */
+export const cleanMeshName = (v: string | null | undefined) => (v ?? '').trim().replace(/^@/, '').replace(/\.arc$/i, '').toLowerCase().slice(0, 40) || null
+
+/** Thrown when a MeshPort name or wallet is already saved as another customer. */
+export class DuplicateCustomerError extends Error { constructor(public field: 'username' | 'wallet') {
+  super(field === 'username' ? 'That MeshPort name is already saved as another customer' : 'That wallet is already saved as another customer') } }
+
+export async function saveLedgerCustomer(c: { id?: string; name: string; contact?: string | null; username?: string | null; note?: string | null; wallet?: string | null }): Promise<LedgerCustomer> {
   const name = c.name.trim().slice(0, 80)
   if (!name) throw new Error('Add their name')
-  const row = { name, contact: c.contact?.trim().slice(0, 120) || null, username: c.username?.trim().replace(/^@/, '').replace(/\.arc$/i, '').toLowerCase().slice(0, 40) || null }
+  const row: Record<string, string | null> = { name, contact: c.contact?.trim().slice(0, 120) || null, username: cleanMeshName(c.username) }
+  if (c.note !== undefined) row.note = c.note?.trim().slice(0, 200) || null
+  if (c.wallet !== undefined) row.wallet = c.wallet?.trim().toLowerCase() || null
   const q = c.id ? supabase.from('business_ledger_customers').update(row).eq('id', c.id) : supabase.from('business_ledger_customers').insert(row)
   const { data, error } = await q.select('*').single()
+  if (error?.code === '23505') throw new DuplicateCustomerError(/wallet/.test(error.message) ? 'wallet' : 'username')
   fail(error)
-  return { id: data.id, name: data.name, contact: data.contact ?? null, username: data.username ?? null, createdAt: data.created_at }
+  return toCustomer(data)
+}
+
+/** Saves MeshPort users who paid you or got a bill (19 Dec); returns how many were new. */
+export async function autosaveCustomers(usernames: string[]): Promise<number> {
+  const list = [...new Set(usernames.map(cleanMeshName).filter((u): u is string => !!u))].slice(0, 500)
+  if (!list.length) return 0
+  if (import.meta.env.VITE_E2E === '1') return 0
+  const { data, error } = await supabase.rpc('business_customers_autosave', { p_usernames: list })
+  fail(error)
+  return Number(data ?? 0)
+}
+
+/** One customer saved twice: everything of `drop` (sales, bills, credit) moves to `keep`. */
+export async function mergeCustomers(keep: string, drop: string): Promise<void> {
+  const { error } = await supabase.rpc('business_customer_merge', { p_keep: keep, p_drop: drop })
+  fail(error)
 }
 
 export async function deleteLedgerCustomer(id: string): Promise<void> {
@@ -64,7 +97,7 @@ export function ledgerBalance(entries: LedgerEntry[], customerId: string): numbe
 // Test build only (VITE_E2E): a sample credit book.
 const E2E_LEDGER = {
   customers: [
-    { id: 'k1', name: 'Ravi Kumar', contact: '+971 50 222 1188', username: null, createdAt: '2026-11-01T00:00:00Z' },
+    { id: 'k1', name: 'Ravi Kumar', contact: '+971 50 222 1188', username: null, createdAt: '2026-11-01T00:00:00Z', note: 'Prefers delivery after 6 PM' },
     { id: 'k2', name: 'meera.arc', contact: null, username: 'meera', createdAt: '2026-11-02T00:00:00Z' },
     { id: 'k3', name: 'Sara', contact: null, username: null, createdAt: '2026-11-03T00:00:00Z' },
   ] as LedgerCustomer[],

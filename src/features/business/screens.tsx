@@ -16,13 +16,11 @@
 import { ApplyFlow } from '@/features/merchant/ApplyFlow'
 import { searchTerm } from '@/lib/searchTerm'
 import { allTimeStats } from './allTime'
-import { customerInsights, usualVisitText } from './customerInsights'
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
 import { shopPayLink } from '@/lib/payLinks'
 import { qrCardFile } from '@/lib/qrCardImage'
 import { staffIntents } from '@/lib/businessTeam'
-import { Clock, Printer, Download, Share2, MessageCircle, X, Plus } from 'lucide-react'
+import { Clock, Printer, Download, Share2, X } from 'lucide-react'
 import { useAuthStore, useUIStore } from '@/store'
 import { useMerchant, useBusinessTab, setBusinessName, setShopContact } from '@/lib/merchant'
 import { receiptNumber } from '@/lib/receiptNumber'
@@ -34,14 +32,14 @@ import {
   createPaymentRequest, listMyIntents, cancelPayment, reopenOrder, completeOrder, paymentLink, billCardMessage, paymentRequestMessage,
   type MerchantIntent, type MerchantPayment, shopFrom, isAskedOrder } from '@/lib/merchantPay'
 import { speakPayment } from '@/lib/voiceAlerts'
-import { timeAgo, formatAmount } from '@/lib/utils'
+import { formatAmount } from '@/lib/utils'
 import { listItems, rememberItems, deleteItem, saveBarcodeItem, type SavedItem } from '@/lib/businessItems'
 import { getShopLimits, setShopLimits } from '@/lib/shop'
 import { SearchField } from '@/components/ui/SearchField'
 import { ActionSheet, SheetPerson, SheetLabel, SheetChips } from '@/components/ui/ActionSheet'
 import { RequestAmountForm } from '@/features/merchant/RequestComposer'
 import { StorePicker, BusinessTitle, type PickerStore } from '@/features/merchant/StorePicker'
-import { RequestResult, money, OPEN, VALID_FOR, dueTone, useQr, useShare, LinkShare, useLiveRequest, type ValidFor } from '@/features/merchant/RequestResult'
+import { RequestResult, money, OPEN, VALID_FOR, useQr, useShare, LinkShare, useLiveRequest, type ValidFor } from '@/features/merchant/RequestResult'
 import { BillComposer } from '@/features/merchant/InvoiceComposer'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { UserPicker, exactPick, pickerProblem, type PickedUser } from '@/components/ui/UserPicker'
@@ -61,14 +59,10 @@ import { groupRefunds, refundedSum, remainingAfter, isFullyRefunded, extraLeft, 
 import { submitPayment, displayOrderNumber, orderTitle, listUnmatchedDeposits, assignDeposit, smallUsd, type UnmatchedDeposit } from '@/lib/merchantPay'
 import { explorerTxUrl } from '@/lib/chainExplorers'
 import { chainLabel } from './settlement'
-import { dueText, canRemindAt, remindBill, remindCustomer } from '@/lib/businessBills'
+import { dueText, canRemindAt, remindBill } from '@/lib/businessBills'
 import { getRegisteredBusinessName } from '@/lib/orderLabels'
 import { logBusiness, type ActivityAction } from '@/lib/businessActivity'
-import { khataByCustomer, customerKey, isOutstanding } from '@/lib/businessKhata'
-import { ledgerBalance, type LedgerCustomer, type LedgerEntry } from '@/lib/businessLedger'
-import { LedgerPanel, AddCustomerForm } from './ledgerPanel'
-import { sortCustomers, repeatCount, CUSTOMER_SORTS, type CustomerSort } from './customerSort'
-import { Sheet, ShareChannels, ListSkeleton } from './ui'
+import { Sheet, ShareChannels } from './ui'
 import { errorText } from '@/lib/errorText'
 import { normalizeDecimalInput } from '@/lib/decimalInput'
 import { appLocale } from '@/lib/appLocale'
@@ -1143,387 +1137,9 @@ export function HelpScreen({ open, onBack }: { open: boolean; onBack: () => void
   )
 }
 
-// ── Customers ────────────────────────────────────────────────────────────
-// Everyone who paid the business (the selected store), from its payments:
-// MeshPort users by username, others by wallet; bridge payments (no paying
-// wallet on that chain) are grouped. Named customers also get their credit
-// ledger (khata): billed, paid and outstanding on their bills, with
-// reminders. Tap one for their payments and open bills.
-
-type Customer = {
-  key: string; name: string; username: string | null; wallet: string | null; bridge: boolean
-  payments: MerchantPayment[]; total: number; last: string; refunded: number
-  /** First payment or bill (customer since) */
-  first: string
-  /** Payments that count (refunded ones don't) */
-  visits: number
-  /** Their credit book (19 Dec: the Credit book lives in Customers) */
-  ledger?: LedgerCustomer
-}
-
-const ZERO_WALLET = /^0x0{40}$/i
-const shortWallet = (w: string) => `${w.slice(0, 6)}…${w.slice(-4)}`
-const toKhataOrder = (i: MerchantIntent) => ({ customerUsername: i.customerUsername, amount: i.amount, received: i.received, status: i.status, expiresAt: i.expiresAt, dueDate: i.dueDate ?? null, completedByMerchant: i.completedByMerchant })
-
-/** A customer's last six months and when they usually come (6 Dec). */
-function SpendingCard({ payments, refundedIds }: { payments: MerchantPayment[]; refundedIds: Set<string> }) {
-  const ins = useMemo(() => customerInsights(payments, refundedIds, new Date(), appLocale()), [payments, refundedIds])
-  const max = Math.max(...ins.months.map(m => m.total), 0)
-  const usual = usualVisitText(ins, appLocale())
-  return (
-    <div className="rounded-2xl bg-surface soft-card p-4">
-      <p className="text-sm font-semibold text-text-primary">Spending by month</p>
-      <div className="flex items-end gap-2 h-[72px] mt-3" role="img"
-        aria-label={ins.months.map(m => `${m.label} ${money(m.total)}`).join(', ')}>
-        {ins.months.map((m, i) => (
-          <div key={m.key} className={`flex-1 rounded-t-[5px] rounded-b-[2px] ${i === ins.months.length - 1 ? 'bg-brand' : 'bg-brand/25'}`}
-            title={`${m.label}: ${money(m.total)}`}
-            style={{ height: `${max > 0 && m.total > 0 ? Math.max(6, (m.total / max) * 100) : 3}%` }} />
-        ))}
-      </div>
-      <div className="flex gap-2 mt-1.5">
-        {ins.months.map(m => <span key={m.key} className="flex-1 text-center text-[12px] text-text-muted">{m.label}</span>)}
-      </div>
-      {usual && <p className="text-xs text-text-secondary mt-3">{usual}</p>}
-    </div>
-  )
-}
-
-export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment, onChat, orders = [], onOrdersChanged, onChats, chatsUnread = 0, detailTarget, emptyDetail, loading = false,
-  ledgerCustomers = [], ledgerEntries = [], onLedgerChanged, storeName = '', owedKey = null }: {
-  /** The credit book: people who buy on credit (on MeshPort or not) and their entries. */
-  ledgerCustomers?: LedgerCustomer[]; ledgerEntries?: LedgerEntry[]; onLedgerChanged?: () => void; storeName?: string
-  /** Changes when "who owes you" is asked for (Home's Owed to you): the Owes you filter. */
-  owedKey?: string | null
-  open: boolean; onBack: () => void; payments: MerchantPayment[]
-  /** Payments still loading: placeholder rows, not "No customers yet". */
-  loading?: boolean
-  /** Desktop: the chosen customer opens in this element (the right column); the list stays. */
-  detailTarget?: HTMLElement | null
-  /** Shown there while no customer is chosen. */
-  emptyDetail?: ReactNode
-  /** Customers tab (27 Nov): chats live here - a Chats button in the title row. */
-  onChats?: () => void
-  chatsUnread?: number
-  /** Refunded payments still list the customer but don't count in totals */
-  refundedIds: Set<string>
-  onPayment: (p: MerchantPayment) => void; onChat: (username: string) => void
-  /** The business's orders (credit ledger: billed, paid, outstanding) */
-  orders?: MerchantIntent[]
-  /** A reminder was sent (refreshes the orders) */
-  onOrdersChanged?: () => void
-}) {
-  const t = useBizTerms()
-  const title = t.customers
-  const toast = useUIStore(s => s.showToastMessage)
-  const { copy } = useShare()
-  const [query, setQuery] = useState('')
-  const [selected, setSelected] = useState<string | null>(null)
-  const [busy, setBusy] = useState<string | null>(null)
-  const [sortBy, setSortBy] = useState<CustomerSort>('spent')
-  const [adding, setAdding] = useState(false)
-  useEffect(() => { if (!open) { setQuery(''); setSelected(null); setAdding(false) } }, [open])
-  useEffect(() => { if (owedKey) { setQuery(''); setSelected(null); setSortBy('owed') } }, [owedKey])
-
-  const khata = useMemo(() => khataByCustomer(orders.map(toKhataOrder)), [orders])
-
-  const customers = useMemo(() => {
-    const m = new Map<string, Customer>()
-    for (const p of payments) {
-      const bridge = !p.customerUsername && ZERO_WALLET.test(p.from)
-      const key = p.customerUsername ? customerKey(p.customerUsername) : bridge ? 'bridge' : `w:${p.from.toLowerCase()}`
-      const c = m.get(key) ?? {
-        key, bridge, username: p.customerUsername ?? null, wallet: p.customerUsername || bridge ? null : p.from,
-        name: p.customerUsername ? `${p.customerUsername}.arc` : bridge ? 'Bridge payments' : shortWallet(p.from),
-        payments: [], total: 0, last: p.createdAt, refunded: 0, first: p.createdAt, visits: 0,
-      }
-      c.payments.push(p)
-      if (refundedIds.has(p.id)) c.refunded++
-      else { c.total += p.amount; c.visits++ }
-      if (Date.parse(p.createdAt) > Date.parse(c.last)) c.last = p.createdAt
-      if (Date.parse(p.createdAt) < Date.parse(c.first)) c.first = p.createdAt
-      m.set(key, c)
-    }
-    // Billed customers who haven't paid yet are customers too.
-    for (const i of orders) {
-      if (!i.customerUsername || !khata.get(customerKey(i.customerUsername))?.billed) continue
-      const key = customerKey(i.customerUsername)
-      const c = m.get(key)
-      if (!c) m.set(key, { key, bridge: false, username: i.customerUsername, wallet: null, name: `${i.customerUsername}.arc`, payments: [], total: 0, last: i.createdAt, refunded: 0, first: i.createdAt, visits: 0 })
-      else {
-        if (Date.parse(i.createdAt) > Date.parse(c.last)) c.last = i.createdAt
-        if (Date.parse(i.createdAt) < Date.parse(c.first)) c.first = i.createdAt
-      }
-    }
-    // Credit book customers: matched by MeshPort name, else listed on their own.
-    for (const lc of ledgerCustomers) {
-      const key = lc.username ? customerKey(lc.username) : `l:${lc.id}`
-      const lastEntry = ledgerEntries.find(e => e.customerId === lc.id)?.createdAt ?? lc.createdAt
-      const c = m.get(key)
-      if (c) {
-        c.ledger = lc
-        if (Date.parse(lastEntry) > Date.parse(c.last)) c.last = lastEntry
-      } else {
-        m.set(key, { key, bridge: false, username: lc.username, wallet: null, name: lc.username ? `${lc.username.replace(/\.arc$/i, '')}.arc` : lc.name,
-          payments: [], total: 0, last: lastEntry, refunded: 0, first: lc.createdAt, visits: 0, ledger: lc })
-      }
-    }
-    return [...m.values()]
-  }, [payments, refundedIds, orders, khata, ledgerCustomers, ledgerEntries])
-  // What each customer owes: unpaid bills + their credit book balance (an advance counts as 0).
-  const owed = useMemo(() => {
-    const m = new Map<string, { bills: number; book: number; total: number }>()
-    for (const c of customers) {
-      const bills = khata.get(c.key)?.outstanding ?? 0
-      const book = c.ledger ? ledgerBalance(ledgerEntries, c.ledger.id) : 0
-      m.set(c.key, { bills, book, total: Math.round((bills + Math.max(0, book)) * 100) / 100 })
-    }
-    return m
-  }, [customers, khata, ledgerEntries])
-  const owedOf = (key: string) => owed.get(key)?.total ?? 0
-  const outstanding = Math.round([...owed.values()].reduce((t, o) => t + o.total, 0) * 100) / 100
-  // The chip filters/orders the rows only; stats and the open customer use everyone.
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- owedOf reads `owed`
-  const listed = useMemo(() => sortCustomers(customers, sortBy, owedOf), [customers, owed, sortBy])
-  const q = searchTerm(query)
-  const shown = q ? listed.filter(c => c.name.toLowerCase().includes(q) || (c.username ?? '').toLowerCase().includes(q) || (c.wallet ?? '').toLowerCase().includes(q)
-    || (c.ledger?.name ?? '').toLowerCase().includes(q) || (c.ledger?.contact ?? '').toLowerCase().includes(q)) : listed
-  const current = customers.find(c => c.key === selected) ?? null
-  const split = !!detailTarget
-  const currentKhata = current ? khata.get(current.key) : undefined
-  const openBills = useMemo(() => !current?.username ? [] : orders
-    .filter(i => i.customerUsername && customerKey(i.customerUsername) === current.key && isOutstanding(toKhataOrder(i)))
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
-    .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || Date.parse(a.createdAt) - Date.parse(b.createdAt)), [orders, current?.key])
-
-  const remindOne = async (i: MerchantIntent) => {
-    setBusy(i.id)
-    try {
-      await remindBill(i.id)
-      sendReminderCard(i)
-      void logBusiness('reminder_sent', { target: i.orderNumber ?? i.code, amount: i.amount - i.received, meta: { customer: i.customerUsername } })
-      toast(`Reminder sent to ${i.customerUsername}.arc`, 'success'); onOrdersChanged?.()
-    } catch (e) { toast(errorText(e, 'Could not send the reminder'), 'error') }
-    setBusy(null)
-  }
-  const remindAll = async (c: Customer) => {
-    if (!c.username) return
-    setBusy('all')
-    try {
-      const n = await remindCustomer(c.username)
-      void logBusiness('reminder_sent', { target: c.name, amount: khata.get(c.key)?.outstanding ?? null, meta: { customer: c.username, bills: n } })
-      toast(`Reminder sent to ${c.name} for ${n} ${n === 1 ? t.order : t.orders.toLowerCase()}`, 'success'); onOrdersChanged?.()
-    } catch (e) { toast(errorText(e, 'Could not send the reminder'), 'error') }
-    setBusy(null)
-  }
-
-  const avatar = (c: Customer, size: number) => (
-    <span className="shrink-0 rounded-full p-[2px] bg-brand" style={{ width: size, height: size }}>
-      <span className="flex items-center justify-center w-full h-full rounded-full bg-brand text-white font-bold text-sm">
-        {c.bridge ? '⇄' : c.username ? c.username[0].toUpperCase() : c.ledger ? (c.name.trim()[0] || '?').toUpperCase() : '0x'}
-      </span>
-    </span>
-  )
-  const sub = (c: Customer) => !c.payments.length && c.ledger ? [c.ledger.contact || (c.username ? null : 'Not on MeshPort'), 'Credit book'].filter(Boolean).join(' · ')
-    : `${c.username ? '' : c.bridge ? 'Through a bridge · ' : 'Not on MeshPort · '}${c.payments.length} payment${c.payments.length === 1 ? '' : 's'}${c.refunded ? ` · ${c.refunded} refunded` : ''}`
-  const stat = (label: string, value: string, tone = 'text-text-primary', onClick?: () => void) => onClick ? (
-    <button type="button" onClick={onClick} className="rounded-2xl bg-surface soft-card px-4 py-3 min-w-0 text-left active:scale-[0.98] transition-transform">
-      <p className="text-xs text-text-muted truncate">{label} ›</p>
-      <p className={`text-lg font-bold tabular-nums truncate ${tone}`}>{value}</p>
-    </button>
-  ) : (
-    <div className="rounded-2xl bg-surface soft-card px-4 py-3 min-w-0">
-      <p className="text-xs text-text-muted truncate">{label}</p>
-      <p className={`text-lg font-bold tabular-nums truncate ${tone}`}>{value}</p>
-    </div>
-  )
-
-  const detailView = current ? (
-        <div className="flex flex-col gap-5 px-5 pt-2 pb-6">
-          <div className="flex items-center gap-3 rounded-2xl bg-surface soft-card p-4">
-            {avatar(current, 52)}
-            <span className="flex-1 min-w-0">
-              <span className="block text-[15px] font-bold text-text-primary truncate">{current.name}</span>
-              <span className="block text-xs text-text-muted truncate">{[
-                current.ledger?.contact,
-                !current.username && (current.bridge ? 'Through a bridge' : 'Not on MeshPort'),
-                `Customer since ${new Date(current.first).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}`,
-                current.refunded > 0 && `${current.refunded} refunded`,
-              ].filter(Boolean).join(' · ')}</span>
-            </span>
-          </div>
-          {current.payments.length > 0 && <div className="grid grid-cols-2 gap-2.5">
-            {stat('Total paid', money(current.total))}
-            {stat('Payments', String(current.visits))}
-            {stat('Usual spend', money(current.visits ? current.total / current.visits : 0))}
-            {stat('Last visit', timeAgo(current.last))}
-          </div>}
-          {current.visits > 0 && <SpendingCard payments={current.payments} refundedIds={refundedIds} />}
-          {currentKhata && currentKhata.billed > 0 && (
-            <div className="flex flex-col gap-3">
-              <div className="flex items-baseline justify-between">
-                <p className="text-base font-bold text-text-primary">Bills</p>
-                {currentKhata.overdue > 0 && <span className="text-xs font-semibold text-danger">{currentKhata.overdue} overdue</span>}
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                {stat('Billed', money(currentKhata.billed))}
-                {stat('Paid', money(currentKhata.paid))}
-                {stat('Unpaid bills', money(currentKhata.outstanding), currentKhata.outstanding > 0 ? 'text-warning' : 'text-text-primary')}
-              </div>
-              {openBills.length > 0 && (
-                <div className="rounded-2xl bg-surface soft-card overflow-hidden divide-y divide-border">
-                  {openBills.map(i => {
-                    const d = dueText(i.dueDate, true)
-                    const r = canRemindAt(i.lastRemindedAt)
-                    return (
-                      <div key={i.id} className="flex items-center gap-3 px-4 py-3">
-                        <span className="flex-1 min-w-0">
-                          <span className="block text-sm font-medium text-text-primary truncate">{i.note || (i.kind === 'invoice' ? 'Bill' : 'Payment Request')}</span>
-                          <span className={`block text-xs truncate ${d ? dueTone[d.tone] : 'text-text-muted'}`}>
-                            {[d?.text, i.received > 0 && `${money(i.received)} of ${money(i.amount)} paid`].filter(Boolean).join(' · ') || new Date(i.createdAt).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })}
-                          </span>
-                        </span>
-                        <span className="text-sm font-semibold tabular-nums text-text-primary">{money(i.amount - i.received)}</span>
-                        <button type="button" onClick={() => remindOne(i)} disabled={!!busy || !r.ok}
-                          className="shrink-0 min-h-[36px] px-3 rounded-full border border-border text-[13px] font-semibold text-text-primary active:bg-border/30 disabled:opacity-40">
-                          {r.ok ? 'Remind' : `${r.inHours}h`}
-                        </button>
-                      </div>
-                    )
-                  })}
-                </div>
-              )}
-              {openBills.length > 1 && (
-                <GhostBtn disabled={!!busy} onClick={() => remindAll(current)}>{busy === 'all' ? 'Sending…' : 'Send reminder for all'}</GhostBtn>
-              )}
-            </div>
-          )}
-          {(current.username || current.ledger) && onLedgerChanged && (
-            <LedgerPanel key={current.key} customer={current.ledger ?? null} create={{ name: current.name, username: current.username }}
-              entries={ledgerEntries} storeName={storeName} onChanged={onLedgerChanged}
-              onRemoved={current.ledger && !current.payments.length && !currentKhata?.billed ? () => setSelected(null) : undefined} />
-          )}
-          {current.username ? (
-            <PrimaryBtn onClick={() => onChat(current.username!)}>Chat with {current.name}</PrimaryBtn>
-          ) : current.wallet ? (
-            <GhostBtn onClick={() => { void copy(current.wallet!); toast('Address copied', 'success') }}>Copy wallet address</GhostBtn>
-          ) : null}
-          {current.payments.length > 0 && (
-            <div>
-              <p className="text-base font-bold text-text-primary mb-3">Payments</p>
-              <div className="rounded-2xl bg-surface border border-card-border overflow-hidden divide-y divide-border">
-                {current.payments.map(p => (
-                  <button key={p.id} type="button" onClick={() => onPayment(p)}
-                    className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20">
-                    <img decoding="async" src={chainLogoSrc(p.chain)} alt="" className="size-8 rounded-full shrink-0" />
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-medium text-text-primary truncate">{p.orderKind ? orderTitle(p.orderKind, null, { short: true }) : 'Payment'}</span>
-                      <span className="block text-xs text-text-muted">{chainLabel(p.chain)} · {new Date(p.createdAt).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })}</span>
-                    </span>
-                    <span className={`text-sm font-semibold tabular-nums ${refundedIds.has(p.id) ? 'text-text-muted line-through' : 'text-brand-text'}`}>+{money(p.amount)}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-  ) : null
-  const listView = (
-        <div className="flex flex-col gap-4 px-5 pt-2 pb-6">
-          <div className="flex items-center gap-2">
-            <div className="flex-1 min-w-0"><SearchField value={query} onChange={setQuery} ariaLabel={`Search ${t.customers.toLowerCase()}`} placeholder={['Search name, phone or wallet', 'Search']} /></div>
-            {onLedgerChanged && !adding && (
-              <button type="button" onClick={() => setAdding(true)} aria-label={`Add ${t.customer.toLowerCase()}`}
-                className="shrink-0 inline-flex items-center gap-1.5 h-11 px-3.5 rounded-full bg-brand text-white text-[13px] font-semibold active:opacity-90"><Plus className="size-4" /> Add</button>
-            )}
-          </div>
-          {adding && <AddCustomerForm onCancel={() => setAdding(false)} onAdded={c => { setAdding(false); onLedgerChanged?.(); setSelected(`l:${c.id}`) }} />}
-          {customers.length > 0 && (
-            <div className="grid grid-cols-3 gap-2">
-              {stat(`Paid · ${customers.length}`, money(customers.reduce((s, c) => s + c.total, 0)))}
-              {stat('Repeat', `${repeatCount(customers)} of ${customers.length}`)}
-              {/* Tap: who owes you, most first (the Owes you chip). Bills + credit book. */}
-              {stat('Owes you', money(outstanding), outstanding > 0 ? 'text-warning' : 'text-text-primary', outstanding > 0 ? () => { setQuery(''); setSortBy('owed') } : undefined)}
-            </div>
-          )}
-          {customers.length > 1 && (
-            <div className="-mx-5 px-5 overflow-x-auto no-scrollbar">
-              <div className="flex gap-2 w-max" role="radiogroup" aria-label={`Sort ${t.customers.toLowerCase()}`}>
-                {CUSTOMER_SORTS.map(o => (
-                  <button key={o.id} type="button" role="radio" aria-checked={sortBy === o.id} onClick={() => setSortBy(o.id)}
-                    className={`rounded-full px-3.5 min-h-[34px] text-xs font-semibold whitespace-nowrap transition-colors ${sortBy === o.id ? 'bg-brand text-white' : 'bg-surface border border-border text-text-secondary'}`}>
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          {loading && customers.length === 0 ? <ListSkeleton rows={5} /> : shown.length === 0 ? (
-            <div className="flex flex-col items-center text-center py-16">
-              <p className="text-sm font-medium text-text-secondary">{q ? `No ${t.customer.toLowerCase()} matches` : customers.length ? 'Nobody owes you' : `No ${t.customers.toLowerCase()} yet`}</p>
-              {!q && <p className="text-xs text-text-muted mt-1">{customers.length ? 'Unpaid bills and credit show up here.' : 'People who pay you show up here. Tap Add for someone who buys on credit.'}</p>}
-              {customers.length > 0 && (q || sortBy === 'owed') && (
-                <button type="button" onClick={() => { setQuery(''); setSortBy('spent') }}
-                  className="mt-4 h-10 px-4 rounded-full text-[14px] font-semibold text-white bg-brand active:opacity-90">
-                  Show all {customers.length} {(customers.length === 1 ? t.customer : t.customers).toLowerCase()}
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="rounded-2xl bg-surface soft-card overflow-hidden divide-y divide-border">
-              {shown.map(c => {
-                const k = khata.get(c.key)
-                const due = owedOf(c.key)
-                return (
-                  <button key={c.key} type="button" onClick={() => setSelected(c.key)} aria-current={split && c.key === selected ? 'true' : undefined}
-                    className={`w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20 ${split && c.key === selected ? 'bg-brand/10' : ''}`}>
-                    {avatar(c, 42)}
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-semibold text-text-primary truncate">{c.name}</span>
-                      <span className="block text-xs text-text-muted truncate">{c.payments.length || !k?.open ? sub(c) : `${k.open} open ${(k.open === 1 ? t.order : t.orders).toLowerCase()}`} · {timeAgo(c.last)}</span>
-                    </span>
-                    <span className="flex flex-col items-end shrink-0">
-                      {(c.payments.length > 0 || due <= 0) && <span className="text-sm font-semibold tabular-nums text-text-primary">{money(c.total)}</span>}
-                      {due > 0 && <span className={`text-[12px] font-semibold tabular-nums ${k?.overdue ? 'text-danger' : 'text-warning'}`}>{money(due)} due</span>}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-        </div>
-  )
-
-  const screen = (
-    <BusinessScreen open={open} title={current && !split ? current.name : title} onBack={current && !split ? () => setSelected(null) : onBack} step={split ? '' : current?.key ?? ''}
-      action={onChats && (!current || split) ? (
-        <button type="button" onClick={onChats} aria-label={chatsUnread ? `Chats, ${chatsUnread} unread` : 'Chats'}
-          className="relative ml-auto inline-flex items-center gap-1.5 min-h-[36px] px-3.5 rounded-full bg-surface border border-border text-[13px] font-semibold text-text-primary active:bg-border/30">
-          <MessageCircle className="size-4 text-brand-text" /> Chats
-          {chatsUnread > 0 && <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-white text-[12px] font-bold inline-flex items-center justify-center">{chatsUnread > 99 ? '99+' : chatsUnread}</span>}
-        </button>
-      ) : undefined}>
-      {current && !split ? detailView : listView}
-    </BusinessScreen>
-  )
-  if (!split) return screen
-  // Desktop: the chosen customer in the right column (detailTarget).
-  return <>{screen}{createPortal(current ? (
-    <div className="rounded-[20px] bg-card border border-card-border min-h-full">
-      <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-1">
-        <p className="text-[15px] font-bold text-text-primary truncate">{current.name}</p>
-        <button type="button" onClick={() => setSelected(null)} aria-label="Close" className="size-8 rounded-full flex items-center justify-center hover:bg-surface">
-          <X className="size-4 text-text-muted" />
-        </button>
-      </div>
-      {detailView}
-    </div>
-  ) : emptyDetail ?? null, detailTarget!)}</>
-}
-
 /** After a reminder: a card in your chat with the customer, under the bill
  *  they pay from (28 Nov). Best effort - the notification already went. */
-function sendReminderCard(i: MerchantIntent) {
+export function sendReminderCard(i: MerchantIntent) {
   if (!i.customerUserId) return
   const shop = getRegisteredBusinessName() || 'your shop'
   const d = dueText(i.dueDate, true)
