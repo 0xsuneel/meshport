@@ -39,8 +39,11 @@ export function SplitsPage() {
           <div style={subStyle}>You split {money(s.total)} · {s.paidCount} of {s.requests} paid back</div>
         </div>
         <div style={{ textAlign: 'right' }}>
-          <div style={{ ...amountStyle, color: done ? 'var(--text-secondary)' : 'var(--brand-text)' }}>{done ? money(s.total - s.myShare) : `+${money(s.owedLeft)}`}</div>
-          <div style={subStyle}>{done ? 'settled' : 'owed'}</div>
+          {/* Closed with a share cancelled: what came back isn't the full amount, so no figure. */}
+          {(!done || s.paidCount >= s.requests) && (
+            <div style={{ ...amountStyle, color: done ? 'var(--text-secondary)' : 'var(--brand-text)' }}>{done ? money(s.total - s.myShare) : `+${money(s.owedLeft)}`}</div>
+          )}
+          <div style={subStyle}>{done ? (s.paidCount >= s.requests ? 'settled' : 'closed') : 'owed'}</div>
         </div>
       </button>
     ) })

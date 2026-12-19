@@ -82,7 +82,7 @@ export function SplitDetailPage() {
     for (const g of s.groupSplits) out.push({ kind: 'split', at: g.createdAt, g })
     for (const m of msgs) out.push({ kind: 'msg', at: m.created_at, m })
     out.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0))
-    if (isSettled(s)) out.push({ kind: 'event', at: '', text: 'All settled 🎉' })
+    if (isSettled(s)) out.push({ kind: 'event', at: '', text: s.paidCount >= s.requests ? 'All settled 🎉' : 'Closed · nothing left to collect' })
     return out
   }, [s, msgs])
 
@@ -140,6 +140,9 @@ export function SplitDetailPage() {
   const settled = isSettled(s)
   const mine = s.members.find(m => m.isMe) ?? null
   const owedTotal = s.members.reduce((a, m) => a + m.amount, 0)
+  // What actually came back (a cancelled share paid nothing): shown once settled.
+  // A share marked paid (or "Mark as received") counts in full.
+  const receivedTotal = s.members.reduce((a, m) => a + (m.status === 'paid' ? m.amount : (Number(m.received) || 0)), 0)
   // Everyone else in this group (a new split expense starts with them).
   const groupPeople = [
     ...(!s.isCreator && s.creator.username ? [{ username: s.creator.username, name: s.creator.name, avatar: s.creator.avatar }] : []),
@@ -168,7 +171,7 @@ export function SplitDetailPage() {
             <div style={{ flex: 1, minWidth: 0 }}>
               {s.isCreator ? (<>
                 <div style={subStyle}>{settled ? 'All settled' : 'You get back'}</div>
-                <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)' }}>{settled ? money(owedTotal) : money(s.owedLeft)}{!settled && <span style={{ ...subStyle, fontSize: 13, fontWeight: 600 }}> left of {money(owedTotal)}</span>}</div>
+                <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)' }}>{settled ? money(Math.min(receivedTotal, owedTotal)) : money(s.owedLeft)}{!settled && <span style={{ ...subStyle, fontSize: 13, fontWeight: 600 }}> left of {money(owedTotal)}</span>}</div>
               </>) : (<>
                 <div style={subStyle}>{s.creator.name ?? 'Someone'} paid {money(s.total)} · your share</div>
                 <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)' }}>{money(mine?.amount ?? 0)}</div>

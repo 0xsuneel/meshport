@@ -133,7 +133,7 @@ export function PayPage() {
   const handlePay = () => {
     const walletAddr = recipient?.wallet_address
     const toParam = `${clean}|${walletAddr}|${recipient?.display_name || clean}|${recipient?.avatar_url || ''}`
-    const sendUrl = `/pay?to=${encodeURIComponent(toParam)}${requestedAmount ? `&amount=${encodeURIComponent(requestedAmount)}` : ''}${token !== 'USDC' ? `&token=${token}` : ''}`
+    const sendUrl = `/pay?to=${encodeURIComponent(toParam)}${requestedAmount ? `&amount=${encodeURIComponent(requestedAmount)}` : ''}${token !== 'USDC' ? `&token=${token}` : ''}${personal ? '&personal=1' : ''}`
     if (isAuthenticated) {
       navigate(sendUrl, { state: { returnTo: '/payment-link' } })
     } else {

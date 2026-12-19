@@ -118,7 +118,11 @@ const num = (v: unknown) => Number(v) || 0
 export function paidOf(s: { requests: number; paidCount: number }): { paid: number; of: number } {
   return { paid: s.paidCount + 1, of: s.requests + 1 }
 }
-export const isSettled = (s: { requests: number; paidCount: number }) => s.requests > 0 && s.paidCount >= s.requests
+/** Nothing left to collect: every share paid, or (where owedLeft is known)
+ *  the shares not paid were cancelled or ran out - such a split used to stay
+ *  under Open forever showing "+$0.00 owed". */
+export const isSettled = (s: { requests: number; paidCount: number; owedLeft?: number }) =>
+  s.requests > 0 && (s.paidCount >= s.requests || (s.owedLeft !== undefined && s.owedLeft <= 1e-9))
 export const memberOpen = (m: Pick<SplitMember, 'status'>) => m.status === 'pending' || m.status === 'partially_paid'
 
 function normSummary(d: any): SplitSummary {

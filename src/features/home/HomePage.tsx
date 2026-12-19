@@ -187,8 +187,11 @@ function MyQrCard({ walletAddress, username, scrollContainerRef }: { walletAddre
     // filled in; one that doesn't still reads the address. MeshPort's scanner
     // finds the account by its wallet address. The Collect (amount) QR keeps
     // the pay page link.
-    if (!activeAmount) return arcAddressUri(walletAddress)
     const u = (username || '').replace(/\.arc$/, '')
+    // A business's bare address is its shop to MeshPort's scanner: its own
+    // (Personal) QR is the ?personal=1 link, so it stays a normal payment.
+    if (!activeAmount && businessAccount && u) return personalPayLink(u, true)
+    if (!activeAmount) return arcAddressUri(walletAddress)
     if (u) return `${APP_URL}/paylink/${u}${activeAmount ? `?amount=${encodeURIComponent(activeAmount)}` : ''}`
     try {
       const wei = parseUnits(activeAmount, 18)

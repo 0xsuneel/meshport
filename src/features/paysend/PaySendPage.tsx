@@ -347,10 +347,13 @@ export function PaySendPage() {
     return () => { cancelled = true }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   }, [recipient?.id, recipient?.walletAddress, merchantPayCode])
+  // A business's Personal QR or link (?personal=1): a normal payment to the
+  // account, not a store sale - so it isn't shown or recorded as the shop.
+  const personalPay = searchParams.get('personal') === '1'
   useEffect(() => {
     setBiz(null)
     const r = recipient
-    if (!r || merchantPayCode) return
+    if (!r || merchantPayCode || personalPay) return
     let cancelled = false
     void (async () => {
       let username = r.isUsername ? r.display.replace(/\.arc$/i, '') : null

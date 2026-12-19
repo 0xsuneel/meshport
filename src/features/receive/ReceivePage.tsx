@@ -97,7 +97,9 @@ export function ReceivePage() {
   // Arc fills in the address and network, one that doesn't still reads the
   // address, and MeshPort's scanner finds the account by its wallet. A shop's
   // QR keeps its pay page link (amount page, payment recorded for the store).
-  const qrData = (!shopQr || !displayUsername) && walletAddress ? arcAddressUri(walletAddress) : paymentLink
+  // A business's Personal QR is the ?personal=1 link instead: its bare address
+  // reads as its shop to MeshPort's scanner (a store sale, no chat card).
+  const qrData = !business && walletAddress ? arcAddressUri(walletAddress) : paymentLink
 
   // Generate QR. Retry bumps qrAttempt: clearing the error alone brought back
   // an empty canvas and never drew it again (Download / Share stayed off).

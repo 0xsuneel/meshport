@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/Button'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { formatAmount } from '@/lib/utils'
 import { getReadySigner } from '@/lib/paymentReadiness'
+import { loadAssetSlot, saveAssetSlot } from '@/lib/assetSlot'
+import { readArcBalanceOrThrow } from '@/blockchain/BlockchainManager'
 import { earnDeposit, earnErrorText, earnWithdraw, getPositions, listVaults, type EarnPosition, type EarnVault } from '@/lib/earn'
 
 // Earn (15 Dec 2026): Circle's App Kit vaults on Arc that pay an APY.
@@ -44,11 +46,23 @@ export function SavePage() {
   const isDesktop = useMediaQuery('(min-width: 980px)')
   const walletAddress = useAuthStore(s => s.walletAddress)
   const balance = useWalletStore(s => s.balance)
+  const [move, setMove] = useState<MoveSheet | null>(null)
+  // The wallet's EURC on Arc, the cap for an EURC vault deposit (there was
+  // none, so any amount could be entered and failed on-chain). Last known
+  // amount first, then a fresh read; null until either is known.
+  const [eurcBalance, setEurcBalance] = useState<number | null>(() => walletAddress ? loadAssetSlot(walletAddress).eurc : null)
+  useEffect(() => {
+    if (!walletAddress) return
+    let live = true
+    readArcBalanceOrThrow(walletAddress, 'EURC')
+      .then(v => { if (live) { setEurcBalance(v); saveAssetSlot(walletAddress, { eurc: v }) } })
+      .catch(() => {})
+    return () => { live = false }
+  }, [walletAddress, move])
 
   const [vaults, setVaults] = useState<EarnVault[] | null>(null)
   const [positions, setPositions] = useState<EarnPosition[]>([])
   const [error, setError] = useState('')
-  const [move, setMove] = useState<MoveSheet | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -60,10 +74,14 @@ export function SavePage() {
   }, [])
   useEffect(() => { void load() }, [load])
 
-  const total = positions.reduce((s, p) => s + p.balance, 0)
-  const earned = positions.reduce((s, p) => s + (p.earned ?? 0), 0)
+  // Dollar figures add USDC positions only: €100 in an EURC vault is not $100.
+  // EURC savings get their own line under the total.
+  const usdPositions = positions.filter(p => p.asset !== 'EURC')
+  const eurTotal = positions.filter(p => p.asset === 'EURC').reduce((s, p) => s + p.balance, 0)
+  const total = usdPositions.reduce((s, p) => s + p.balance, 0)
+  const earned = usdPositions.reduce((s, p) => s + (p.earned ?? 0), 0)
   // Balance-weighted APY across positions, and what that pays over a year.
-  const avgApy = total > 0 ? positions.reduce((s, p) => s + p.balance * p.apy, 0) / total : 0
+  const avgApy = total > 0 ? usdPositions.reduce((s, p) => s + p.balance * p.apy, 0) / total : 0
   const perYear = total * avgApy
 
   return (
@@ -87,7 +105,10 @@ export function SavePage() {
             {total > 0 && <span style={{ fontSize: 12, fontWeight: 700, padding: '5px 10px', borderRadius: 99, background: 'rgba(255,255,255,.14)' }}>{pct(avgApy)} avg APY</span>}
           </div>
           <div style={{ fontSize: 32, fontWeight: 800, margin: '6px 0 4px', fontVariantNumeric: 'tabular-nums' }}>{vaults == null ? '…' : money(total)}</div>
-          <div style={{ fontSize: 13, opacity: .85 }}>{positions.length > 0 ? `In ${positions.length} vault${positions.length === 1 ? '' : 's'} on Arc` : 'Put USDC to work in a vault on Arc'}</div>
+          <div style={{ fontSize: 13, opacity: .85 }}>
+            {positions.length > 0 ? `In ${positions.length} vault${positions.length === 1 ? '' : 's'} on Arc` : 'Put USDC to work in a vault on Arc'}
+            {eurTotal > 0 ? ` · plus €${formatAmount(eurTotal)} in EURC` : ''}
+          </div>
           <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,.16)', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr' }}>
             {[
               { k: 'Earned', v: `+${money(earned)}`, color: earned > 0 ? '#7EE0A8' : undefined },
@@ -122,7 +143,8 @@ export function SavePage() {
               </div>
               {v && (
                 <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-                  <button style={btn(true)} onClick={() => setMove({ kind: 'in', vault: v })}>Deposit</button>
+                  {/* A vault no longer open for deposits: Withdraw only. */}
+                  {v.active && <button style={btn(true)} onClick={() => setMove({ kind: 'in', vault: v })}>Deposit</button>}
                   <button style={btn(false)} onClick={() => setMove({ kind: 'out', vault: v, position: p })}>Withdraw</button>
                 </div>
               )}
@@ -133,7 +155,7 @@ export function SavePage() {
         {!(error && vaults?.length === 0) && <SectionTitle>{positions.length ? 'MORE VAULTS' : 'VAULTS ON ARC'}</SectionTitle>}
         {vaults == null
           ? [0, 1].map(i => <div key={i} className="mp-skel" style={{ ...card, height: 74, marginBottom: 12 }} />)
-          : vaults.filter(v => !positions.some(p => p.vaultAddress === v.address)).map(v => (
+          : vaults.filter(v => v.active && !positions.some(p => p.vaultAddress === v.address)).map(v => (
             <button key={v.address} onClick={() => setMove({ kind: 'in', vault: v })}
               style={{ ...card, width: '100%', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', textAlign: 'left' }}>
               <Tile>{v.asset === 'EURC' ? '€' : '📈'}</Tile>
@@ -144,7 +166,7 @@ export function SavePage() {
               <span style={{ color: 'var(--text-secondary)', fontSize: 18 }}>›</span>
             </button>
           ))}
-        {vaults != null && vaults.length === 0 && !error && (
+        {vaults != null && !vaults.some(v => v.active) && !error && (
           <div style={{ ...card, fontSize: 14, color: 'var(--text-secondary)', textAlign: 'center' }}>No vaults are open on Arc right now.</div>
         )}
         <p style={{ fontSize: 12, color: 'var(--text-secondary)', textAlign: 'center', margin: '12px 8px 0' }}>
@@ -152,15 +174,15 @@ export function SavePage() {
         </p>
       </div>
 
-      <MoveSheetView move={move} balance={balance} isDesktop={isDesktop} walletAddress={walletAddress}
+      <MoveSheetView move={move} balance={balance} eurcBalance={eurcBalance} isDesktop={isDesktop} walletAddress={walletAddress}
         onClose={() => setMove(null)}
         onDone={async () => { setMove(null); setVaults(null); await load() }} />
     </div>
   )
 }
 
-function MoveSheetView({ move, balance, isDesktop, onClose, onDone, walletAddress }: {
-  move: MoveSheet | null; balance: number; isDesktop: boolean
+function MoveSheetView({ move, balance, eurcBalance, isDesktop, onClose, onDone, walletAddress }: {
+  move: MoveSheet | null; balance: number; eurcBalance: number | null; isDesktop: boolean
   onClose: () => void; onDone: () => Promise<void>; walletAddress: string | null
 }) {
   const [value, setValue] = useState('')
@@ -175,9 +197,9 @@ function MoveSheetView({ move, balance, isDesktop, onClose, onDone, walletAddres
   const info = useMemo(() => {
     if (!move) return null
     return move.kind === 'in'
-      ? { title: `Deposit to ${move.vault.name}`, max: move.vault.asset === 'USDC' ? balance : Infinity, maxLabel: 'Available', cta: 'Deposit', note: `${pct(move.vault.apy)} APY now. Rates change and aren't guaranteed; some vaults lock deposits for a while.` }
+      ? { title: `Deposit to ${move.vault.name}`, max: move.vault.asset === 'USDC' ? balance : (eurcBalance ?? Infinity), maxLabel: 'Available', cta: 'Deposit', note: `${pct(move.vault.apy)} APY now. Rates change and aren't guaranteed; some vaults lock deposits for a while.` }
       : { title: `Withdraw from ${move.vault.name}`, max: move.position?.balance ?? 0, maxLabel: 'In this vault', cta: 'Withdraw', note: 'Goes back to your wallet on Arc. The first withdrawal from a vault asks for two confirmations.' }
-  }, [move, balance])
+  }, [move, balance, eurcBalance])
 
   if (!move || !info) return <ActionSheet open={false} onClose={onClose} isDesktop={isDesktop}>{null}</ActionSheet>
   const n = Number(value) || 0

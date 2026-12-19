@@ -14,6 +14,9 @@ export interface EarnVault {
   apy: number
   /** What the vault can pay out right now; 0 can mean "unknown". */
   available: number
+  /** Open for new deposits (Arc: status 'active'). A vault that isn't still
+   *  holds its savers' money and is listed so they can see and withdraw it. */
+  active: boolean
 }
 
 export interface EarnPosition {
@@ -46,9 +49,11 @@ export async function listVaults(): Promise<EarnVault[]> {
   const r = await k.earn.exploreVaults({ chain: EARN_CHAIN, sortBy: 'apy' })
   return (r?.vaults ?? [])
     // Arc docs: only deposit into a vault whose status is 'active' - a
-    // 'low_liquidity' one may not have enough to pay withdrawals.
-    .filter((v: any) => (v.asset === 'USDC' || v.asset === 'EURC') && (v.liquidityProfile?.status ?? v.status ?? 'active') === 'active')
+    // 'low_liquidity' one may not have enough to pay withdrawals. Others stay
+    // in the list (active: false) so money already in one isn't hidden.
+    .filter((v: any) => v.asset === 'USDC' || v.asset === 'EURC')
     .map((v: any) => ({
+      active: (v.liquidityProfile?.status ?? v.status ?? 'active') === 'active',
       address: v.address ?? v.vaultAddress,
       name: v.name,
       asset: v.asset,

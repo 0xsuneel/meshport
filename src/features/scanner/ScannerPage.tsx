@@ -55,6 +55,8 @@ export function ScannerPage({ embedded }: { embedded?: EmbeddedScan } = {}) {
   const [scannedAmount, setScannedAmount] = useState<string | null>(null)
   // The token a Receive QR asks for (?token=EURC|cirBTC), carried into Pay.
   const [scannedToken, setScannedToken] = useState<string | null>(null)
+  // A business's Personal QR (?personal=1): Pay is told, so it's a normal payment.
+  const [scannedPersonal, setScannedPersonal] = useState(false)
   // The network a wallet QR names, when it isn't Arc ("Base", "Solana").
   const [scannedChain, setScannedChain] = useState<string | null>(null)
   const [resolving, setResolving] = useState(false)
@@ -239,6 +241,7 @@ export function ScannerPage({ embedded }: { embedded?: EmbeddedScan } = {}) {
     setResolvedUser(null)
     setScannedAmount(null)
     setScannedToken(null)
+    setScannedPersonal(false)
     setScannedChain(null)
 
     try {
@@ -325,6 +328,7 @@ export function ScannerPage({ embedded }: { embedded?: EmbeddedScan } = {}) {
         try {
           const urlObj = new URL(value.startsWith('http') ? value : 'https://' + value)
           personalQr = urlObj.searchParams.get('personal') === '1'
+          setScannedPersonal(personalQr)
           // A business's Shop QR (/paylink/<username>[?store=]) - checked below.
           const seg = urlObj.pathname.split('/').filter(Boolean)
           // A business's Personal QR (?personal=1) is a normal payment, not the shop.
@@ -513,6 +517,15 @@ export function ScannerPage({ embedded }: { embedded?: EmbeddedScan } = {}) {
       return
     }
 
+    if (embedded && !walletMode && scannedPersonal) {
+      // Pay's own scanner (desktop): open Pay afresh on the personal link.
+      const to = resolvedUser.username
+        ? `${resolvedUser.username}|${resolvedUser.wallet_address}|${resolvedUser.display_name}|${resolvedUser.avatar_url || ''}`
+        : resolvedUser.wallet_address
+      embedded.onClose()
+      navigate(`/pay?to=${encodeURIComponent(to)}${scannedAmount ? `&amount=${encodeURIComponent(scannedAmount)}` : ''}${scannedToken ? `&token=${scannedToken}` : ''}&personal=1`)
+      return
+    }
     if (embedded) {
       if (walletMode) embedded.onWallet?.(resolvedUser.wallet_address)
       else embedded.onPay?.(resolvedUser.username
@@ -531,14 +544,14 @@ export function ScannerPage({ embedded }: { embedded?: EmbeddedScan } = {}) {
       ? `${resolvedUser.username}|${resolvedUser.wallet_address}|${resolvedUser.display_name}|${resolvedUser.avatar_url || ''}`
       : resolvedUser.wallet_address
 
-    if (scannedAmount || scannedToken) {
+    if (scannedAmount || scannedToken || scannedPersonal) {
       // Route through the SAME `?to=&amount=` URL param path PayPage.tsx's
       // "Pay on Arc" links already use - PaySendPage already fully supports
       // it (parses `to` with the identical compound format, then applies
       // `amount` once the recipient resolves). The `sendRecipient` store
       // path below carries no amount slot at all, which is exactly why
       // this was previously lost.
-      navigate(`/pay?to=${encodeURIComponent(compound)}${scannedAmount ? `&amount=${encodeURIComponent(scannedAmount)}` : ''}${scannedToken ? `&token=${scannedToken}` : ''}`, { state: { returnTo: '/' } })
+      navigate(`/pay?to=${encodeURIComponent(compound)}${scannedAmount ? `&amount=${encodeURIComponent(scannedAmount)}` : ''}${scannedToken ? `&token=${scannedToken}` : ''}${scannedPersonal ? '&personal=1' : ''}`, { state: { returnTo: '/' } })
       return
     }
 
@@ -550,6 +563,7 @@ export function ScannerPage({ embedded }: { embedded?: EmbeddedScan } = {}) {
     setResolvedUser(null)
     setScannedAmount(null)
     setScannedToken(null)
+    setScannedPersonal(false)
     setScannedChain(null)
     setError(null)
     setUploadError(null)
