@@ -2,13 +2,15 @@
 // taking payments (stores, staff, customers, reports, payouts, cash out,
 // profile and limits, voice alerts, help, activity log). Opened from the home tile and
 // the header's menu button.
-import { ChevronRight, Store, Users, UserRound, BarChart2, Send, Banknote, ShieldCheck, Mic, HelpCircle, History, SendHorizontal, ArrowLeftRight, Globe, Settings, SlidersHorizontal, CalendarClock, QrCode, Link2, BookOpen, Clock, ScanLine, Gauge, Lock, Palette, Languages, FileText, Info, LogOut, Star, Gift } from 'lucide-react'
+import { ChevronRight, Store, Users, UserRound, BarChart2, Send, Banknote, ShieldCheck, Mic, HelpCircle, History, SendHorizontal, ArrowLeftRight, Globe, Settings, SlidersHorizontal, CalendarClock, QrCode, Link2, BookOpen, Clock, ScanLine, Gauge, Lock, Palette, Languages, FileText, Info, LogOut, Star, Gift, ShoppingCart, LayoutDashboard, Package } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { BusinessScreen } from './ui'
 
 export type ToolId = 'team' | 'customers' | 'reports' | 'activity' | 'payouts' | 'cashout' | 'profile' | 'voice' | 'help'
   // Account tab (27 Nov): links out of Business - pay, swap, cross-chain, the app's settings.
   | 'pay' | 'swap' | 'multichain' | 'settings' | 'summaries' | 'counters' | 'links' | 'credit' | 'attendance' | 'checkqr' | 'limits' | 'paysettings' | 'reviews' | 'offers'
+  // Shop counter (19 Dec).
+  | 'checkout' | 'counter' | 'products'
   // App settings (28 Nov).
   | 'appsettings' | 'security' | 'appearance' | 'language' | 'legal' | 'about' | 'logout' | 'country'
 
@@ -16,6 +18,7 @@ const ICONS: Record<ToolId, React.ElementType> = {
   team: Store, reviews: Star, offers: Gift, customers: UserRound, reports: BarChart2, activity: History, payouts: Send, cashout: Banknote, profile: ShieldCheck, voice: Mic, help: HelpCircle,
   pay: SendHorizontal, swap: ArrowLeftRight, multichain: Globe, settings: Settings, summaries: CalendarClock, counters: QrCode, links: Link2, credit: BookOpen, attendance: Clock, checkqr: ScanLine, limits: Gauge, paysettings: SlidersHorizontal,
   appsettings: Settings, security: Lock, appearance: Palette, language: Languages, legal: FileText, about: Info, logout: LogOut, country: Globe,
+  checkout: ShoppingCart, counter: LayoutDashboard, products: Package,
 }
 
 export type ToolRow = { id: ToolId; label: string; hint: string }

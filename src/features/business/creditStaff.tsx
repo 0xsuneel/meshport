@@ -2,11 +2,11 @@
 // (28 Nov).
 import { SearchField } from '@/components/ui/SearchField'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Plus, Trash2, MessageCircle, Link2, ScanLine, ShieldCheck, ShieldAlert, ImagePlus, BookOpen } from 'lucide-react'
+import { Plus, Trash2, MessageCircle, Link2, ScanLine, ShieldCheck, ShieldAlert, ImagePlus, BookOpen, FileText } from 'lucide-react'
 import jsQR from 'jsqr'
 import { useUIStore } from '@/store'
 import { errorText } from '@/lib/errorText'
-import { addLedgerEntry, deleteLedgerCustomer, deleteLedgerEntry, ledgerBalance, saveLedgerCustomer, type LedgerCustomer, type LedgerEntry } from '@/lib/businessLedger'
+import { addLedgerEntry, deleteLedgerCustomer, deleteLedgerEntry, ledgerBalance, saveLedgerCustomer, type LedgerCustomer, type LedgerEntry, type PayMethod } from '@/lib/businessLedger'
 import { createPaymentRequest, paymentLink } from '@/lib/merchantPay'
 import { contactOf } from '@/lib/shareLinks'
 import { checkQr, type QrCheck } from '@/lib/qrCheck'
@@ -42,6 +42,7 @@ export function CreditBookScreen({ open, onBack, customers, entries, storeName, 
   const toast = useUIStore(s => s.showToastMessage)
   const [view, setView] = useState<{ k: 'list' } | { k: 'add' } | { k: 'one'; id: string } | { k: 'entry'; id: string; kind: 'credit' | 'payment' }>({ k: 'list' })
   const [form, setForm] = useState({ name: '', contact: '', amount: '', note: '' })
+  const [method, setMethod] = useState<PayMethod>('cash')
   const [busy, setBusy] = useState(false)
   const bal = (id: string) => ledgerBalance(entries, id)
   const rows = useMemo(() => [...customers].map(c => ({ c, b: bal(c.id), last: entries.find(e => e.customerId === c.id)?.createdAt ?? c.createdAt }))
@@ -65,7 +66,7 @@ export function CreditBookScreen({ open, onBack, customers, entries, storeName, 
   const addEntry = async () => {
     if (view.k !== 'entry') return
     setBusy(true)
-    try { await addLedgerEntry(view.id, view.kind, Number(form.amount), form.note); onChanged(); setView({ k: 'one', id: view.id }); setForm(f => ({ ...f, amount: '', note: '' })) }
+    try { await addLedgerEntry(view.id, view.kind, Number(form.amount), form.note, view.kind === 'payment' ? method : null); onChanged(); setView({ k: 'one', id: view.id }); setForm(f => ({ ...f, amount: '', note: '' })) }
     catch (e) { toast(errorText(e, 'Could not save'), 'error') } finally { setBusy(false) }
   }
   // A pay link for what they owe - entered in the book when it's paid.
@@ -92,13 +93,30 @@ export function CreditBookScreen({ open, onBack, customers, entries, storeName, 
     } catch (e) { toast(errorText(e, 'Could not make the pay link'), 'error') }
   }
 
+  // Statement: every entry with the balance after it, oldest first.
+  const withBalance = (id: string) => {
+    let run = 0
+    return entries.filter(e => e.customerId === id).slice().reverse().map(e => { run = Math.round((run + (e.kind === 'credit' ? e.amount : -e.amount)) * 100) / 100; return { e, after: run } }).reverse()
+  }
+  const METHOD_LABEL: Record<PayMethod, string> = { cash: 'Cash', card: 'Card', usdc: 'USDC', other: 'Other' }
+  const shareStatement = async (c: LedgerCustomer) => {
+    const rows = withBalance(c.id).slice().reverse()
+    const text = [`${storeName} · Statement for ${c.name}`, new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }), '',
+      ...rows.map(({ e, after }) => `${new Date(e.createdAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })} · ${e.kind === 'credit' ? 'Credit' : `Paid${e.method ? ` (${METHOD_LABEL[e.method]})` : ''}`}${e.note ? ` · ${e.note}` : ''} · ${e.kind === 'credit' ? '+' : '−'}${usd(e.amount)} · Balance ${usd(after)}`),
+      '', bal(c.id) > 0 ? `To pay: ${usd(bal(c.id))}` : bal(c.id) < 0 ? `Advance held: ${usd(bal(c.id))}` : 'All settled - thank you!'].join('\n')
+    const phone = contactOf(c.contact).phone
+    if (phone) { window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank'); return }
+    if (navigator.share) { try { await navigator.share({ text }); return } catch (e: any) { if (e?.name === 'AbortError') return } }
+    try { await navigator.clipboard.writeText(text); toast('Statement copied', 'success') } catch { toast('Could not copy', 'error') }
+  }
+
   const title = view.k === 'add' ? 'Add customer' : view.k === 'entry' ? (view.kind === 'credit' ? 'Gave credit' : 'Got paid') : one ? one.name : 'Credit book'
   return (
     <BusinessScreen open={open} title={title} onBack={back} step={view.k === 'list' ? '' : view.k}
       footer={view.k === 'list' ? <Primary onClick={() => setView({ k: 'add' })}><span className="inline-flex items-center gap-1.5"><Plus className="size-4" /> Add customer</span></Primary>
         : view.k === 'add' ? <Primary busy={busy} disabled={!form.name.trim()} onClick={() => void addCustomer()}>Add</Primary>
         : view.k === 'entry' ? <Primary busy={busy} disabled={!(Number(form.amount) > 0)} tone={view.kind === 'credit' ? 'credit' : 'paid'} onClick={() => void addEntry()}>{view.kind === 'credit' ? 'Save credit' : 'Save payment'}</Primary>
-        : one ? <div className="grid grid-cols-2 gap-2.5"><Primary tone="credit" onClick={() => setView({ k: 'entry', id: one.id, kind: 'credit' })}>Gave credit</Primary><Primary tone="paid" onClick={() => setView({ k: 'entry', id: one.id, kind: 'payment' })}>Got paid</Primary></div> : undefined}>
+        : one ? <div className="grid grid-cols-2 gap-2.5"><Primary tone="credit" onClick={() => setView({ k: 'entry', id: one.id, kind: 'credit' })}>Gave credit</Primary><Primary tone="paid" onClick={() => { setMethod('cash'); setForm(f => ({ ...f, amount: bal(one.id) > 0 ? String(bal(one.id)) : '' })); setView({ k: 'entry', id: one.id, kind: 'payment' }) }}>Got paid</Primary></div> : undefined}>
       {view.k === 'list' && (
         <div className="px-5 pt-1 pb-6 flex flex-col gap-3">
           <div className={`${card} grid grid-cols-2 px-4 py-3.5`}>
@@ -154,20 +172,22 @@ export function CreditBookScreen({ open, onBack, customers, entries, storeName, 
               </div>
             )}
           </div>
-          <p className="text-[13px] font-semibold text-text-secondary px-0.5">Entries</p>
+          <div className="flex items-center justify-between px-0.5"><p className="text-[13px] font-semibold text-text-secondary">Entries</p>
+            {entries.some(e => e.customerId === one.id) && <button type="button" onClick={() => void shareStatement(one)} className="inline-flex items-center gap-1 text-[13px] font-bold text-brand-text"><FileText className="size-4" /> Share statement</button>}</div>
           {entries.filter(e => e.customerId === one.id).length === 0 ? <p className="text-[13px] text-text-muted px-0.5">No entries yet.</p> : (
             <div className={`${card} overflow-hidden divide-y divide-border`}>
-              {entries.filter(e => e.customerId === one.id).map(e => (
+              {withBalance(one.id).map(({ e, after }) => (
                 <div key={e.id} className="flex items-center gap-3 px-4 py-3">
-                  <span className="flex-1 min-w-0"><span className="block text-[14px] font-semibold text-text-primary truncate">{e.note || (e.kind === 'credit' ? 'Credit' : 'Payment')}</span>
+                  <span className="flex-1 min-w-0"><span className="block text-[14px] font-semibold text-text-primary truncate">{e.note || (e.kind === 'credit' ? 'Credit' : 'Payment')}{e.kind === 'payment' && e.method ? <span className="font-medium text-text-muted"> · {METHOD_LABEL[e.method]}</span> : null}</span>
                     <span className="block text-[12px] text-text-muted">{new Date(e.createdAt).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></span>
-                  <span className="text-[15px] font-extrabold tabular-nums" style={{ color: e.kind === 'credit' ? 'var(--danger-text, var(--danger))' : 'var(--success-text, #1d8b6f)' }}>{e.kind === 'credit' ? '+' : '−'}{usd(e.amount)}</span>
-                  {!e.fromPayLink && <button type="button" aria-label="Delete entry" onClick={() => void deleteLedgerEntry(e.id).then(onChanged).catch(err => toast(errorText(err, 'Could not delete'), 'error'))} className="text-text-muted"><Trash2 className="size-4" /></button>}
+                  <span className="text-right"><span className="block text-[15px] font-extrabold tabular-nums" style={{ color: e.kind === 'credit' ? 'var(--danger-text, var(--danger))' : 'var(--success-text, #1d8b6f)' }}>{e.kind === 'credit' ? '+' : '−'}{usd(e.amount)}</span>
+                    <span className="block text-[11px] text-text-muted tabular-nums">Bal {usd(after)}</span></span>
+                  {!e.fromPayLink && !e.saleId && <button type="button" aria-label="Delete entry" onClick={() => void deleteLedgerEntry(e.id).then(onChanged).catch(err => toast(errorText(err, 'Could not delete'), 'error'))} className="text-text-muted"><Trash2 className="size-4" /></button>}
                 </div>
               ))}
             </div>
           )}
-          <p className="text-[12px] text-text-muted px-0.5">A payment through the pay link is entered for you.</p>
+          <p className="text-[12px] text-text-muted px-0.5">A payment through the pay link is entered for you. Credit from a counter sale comes out if you void the sale.</p>
           <button type="button" onClick={() => void deleteLedgerCustomer(one.id).then(() => { onChanged(); setView({ k: 'list' }) }).catch(err => toast(errorText(err, 'Could not remove'), 'error'))}
             className="self-start inline-flex items-center gap-1.5 text-[14px] font-semibold text-danger"><Trash2 className="size-4" /> Remove {one.name}</button>
         </div>
@@ -179,8 +199,16 @@ export function CreditBookScreen({ open, onBack, customers, entries, storeName, 
             <div className="relative"><span className="absolute left-4 top-1/2 -translate-y-1/2 text-[20px] font-bold text-text-muted">$</span>
               <input autoFocus className={`${input} !h-14 pl-9 !text-[22px] font-extrabold tabular-nums`} value={form.amount} inputMode="decimal" placeholder="0.00" aria-label="Amount"
                 onChange={e => setForm({ ...form, amount: normalizeDecimalInput(e.target.value).replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 10) })} /></div></div>
+          {view.kind === 'payment' && (
+            <div><span className={label}>How did they pay?</span>
+              <div className="grid grid-cols-4 gap-2">{(['cash', 'card', 'usdc', 'other'] as PayMethod[]).map(m => (
+                <button key={m} type="button" aria-pressed={method === m} onClick={() => setMethod(m)}
+                  className={`h-10 rounded-xl border text-[14px] font-bold ${method === m ? 'border-brand bg-brand/10 text-brand-text' : 'border-border bg-card text-text-secondary'}`}>{METHOD_LABEL[m]}</button>
+              ))}</div>
+              <p className="text-[12px] text-text-muted mt-1.5 px-0.5">Shows as credit recovered on the Counter, not as a new sale.</p></div>
+          )}
           <div><span className={label}>{view.kind === 'credit' ? 'What did they take?' : 'Note'} <span className="font-normal text-text-muted">(optional)</span></span>
-            <input className={input} value={form.note} maxLength={140} placeholder={view.kind === 'credit' ? 'e.g. Groceries' : 'e.g. Paid in cash'} aria-label="Note" onChange={e => setForm({ ...form, note: e.target.value })} /></div>
+            <input className={input} value={form.note} maxLength={140} placeholder={view.kind === 'credit' ? 'e.g. Groceries' : 'e.g. Half of what they owe'} aria-label="Note" onChange={e => setForm({ ...form, note: e.target.value })} /></div>
         </div>
       )}
     </BusinessScreen>

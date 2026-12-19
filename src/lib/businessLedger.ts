@@ -5,7 +5,10 @@ import { supabase } from '@/lib/supabase'
 import { pageAll } from '@/lib/pageAll'
 
 export type LedgerCustomer = { id: string; name: string; contact: string | null; username: string | null; createdAt: string }
-export type LedgerEntry = { id: string; customerId: string; kind: 'credit' | 'payment'; amount: number; note: string | null; createdAt: string; fromPayLink: boolean }
+export type PayMethod = 'cash' | 'card' | 'usdc' | 'other'
+export type LedgerEntry = { id: string; customerId: string; kind: 'credit' | 'payment'; amount: number; note: string | null; createdAt: string; fromPayLink: boolean
+  /** How a payment came (null on older entries). */ method?: PayMethod | null
+  /** The counter sale a credit is from (not deleted by hand: void the sale). */ saleId?: string | null }
 
 const fail = (e: { message: string } | null) => { if (e) throw new Error(e.message.replace(/^.*?ERROR:\s*/, '')) }
 
@@ -22,7 +25,7 @@ export async function listLedger(): Promise<{ customers: LedgerCustomer[]; entri
   for (const r of [c, e]) if (r.error) fail({ message: r.error.message ?? "Couldn't load the credit book" })
   return {
     customers: c.rows.map((r: any) => ({ id: r.id, name: r.name, contact: r.contact ?? null, username: r.username ?? null, createdAt: r.created_at })),
-    entries: e.rows.map((r: any) => ({ id: r.id, customerId: r.customer_id, kind: r.kind, amount: Number(r.amount), note: r.note ?? null, createdAt: r.created_at, fromPayLink: !!r.intent_id })),
+    entries: e.rows.map((r: any) => ({ id: r.id, customerId: r.customer_id, kind: r.kind, amount: Number(r.amount), note: r.note ?? null, createdAt: r.created_at, fromPayLink: !!r.intent_id, method: r.method ?? null, saleId: r.sale_id ?? null })),
   }
 }
 
@@ -41,9 +44,10 @@ export async function deleteLedgerCustomer(id: string): Promise<void> {
   fail(error)
 }
 
-export async function addLedgerEntry(customerId: string, kind: 'credit' | 'payment', amount: number, note?: string): Promise<void> {
+export async function addLedgerEntry(customerId: string, kind: 'credit' | 'payment', amount: number, note?: string, method?: PayMethod | null): Promise<void> {
   if (!(amount > 0)) throw new Error('Enter an amount')
-  const { error } = await supabase.from('business_ledger_entries').insert({ customer_id: customerId, kind, amount: Math.round(amount * 100) / 100, note: note?.trim().slice(0, 140) || null })
+  const { error } = await supabase.from('business_ledger_entries').insert({ customer_id: customerId, kind, amount: Math.round(amount * 100) / 100, note: note?.trim().slice(0, 140) || null,
+    ...(kind === 'payment' && method ? { method } : {}) })
   fail(error)
 }
 
