@@ -26,7 +26,7 @@ describe('buildCustomers', () => {
       payments: [pay('p1', { customerUsername: 'Meera.arc', amount: 12 }), pay('p2', { customerUsername: 'leo', amount: 5 })] })
     const meera = rows.find(r => r.key === 'l:a')!
     expect(meera.total).toBe(12)
-    expect(meera.name).toBe('Meera Shah')
+    expect(meera.name).toBe('meera.arc')
     const leo = rows.find(r => r.key === 'u:leo')!
     expect(leo.saved).toBeNull()
     expect(leo.list).toBe('saved')
@@ -85,10 +85,10 @@ describe('lists', () => {
     saved: [cust('1', { name: 'zoe' }), cust('2', { name: 'Arjun', username: 'arjun' }), cust('3', { name: 'mike' })],
     payments: [pay('p1', { customerUsername: 'arjun', amount: 50, createdAt: at(2) }), pay('p2', { customerUsername: 'kiran', amount: 5, createdAt: at(15) })] })
   it('A–Z, filters and sorts', () => {
-    expect(savedList(rows, 'all', 'az').map(r => r.name)).toEqual(['Arjun', 'kiran.arc', 'mike', 'zoe'])
-    expect(savedList(rows, 'mesh', 'az').map(r => r.name)).toEqual(['Arjun', 'kiran.arc'])
+    expect(savedList(rows, 'all', 'az').map(r => r.name)).toEqual(['arjun.arc', 'kiran.arc', 'mike', 'zoe'])
+    expect(savedList(rows, 'mesh', 'az').map(r => r.name)).toEqual(['arjun.arc', 'kiran.arc'])
     expect(savedList(rows, 'off', 'az').map(r => r.name)).toEqual(['mike', 'zoe'])
-    expect(savedList(rows, 'all', 'spent')[0].name).toBe('Arjun')
+    expect(savedList(rows, 'all', 'spent')[0].name).toBe('arjun.arc')
     expect(savedList(rows, 'all', 'recent')[0].name).toBe('kiran.arc')
   })
   it('letters', () => { expect(letterOf('ravi')).toBe('R'); expect(letterOf('3 Bros')).toBe('#') })

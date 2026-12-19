@@ -190,7 +190,7 @@ export function AddCustomerForm({ onAdded, onCancel, initial = '', word = 'custo
     return () => clearTimeout(h)
   }, [find, picked, me])
   const badName = !picked && looksLikeMeshName(name)
-  const pick = (u: DbUser) => { setPicked(u); setName(u.display_name || arcHandle(u.username)); setFound([]) }
+  const pick = (u: DbUser) => { setPicked(u); setName(arcHandle(u.username)); setFound([]) }
   const add = async () => {
     setBusy(true)
     try { onAdded(await saveLedgerCustomer({ name, contact, ...(picked ? { username: picked.username, wallet: picked.wallet_address || null } : {}) })) }

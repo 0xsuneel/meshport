@@ -91,7 +91,7 @@ function EditCustomer({ row, all, onSaved, onMerged, onCancel }: {
         if (!u) { setNameErr(`No one on MeshPort is called ${typed}.arc. Leave it empty if they're not on MeshPort.`); return }
         wallet = u.wallet_address || wallet
       }
-      onSaved(await saveLedgerCustomer({ id: s?.id, name: f.name, contact: f.contact, username: linked ? row.username : typed, note: f.note,
+      onSaved(await saveLedgerCustomer({ id: s?.id, name: linked ? `${row.username}.arc` : f.name, contact: f.contact, username: linked ? row.username : typed, note: f.note,
         ...(wallet !== undefined ? { wallet } : {}) }))
     } catch (e) {
       if (e instanceof DuplicateCustomerError && e.field === 'username') setClash(all.find(c => c.username === cleanMeshName(f.username)) ?? null)
@@ -115,11 +115,12 @@ function EditCustomer({ row, all, onSaved, onMerged, onCancel }: {
   )
   return (
     <div className={`${card} p-4 flex flex-col gap-3`}>
-      <div>{field(linked ? 'Name' : 'Full name', 'name', { placeholder: 'e.g. John K', max: 80 })}
-        {badName && <p className="text-[12px] text-danger mt-1 px-0.5">{FULL_NAME_HINT}</p>}</div>
+      {!linked && <div>{field('Full name', 'name', { placeholder: 'e.g. John K', max: 80 })}
+        {badName && <p className="text-[12px] text-danger mt-1 px-0.5">{FULL_NAME_HINT}</p>}</div>}
       {field('Phone or email', 'contact', { placeholder: 'Phone (with country code) or email', max: 120, hint: '(for reminders)', mode: 'email' })}
       {linked
-        ? <div><span className={fieldLabel}>MeshPort name</span><p className="h-12 flex items-center px-4 rounded-2xl bg-border/30 text-[15px] text-text-secondary">{row.username}.arc</p></div>
+        ? <div><span className={fieldLabel}>MeshPort name</span><p className="h-12 flex items-center px-4 rounded-2xl bg-border/30 text-[15px] text-text-secondary">{row.username}.arc</p>
+            <p className="text-[12px] text-text-muted mt-1 px-0.5">On MeshPort they're shown by their MeshPort name. It can't be changed.</p></div>
         : <div>{field('MeshPort name', 'username', { placeholder: 'Only if they are on MeshPort, e.g. ravi.arc', max: 44, hint: '(optional)' })}
             {nameErr && <p className="text-[12px] text-danger mt-1 px-0.5">{nameErr}</p>}</div>}
       {field('Note', 'note', { placeholder: 'e.g. Prefers delivery after 6 PM', max: 200, hint: '(only you see it)' })}

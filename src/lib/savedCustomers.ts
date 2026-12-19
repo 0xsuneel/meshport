@@ -57,7 +57,7 @@ export function buildCustomers(p: {
   for (const c of p.saved) {
     const key = `l:${c.id}`
     const username = c.username ? meshName(c.username) : null
-    rows.set(key, blank(key, c.createdAt, { saved: c, name: c.name, username, wallet: c.wallet ?? null }))
+    rows.set(key, blank(key, c.createdAt, { saved: c, name: username ? `${username}.arc` : c.name, username, wallet: c.wallet ?? null }))
     if (username) byName.set(username, key)
     if (c.wallet) byWallet.set(c.wallet.toLowerCase(), key)
   }

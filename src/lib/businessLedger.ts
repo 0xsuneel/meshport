@@ -33,7 +33,8 @@ export async function listLedger(): Promise<{ customers: LedgerCustomer[]; entri
   }
 }
 
-const toCustomer = (r: any): LedgerCustomer => ({ id: r.id, name: r.name, contact: r.contact ?? null, username: r.username ?? null, createdAt: r.created_at,
+// A MeshPort customer is always shown by their MeshPort name; it can't be renamed.
+const toCustomer = (r: any): LedgerCustomer => ({ id: r.id, name: r.username ? `${r.username}.arc` : r.name, contact: r.contact ?? null, username: r.username ?? null, createdAt: r.created_at,
   note: r.note ?? null, wallet: r.wallet ?? null })
 
 /** "@Meera", "meera.arc" → "meera". */
@@ -53,7 +54,8 @@ export async function saveLedgerCustomer(c: { id?: string; name: string; contact
   const name = c.name.trim().slice(0, 80)
   if (!name) throw new Error('Add their name')
   if (!cleanMeshName(c.username) && looksLikeMeshName(name)) throw new Error(FULL_NAME_HINT)
-  const row: Record<string, string | null> = { name, contact: c.contact?.trim().slice(0, 120) || null, username: cleanMeshName(c.username) }
+  const mesh = cleanMeshName(c.username)
+  const row: Record<string, string | null> = { name: mesh ? `${mesh}.arc` : name, contact: c.contact?.trim().slice(0, 120) || null, username: cleanMeshName(c.username) }
   if (c.note !== undefined) row.note = c.note?.trim().slice(0, 200) || null
   if (c.wallet !== undefined) row.wallet = c.wallet?.trim().toLowerCase() || null
   const q = c.id ? supabase.from('business_ledger_customers').update(row).eq('id', c.id) : supabase.from('business_ledger_customers').insert(row)
@@ -105,7 +107,7 @@ export function ledgerBalance(entries: LedgerEntry[], customerId: string): numbe
 const E2E_LEDGER = {
   customers: [
     { id: 'k1', name: 'Ravi Kumar', contact: '+971 50 222 1188', username: null, createdAt: '2026-11-01T00:00:00Z', note: 'Prefers delivery after 6 PM' },
-    { id: 'k2', name: 'meera.arc', contact: null, username: 'meera', createdAt: '2026-11-02T00:00:00Z' },
+    { id: 'k2', name: 'Meera', contact: null, username: 'meera', createdAt: '2026-11-02T00:00:00Z' },
     { id: 'k3', name: 'Sara', contact: null, username: null, createdAt: '2026-11-03T00:00:00Z' },
   ] as LedgerCustomer[],
   entries: [
