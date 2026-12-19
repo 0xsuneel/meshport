@@ -7,7 +7,7 @@ import { formatLocale } from '@/lib/localeFormat'
 import { prepareSigner, getReadySigner, preparePayments } from '@/lib/paymentReadiness'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo, memo, Fragment, lazy, Suspense, type ReactNode } from 'react'
 import { SendIcon } from '@/components/ui/SendIcon'
-import { reachCheck, PAYMENT_REACH_WAIT_MS, chatCountChanged, STRANGER_PAY_BLOCKED, BLOCKED_YOU, cachedPrivacy, fetchMyPrivacy, fetchMyRequestIds, fetchBlocked, blockUser, unblockUser, canMessage, isMuted, muteUser, unmuteUser, BUSINESS_CANT_MESSAGE, type ChatPrivacy } from '@/lib/privacy'
+import { reachCheck, PAYMENT_REACH_WAIT_MS, chatCountChanged, CHAT_COUNT_CHANGED_EVENT, STRANGER_PAY_BLOCKED, BLOCKED_YOU, cachedPrivacy, fetchMyPrivacy, fetchMyRequestIds, fetchBlocked, blockUser, unblockUser, canMessage, isMuted, muteUser, unmuteUser, BUSINESS_CANT_MESSAGE, type ChatPrivacy } from '@/lib/privacy'
 import { ReportSheet } from './ReportSheet'
 import { Ban, Check, Pin, PinOff, Plus } from 'lucide-react'
 import { ActionIcon } from '@/components/ui/ActionIcon'
@@ -1021,12 +1021,21 @@ export function ChatListPage({ newChat = false }: { newChat?: boolean } = {}) {
   // Message requests: chats from people you don't know (server decides).
   const requestsOn = privacy.msgPrivacy === 'contacts' && !isMerchantList
   const convKey = conversations.map(c => c.id).join(',')
+  // Block, Accept or Unblock from inside a chat say so with chat-count-changed.
+  // On desktop this list stays open beside the chat, so it re-reads the
+  // blocked and request lists then (it only did when its chats changed).
+  const [privacyTick, setPrivacyTick] = useState(0)
+  useEffect(() => {
+    const bump = () => setPrivacyTick(t => t + 1)
+    window.addEventListener(CHAT_COUNT_CHANGED_EVENT, bump)
+    return () => window.removeEventListener(CHAT_COUNT_CHANGED_EVENT, bump)
+  }, [])
   useEffect(() => {
     if (!requestsOn) { setRequestIds(new Set()); return }
     let cancelled = false
     fetchMyRequestIds().then(ids => { if (!cancelled) setRequestIds(ids) }).catch(() => {})
     return () => { cancelled = true }
-  }, [requestsOn, convKey])
+  }, [requestsOn, convKey, privacyTick])
   useEffect(() => { if (!requestsOn && listTab === 'requests') setListTab('all') }, [requestsOn, listTab])
   // People I blocked: out of every list (they're in Chat privacy → Blocked).
   const [blockedIds, setBlockedIds] = useState<Set<string>>(() => new Set())
@@ -1035,7 +1044,7 @@ export function ChatListPage({ newChat = false }: { newChat?: boolean } = {}) {
     let cancelled = false
     fetchBlocked(user.id).then(list => { if (!cancelled) setBlockedIds(new Set(list.map(p => p.id))) }).catch(() => {})
     return () => { cancelled = true }
-  }, [user?.id, convKey])
+  }, [user?.id, convKey, privacyTick])
 
   // Accept: save them as a contact - the chat moves to All.
   const acceptRequest = (conv: DbConversation) => {
@@ -1092,6 +1101,12 @@ export function ChatListPage({ newChat = false }: { newChat?: boolean } = {}) {
       if (otherId && otherId !== user?.id) import('@/lib/removedContacts').then(({ addRemovedContact }) => addRemovedContact(chatWalletAddr, otherId)).catch(() => {})
     }
     setDeletedChatsMap(chatWalletAddr, m)
+    // A deleted chat is hidden everywhere, so its unread messages could never
+    // be opened again: mark them read so the Chats badge doesn't keep them.
+    if (user?.id) {
+      const me = user.id
+      void Promise.allSettled(convs.map(c => markRead(c.id, me))).then(() => chatCountChanged())
+    }
     const ids = new Set(convs.map(c => c.id))
     setConversations(prev => { const next = prev.filter(c => !ids.has(c.id)); _cachedConversations = next; return next })
     setArchivedConvs(prev => prev.filter(c => !ids.has(c.id)))
@@ -1543,7 +1558,13 @@ function deletedForMe(): Set<string> {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i)
       if (!k || !k.startsWith('meshport_deleted_')) continue
-      for (const v of JSON.parse(localStorage.getItem(k) || '[]')) out.add(String(v))
+      // The deleted-chats map (meshport_deleted_chats_<addr>) shares this
+      // prefix but is an object: skipped, and one bad value no longer stops
+      // the loop (it used to bring back every message deleted for me).
+      try {
+        const v = JSON.parse(localStorage.getItem(k) || '[]')
+        if (Array.isArray(v)) for (const id of v) out.add(String(id))
+      } catch { /* not a list */ }
     }
   } catch { /* storage unavailable */ }
   return out
@@ -1560,7 +1581,9 @@ function removeDeletedForMe(ids: string[]) {
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i)
       if (!k || !k.startsWith('meshport_deleted_')) continue
-      const list: string[] = JSON.parse(localStorage.getItem(k) || '[]')
+      let list: string[]
+      try { list = JSON.parse(localStorage.getItem(k) || '[]') } catch { continue }
+      if (!Array.isArray(list)) continue // the deleted-chats map, not a list
       const next = list.filter(v => !ids.includes(String(v)))
       if (next.length !== list.length) localStorage.setItem(k, JSON.stringify(next))
     }
@@ -3598,10 +3621,15 @@ export function ChatConversationPage() {
     const job = uploadJobsRef.current[optId]
     if (!job || !user?.id) return
     patchMsg(convId, optId, { _failed: false, _upload: { progress: 0.02 } })
+    // Cancelled (the job removed) while a step below was running: stop. The
+    // abort handle exists only once the upload starts, so a cancel during
+    // key lookup or encryption used to be ignored and the photo still went.
+    const cancelled = () => uploadJobsRef.current[optId] !== job
     try {
       const { encryptBlob, encryptText } = await import('@/lib/chatCrypto')
       const sendKey = await keyForSend()
       const { blob: up, ivBase64, encrypted } = await encryptBlob(job.blob, sendKey)
+      if (cancelled()) return
       const ext = job.isImage ? (job.blob.type === 'image/png' ? 'png' : job.blob.type === 'image/gif' ? 'gif' : 'jpg') : (job.name.split('.').pop() || 'bin')
       const path = `chat/${convId}/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`
       let last = 0
@@ -3613,6 +3641,7 @@ export function ChatConversationPage() {
       })
       job.abort = handle.abort
       const remote = withMeta(await handle.promise, job.meta)
+      if (cancelled()) return
       // The saved copy shows the local bytes at once - no re-download, no flash.
       putCachedMedia(remote, job.blob, job.localUrl)
       // Device-only chat: my copy of the file stays on this phone (the
@@ -3627,6 +3656,7 @@ export function ChatConversationPage() {
       const plain = job.caption.trim() ? `${marker}\n${job.caption.trim()}` : marker
       const content = await encryptText(plain, sendKey)
       _plainByContent.set(content, plain)
+      if (cancelled()) return
       const saved = await persistMessage({ conversationId: convId, senderId: user.id, content, type: 'text' })
       if (!saved) throw new Error('save failed')
       setMessages(prev => {
@@ -3892,12 +3922,15 @@ export function ChatConversationPage() {
 
   const recipientClean = (otherUser?.username || '').replace(/\.arc$/, '')
 
+  // Shown as "… USDC", so only USDC payments add up here: 0.001 cirBTC or
+  // 5 EURC used to be summed in as if they were dollars.
+  const isUsdcPayment = (m: any) => m.type === 'payment_sent' && (m.token_symbol || 'USDC') === 'USDC'
   const totalSent = messages
-    .filter(m => (m.type === 'payment_sent') && m.sender_id === user?.id)
-    .reduce((s, m) => s + (m.payment_amount || 0), 0)
+    .filter(m => isUsdcPayment(m) && m.sender_id === user?.id)
+    .reduce((s, m) => s + (Number(m.payment_amount) || 0), 0)
   const totalReceived = messages
-    .filter(m => (m.type === 'payment_sent') && m.sender_id !== user?.id)
-    .reduce((s, m) => s + (m.payment_amount || 0), 0)
+    .filter(m => isUsdcPayment(m) && m.sender_id !== user?.id)
+    .reduce((s, m) => s + (Number(m.payment_amount) || 0), 0)
 
   const paymentHistory = messages.filter(m => m.type === 'payment_sent').slice().reverse()
   const [historyReceipt, setHistoryReceipt] = useState<any | null>(null)

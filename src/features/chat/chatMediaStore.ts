@@ -249,8 +249,12 @@ export type UploadHandle = { promise: Promise<string>; abort: () => void }
 /** Uploads to the public `attachments` bucket; resolves to its public URL. */
 export function uploadWithProgress(path: string, blob: Blob, contentType: string, onProgress: (p: number) => void): UploadHandle {
   const xhr = new XMLHttpRequest()
+  // Cancel can come while the sign-in headers are still being read, before
+  // open(): xhr.abort() does nothing then, so the flag stops the send.
+  let aborted = false
   const promise = (async () => {
     const headers = await authHeaders()
+    if (aborted) throw new Error('cancelled')
     return await new Promise<string>((resolve, reject) => {
       xhr.open('POST', `${SUPA_URL}/storage/v1/object/attachments/${path}`)
       for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v)
@@ -267,5 +271,5 @@ export function uploadWithProgress(path: string, blob: Blob, contentType: string
       xhr.send(blob)
     })
   })()
-  return { promise, abort: () => { try { xhr.abort() } catch { /* not started */ } } }
+  return { promise, abort: () => { aborted = true; try { xhr.abort() } catch { /* not started */ } } }
 }

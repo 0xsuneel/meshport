@@ -99,7 +99,9 @@ export function ReceivePage() {
   // QR keeps its pay page link (amount page, payment recorded for the store).
   const qrData = (!shopQr || !displayUsername) && walletAddress ? arcAddressUri(walletAddress) : paymentLink
 
-  // Generate QR
+  // Generate QR. Retry bumps qrAttempt: clearing the error alone brought back
+  // an empty canvas and never drew it again (Download / Share stayed off).
+  const [qrAttempt, setQrAttempt] = useState(0)
   useEffect(() => {
     if (!qrData || !canvasRef.current) return
     setQrReady(false)
@@ -111,7 +113,7 @@ export function ReceivePage() {
       .catch(() => setQrError(true))
     // Redraw when My QR comes back into view (after Request payment) - the
     // canvas is a fresh, empty element then.
-  }, [qrData, requesting])
+  }, [qrData, requesting, qrAttempt])
 
   // After every hook: returning before one changed the hook order when the
   // user signed in / out with this page open (React then throws).
@@ -227,7 +229,7 @@ export function ReceivePage() {
       ) : qrError ? (
         <div role="alert" className="flex flex-col items-center gap-2 py-6">
           <p className="text-danger text-xs text-center px-2">QR generation failed</p>
-          <button onClick={() => { setQrError(false); setQrReady(false) }} className="text-brand-text text-xs underline">Retry</button>
+          <button onClick={() => { setQrError(false); setQrReady(false); setQrAttempt(n => n + 1) }} className="text-brand-text text-xs underline">Retry</button>
         </div>
       ) : (
         <QrCard title={card.title} subtitle={card.subtitle} tag={card.tag} caption={card.caption} top={cardTop}>

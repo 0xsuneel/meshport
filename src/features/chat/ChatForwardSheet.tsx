@@ -68,6 +68,8 @@ export function ChatForwardSheet({ messages, sourceKey, myUserId, walletAddress,
       // Photo / file bytes decrypted once, re-encrypted per chat.
       const plainBlobs = new Map<string, Blob>()
       let failed = 0
+      // Chats that got at least one copy: only these count as forwarded.
+      const reached = new Set<string>()
       for (const convId of picked) {
         const conv = (convs ?? []).find(c => c.id === convId)
         const key = walletAddress && conv?.other_user?.id ? await getConversationKey(walletAddress, conv.other_user.id).catch(() => null) : null
@@ -113,11 +115,17 @@ export function ChatForwardSheet({ messages, sourceKey, myUserId, walletAddress,
             const saved = await persistMessage({ conversationId: convId, senderId: myUserId, content, type: 'text', forwarded: true })
             if (!saved) { failed++; continue }
             touchConversation(convId, content, myUserId, 'text')
+            reached.add(convId)
           } catch { failed++ }
         }
       }
+      // The error used to be shown and at once replaced by a "Forwarded" toast,
+      // even when nothing had gone out.
       if (failed) onError(failed === 1 ? '1 message could not be forwarded' : `${failed} messages could not be forwarded`)
-      onDone(picked.length)
+      if (reached.size) {
+        if (failed) onClose()
+        else onDone(reached.size)
+      }
     } finally {
       setSending(false)
     }

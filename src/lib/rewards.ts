@@ -475,7 +475,8 @@ export async function claimPointsAsUSDC(params: {
         }
 
         const FRIENDLY_ERRORS: Record<string, string> = {
-          DailyLimitExceeded:   `You've hit today's 1000-point claim limit per wallet - try again after midnight UTC.`,
+          // The live limit (read above), not a number fixed in the text.
+          DailyLimitExceeded:   `You've hit today's ${claimMax.toLocaleString()}-point claim limit per wallet - try again after midnight UTC.`,
           InsufficientTreasury: 'The rewards treasury ran out of USDC between checking and claiming - try again shortly.',
           AlreadyClaimed:       'This claim was already processed - refresh the page, your points should already be updated.',
           InsufficientPoints:   'You need at least 100 points to claim.',

@@ -31,6 +31,9 @@ export function urlFor(n: Pick<AppNotification, 'id' | 'tradeId' | 'type'> & { b
   if (['merchant_chain_payment', 'merchant_ledger_credited', 'merchant_ledger_moving', 'merchant_funds_moved'].includes(type)) return '/business?tab=settlements'
   if (type === 'merchant_refund' || type === 'merchant_order_completed' || type === 'payment_received') return '/activity'
   if (type === 'merchant_bill_reminder') return '/chat'
+  // A friend's Remind on a split: tapping it opened nothing (fell through to
+  // Notifications); Split Expense lists what you owe.
+  if (type === 'split_reminder') return '/splits'
   if (type === 'reward_earned') return '/rewards'
   if (type === 'business_daily_summary' || type === 'business_weekly_summary') return '/business?tab=payments'
   if (type === 'business_cashout_due') return '/business?screen=cashout'

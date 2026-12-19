@@ -166,7 +166,11 @@ function MoveSheetView({ move, balance, isDesktop, onClose, onDone, walletAddres
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  useEffect(() => { setValue(''); setError(''); setBusy(false) }, [move])
+  // Withdraw → Max takes out the whole position, to the last micro-dollar.
+  // The field shows cents only, so withdrawing the shown 10.00 of 10.004567
+  // left 0.004567 behind that Max could never reach (it showed 0.00).
+  const [maxPicked, setMaxPicked] = useState(false)
+  useEffect(() => { setValue(''); setError(''); setBusy(false); setMaxPicked(false) }, [move])
 
   const info = useMemo(() => {
     if (!move) return null
@@ -179,7 +183,7 @@ function MoveSheetView({ move, balance, isDesktop, onClose, onDone, walletAddres
   const n = Number(value) || 0
   const sym = move.vault.asset === 'EURC' ? '€' : '$'
   const over = Number.isFinite(info.max) && n > info.max + 1e-9
-  const ok = n > 0 && !over && !busy
+  const ok = (n > 0 || (move.kind === 'out' && maxPicked && info.max > 0)) && !over && !busy
 
   const submit = async () => {
     if (!ok) return
@@ -188,10 +192,11 @@ function MoveSheetView({ move, balance, isDesktop, onClose, onDone, walletAddres
       if (!walletAddress) throw new Error('Open your wallet first.')
       const signer = await getReadySigner()
       if (!signer) throw new Error("Couldn't unlock your wallet on this device.")
-      const txHash = move.kind === 'in' ? await earnDeposit(signer, move.vault.address, n) : await earnWithdraw(signer, move.vault.address, n)
+      const amount = move.kind === 'out' && maxPicked && info.max > 0 ? info.max : n
+      const txHash = move.kind === 'in' ? await earnDeposit(signer, move.vault.address, amount) : await earnWithdraw(signer, move.vault.address, amount)
       // Activity (mobile list, desktop table and right column): one row per move.
       void import('@/lib/ActivityService').then(({ saveActivity }) => saveActivity({
-        walletAddress, txHash, activityType: 'earn', amount: n,
+        walletAddress, txHash, activityType: 'earn', amount,
         tokenSymbol: move.vault.asset, counterpartyAddress: move.vault.address,
         metadata: { direction: move.kind, vault_name: move.vault.name, vault_address: move.vault.address, apy: move.vault.apy, protocol: move.vault.protocol },
       })).catch(() => {})
@@ -210,9 +215,9 @@ function MoveSheetView({ move, balance, isDesktop, onClose, onDone, walletAddres
           <span style={{ fontWeight: 600 }}>Amount</span>
           {Number.isFinite(info.max) && <span>{info.maxLabel} {sym}{formatAmount(info.max)}</span>}
         </div>
-        <AmountField value={value} onChange={raw => setValue(clean(raw))} ariaLabel="Amount" symbol={sym} invalid={over}
-          quick={quickAmounts([10, 50, 100], sym, setValue, Number.isFinite(info.max) ? info.max : undefined)}
-          onMax={Number.isFinite(info.max) ? () => setValue((Math.floor(info.max * 100) / 100).toFixed(2)) : undefined} />
+        <AmountField value={value} onChange={raw => { setValue(clean(raw)); setMaxPicked(false) }} ariaLabel="Amount" symbol={sym} invalid={over}
+          quick={quickAmounts([10, 50, 100], sym, v => { setValue(v); setMaxPicked(false) }, Number.isFinite(info.max) ? info.max : undefined)}
+          onMax={Number.isFinite(info.max) ? () => { setValue((Math.floor(info.max * 100) / 100).toFixed(2)); setMaxPicked(true) } : undefined} />
         {over && <div style={{ fontSize: 13, color: 'var(--danger-text)', marginTop: 10 }}>That's more than {info.maxLabel.toLowerCase()}.</div>}
         {error && <div role="alert" style={{ fontSize: 13, color: 'var(--danger-text)', marginTop: 10 }}>{error}</div>}
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--text-secondary)', margin: '14px 2px' }}>

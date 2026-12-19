@@ -256,6 +256,11 @@ export function ScannerPage({ embedded }: { embedded?: EmbeddedScan } = {}) {
         try { decoded = decodeURIComponent(value) } catch { /* keep raw */ }
         const orderCode = /\/pay(?:link)?\/r\/([a-z0-9]{6,32})/i.exec(decoded)?.[1]
         if (orderCode) { setResolving(false); navigate(`/paylink/r/${orderCode.toLowerCase()}`); return }
+        // A business payment link (…/l/<shop>/<slug>, Business → Links): its
+        // own page. Read as a username, the slug ("haircut") found no one, or
+        // someone else with that name.
+        const payLink = /meshport[^/]*\/l\/([a-z0-9_.-]+)\/([a-z0-9_-]+)/i.exec(decoded)
+        if (payLink) { setResolving(false); stopCamera(); embedded?.onClose(); navigate(`/l/${payLink[1]}/${payLink[2]}`); return }
       }
 
       // EIP-681 payment URI (or a MetaMask send link) - the cross-wallet
@@ -263,12 +268,14 @@ export function ScannerPage({ embedded }: { embedded?: EmbeddedScan } = {}) {
       // Wallet… generate: recipient, network and amount (see qrPayload).
       // Read BEFORE the generic prefix-stripping below, which only keeps the
       // address and would drop the amount.
+      // The amount a scanned link or payment URI asks for (kept for a business's pay screen too).
+      let linkAmount: string | null = null
       const eip = parseEip681(value)
       if (eip) {
         // A token transfer naming no recipient: the address in it is the
         // token contract - paying that loses the money.
         if (!eip.to) { setError('This payment QR doesn\'t say who to pay.'); setResolving(false); return }
-        if (eip.amount) setScannedAmount(eip.amount)
+        if (eip.amount) { setScannedAmount(eip.amount); linkAmount = eip.amount }
         if (eip.chainId !== null && eip.chainId !== ARC.chainId) setScannedChain(chainNameOf(eip.chainId) ?? `network ${eip.chainId}`)
         value = eip.to
         // A MeshPort request QR is just address + amount + network: open the
@@ -314,7 +321,6 @@ export function ScannerPage({ embedded }: { embedded?: EmbeddedScan } = {}) {
       let shopLink: { username: string; store: string | null; counter: string | null; amount: string | null } | null = null
       // A business's Personal QR (?personal=1): the owner chose a normal payment.
       let personalQr = false
-      let linkAmount: string | null = null
       if (value.includes('meshportweb') || value.includes('meshport') || value.includes('?to=')) {
         try {
           const urlObj = new URL(value.startsWith('http') ? value : 'https://' + value)
@@ -420,6 +426,8 @@ export function ScannerPage({ embedded }: { embedded?: EmbeddedScan } = {}) {
           // A QR at the counter: paid like a shop counter, not a conversation (no chat card).
           q.set('via', 'qr')
           setResolving(false)
+          stopCamera()
+          embedded?.onClose()
           navigate(`/pay?${q}`)
           return
         }

@@ -48,16 +48,20 @@ export function SplitsPage() {
   for (const o of data?.owe ?? []) {
     const open = oweOpen(o)
     if ((tab === 'open') !== open) continue
+    // A share that was cancelled or ran out wasn't paid: say what happened
+    // (it used to read "you paid" and "paid").
+    const ended = !open && ['cancelled', 'expired', 'failed'].includes(String(o.status))
+    const endedLabel = String(o.status).charAt(0).toUpperCase() + String(o.status).slice(1)
     rows.push({ key: `o${o.code}`, at: o.createdAt, node: (
       <button type="button" onClick={() => navigate(`/splits/${o.splitId}`)} style={{ ...rowStyle, width: '100%', background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}>
         <div aria-hidden style={{ width: 40, textAlign: 'center', fontSize: 24, flexShrink: 0 }}>{o.emoji || '🧾'}</div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={nameStyle}>{o.title}</div>
-          <div style={subStyle}>{o.creator.name ?? `${o.creator.username}.arc`} paid · {open ? when(o.createdAt) : `you paid ${when(o.paidAt)}`}</div>
+          <div style={subStyle}>{o.creator.name ?? `${o.creator.username}.arc`} paid · {open || ended ? when(o.createdAt) : `you paid ${when(o.paidAt)}`}</div>
         </div>
         <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
           <div style={{ ...amountStyle, color: open ? 'var(--warning-text)' : 'var(--text-secondary)' }}>{open ? `−${money(o.left)}` : money(o.amount)}</div>
-          {open ? <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999, background: 'var(--brand)', color: '#fff' }}>Pay</span> : <div style={subStyle}>paid</div>}
+          {open ? <span style={{ fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 999, background: 'var(--brand)', color: '#fff' }}>Pay</span> : <div style={subStyle}>{ended ? endedLabel : 'paid'}</div>}
         </div>
       </button>
     ) })

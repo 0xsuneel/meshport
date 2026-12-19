@@ -1815,6 +1815,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
     moveTimerRef.current = startMoveTimer('transfer', { route: isTokenRoute ? 'cctpx' : chain.ub ? 'ub' : 'cctp', chain: chain.sdk || chain.name, token: tokenSym })
     // Listeners this transfer adds to the shared kit (removed in the finally below).
     const kitListeners: Array<[string, (payload: any) => void]> = []
+    const ubListeners: Array<[any, string, (payload: any) => void]> = []
     // Which step this transfer is on, reported to client_errors when one takes
     // over 20 s / 60 s (field 31 Oct: a Unified Balance send to Base sat 95 s
     // before its deposit with nothing logged to say where).
@@ -2475,7 +2476,12 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
           // AppKit.on() only forwards names prefixed 'unifiedBalance.', so a
           // bare 'gateway.spend.step.*' on the AppKit itself never fired.
           const ub = (kit as any).unifiedBalance
-          const on = ub?.on ? ub.on.bind(ub) : (kit as any).on?.bind(kit)
+          const target: any = ub?.on ? ub : kit
+          // Kept so the finally block removes them: left in place, every later
+          // transfer's old handlers fired first and showed the old chain's step.
+          const on = typeof target?.on === 'function'
+            ? (name: string, handler: (p: any) => void) => { target.on(name, handler); ubListeners.push([target, name, handler]) }
+            : null
           if (on) {
             on('gateway.spend.step.buildBurnIntents', () => {
               setBridgeSteps(prev => prev.map(s => s.name === 'sign' && s.status === 'pending' ? { ...s, status: 'active', message: UB_STEP_DEFS[1].activeMsg, startedAt: Date.now() } : s))
@@ -2653,7 +2659,9 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
 
         try {
           // Drops at once by the amount sent, then the chain's figure (retried while stale).
-          refreshBalancesAfterTx(senderAddress, { spent: targetDepositAmount })
+          // Sent from money already in the Unified Balance, or resuming after
+          // an earlier deposit: nothing left the wallet in this attempt.
+          refreshBalancesAfterTx(senderAddress, { spent: (fromHeld || resumingFromPriorDeposit) ? 0 : targetDepositAmount })
           // Destination chain just received USDC — update the Hub's external balance instantly.
           const destChainId = chain.sdk || chain.name || selectedChain
           refreshScope({ kind: 'external', wallet: senderAddress, chains: [destChainId] })
@@ -3332,6 +3340,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
       releaseMoveLock()
       clearInterval(stageWatch)
       for (const [action, handler] of kitListeners.splice(0)) { try { _sharedKit?.off(action, handler) } catch { /* already gone */ } }
+      for (const [target, action, handler] of ubListeners.splice(0)) { try { target?.off?.(action, handler) } catch { /* already gone */ } }
     }
   }
 

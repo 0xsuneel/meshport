@@ -49,7 +49,8 @@ export function SolanaPayPanel({ to, amount, code, orderNumber, label, onPaid }:
   useEffect(() => {
     if (!uri || !canvasRef.current) return
     drawMeshportQr(canvasRef.current, uri, 220).catch(() => {})
-  }, [uri])
+    // Also on each step change: "Try again" brings back a fresh, empty canvas.
+  }, [uri, step])
 
   // An order: watch for the transfer that names it, then confirm it.
   // Paid only when MeshPort counted it: a refusal (wrong amount, order

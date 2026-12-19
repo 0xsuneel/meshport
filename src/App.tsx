@@ -1,7 +1,7 @@
 import { awayPastAutoLock } from '@/lib/autoLock'
 import { useState, useEffect, Suspense } from 'react'
 import { useIsStandalone } from './hooks/useIsStandalone'
-import { createBrowserRouter, RouterProvider, Navigate, useLocation, useParams } from 'react-router-dom'
+import { createBrowserRouter, RouterProvider, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useBusinessTab, useAccountKind, useMerchant, primeAccountKind } from './lib/merchant'
 import { decideSignIn, foundAccountOf } from './lib/accountRules'
 import { getChosenKind } from './lib/onchainNames'
@@ -33,6 +33,13 @@ import { ArcSlowBanner } from './components/ui/ArcSlowBanner'
 // already had the app open, instead of showing a broken error screen.
 const HomePage             = lazyRetry(() => import('./features/home/HomePage').then(m => ({ default: m.HomePage })), 'HomePage')
 const PaySendPage              = lazyRetry(() => import('./features/paysend/PaySendPage').then(m => ({ default: m.PaySendPage })), 'PaySendPage')
+// Pay reads ?to= when it opens. Opened again with another recipient while
+// already on /pay (desktop Pay's own scanner sending a business QR there) it
+// kept the old screen and nothing happened: a new recipient is a new page.
+function PayRoute() {
+  const [params] = useSearchParams()
+  return <PaySendPage key={params.get('to') ?? ''} />
+}
 const P2PHubPage            = lazyRetry(() => import('./features/p2p/P2PPage').then(m => ({ default: m.P2PHubPage })), 'P2PHubPage')
 const P2PCreateOfferPage    = lazyRetry(() => import('./features/p2p/P2PPage').then(m => ({ default: m.P2PCreateOfferPage })), 'P2PCreateOfferPage')
 const P2POfferDetailPage    = lazyRetry(() => import('./features/p2p/P2PPage').then(m => ({ default: m.P2POfferDetailPage })), 'P2POfferDetailPage')
@@ -538,7 +545,7 @@ const router = createBrowserRouter([
         ],
       },
       { path: 'insights',                   element: <Unlocked title="Insights"><InsightsPage /></Unlocked> },
-      { path: 'pay',                        element: <Unlocked title="Pay"><FeatureGate feature="pay_send_enabled"><PaySendPage /></FeatureGate></Unlocked> },
+      { path: 'pay',                        element: <Unlocked title="Pay"><FeatureGate feature="pay_send_enabled"><PayRoute /></FeatureGate></Unlocked> },
       { path: 'pay-send',                   element: <RenamedPathRedirect from="/pay-send" to="/pay" /> },
       { path: 'receive',                    element: <Unlocked title="Receive"><FeatureGate feature="receive_enabled"><ReceivePage /></FeatureGate></Unlocked> },
       { path: 'receive/requests',           element: <Unlocked title="Requests"><FeatureGate feature="receive_enabled"><MyRequestsPage /></FeatureGate></Unlocked> },
