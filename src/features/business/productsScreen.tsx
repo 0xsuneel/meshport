@@ -212,7 +212,7 @@ export function ProductsScreen({ open, onBack, items, loading, onChanged, staff 
             <ItemIcon item={current} size={52} />
             <span className="flex-1 min-w-0">
               <span className="block text-[16px] font-bold truncate">{current.name}</span>
-              <span className="block text-[12px] text-text-muted">{groupOf(current)} · {usd(current.price)}/{UNIT_LABEL[current.unit ?? 'pc']}{current.costPrice != null ? ` · you pay ${usd(current.costPrice)}` : ''}</span>
+              <span className="block text-[12px] text-text-muted">{groupOf(current)} · {usd(current.price)}/{UNIT_LABEL[current.unit ?? 'pc']}{current.costPrice != null ? ` · bought at ${usd(current.costPrice)}` : ''}</span>
             </span>
             {!staff && <button type="button" onClick={() => { setForm(formOf(current)); setView({ k: 'edit' }) }} className="shrink-0 inline-flex items-center gap-1 h-9 px-3 rounded-full border border-border text-[13px] font-semibold"><Pencil className="size-3.5" /> Edit</button>}
           </div>
@@ -269,7 +269,7 @@ export function ProductsScreen({ open, onBack, items, loading, onChanged, staff 
           <div><span className={fieldLabel}>{view.reason === 'count' ? `How many are there (${UNIT_LABEL[current.unit ?? 'pc']})` : `How much (${UNIT_LABEL[current.unit ?? 'pc']})`}</span>
             <input autoFocus className={`${input} !h-14 !text-[22px] font-extrabold tabular-nums`} value={qty} inputMode="decimal" placeholder="0" aria-label="Quantity"
               onChange={e => setQty(decimalText(e.target.value, 3))} /></div>
-          {view.reason === 'delivery' && <div><span className={fieldLabel}>You paid each <span className="font-normal text-text-muted">(optional)</span></span><MoneyField label="Price paid" value={cost} onChange={setCost} /></div>}
+          {view.reason === 'delivery' && <div><span className={fieldLabel}>Purchase price each <span className="font-normal text-text-muted">(optional)</span></span><MoneyField label="Purchase price each" value={cost} onChange={setCost} /></div>}
           <div><span className={fieldLabel}>{view.reason === 'delivery' ? 'From' : 'Note'} <span className="font-normal text-text-muted">(optional)</span></span>
             <input className={input} value={note} maxLength={140} placeholder={view.reason === 'delivery' ? 'e.g. Fresh Farms' : view.reason === 'spoiled' ? 'e.g. Went bad' : ''} aria-label="Note" onChange={e => setNote(e.target.value)} /></div>
           {qty.trim() !== '' && (
@@ -305,10 +305,10 @@ export function ProductsScreen({ open, onBack, items, loading, onChanged, staff 
             <datalist id="item-groups">{[...new Set(items.map(groupOf))].map(g => <option key={g} value={g} />)}</datalist></div>
           {!model.duration && !model.capacity && <div><span className={fieldLabel}>Sold by</span><Chips size="sm" value={form.unit} onPick={unit => setForm(f => ({ ...f, unit, own: { ...f.own, unit: true } }))} options={UNITS} /></div>}
           <div className="grid grid-cols-2 gap-3">
-            <div><span className={fieldLabel}>Price</span><MoneyField label="Price" value={form.price} onChange={price => set({ price })} /></div>
+            <div><span className={fieldLabel}>{model.duration || model.capacity ? 'Price' : 'Selling price'}</span><MoneyField label={model.duration || model.capacity ? 'Price' : 'Selling price'} value={form.price} onChange={price => set({ price })} /></div>
             {model.duration ? <div><span className={fieldLabel}>Minutes</span><input className={input} value={form.duration} inputMode="numeric" placeholder="30" aria-label="Minutes" onChange={e => set({ duration: e.target.value.replace(/\D/g, '').slice(0, 4) })} /></div>
               : model.capacity ? <div><span className={fieldLabel}>How many</span><input className={input} value={form.capacity} inputMode="numeric" placeholder="e.g. 10 rooms" aria-label="Capacity" onChange={e => set({ capacity: e.target.value.replace(/\D/g, '').slice(0, 6) })} /></div>
-              : <div><span className={fieldLabel}>You pay <span className="font-normal text-text-muted">(opt.)</span></span><MoneyField label="Purchase price" value={form.cost} onChange={c => set({ cost: c })} /></div>}
+              : <div><span className={fieldLabel}>Purchase price <span className="font-normal text-text-muted">(opt.)</span></span><MoneyField label="Purchase price" value={form.cost} onChange={c => set({ cost: c })} /></div>}
           </div>
           {/* Selling price from the purchase price (19 Dec): tap a margin. */}
           {num(form.cost) > 0 && !model.duration && !model.capacity && (
