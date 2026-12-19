@@ -58,8 +58,10 @@ export function StockBadge({ item }: { item: SavedItem }) {
 type View = { k: 'list' } | { k: 'edit' } | { k: 'item'; id: string } | { k: 'move'; id: string; reason: 'delivery' | 'return' | 'spoiled' | 'count' }
 type Filter = 'all' | 'low' | 'out'
 
-export function ProductsScreen({ open, onBack, items, loading, onChanged }: {
+export function ProductsScreen({ open, onBack, items, loading, onChanged, staff }: {
   open: boolean; onBack: () => void; items: SavedItem[]; loading: boolean; onChanged: () => void
+  /** Staff mode (19 Dec): no adding, editing or deleting; a manager can take deliveries and count, a cashier only sees stock. */
+  staff?: { owner: string; manager: boolean }
 }) {
   const toast = useUIStore(s => s.showToastMessage)
   const model = useBusinessModel()
@@ -85,11 +87,13 @@ export function ProductsScreen({ open, onBack, items, loading, onChanged }: {
     for (const i of shown) { const g = groupOf(i); m.set(g, [...(m.get(g) ?? []), i]) }
     return [...m.entries()].sort((a, b) => (a[0] === 'Other' ? 1 : b[0] === 'Other' ? -1 : a[0].localeCompare(b[0])))
   }, [shown])
+  // Staff can't read the stock history (the owner's).
+  const isStaff = !!staff
   const current = view.k === 'item' || view.k === 'move' ? items.find(i => i.id === view.id) ?? null : null
   useEffect(() => {
-    if (view.k !== 'item') return
+    if (view.k !== 'item' || isStaff) return
     listStockMoves({ itemId: view.id, limit: 100 }).then(setMoves).catch(() => setMoves([]))
-  }, [view])
+  }, [view, isStaff])
 
   const back = () => view.k === 'list' ? onBack() : view.k === 'move' ? setView({ k: 'item', id: view.id }) : setView({ k: 'list' })
   const set = (p: Partial<Form>) => setForm(f => ({ ...f, ...p }))
@@ -115,8 +119,8 @@ export function ProductsScreen({ open, onBack, items, loading, onChanged }: {
     if (view.k !== 'move' || !current) return
     setBusy(true)
     try {
-      const n = view.reason === 'count' ? await countStock(current.id, num(qty), note)
-        : await changeStock(current.id, num(qty), view.reason, note, view.reason === 'delivery' && cost.trim() ? num(cost) : null)
+      const n = view.reason === 'count' ? await countStock(current.id, num(qty), note, staff?.owner)
+        : await changeStock(current.id, num(qty), view.reason, note, view.reason === 'delivery' && cost.trim() ? num(cost) : null, staff?.owner)
       onChanged(); setView({ k: 'item', id: current.id })
       toast(`${current.name}: ${qtyText(n, current.unit ?? 'pc')} in stock`, 'success')
     } catch (e) { toast(errorText(e, 'Could not update stock'), 'error') } finally { setBusy(false) }
@@ -142,7 +146,7 @@ export function ProductsScreen({ open, onBack, items, loading, onChanged }: {
 
   return (
     <BusinessScreen open={open} title={title} onBack={back} step={view.k === 'list' ? '' : view.k}
-      footer={view.k === 'list' ? <Primary onClick={() => { setForm(blankForm(model.stock)); setView({ k: 'edit' }) }}><span className="inline-flex items-center gap-1.5"><Plus className="size-4" /> Add {model.item}</span></Primary>
+      footer={view.k === 'list' && staff ? undefined : view.k === 'list' ? <Primary onClick={() => { setForm(blankForm(model.stock)); setView({ k: 'edit' }) }}><span className="inline-flex items-center gap-1.5"><Plus className="size-4" /> Add {model.item}</span></Primary>
         : view.k === 'edit' ? <Primary busy={busy} disabled={!form.name.trim() || !(num(form.price) > 0)} onClick={() => void save()}>{form.id ? 'Save' : `Add ${model.item}`}</Primary>
         : view.k === 'move' ? <Primary busy={busy} disabled={view.reason === 'count' ? qty.trim() === '' : !(num(qty) > 0)} onClick={() => void saveMove()}>{view.reason === 'count' ? 'Save count' : 'Save'}</Primary>
         : undefined}>
@@ -192,7 +196,7 @@ export function ProductsScreen({ open, onBack, items, loading, onChanged }: {
               <span className="block text-[16px] font-bold truncate">{current.name}</span>
               <span className="block text-[12px] text-text-muted">{groupOf(current)} · {usd(current.price)}/{UNIT_LABEL[current.unit ?? 'pc']}{current.costPrice != null ? ` · you pay ${usd(current.costPrice)}` : ''}</span>
             </span>
-            <button type="button" onClick={() => { setForm(formOf(current)); setView({ k: 'edit' }) }} className="shrink-0 inline-flex items-center gap-1 h-9 px-3 rounded-full border border-border text-[13px] font-semibold"><Pencil className="size-3.5" /> Edit</button>
+            {!staff && <button type="button" onClick={() => { setForm(formOf(current)); setView({ k: 'edit' }) }} className="shrink-0 inline-flex items-center gap-1 h-9 px-3 rounded-full border border-border text-[13px] font-semibold"><Pencil className="size-3.5" /> Edit</button>}
           </div>
           {current.stock != null ? (
             <>
@@ -201,14 +205,14 @@ export function ProductsScreen({ open, onBack, items, loading, onChanged }: {
                   <div key={l} className={`${card} px-3 py-2.5`}><p className="text-[11px] text-text-muted">{l}</p><p className="text-[16px] font-extrabold tabular-nums">{v}</p></div>
                 ))}
               </div>
-              <div className="grid grid-cols-4 gap-2">
+              {(!staff || staff.manager) && <div className="grid grid-cols-4 gap-2">
                 {([['delivery', 'Delivery', PackagePlus], ['count', 'Count', ClipboardCheck], ['return', 'Returned', Undo2], ['spoiled', 'Spoiled', Ban]] as const).map(([r, l, Icon]) => (
                   <button key={r} type="button" onClick={() => startMove(current.id, r)} className={`${card} py-2.5 flex flex-col items-center gap-1 text-[12px] font-semibold active:opacity-80`}>
                     <Icon className="size-5 text-brand-text" />{l}
                   </button>
                 ))}
-              </div>
-              <div>
+              </div>}
+              {!staff && <div>
                 <p className="text-base font-bold text-text-primary mb-2">Stock history</p>
                 {moves.length === 0 ? <p className="text-[13px] text-text-muted px-0.5">Every sale, delivery and count shows here.</p> : (
                   <div className={`${card} overflow-hidden divide-y divide-border`}>
@@ -226,14 +230,14 @@ export function ProductsScreen({ open, onBack, items, loading, onChanged }: {
                     ))}
                   </div>
                 )}
-              </div>
+              </div>}
             </>
           ) : (
             <div className={`${card} px-4 py-3.5 text-[13px] text-text-secondary`}>
-              Stock isn't counted for this {model.item}. <button type="button" className="font-bold text-brand-text" onClick={() => { setForm({ ...formOf(current), track: true }); setView({ k: 'edit' }) }}>Count it</button>
+              Stock isn't counted for this {model.item}.{!staff && <> <button type="button" className="font-bold text-brand-text" onClick={() => { setForm({ ...formOf(current), track: true }); setView({ k: 'edit' }) }}>Count it</button></>}
             </div>
           )}
-          <button type="button" onClick={() => void remove(current)} className="self-start inline-flex items-center gap-1.5 text-[14px] font-semibold text-danger"><Trash2 className="size-4" /> Delete {current.name}</button>
+          {!staff && <button type="button" onClick={() => void remove(current)} className="self-start inline-flex items-center gap-1.5 text-[14px] font-semibold text-danger"><Trash2 className="size-4" /> Delete {current.name}</button>}
         </div>
       )}
 

@@ -63,16 +63,26 @@ export const STOCK_REASON: Record<StockReason, string> = { sale: 'Sale', void: '
 export type StockMove = { id: string; itemId: string; qty: number; stockAfter: number | null; reason: StockReason; note: string | null; unitCost: number | null; saleId: string | null; byUid: string | null; createdAt: string }
 
 /** A delivery (+, with what you paid each), a return (+) or spoiled (−). Returns the new count. */
-export async function changeStock(id: string, qty: number, reason: 'delivery' | 'return' | 'spoiled', note?: string | null, unitCost?: number | null): Promise<number> {
-  const { data, error } = await supabase.rpc('business_item_stock_change', { p_id: id, p_qty: Math.abs(qty), p_reason: reason, p_note: note?.trim() || null, p_unit_cost: unitCost ?? null })
+/** `owner`: a manager changing their business's stock (staff_item_stock_change checks the role). */
+export async function changeStock(id: string, qty: number, reason: 'delivery' | 'return' | 'spoiled', note?: string | null, unitCost?: number | null, owner?: string): Promise<number> {
+  const args = { p_id: id, p_qty: Math.abs(qty), p_reason: reason, p_note: note?.trim() || null, p_unit_cost: unitCost ?? null }
+  const { data, error } = owner ? await supabase.rpc('staff_item_stock_change', { p_owner: owner, ...args }) : await supabase.rpc('business_item_stock_change', args)
   if (error) throw new Error(error.message.replace(/^.*?ERROR:\s*/, ''))
   return Number(data)
 }
 /** A stock count: what's really there (the difference is saved as a correction). */
-export async function countStock(id: string, count: number, note?: string | null): Promise<number> {
-  const { data, error } = await supabase.rpc('business_item_count', { p_id: id, p_count: count, p_note: note?.trim() || null })
+export async function countStock(id: string, count: number, note?: string | null, owner?: string): Promise<number> {
+  const args = { p_id: id, p_count: count, p_note: note?.trim() || null }
+  const { data, error } = owner ? await supabase.rpc('staff_item_count', { p_owner: owner, ...args }) : await supabase.rpc('business_item_count', args)
   if (error) throw new Error(error.message.replace(/^.*?ERROR:\s*/, ''))
   return Number(data)
+}
+/** Staff (manager or cashier): the products and stock of the business they work for. */
+export async function staffListItems(owner: string): Promise<SavedItem[]> {
+  if (import.meta.env.VITE_E2E === '1') { try { if (localStorage.getItem('meshport_e2e_staff')) return E2E_ITEMS } catch { /* storage off */ } }
+  const { data, error } = await supabase.rpc('staff_items', { p_owner: owner })
+  if (error) throw new Error(error.message.replace(/^.*?ERROR:\s*/, ''))
+  return ((data ?? []) as any[]).map(mapItem)
 }
 /** One product's stock changes, newest first; or the whole shop's since a date. */
 export async function listStockMoves(p: { itemId?: string; since?: Date; limit?: number }): Promise<StockMove[]> {

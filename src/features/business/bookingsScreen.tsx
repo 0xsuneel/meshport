@@ -11,7 +11,7 @@ import { usd } from '@/lib/counterSales'
 import type { SavedItem } from '@/lib/businessItems'
 import type { LedgerCustomer } from '@/lib/businessLedger'
 import type { ModelInfo } from '@/lib/businessModels'
-import { BOOKING_STATUS, clashOf, deleteBooking, listBookings, saveBooking, setBookingStatus, type Booking, type BookingStatus } from '@/lib/bookings'
+import { BOOKING_STATUS, clashOf, deleteBooking, listBookings, saveBooking, setBookingStatus, staffListBookings, staffSetBookingStatus, type Booking, type BookingStatus } from '@/lib/bookings'
 import { BusinessScreen, ListSkeleton } from './ui'
 import { ItemIcon } from './productsScreen'
 import { card, input, fieldLabel, RED, GREEN, Primary, MoneyField, Empty, num } from './counterUi'
@@ -25,9 +25,11 @@ const TONE: Record<BookingStatus, string> = { booked: 'var(--text-secondary)', a
 type Form = { id?: string; name: string; contact: string; customerId: string | null; itemId: string | null; date: string; time: string; nights: string; minutes: string
   party: string; staff: string; note: string; price: string }
 
-export function BookingsScreen({ open, onBack, model, items, customers, storeId, onCharge }: {
+export function BookingsScreen({ open, onBack, model, items, customers, storeId, onCharge, staff }: {
   open: boolean; onBack: () => void; model: ModelInfo; items: SavedItem[]; customers: LedgerCustomer[]; storeId: string | null
   onCharge: (customerId: string | null) => void
+  /** Staff mode (19 Dec): their store's bookings; mark arrived, done or no-show. No adding, editing or deleting. */
+  staff?: { owner: string }
 }) {
   const toast = useUIStore(s => s.showToastMessage)
   const rooms = model.capacity
@@ -39,7 +41,7 @@ export function BookingsScreen({ open, onBack, model, items, customers, storeId,
   const reload = () => {
     const from = new Date(); from.setHours(0, 0, 0, 0); from.setDate(from.getDate() - 1)
     const to = new Date(from); to.setDate(to.getDate() + 40)
-    listBookings(from, to).then(setList).catch(() => setList([]))
+    ;(staff ? staffListBookings(staff.owner, from, to) : listBookings(from, to)).then(setList).catch(() => setList([]))
   }
   useEffect(() => { if (open) reload(); else { setView({ k: 'list' }); setDayOffset(0) } }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -91,7 +93,7 @@ export function BookingsScreen({ open, onBack, model, items, customers, storeId,
     } catch (e) { toast(errorText(e, 'Could not save the booking'), 'error') } finally { setBusy(false) }
   }
   const status = async (b: Booking, s: BookingStatus) => {
-    try { await setBookingStatus(b.id, s); reload(); if (s === 'done') onCharge(b.customerId) } catch (e) { toast(errorText(e, 'Could not update'), 'error') }
+    try { if (staff) { if (s === 'cancelled' || s === 'booked') return; await staffSetBookingStatus(staff.owner, b.id, s) } else await setBookingStatus(b.id, s); reload(); if (s === 'done') onCharge(b.customerId) } catch (e) { toast(errorText(e, 'Could not update'), 'error') }
   }
   const remind = (b: Booking) => {
     const when = new Date(b.startsAt).toLocaleString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
@@ -109,7 +111,7 @@ export function BookingsScreen({ open, onBack, model, items, customers, storeId,
   return (
     <BusinessScreen open={open} title={view.k === 'edit' ? (form?.id ? 'Edit booking' : 'New booking') : one ? one.customerName : 'Bookings'} step={view.k}
       onBack={() => view.k === 'list' ? onBack() : setView({ k: 'list' })}
-      footer={view.k === 'list' ? <Primary onClick={() => { setForm(blank()); setView({ k: 'edit' }) }}><span className="inline-flex items-center gap-1.5"><Plus className="size-4" /> New booking</span></Primary>
+      footer={view.k === 'list' && staff ? undefined : view.k === 'list' ? <Primary onClick={() => { setForm(blank()); setView({ k: 'edit' }) }}><span className="inline-flex items-center gap-1.5"><Plus className="size-4" /> New booking</span></Primary>
         : view.k === 'edit' ? <Primary busy={busy} disabled={!form?.name.trim() || !form.date || !form.time || !!(clash && rooms)} onClick={() => void save()}>{form?.id ? 'Save' : 'Book'}</Primary>
         : one && (one.status === 'booked' || one.status === 'arrived') ? (
           <div className="grid grid-cols-2 gap-2.5">
@@ -158,14 +160,14 @@ export function BookingsScreen({ open, onBack, model, items, customers, storeId,
             {one.contact && <p className="text-[14px] text-text-secondary">{one.contact}</p>}
             {one.note && <p className="text-[13px] text-text-muted">{one.note}</p>}
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={`grid ${staff ? 'grid-cols-1' : 'grid-cols-2'} gap-2`}>
             <button type="button" onClick={() => remind(one)} className="h-11 rounded-2xl border border-border bg-card inline-flex items-center justify-center gap-2 text-[14px] font-semibold"><MessageCircle className="size-4" /> Remind</button>
-            <button type="button" onClick={() => { setForm(formOf(one)); setView({ k: 'edit' }) }} className="h-11 rounded-2xl border border-border bg-card inline-flex items-center justify-center gap-2 text-[14px] font-semibold"><Pencil className="size-4" /> Edit</button>
+            {!staff && <button type="button" onClick={() => { setForm(formOf(one)); setView({ k: 'edit' }) }} className="h-11 rounded-2xl border border-border bg-card inline-flex items-center justify-center gap-2 text-[14px] font-semibold"><Pencil className="size-4" /> Edit</button>}
           </div>
-          <div className="flex gap-4 px-0.5">
+          {!staff && <div className="flex gap-4 px-0.5">
             {one.status !== 'cancelled' && one.status !== 'done' && <button type="button" onClick={() => void status(one, 'cancelled')} className="text-[14px] font-semibold text-text-secondary">Cancel booking</button>}
             <button type="button" onClick={() => void remove(one)} className="inline-flex items-center gap-1 text-[14px] font-semibold text-danger"><Trash2 className="size-4" /> Delete</button>
-          </div>
+          </div>}
         </div>
       )}
 

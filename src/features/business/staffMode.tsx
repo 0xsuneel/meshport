@@ -11,7 +11,7 @@ import { useUIStore } from '@/store'
 import { chainLogoSrc } from '@/lib/chainLogos'
 import { myMemberships, acceptInvite, declineInvite, cancelJoinRequest, staffCreateRequest, staffPayments, staffBusinessPayments, staffRefunds, type Membership } from '@/lib/businessTeam'
 import type { MerchantRefund } from '@/lib/merchantRefunds'
-import { ChevronRight, ClipboardList, FileText, QrCode, BadgeDollarSign, ReceiptText, ListChecks } from 'lucide-react'
+import { ChevronRight, ClipboardList, FileText, QrCode, BadgeDollarSign, ReceiptText, ListChecks, Package, CalendarDays } from 'lucide-react'
 import { myAuthUid, type MerchantPayment } from '@/lib/merchantPay'
 import { RequestMaker, ShopQrScreen, ReceiveScreen, RequestsList, StatementBody } from './screens'
 import { setDueDate } from '@/lib/businessBills'
@@ -26,6 +26,11 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { DESKTOP_QUERY, PUSH_OPEN_MS, PUSH_BACK_MS, PUSH_EASE_CSS, DESKTOP_FADE_KEYFRAMES, DESKTOP_FADE_MS } from '@/lib/motion'
 import { DesktopHistoryPanel, DesktopHistoryEmpty } from '@/components/ui/DesktopHistoryPanel'
 import { errorText } from '@/lib/errorText'
+import { staffListItems, isLowStock, type SavedItem } from '@/lib/businessItems'
+import { staffListBookings, upcomingToday, type Booking } from '@/lib/bookings'
+import { useBusinessModel } from '@/lib/businessModels'
+import { ProductsScreen } from './productsScreen'
+import { BookingsScreen } from './bookingsScreen'
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const who = (p: MerchantPayment) => p.customerUsername ? `${p.customerUsername}.arc` : `${p.from.slice(0, 6)}…${p.from.slice(-4)}`
@@ -52,7 +57,12 @@ export function StaffModePage() {
   // Paid to the business's username or address (not this store): shown so
   // the cashier can confirm it, never counted in this store's sales.
   const [bizWide, setBizWide] = useState<MerchantPayment[]>([])
-  const [screen, setScreen] = useState<'qr' | 'receive' | 'payments' | 'requests' | 'statement' | null>(null)
+  const [screen, setScreen] = useState<'qr' | 'receive' | 'payments' | 'requests' | 'statement' | 'stock' | 'bookings' | null>(null)
+  // Roles (19 Dec): the business's products and stock, and the store's bookings.
+  const [items, setItems] = useState<SavedItem[]>([])
+  const [itemsLoaded, setItemsLoaded] = useState(false)
+  const [bookings, setBookings] = useState<Booking[]>([])
+  const model = useBusinessModel()
   const [me, setMe] = useState<string | null>(null)
   // The counters this staff member is added to (only theirs are visible to them).
   const [myCounters, setMyCounters] = useState<Counter[]>([])
@@ -79,6 +89,14 @@ export function StaffModePage() {
   const active = list?.find(m => m.id === activeId && m.status === 'active') ?? null
   // Only the counters of the business being worked in (staff at two
   // businesses would otherwise get the other shop's counter).
+  const reloadItems = () => { if (active) staffListItems(active.ownerAuthUid).then(setItems).catch(() => setItems([])).finally(() => setItemsLoaded(true)) }
+  useEffect(() => {
+    if (!active) { setItems([]); setBookings([]); return }
+    reloadItems()
+    const f = new Date(); f.setHours(0, 0, 0, 0); const t = new Date(f); t.setDate(t.getDate() + 7)
+    staffListBookings(active.ownerAuthUid, f, t).then(setBookings).catch(() => setBookings([]))
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- when the business changes
+  }, [active?.id])
   useEffect(() => {
     if (!active) { setMyCounters([]); return }
     listCounters(active.ownerAuthUid).then(setMyCounters).catch(() => setMyCounters([]))
@@ -224,6 +242,13 @@ export function StaffModePage() {
           ]}
           recent={payments.slice(0, 5)} onSeeAll={() => setScreen('payments')} onPayment={() => {}} hideRecent={isDesktop}
           emptyHint="Show the QR at the counter to take the first payment" />
+        {/* Everyone: stock (managers take deliveries and count) and the store's bookings. */}
+        {(items.length > 0 || bookings.length > 0) && (
+          <div className="mx-5 mt-1 mb-3 rounded-[20px] bg-card border border-card-border overflow-hidden divide-y divide-border">
+            {items.length > 0 && row(<Package className="size-[18px]" />, 'Stock', `${items.filter(isLowStock).length ? `${items.filter(isLowStock).length} low · ` : ''}${manager ? 'deliveries and counts' : 'what is in stock'}`, () => setScreen('stock'))}
+            {bookings.length > 0 && row(<CalendarDays className="size-[18px]" />, 'Bookings', `${upcomingToday(bookings).length} left today`, () => setScreen('bookings'))}
+          </div>
+        )}
         {/* Managers: the store's requests and its statement. */}
         {manager && (
           <div className="mx-5 mt-1 rounded-[20px] bg-card border border-card-border overflow-hidden divide-y divide-border">
@@ -260,6 +285,10 @@ export function StaffModePage() {
           {...(myCounter ? { url: counterQrUrl(window.location.origin, active.ownerUsername, myCounter), place: { label: 'Counter', value: myCounter.name } } : {})} />
         <ReceiveScreen key={collect} only={collect} open={screen === 'receive'} onBack={back} storeName={active.ownerName} />
       </RequestMaker.Provider>
+      <ProductsScreen open={screen === 'stock'} onBack={back} items={items} loading={!itemsLoaded} onChanged={reloadItems} staff={{ owner: active.ownerAuthUid, manager }} />
+      <BookingsScreen open={screen === 'bookings'} onBack={() => { back(); const f = new Date(); f.setHours(0, 0, 0, 0); const t = new Date(f); t.setDate(t.getDate() + 7); staffListBookings(active.ownerAuthUid, f, t).then(setBookings).catch(() => {}) }}
+        model={model} items={items} customers={[]} storeId={active.storeId} staff={{ owner: active.ownerAuthUid }}
+        onCharge={() => { setCollect('charge'); setScreen('receive') }} />
       {/* Same page push and header as every other Business screen. */}
       <BusinessScreen open={screen === 'payments'} title="Payments" onBack={back}>
         <PaymentsView loading={!rawLoaded} payments={payments} onPayment={() => {}} />

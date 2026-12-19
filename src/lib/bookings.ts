@@ -16,7 +16,7 @@ const mapBooking = (r: any): Booking => ({ id: r.id, storeId: r.store_id ?? null
   itemId: r.item_id ?? null, itemName: r.item_name ?? null, startsAt: r.starts_at, endsAt: r.ends_at, party: Number(r.party) || 1,
   staffName: r.staff_name ?? null, note: r.note ?? null, price: r.price == null ? null : Number(r.price), status: r.status, saleId: r.sale_id ?? null })
 
-const e2e = () => { try { return import.meta.env.VITE_E2E === '1' && localStorage.getItem('meshport_e2e_business') === '1' } catch { return false } }
+const e2e = () => { try { return import.meta.env.VITE_E2E === '1' && (localStorage.getItem('meshport_e2e_business') === '1' || !!localStorage.getItem('meshport_e2e_staff')) } catch { return false } }
 const fail = (e: { message: string } | null) => { if (e) throw new Error(e.message.replace(/^.*?ERROR:\s*/, '')) }
 
 export async function listBookings(from: Date, to: Date): Promise<Booking[]> {
@@ -51,6 +51,19 @@ export async function setBookingStatus(id: string, status: BookingStatus, saleId
 export async function deleteBooking(id: string): Promise<void> {
   if (e2e()) { e2eBookings = e2eBookings.filter(b => b.id !== id); return }
   const { error } = await supabase.from('business_bookings').delete().eq('id', id)
+  fail(error)
+}
+
+// ── Staff (manager or cashier): their store's bookings; mark arrived, done or no-show ──
+export async function staffListBookings(owner: string, from: Date, to: Date): Promise<Booking[]> {
+  if (e2e()) return listBookings(from, to)
+  const { data, error } = await supabase.rpc('staff_bookings', { p_owner: owner, p_from: from.toISOString(), p_to: to.toISOString() })
+  fail(error)
+  return ((data ?? []) as any[]).map(mapBooking)
+}
+export async function staffSetBookingStatus(owner: string, id: string, status: 'arrived' | 'done' | 'no_show'): Promise<void> {
+  if (e2e()) return setBookingStatus(id, status)
+  const { error } = await supabase.rpc('staff_booking_status', { p_owner: owner, p_id: id, p_status: status })
   fail(error)
 }
 
