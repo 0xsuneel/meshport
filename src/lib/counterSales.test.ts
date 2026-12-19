@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { saleTotals, changeFor, shortBy, changeBreakdown, tappedTotal, fillRest, splitProblem, tendersLeft, counterSummary, receiptText, NO_TENDERS, type Sale } from './counterSales'
+import { saleTotals, changeFor, shortBy, changeBreakdown, tappedTotal, fillRest, splitProblem, tendersLeft, counterSummary, offChainSales, receiptText, NO_TENDERS, type Sale } from './counterSales'
 import type { LedgerEntry } from './businessLedger'
 
 const sale = (over: Partial<Sale> = {}): Sale => ({
@@ -83,5 +83,18 @@ describe('receiptText', () => {
     expect(t).toContain('Rice · 1 kg × $1.49 = $1.49')
     expect(t).toContain('Paid by cash $1.49')
     expect(t).toContain('Cash received $5.00 · Change $3.51')
+  })
+})
+
+describe('offChainSales', () => {
+  it('counts what was not paid in USDC, and only all-off-chain sales as new sales', () => {
+    const list = [
+      sale({ id: 'a', total: 10, paid: { ...NO_TENDERS, cash: 10 } }),
+      sale({ id: 'b', total: 8, paid: { ...NO_TENDERS, usdc: 5, credit: 3 } }),
+      sale({ id: 'c', total: 4, paid: { ...NO_TENDERS, usdc: 4 } }),
+      sale({ id: 'd', total: 6, paid: { ...NO_TENDERS, card: 6 }, status: 'voided' }),
+      sale({ id: 'e', total: 2, paid: { ...NO_TENDERS, cash: 2 }, storeId: 'other' }),
+    ]
+    expect(offChainSales(list, s => s.storeId !== 'other')).toEqual({ amount: 13, count: 1 })
   })
 })

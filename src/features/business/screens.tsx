@@ -974,8 +974,10 @@ export function StatementBody({ storeName, handle, payments, refunds, settled, w
 
 // ── Reports: Insights + Statement ────────────────────────────────────────
 
-export function ReportsScreen({ open, onBack, insights, statement, storePick, loading = false }: {
+export function ReportsScreen({ open, onBack, insights, statement, storePick, loading = false, salesCard }: {
   open: boolean; onBack: () => void
+  /** All sales (USDC + counter) above Insights, when the shop has counter sales. */
+  salesCard?: ReactNode
   /** Payments still loading: placeholders, not a $0 report. */
   loading?: boolean
   insights: Parameters<typeof InsightsBody>[0]
@@ -1009,7 +1011,7 @@ export function ReportsScreen({ open, onBack, insights, statement, storePick, lo
           <div className="grid grid-cols-3 gap-2"><Skeleton className="h-16 rounded-2xl" /><Skeleton className="h-16 rounded-2xl" /><Skeleton className="h-16 rounded-2xl" /></div>
           <Skeleton className="h-32 w-full rounded-[20px]" />
         </div>
-      ) : view === 'insights' ? <InsightsBody {...insights} /> : <StatementBody {...statement} />}
+      ) : view === 'insights' ? <>{salesCard && <div className="px-5 pt-4">{salesCard}</div>}<InsightsBody {...insights} /></> : <StatementBody {...statement} />}
     </BusinessScreen>
   )
 }

@@ -119,3 +119,55 @@ export function CounterSalesScreen({ open, onBack, sales, entries, customers, lo
     </BusinessScreen>
   )
 }
+
+/** Reports → Insights (19 Dec): every sale in the period, USDC and counter
+ *  alike - the same total Home shows - with the counter's profit, cash in the
+ *  drawer and credit recovered. */
+export function SalesReportCard({ usdc, sales, entries, period, onOpen }: {
+  /** USDC payments in the period (Home's payments total). */
+  usdc: number
+  /** Counter sales in scope (store already picked). */
+  sales: Sale[]; entries: LedgerEntry[]; period: { from: Date; to: Date; label: string }
+  onOpen: () => void
+}) {
+  const s = useMemo(() => counterSummary(sales, entries, period.from, period.to), [sales, entries, period])
+  const rows = [
+    { id: 'usdc', label: 'USDC', v: usdc },
+    { id: 'cash', label: 'Cash', v: s.byMethod.cash },
+    { id: 'card', label: 'Card', v: s.byMethod.card },
+    { id: 'other', label: 'Other', v: s.byMethod.other },
+    { id: 'credit', label: 'On credit', v: s.byMethod.credit },
+  ].filter(r => r.v > 0)
+  const total = rows.reduce((t, r) => t + r.v, 0)
+  const tile = 'rounded-[16px] bg-surface border border-border px-3 py-2.5'
+  return (
+    <div className={`${card} px-4 py-4 flex flex-col gap-3`}>
+      <div>
+        <p className="text-[13px] text-text-muted">All sales · {period.label}</p>
+        <p className="text-[26px] font-extrabold tabular-nums leading-tight">{usd(total)}</p>
+        <p className="text-[12px] text-text-muted">USDC payments and counter sales together - the same as Home</p>
+      </div>
+      {rows.length > 0 && (
+        <div className="flex flex-col gap-2">
+          {rows.map(r => {
+            const pct = total > 0 ? Math.round(r.v / total * 100) : 0
+            return (
+              <div key={r.id} className="flex items-center gap-3">
+                <span className="w-16 text-[13px] font-semibold">{r.label}</span>
+                <span className="flex-1 h-2 rounded-full bg-border/60 overflow-hidden"><span className="block h-full rounded-full" style={{ width: `${pct}%`, background: BAR[r.id] }} /></span>
+                <span className="w-24 text-right text-[13px] font-bold tabular-nums">{usd(r.v)} <span className="text-text-muted font-medium">{pct}%</span></span>
+              </div>
+            )
+          })}
+        </div>
+      )}
+      <div className="grid grid-cols-3 gap-2">
+        <div className={tile}><p className="text-[11px] text-text-muted">Counter profit</p><p className="text-[15px] font-extrabold tabular-nums" style={{ color: s.profit >= 0 ? GREEN : RED }}>{usd(s.profit)}</p></div>
+        <div className={tile}><p className="text-[11px] text-text-muted">Cash in drawer</p><p className="text-[15px] font-extrabold tabular-nums">{usd(s.cashInDrawer)}</p></div>
+        <div className={tile}><p className="text-[11px] text-text-muted">Credit recovered</p><p className="text-[15px] font-extrabold tabular-nums" style={{ color: GREEN }}>{usd(s.recovered)}</p></div>
+      </div>
+      {s.profitPartial && <p className="text-[11px] text-text-muted -mt-1">Profit leaves out items with no purchase price.</p>}
+      <button type="button" onClick={onOpen} className="self-start inline-flex items-center gap-1 text-[14px] font-bold text-brand-text">See counter sales <ChevronRight className="size-4" /></button>
+    </div>
+  )
+}

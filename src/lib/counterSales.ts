@@ -190,6 +190,22 @@ export function counterSummary(sales: Sale[], entries: LedgerEntry[], from: Date
   return s
 }
 
+/**
+ * Counter sales as Home and Reports count them (19 Dec): the part not paid in
+ * USDC (cash, card, other, on credit). The USDC part already arrived as a
+ * payment, so it is counted there; a sale counts as one more sale only when
+ * none of it was paid in USDC.
+ */
+export function offChainSales(sales: Sale[], keep: (s: Sale) => boolean): { amount: number; count: number } {
+  let amount = 0, count = 0
+  for (const s of sales) {
+    if (s.status !== 'completed' || !keep(s)) continue
+    amount += s.total - s.paid.usdc
+    if (!(s.paid.usdc > 0)) count++
+  }
+  return { amount: cents(amount), count }
+}
+
 // ── Receipt text (share / WhatsApp) ────────────────────────────────────────
 export const UNIT_LABEL: Record<string, string> = { pc: 'pc', kg: 'kg', g: 'g', l: 'L', ml: 'ml', dozen: 'dozen', pack: 'pack', box: 'box', m: 'm' }
 export const qtyText = (qty: number, unit: string) => `${Number(qty.toFixed(3))} ${UNIT_LABEL[unit] ?? unit}`

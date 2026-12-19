@@ -207,7 +207,7 @@ export function BizHomeView(p: BizHomeViewProps) {
             )
           })()}
           <div className="grid grid-cols-3 mt-3 pt-2.5 border-t border-border text-center">
-            <div><p className="text-[15px] font-bold tabular-nums text-text-primary">{p.loading ? '–' : p.stats.count}</p><p className="text-[12px] text-text-muted">Payments</p></div>
+            <div><p className="text-[15px] font-bold tabular-nums text-text-primary">{p.loading ? '–' : p.stats.count}</p><p className="text-[12px] text-text-muted">Sales</p></div>
             <div><p className="text-[15px] font-bold tabular-nums text-text-primary">{p.loading ? '–' : p.stats.average}</p><p className="text-[12px] text-text-muted">Average</p></div>
             {p.third ? (
               <button type="button" onClick={p.third.onClick} disabled={!p.third.onClick} className="active:opacity-70">

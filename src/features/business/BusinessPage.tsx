@@ -27,7 +27,7 @@ import { getUserByUsername, getOrCreateConversation } from '@/lib/supabase'
 import { ArrowLeft } from 'lucide-react'
 import { copyToClipboard } from '@/lib/utils'
 import { useArcAssets } from './useArcAssets'
-import { QrCode, BadgeDollarSign, ReceiptText, Link2, Store as StoreIcon, Users, BarChart2, Banknote, Send, ArrowLeftRight, Undo2, ScanLine, UserRound, ChevronRight, X, BadgeCheck, Globe, ShoppingCart, LayoutDashboard, Package } from 'lucide-react'
+import { QrCode, BadgeDollarSign, ReceiptText, Link2, Store as StoreIcon, Users, BarChart2, Banknote, Send, ArrowLeftRight, Undo2, ScanLine, UserRound, ChevronRight, X, BadgeCheck, Globe, ShoppingCart, Package } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { ActionSheet } from '@/components/ui/ActionSheet'
 import type { PaymentVia } from './ui/types'
@@ -46,9 +46,9 @@ import { CheckQrScreen, LimitsScreen } from './creditStaff'
 import { ledgerOwedTotal } from './ledgerPanel'
 import { ProductsScreen } from './productsScreen'
 import { CheckoutScreen } from './checkoutScreen'
-import { CounterSalesScreen } from './counterSalesScreen'
+import { CounterSalesScreen, SalesReportCard } from './counterSalesScreen'
 import { listItems, isLowStock, type SavedItem } from '@/lib/businessItems'
-import { listSales, type Sale } from '@/lib/counterSales'
+import { listSales, offChainSales, type Sale } from '@/lib/counterSales'
 import { AttendanceScreen } from './staffPayUi'
 import { listLedger, listAttendance, type LedgerCustomer, type LedgerEntry, type Shift } from '@/lib/businessLedger'
 import { getShopLimits } from '@/lib/shop'
@@ -318,6 +318,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     const since = new Date(); since.setHours(0, 0, 0, 0); since.setDate(since.getDate() - 62)
     listSales(since).then(setCounterSales).catch(() => {}).finally(() => setSalesLoaded(true))
   }, [])
+  // Home's sales total counts counter sales too.
+  useEffect(() => { if (isMerchant && root === 'home') reloadSales() }, [isMerchant, root, reloadSales])
   const [shifts, setShifts] = useState<Shift[]>([])
   const reloadShifts = useCallback(() => { listAttendance(7).then(setShifts).catch(() => {}) }, [])
   const [shopLimits, setShopLimitsState] = useState<{ min: number | null; max: number | null }>({ min: null, max: null })
@@ -440,16 +442,24 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   const payList: Payment[] = useMemo(() => (root === 'payments' ? raw : storeRaw).map(toRow), [root, raw, storeRaw, chains, refundedOf, refundedIds, avatars, stores, staffNames, counters, payLinks])
 
+  // Counter sales (19 Dec) count on Home and in Reports too: their cash,
+  // card and credit parts (the USDC part is already a payment above).
+  const saleInStore = useCallback((s: Sale, all = false) => all || !activeStore || (s.storeId ?? mainStoreId) === activeStore.id, [activeStore, mainStoreId])
+  const counterIn = useMemo(() => offChainSales(counterSales, s => saleInStore(s) && inPeriod(s.createdAt, period)), [counterSales, saleInStore, period])
   const today = useMemo(() => {
     const t = netOf(periodRaw)
-    const total = t.reduce((s, p) => s + p.amount, 0)
+    const usdcTotal = t.reduce((s, p) => s + p.amount, 0)
+    const total = usdcTotal + counterIn.amount
+    const count = t.length + counterIn.count
     const onArc = t.filter(p => p.chain === 'Arc_Testnet').reduce((s, p) => s + p.amount, 0)
     // Payment charges in the period (less any given back on refunds): what the business keeps.
     const charges = t.reduce((s, p) => s + (p.fee ?? 0) - (p.fee ? feeReturns.get(p.id) ?? 0 : 0), 0)
-    return { total, count: t.length, average: t.length ? total / t.length : 0, customers: new Set(t.map(who)).size, onArc, charges }
-  }, [periodRaw, netOf, feeReturns])
+    return { total, usdcTotal, count, average: count ? total / count : 0, customers: new Set(t.map(who)).size, onArc, charges }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- who reads the same payments
+  }, [periodRaw, netOf, feeReturns, counterIn])
   const trend = useMemo(() => periodTrend(today.total,
-    netOf(storeRaw.filter(p => inPrevious(p.createdAt, period))).reduce((s, p) => s + p.amount, 0)), [today.total, storeRaw, period, netOf])
+    netOf(storeRaw.filter(p => inPrevious(p.createdAt, period))).reduce((s, p) => s + p.amount, 0)
+      + offChainSales(counterSales, s => saleInStore(s) && inPrevious(s.createdAt, period)).amount), [today.total, storeRaw, period, netOf, counterSales, saleInStore])
   // Average day over the last 4 weeks (days with sales), for goal suggestions.
   const [goalOpen, setGoalOpen] = useState(false)
   const avgDay = useMemo(() => {
@@ -622,7 +632,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     if (screen === 'customers') reloadLedger()
     if (screen === 'checkout') { reloadItems(); reloadLedger() }
     if (screen === 'products') reloadItems()
-    if (screen === 'counter') { reloadSales(); reloadLedger() }
+    if (screen === 'counter' || screen === 'reports') { reloadSales(); reloadLedger() }
     if (screen === 'attendance') { reloadShifts(); reloadStaff() }
     if (screen === 'limits' && handle) getShopLimits(handle.replace(/\.arc$/i, '')).then(setShopLimitsState).catch(() => {}).finally(() => setLimitsLoaded(true))
   // eslint-disable-next-line react-hooks/exhaustive-deps -- when the screen changes
@@ -1192,7 +1202,6 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                 // The shop counter (19 Dec): ring up a sale, the day's numbers, stock, who owes.
                 { id: 'shop', title: 'Shop counter', items: [
                   { id: 'sale', icon: ShoppingCart, label: 'New sale', tint: 'peach', onClick: open('checkout') },
-                  { id: 'counter', icon: LayoutDashboard, label: 'Counter', tint: 'mint', onClick: open('counter') },
                   { id: 'products', icon: Package, label: 'Products', tint: 'butter', onClick: open('products') },
                 ] },
                 { id: 'manage', title: 'Manage business', items: [
@@ -1265,7 +1274,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                 <SalesTrendCard range={trendRange} onRange={setTrendRange} bars={bars} total={money(bars.reduce((t, b) => t + b.value, 0))}
                   peak={trendPeak(trendRange, bars)} money={money} />
                 <DesktopTiles tiles={[
-                  { label: 'Payments', value: String(today.count), onClick: () => navigate(`/biz/payments?date=${period.id === 'custom' ? 'all' : period.id}`) },
+                  { label: 'Sales', value: String(today.count), onClick: () => navigate(`/biz/payments?date=${period.id === 'custom' ? 'all' : period.id}`) },
                   { label: terms.customers, value: String(today.customers), onClick: () => navigate('/biz/customers') },
                   { label: 'Owed to you', value: money(owedTotal), tone: owedTotal > 0 ? 'warn' : undefined, onClick: openOwed },
                 ]} />
@@ -1484,9 +1493,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               { id: 'reviews', label: 'Reviews', hint: 'What customers say · reply to them' },
               { id: 'offers', label: 'Offers & notices', hint: 'On your shop page and pay screen' },
               { id: 'checkout', label: 'New sale', hint: 'Ring up a sale · cash, card, USDC, credit or split' },
-              { id: 'counter', label: 'Counter', hint: 'Sales, profit, cash in drawer, credit recovered' },
               { id: 'products', label: 'Products & stock', hint: shopItems.some(isLowStock) ? `${shopItems.filter(isLowStock).length} low on stock` : 'Prices, purchase prices and stock' },
-              { id: 'reports', label: 'Reports', hint: 'Sales and statement · CSV and PDF' },
+              { id: 'reports', label: 'Reports', hint: 'All sales, profit, cash in drawer · statement, CSV and PDF' },
               { id: 'activity', label: 'Activity log', hint: 'Who billed, refunded, settled' },
               { id: 'limits', label: 'Limits & charges', hint: 'What MeshPort charges · payment limits' },
               { id: 'paysettings', label: 'Payment settings', hint: directToArc === false ? 'Receive straight on Arc · off' : 'Receive straight on Arc · on' },
@@ -1565,6 +1573,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       {level('offers', <OffersScreen open={stack.includes('offers')} onBack={back} stores={stores.map(x => ({ id: x.id, name: x.name }))} />)}
       {level('reports', (
         <ReportsScreen open={stack.includes('reports')} onBack={back} loading={!loaded}
+          salesCard={counterSales.length > 0 ? <SalesReportCard usdc={netOf(reportRaw).filter(p => inPeriod(p.createdAt, period)).reduce((t, p) => t + p.amount, 0)}
+            sales={counterSales.filter(s => saleInStore(s, reportAll && multiStore))} entries={ledger.entries} period={period} onOpen={() => child('counter')} /> : undefined}
           insights={{ payments: netOf(reportRaw), waiting: money(settle.total), period, scope: reportAll ? 'All stores' : stores.length > 1 ? activeStore?.name : null, compare: storeCompare }}
           storePick={stores.length > 1 && activeStore ? { stores: [...storePickList, { id: ALL_STORES, name: 'All stores', isDefault: false }], value: reportAll ? ALL_STORES : activeStore.id,
             onChange: id => { if (id === ALL_STORES) setReportAll(true); else { setReportAll(false); pickStore(id) } }, onManage: open('team') } : undefined}
