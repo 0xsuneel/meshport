@@ -29,11 +29,15 @@ import {
 import { useQr, useLiveRequest, Live } from '@/features/merchant/RequestResult'
 import { BarcodeScanner } from '@/features/merchant/BarcodeScanner'
 import { BusinessScreen, QrCard } from './ui'
-import { StockBadge } from './productsScreen'
+import { StockBadge, ItemIcon } from './productsScreen'
+import { useBusinessModel } from '@/lib/businessModels'
+import { matchesProduct, groupOf } from '@/lib/productIcons'
 import { card, input, fieldLabel, tint, RED, GREEN, Primary, Chips, MoneyField, Stepper, Empty, decimalText, num } from './counterUi'
 
 type Step = 'customer' | 'newcustomer' | 'products' | 'custom' | 'review' | 'pay' | 'usdc' | 'done' | 'billsent'
 type Line = CartLine & { key: string; unit: string }
+type OrderType = 'dine' | 'takeaway' | 'delivery'
+const ORDER_TYPES: { id: OrderType; label: string }[] = [{ id: 'dine', label: 'Dine-in' }, { id: 'takeaway', label: 'Takeaway' }, { id: 'delivery', label: 'Delivery' }]
 type Method = 'cash' | 'card' | 'usdc' | 'credit' | 'split' | 'bill'
 const STEPS: Step[] = ['customer', 'products', 'review', 'pay']
 const stepNo = (s: Step) => s === 'newcustomer' ? 1 : s === 'custom' ? 2 : s === 'usdc' ? 4 : STEPS.indexOf(s) + 1
@@ -86,10 +90,14 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
   const [billDue, setBillDue] = useState('')
   const [bill, setBill] = useState<MerchantIntent | null>(null)
 
+  const model = useBusinessModel()
+  const [orderType, setOrderType] = useState<OrderType>('dine')
+  const [table, setTable] = useState('')
+  const [tipPct, setTipPct] = useState<'0' | '10' | '15' | '20'>('0')
   const reset = () => {
     setStep('customer'); setCustomer(null); setLines([]); setFind(''); setNewCust({ name: '', contact: '' }); setCustom({ name: '', price: '', qty: '1' })
     setDiscType('amount'); setDiscValue(''); setMethod('cash'); setTapped({}); setTypedCash(''); setSplit({ cash: '', card: '', usdc: '', other: '', credit: '' })
-    setUsdcCode(null); setPendingTenders(null); setSale(null); setBillDue(''); setBill(null)
+    setUsdcCode(null); setPendingTenders(null); setSale(null); setBillDue(''); setBill(null); setOrderType('dine'); setTable(''); setTipPct('0')
   }
   // A finished sale doesn't greet the next one.
   useEffect(() => { if (open && (step === 'done' || step === 'billsent')) reset() }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -102,8 +110,16 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
     if (start.method === 'bill') setMethod('bill')
   }, [open, start?.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const discount = num(discValue) > 0 ? { type: discType, value: num(discValue) } : null
-  const totals = saleTotals(lines, discount)
+  const userDiscount = num(discValue) > 0 ? { type: discType, value: num(discValue) } : null
+  // Food (19 Dec): dine-in / takeaway / delivery, the table, and a tip on
+  // what's left after the discount - a "Tip" line, so the discount stays
+  // the same dollars (taken as an amount once a tip is added).
+  const base = saleTotals(lines, userDiscount)
+  const tip = model.tables ? cents(base.total * num(tipPct) / 100) : 0
+  const saleLines: Line[] = tip > 0 ? [...lines, { key: 'tip', itemId: null, name: 'Tip', qty: 1, price: tip, unit: 'pc' }] : lines
+  const discount = tip > 0 && base.discount > 0 ? { type: 'amount' as const, value: base.discount } : userDiscount
+  const totals = saleTotals(saleLines, discount)
+  const orderNote = model.tables ? [ORDER_TYPES.find(o => o.id === orderType)!.label, orderType === 'dine' && table.trim() ? `Table ${table.trim()}` : null].filter(Boolean).join(' · ') : undefined
   const due = totals.total
 
   // ── Cart ──
@@ -120,8 +136,8 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
   }
   const editLine = (key: string, p: Partial<Line>) => setLines(ls => ls.map(l => l.key === key ? { ...l, ...p } : l).filter(l => l.qty > 0))
   const shownItems = useMemo(() => {
-    const q = find.trim().toLowerCase()
-    return q ? items.filter(i => i.name.toLowerCase().includes(q) || (i.barcode ?? '') === q) : items
+    // By name, group, other names (aam → Mango) or barcode.
+    return find.trim() ? items.filter(i => matchesProduct({ ...i, group: groupOf(i) }, find)) : items
   }, [items, find])
   const shownCustomers = useMemo(() => {
     const q = find.trim().toLowerCase()
@@ -139,7 +155,7 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
   const finish = async (paid: Tenders, opts: { cashReceived?: number | null; usdcCode?: string | null } = {}) => {
     setBusy(true)
     try {
-      const s = await recordSale({ lines, discount, customerId: customer?.id ?? null, customerName: customer?.name ?? null, storeId,
+      const s = await recordSale({ lines: saleLines, discount, note: orderNote, customerId: customer?.id ?? null, customerName: customer?.name ?? null, storeId,
         paid, cashReceived: opts.cashReceived ?? null, usdcCode: opts.usdcCode ?? null })
       setSale(s); setStep('done'); onRecorded(s); onItemsChanged(); if (paid.credit > 0) onLedgerChanged()
     } catch (e) { toast(errorText(e, 'Could not record the sale'), 'error') } finally { setBusy(false) }
@@ -159,7 +175,7 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
     setBusy(true)
     try {
       const username = customer?.username?.replace(/\.arc$/i, '') || null
-      const i = await createPaymentRequest({ amount: due, items: lines.map(l => ({ name: l.name, qty: l.qty, price: l.price })), storeId,
+      const i = await createPaymentRequest({ amount: due, items: saleLines.map(l => ({ name: l.name, qty: l.qty, price: l.price })), storeId,
         discountType: discount?.type ?? null, discountValue: discount?.value,
         ...(tax ? { taxPercent: tax.rate, taxName: tax.name, taxInclusive: tax.inclusive } : {}),
         note: `Bill · ${storeName}`, customer: username ?? undefined, savedCustomerId: customer?.id ?? null,
@@ -229,7 +245,7 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
     if (step === 'usdc') return cancelUsdc()
   }
   const who = customer ? customer.name : 'Walk-in'
-  const title = step === 'done' ? 'Sale recorded' : step === 'billsent' ? (customer ? 'Bill sent' : 'Bill link') : step === 'newcustomer' ? 'New customer' : step === 'custom' ? 'Add an item' : step === 'usdc' ? 'Pay with USDC' : 'New sale'
+  const title = step === 'done' ? 'Sale recorded' : step === 'billsent' ? (customer ? 'Bill sent' : 'Bill link') : step === 'newcustomer' ? 'New customer' : step === 'custom' ? 'Add an item' : step === 'usdc' ? 'Pay with USDC' : model.sell
 
   const methodChips: { id: Method; label: string; icon: React.ElementType }[] = [
     { id: 'cash', label: 'Cash', icon: Banknote }, { id: 'card', label: 'Card', icon: CreditCard }, { id: 'usdc', label: 'USDC', icon: QrCode },
@@ -316,7 +332,7 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
           </div>
           <div className="flex gap-2">
             <div className="relative flex-1"><Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-text-muted" />
-              <input className={`${input} pl-10`} value={find} placeholder="Search products" aria-label="Search products" onChange={e => setFind(e.target.value)} /></div>
+              <input className={`${input} pl-10`} value={find} placeholder={`Search ${model.catalogue.toLowerCase()}`} aria-label="Search products" onChange={e => setFind(e.target.value)} /></div>
             <button type="button" aria-label="Scan a barcode" onClick={() => setScan(true)} className="size-12 rounded-2xl border border-border bg-card inline-flex items-center justify-center shrink-0"><ScanBarcode className="size-5 text-brand-text" /></button>
           </div>
           {items.length === 0 ? (
@@ -328,7 +344,7 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
                 return (
                   <div key={it.id} className={`${card} p-3 flex flex-col gap-2 ${q > 0 ? 'ring-2 ring-brand' : ''}`}>
                     <div className="flex items-start gap-2">
-                      <span className="size-9 rounded-xl inline-flex items-center justify-center font-extrabold shrink-0" style={tint(i)}>{(it.name.trim()[0] || '?').toUpperCase()}</span>
+                      <ItemIcon item={it} i={i} size={36} />
                       <span className="min-w-0"><span className="block text-[14px] font-bold leading-tight line-clamp-2">{it.name}</span>
                         <span className="block text-[13px] font-extrabold tabular-nums text-text-primary">{usd(it.price)}<span className="font-medium text-text-muted">/{UNIT_LABEL[it.unit ?? 'pc']}</span></span></span>
                     </div>
@@ -379,6 +395,14 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
             ))}
           </div>
           <button type="button" onClick={() => setStep('products')} className="h-11 rounded-2xl border border-dashed border-border text-[14px] font-semibold text-brand-text inline-flex items-center justify-center gap-1.5"><Plus className="size-4" /> Add more items</button>
+          {model.tables && (
+            <div className={`${card} px-4 py-3.5 flex flex-col gap-2.5`}>
+              <Chips<OrderType> size="sm" value={orderType} onPick={setOrderType} options={ORDER_TYPES} />
+              {orderType === 'dine' && <input className={input} value={table} maxLength={12} placeholder="Table (optional)" aria-label="Table" onChange={e => setTable(e.target.value)} />}
+              <div className="flex items-center justify-between gap-2"><span className="text-[14px] font-semibold">Tip</span>
+                <Chips<'0' | '10' | '15' | '20'> size="sm" value={tipPct} onPick={setTipPct} options={[{ id: '0', label: 'None' }, { id: '10', label: '10%' }, { id: '15', label: '15%' }, { id: '20', label: '20%' }]} /></div>
+            </div>
+          )}
           <div className={`${card} px-4 py-3.5 flex flex-col gap-2.5`}>
             <div className="flex items-center justify-between"><span className="text-[14px] font-semibold">Discount</span>
               <Chips size="sm" value={discType} onPick={t => { setDiscType(t); setDiscValue('') }} options={[{ id: 'amount', label: '$' }, { id: 'percent', label: '%' }]} /></div>
@@ -386,8 +410,9 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
               : <input className={input} value={discValue} inputMode="decimal" placeholder="Percent off" aria-label="Discount percent" onChange={e => setDiscValue(num(decimalText(e.target.value)) > 100 ? '100' : decimalText(e.target.value))} />}
           </div>
           <div className={`${card} px-4 py-3.5 flex flex-col gap-1.5`}>
-            <div className="flex justify-between text-[14px] text-text-secondary"><span>Subtotal</span><span className="tabular-nums">{usd(totals.subtotal)}</span></div>
+            <div className="flex justify-between text-[14px] text-text-secondary"><span>Subtotal</span><span className="tabular-nums">{usd(base.subtotal)}</span></div>
             {totals.discount > 0 && <div className="flex justify-between text-[14px]" style={{ color: GREEN }}><span>Discount</span><span className="tabular-nums">−{usd(totals.discount)}</span></div>}
+            {tip > 0 && <div className="flex justify-between text-[14px] text-text-secondary"><span>Tip · {tipPct}%</span><span className="tabular-nums">{usd(tip)}</span></div>}
             <div className="flex justify-between text-[18px] font-extrabold pt-1 border-t border-border"><span>Total</span><span className="tabular-nums">{usd(due)}</span></div>
           </div>
         </div>
