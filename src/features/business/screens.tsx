@@ -1482,7 +1482,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
                       <span className="block text-xs text-text-muted truncate">{c.payments.length || !k?.open ? sub(c) : `${k.open} open ${(k.open === 1 ? t.order : t.orders).toLowerCase()}`} · {timeAgo(c.last)}</span>
                     </span>
                     <span className="flex flex-col items-end shrink-0">
-                      <span className="text-sm font-semibold tabular-nums text-text-primary">{money(c.total)}</span>
+                      {(c.payments.length > 0 || due <= 0) && <span className="text-sm font-semibold tabular-nums text-text-primary">{money(c.total)}</span>}
                       {due > 0 && <span className={`text-[12px] font-semibold tabular-nums ${k?.overdue ? 'text-danger' : 'text-warning'}`}>{money(due)} due</span>}
                     </span>
                   </button>

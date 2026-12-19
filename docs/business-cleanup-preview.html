@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Business tab cleanup</title>
-<meta name="claude:search" content="A review of MeshPort's Business account that lists features appearing twice under different names, a bug where the amount owed shows different numbers, and a proposal to merge them. It shows before and after phone mock-ups of the Business home screen, the Customers tab and the payment step, in the app's navy and pastel tile style. Also called a feature audit, UX cleanup or consolidation plan.">
+<meta name="claude:search" content="A report on the MeshPort Business account cleanup: seven features that appeared twice were merged and the wrong Owed to you number was fixed. Before mock-ups sit next to screenshots of the built screens: the Business home, Customers with the credit book, New sale with Bill pay later, Reports with all sales, Show QR and the Account menu. Also called a feature audit, UX cleanup or consolidation report.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -71,6 +71,15 @@ p{margin:0 0 12px;max-width:68ch}
 .box{background:var(--card);border-radius:16px;padding:12px;font-size:14px;margin-bottom:10px}
 .btn{background:var(--brand);color:#fff;text-align:center;border-radius:14px;padding:12px;font-weight:700;font-size:14px}
 .total{text-align:center;background:var(--card);border-radius:16px;padding:10px;margin-bottom:10px}.total b{font-size:26px;display:block}
+/* screenshots of the built app */
+.shot{display:block;width:100%;max-width:340px;border:10px solid light-dark(#1b1d1f,#3a3a3c);border-radius:42px;overflow:hidden;background:var(--bg);box-shadow:0 18px 40px rgba(20,30,50,.18)}
+.shot img{display:block;width:100%;height:auto;aspect-ratio:400/860}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:28px;align-items:start;margin-top:18px}
+.shots figure{margin:0}.shots figcaption{font-size:14px;color:var(--mut);margin-top:10px;max-width:340px}
+.fixed{background:var(--greenbg)}
+.ship{display:grid;gap:10px;margin-top:14px}
+.sh{background:rgba(255,255,255,.08);border-radius:16px;padding:14px 16px}
+.sh b{display:block}.sh code{font-size:13px;color:#cfd8e4}
 /* bug */
 .bug{background:var(--redbg)}
 .owed{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin-top:16px}
@@ -99,94 +108,134 @@ ol{margin:10px 0 0;padding-left:22px;max-width:70ch}li{margin-bottom:8px}
 <body>
 
 <section class="band hero"><div class="wrap">
-<h1>The Business tab shows the same jobs twice. Merge seven duplicates and fix one wrong number.</h1>
-<p class="lead">I went through every tab, home tile, Account menu row and screen. Several jobs, like billing, customers, sales numbers and QR codes, each live in two or three places under different names. One figure, "Owed to you", shows a different amount depending on where you tap it.</p>
+<h1>The Business tab cleanup is built: seven duplicates merged, one wrong number fixed.</h1>
+<p class="lead">Billing, customers, sales numbers and QR codes each lived in two or three places under different names, and "Owed to you" showed a different amount on every screen. All five steps are now on main. Each section shows the old screen next to the screen as built.</p>
 <div class="nums">
 <div class="num"><b>15 → 12</b><span>home tiles</span></div>
-<div class="num"><b>7</b><span>features that appear twice</span></div>
-<div class="num"><b>4</b><span>different "owed" numbers today</span></div>
+<div class="num"><b>7</b><span>duplicate features merged</span></div>
+<div class="num"><b>4 → 1</b><span>"owed" numbers</span></div>
 <div class="num"><b>2 → 1</b><span>Account menus</span></div>
 </div>
 </div></section>
 
 <nav class="scroll" aria-label="Sections">
-<a href="#preview">Home preview</a><a href="#bug">The "owed" bug</a><a href="#merges">What merges</a><a href="#customers">Customers preview</a><a href="#payment">Payment preview</a><a href="#plan">Plan</a>
+<a href="#preview">Home</a><a href="#bug">The "owed" fix</a><a href="#merges">What merged</a><a href="#customers">Customers</a><a href="#payment">Billing</a><a href="#reports">Reports</a><a href="#qr">QR and Account</a><a href="#plan">What shipped</a>
 </nav>
 
 <section class="band" id="preview"><div class="wrap">
 <h2>Home screen: before and after</h2>
-<p>Dashed red tiles do the same job as another tile or tab. After the merge, every tile opens something no other tile does.</p>
-<p class="note">Amounts in all the mock-ups are sample figures.</p>
+<p>Dashed red tiles did the same job as another tile or tab. Now every tile opens something no other tile does, and the sales card counts cash, card and credit sales as well as USDC.</p>
+<p class="note">"Before" is a mock-up. "Built" screenshots come from the app in test mode, so all amounts are sample data.</p>
 <div class="compare">
  <div>
-  <p class="cap">Now <span class="tag bad">15 tiles · 4 sections</span></p>
+  <p class="cap">Before <span class="tag bad">15 tiles · 4 sections</span></p>
   <div class="phone" id="before"></div>
  </div>
  <div>
-  <p class="cap">Proposed <span class="tag good">12 tiles · 3 sections</span></p>
-  <div class="phone" id="after"></div>
+  <p class="cap">Built <span class="tag good">12 tiles · 3 sections</span></p>
+  <div class="shot"><img src="business-cleanup/home.jpg" alt="Business home: a navy sales card showing $79.86 today from 7 sales, then three tile sections. Get paid: New sale, Show QR, Charge, Pay links. Your shop: Products, Stores and staff, Reports, Reviews. Money: Cash out, Pay, Swap, Refund." loading="lazy"></div>
  </div>
 </div>
 </div></section>
 
 <section class="band bug" id="bug"><div class="wrap">
-<h2>Bug: "Owed to you" shows four different amounts</h2>
-<p>Each screen adds up a different list, so a shop owner sees four "owed" numbers that never agree. Worse, the Home tile counts unpaid <b>bills</b> but opens the <b>Credit book</b>, which holds a different list.</p>
+<h2>Fixed: "Owed to you" used to show four different amounts</h2>
+<p>Each screen added up a different list, so a shop owner saw four "owed" numbers that never agreed. The Home tile counted unpaid <b>bills</b> but opened the <b>Credit book</b>, which held a different list. This is what each screen showed before:</p>
 <div class="owed">
  <div class="ow"><small>Home tile and banner</small><b>Unpaid bills</b><small>MeshPort bills not yet paid. Tapping it opens the Credit book, which doesn't show them.</small></div>
  <div class="ow"><small>Credit book</small><b>Typed-in credit</b><small>"Gave credit" minus "Got paid", entered by hand or from a counter sale.</small></div>
  <div class="ow"><small>Customers tab</small><b>Unpaid bills</b><small>Same bills as Home, but grouped per customer and leaving out expired ones.</small></div>
  <div class="ow"><small>Counter dashboard</small><b>Credit book total</b><small>Matches the Credit book, not Home.</small></div>
 </div>
-<p class="note">Fix: one "Owes you" figure per customer = their unpaid bills + their credit book balance, shown in the same place everywhere.</p>
+</div></section>
+
+<section class="band fixed"><div class="wrap">
+<h2>Now: one figure, the same everywhere</h2>
+<p>Each customer's balance is their unpaid bills plus their credit book balance. Home's banner and tile, the desktop tile, the Counter screen and Customers all add up the same list. In the sample data they all show <b>$146.50</b>, and tapping the Home figure opens Customers filtered to "Owes you".</p>
+<div class="shots">
+ <figure><div class="shot"><img src="business-cleanup/owes.jpg" alt="Customers tab with the Owes you chip selected: Owes you $146.50 in total. Ravi Kumar, credit book only, $92.00 due. meera.arc, one payment of $12.29, $54.50 due." loading="lazy"></div>
+ <figcaption>Customers → Owes you. Ravi is only in the credit book; meera.arc is one row, matched by MeshPort name.</figcaption></figure>
+</div>
 </div></section>
 
 <section class="band" id="merges"><div class="wrap">
-<h2>What merges, and what stays</h2>
-<p>Left: where each job lives today. Right: the one place it lives after. Nothing is deleted from the database; the merges are in the screens.</p>
+<h2>What merged, and what stayed</h2>
+<p>Left: where each job used to live. Right: the one place it lives now. Nothing was deleted from the database; the merges are in the screens.</p>
 <div id="mergeList"></div>
 </div></section>
 
 <section class="band" id="customers"><div class="wrap">
 <h2>Customers: one list for everyone, one balance each</h2>
-<p>Today, people who paid in USDC are in the Customers tab, while people you gave credit to are in a separate Credit book. A regular who does both appears twice with two balances.</p>
+<p>People who paid in USDC used to be in the Customers tab, while people given credit were in a separate Credit book. A regular who did both appeared twice with two balances. Now the credit book is part of each customer's page, and <b>Add</b> creates a customer who isn't on MeshPort.</p>
 <div class="compare">
  <div>
-  <p class="cap">Now <span class="tag bad">2 lists, 2 balances</span></p>
+  <p class="cap">Before <span class="tag bad">2 lists, 2 balances</span></p>
   <div class="phone" id="custBefore"></div>
  </div>
  <div>
-  <p class="cap">Proposed <span class="tag good">1 list, 1 balance</span></p>
-  <div class="phone" id="custAfter"></div>
+  <p class="cap">Built <span class="tag good">1 list, 1 balance</span></p>
+  <div class="shot"><img src="business-cleanup/customer.jpg" alt="Ravi Kumar's customer page with a Credit book block: You'll get $92.00, Remind and Pay link buttons, Gave credit and Got paid buttons, then entries with a running balance: Groceries +$42.00, Paid by MeshPort -$30.00, Rice 10 kg and oil +$80.00. Share statement at the top right." loading="lazy"></div>
+  <p class="note">Gave credit, Got paid, Remind, Pay link, a running balance and Share statement, on every customer.</p>
  </div>
 </div>
 </div></section>
 
 <section class="band" id="payment"><div class="wrap">
-<h2>Billing: "Bill" becomes a way to pay inside New sale</h2>
-<p>Bill and New sale both build an itemised list with discounts from the same saved products. The only difference is when the customer pays. So the bill becomes one more payment option, keeping its tax and due date.</p>
+<h2>Billing: "Bill" is now a way to pay inside New sale</h2>
+<p>Bill and New sale both built an itemised list with discounts from the same saved products. The only difference was when the customer pays. Now the bill is one more payment option in New sale, keeping the store's tax and an optional pay-by date.</p>
 <div class="compare">
  <div>
-  <p class="cap">Now <span class="tag bad">2 separate builders</span></p>
+  <p class="cap">Before <span class="tag bad">2 separate builders</span></p>
   <div class="phone" id="payBefore"></div>
  </div>
  <div>
-  <p class="cap">Proposed <span class="tag good">1 builder, 6 ways to pay</span></p>
-  <div class="phone" id="payAfter"></div>
+  <p class="cap">Built <span class="tag good">1 builder, 6 ways to pay</span></p>
+  <div class="shot"><img src="business-cleanup/billpay.jpg" alt="New sale payment step for Ravi Kumar, total $2.14 for 2 items. Six payment options: Cash, Card, USDC, Credit, Split and Bill later, with Bill later selected. Below: Ravi gets a pay link, an optional Pay by date, and a Send bill to Ravi Kumar button." loading="lazy"></div>
  </div>
+ <div>
+  <p class="cap">After sending <span class="tag good">pay link</span></p>
+  <div class="shot"><img src="business-cleanup/billsent.jpg" alt="Bill sent: $2.14 to Ravi Kumar, with Share link and WhatsApp buttons, and Done and New sale buttons at the bottom." loading="lazy"></div>
+ </div>
+</div>
+<p class="note">A MeshPort customer gets the bill in the app; anyone else gets a pay link. Typing a MeshPort name like meera.arc under New customer links them. A bill doesn't take items out of stock.</p>
+</div></section>
+
+<section class="band" id="reports"><div class="wrap">
+<h2>Reports: one set of sales numbers</h2>
+<p>Home, Reports, the Counter screen and the desktop insights used to count different things. Now Home's total and Reports' "All sales" both count USDC payments plus counter sales paid in cash, card or on credit. A sale paid partly in USDC is counted once. In the sample data both show <b>$79.86</b>.</p>
+<div class="shots">
+ <figure><div class="shot"><img src="business-cleanup/reports.jpg" alt="Reports, Insights tab: All sales today $79.86, by method: USDC $63.79 (80%), Cash $6.67, Card $7.40, On credit $2.00. Tiles: Counter profit $1.74, Cash in drawer $6.67, Credit recovered $20.00. A See counter sales link." loading="lazy"></div>
+ <figcaption>The Counter tile is gone; its sale list opens from "See counter sales".</figcaption></figure>
+</div>
+</div></section>
+
+<section class="band" id="qr"><div class="wrap">
+<h2>One place for QR codes, one Account menu</h2>
+<p>Show QR now leads to counter QRs and "Check a QR", so the Counters tile is gone. The Account tab and the header's Business tools share one menu, using the same names everywhere: "Stores &amp; staff", "Pay staff &amp; suppliers", "Business details".</p>
+<div class="shots">
+ <figure><div class="shot"><img src="business-cleanup/qr.jpg" alt="Show QR screen: the shop QR card for Sharma General Store with Download QR, Share QR and Print counter sticker, then two new buttons: Counter QRs and Check a QR." loading="lazy"></div>
+ <figcaption>Show QR, with Counter QRs and Check a QR underneath.</figcaption></figure>
+ <figure><div class="shot"><img src="business-cleanup/account.jpg" alt="Account menu, My business group: Business details, Stores and staff, Products and stock, Payment links, Counter QRs, Reviews, Offers and notices, Reports, Activity log." loading="lazy"></div>
+ <figcaption>One menu: My business, Money and Settings. No copies of Home's New sale or Counter.</figcaption></figure>
 </div>
 </div></section>
 
 <section class="band ask" id="plan"><div class="wrap">
-<h2>Plan: build in this order, each step shippable on its own</h2>
+<h2>What shipped</h2>
+<p>Four commits on main. Steps 1 and 2 shipped together because they change the same screens. No database changes were needed.</p>
+<div class="ship">
+<div class="sh"><b>1–2 · One "Owed to you" figure; Credit book merged into Customers</b><code>be8215c</code></div>
+<div class="sh"><b>3 · One set of sales numbers on Home and Reports</b><code>f39afc5</code></div>
+<div class="sh"><b>4 · Bill merged into New sale as "Bill · pay later"</b><code>e753a74</code></div>
+<div class="sh"><b>5 · One QR place, one Account menu, final Home layout</b><code>d8cec63</code></div>
+</div>
+<h3 style="margin-top:22px">Known limits</h3>
 <ol>
-<li><b>Fix the "owed" number</b> and point the Home tile at Customers → Owes you. Small, and removes the most confusing thing.</li>
-<li><b>Merge Credit book into Customers</b>, with an "Owes you" filter and Gave credit / Got paid on each customer.</li>
-<li><b>One set of sales numbers</b>: Home and Reports count USDC, cash and card sales together (a USDC counter sale counted once), and Reports gains Profit, Cash in drawer and Credit recovered. Remove the Counter tile.</li>
-<li><b>Merge Bill into New sale</b> as "Bill · pay later", with tax and due date. Remove the Bill tile.</li>
-<li><b>One QR codes screen</b> (shop QR, counter QRs, check a QR), <b>one Account menu</b>, consistent staff names.</li>
+<li>A bill to someone not on MeshPort has no username, so it shows in Payments → Orders, not under "Owes you".</li>
+<li>Chat and staff still bill from Collect; only the Home tile was removed.</li>
+<li>Home loads the last 62 days of counter sales, so an older custom date range shows USDC payments only.</li>
+<li>The desktop sales trend chart still counts USDC payments only.</li>
 </ol>
-<p class="note" style="color:#cfd8e4">Nothing changes in the database for steps 1, 2 and 5. Steps 3 and 4 change counting and screens only; existing bills, sales and credit entries stay as they are.</p>
 </div></section>
 
 <script>
@@ -220,22 +269,15 @@ const before=[
  {t:'Manage business',items:[{i:'store',l:'Counters',c:'m',dup:'= Show QR'},{i:'users',l:'Staff',c:'b'},{i:'chart',l:'Reports',c:'p'}]},
  {t:'Money',items:[{i:'cash',l:'Cash out',c:'m'},{i:'send',l:'Pay',c:'b'},{i:'swap',l:'Swap',c:'s'},{i:'undo',l:'Refund',c:'p'}]}
 ];
-const after=[
- {t:'Get paid',items:[{i:'cart',l:'New sale',c:'p'},{i:'qr',l:'Show QR',c:'m'},{i:'charge',l:'Charge',c:'b'},{i:'link',l:'Pay links',c:'s'}]},
- {t:'Your shop',items:[{i:'box',l:'Products',c:'b'},{i:'users',l:'Stores & staff',c:'m'},{i:'chart',l:'Reports',c:'p'},{i:'star',l:'Reviews',c:'s'}]},
- {t:'Money',items:[{i:'cash',l:'Cash out',c:'m'},{i:'send',l:'Pay',c:'b'},{i:'swap',l:'Swap',c:'s'},{i:'undo',l:'Refund',c:'p'}]}
-];
 document.getElementById('before').innerHTML=top('Sharma General Store')+`<div class="sales"><small>Today</small><b>$63.79</b><div class="row"><span>USDC only</span><span>Owed $146.50</span></div></div>`+before.map(sec).join('')+tabs('Home');
-document.getElementById('after').innerHTML=top('Sharma General Store')+`<div class="sales"><small>Today · all sales</small><b>$84.86</b><div class="row"><span>USDC $63.79 · Cash $14.67 · Card $6.40</span></div><div class="row"><span>Profit $9.12</span><span>Owes you $92.00</span></div></div>`+after.map(sec).join('')+tabs('Home');
-
 const merges=[
- {to:'New sale',tag:'keep, gains "Bill · pay later"',from:[['Bill','Accept payments → Collect → Bill'],['New sale','Shop counter']],why:'Both build an itemised list with discount from the same saved products. Bill is for paying later by USDC link; New sale is paid now. After: one builder, and "Bill · pay later" is a payment option with tax and due date.'},
- {to:'Customers tab',tag:'keep, gains "Owes you"',from:[['Customers tab','people who paid in USDC + unpaid bills'],['Credit book','names and phones typed in, credit entries'],['New sale customer picker','reads the Credit book only']],why:'One person can be in both lists with two balances. After: everyone in one list, one balance each (unpaid bills + credit), with Gave credit / Got paid / Remind / Statement on each customer.'},
- {to:'Home card + Reports',tag:'keep, gains counter numbers',from:[['Home sales card','USDC payments only'],['Reports → Insights','USDC payments only'],['Counter dashboard','counter sales only'],['Business Insights (desktop Home)','USDC payments only']],why:'Four dashboards count different things, so "today\'s sales" changes with the screen. After: one total (USDC + cash + card, a USDC counter sale counted once). Reports adds profit, cash in drawer, payment mix and credit recovered.'},
+ {to:'New sale',tag:'kept, gained "Bill · pay later"',from:[['Bill','Accept payments → Collect → Bill'],['New sale','Shop counter']],why:'Both build an itemised list with discount from the same saved products. Bill is for paying later by USDC link; New sale is paid now. After: one builder, and "Bill · pay later" is a payment option with tax and due date.'},
+ {to:'Customers tab',tag:'kept, gained "Owes you"',from:[['Customers tab','people who paid in USDC + unpaid bills'],['Credit book','names and phones typed in, credit entries'],['New sale customer picker','reads the Credit book only']],why:'One person can be in both lists with two balances. After: everyone in one list, one balance each (unpaid bills + credit), with Gave credit / Got paid / Remind / Statement on each customer.'},
+ {to:'Home card + Reports',tag:'kept, gained counter numbers',from:[['Home sales card','USDC payments only'],['Reports → Insights','USDC payments only'],['Counter dashboard','counter sales only'],['Business Insights (desktop Home)','USDC payments only']],why:'Four dashboards count different things, so "today\'s sales" changes with the screen. After: one total (USDC + cash + card, a USDC counter sale counted once). Reports adds profit, cash in drawer, payment mix and credit recovered.'},
  {to:'QR codes',tag:'one screen',from:[['Show QR','your shop QR'],['Counters','a QR for each till'],['Check a QR','is this sticker really yours?'],['Shop QR tab inside Collect','same shop QR again']],why:'Four ways to reach the same QR. After: Show QR opens one screen with your shop QR on top, counter QRs below and "Check a QR" at the bottom.'},
  {to:'Products',tag:'manages the list alone',from:[['Products screen','prices, stock, purchase price'],['Saved items inside Bill','remove with ×, save a barcode']],why:'Same list edited in two places. After: Products manages it; New sale only picks from it.'},
  {to:'Stores & staff',tag:'one name',from:[['Staff tile','opens Stores & staff'],['Stores & staff row','same screen'],['Pay staff / Pay staff & suppliers','two labels for one payout']],why:'Same screens under different names. After: "Stores & staff" (with attendance) and "Pay staff & suppliers", the same words everywhere.'},
- {to:'One Account menu',tag:'3 groups, 11 rows',from:[['Account tab menu','14 rows, incl. New sale and Counter'],['Header menu (desktop)','different labels for the same rows']],why:'Two menus disagree ("Business details" vs "Business profile"), and the Account tab repeats Home tiles. After: one menu for settings and records, no copies of Home tiles.'}
+ {to:'One Account menu',tag:'3 groups, 16 rows',from:[['Account tab menu','14 rows, incl. New sale and Counter'],['Header menu (desktop)','different labels for the same rows']],why:'Two menus disagree ("Business details" vs "Business profile"), and the Account tab repeats Home tiles. After: one menu (My business, Money, Settings) with the same labels everywhere, and no New sale or Counter rows.'}
 ];
 document.getElementById('mergeList').innerHTML=merges.map(m=>`<div class="merge"><div class="from">${m.from.map(f=>`<div class="f"><s>${f[0]}</s><em>${f[1]}</em></div>`).join('')}</div><div class="to"><h3>${m.to}<span class="pill">${m.tag}</span></h3><p>${m.why}</p></div></div>`).join('')+
 `<div class="merge"><div class="from"><div class="f"><b>Charge</b><em>one-off amount</em></div><div class="f"><b>Pay links</b><em>reusable, fixed price</em></div><div class="f"><b>Refund tile</b><em>shortcut to Payments</em></div><div class="f"><b>Activity log</b><em>who did what</em></div></div><div class="to" style="border-color:var(--btext)"><h3 style="color:var(--btext)">Stay as they are</h3><p>These look alike but do different jobs, so they stay separate.</p></div></div>`;
@@ -246,20 +288,10 @@ document.getElementById('custBefore').innerHTML=top('Customers')+
 <p style="margin:14px 4px 8px;font-weight:700;font-size:14px">Credit book <span style="color:var(--mut);font-weight:500">(another screen)</span></p>
 <div class="list"><div class="li">${av('R','b')}<span class="t">Ravi Kumar<small>+971 50 222 1188</small></span><span class="owe">$92.00</span></div><div class="li">${av('S','p')}<span class="t">Sara<small>advance</small></span><span class="paid">$20.00</span></div></div>
 <p class="note" style="margin:10px 4px 0">Ravi appears twice: "settled" in one list, owes $92 in the other.</p>`+tabs('Customers');
-document.getElementById('custAfter').innerHTML=top('Customers')+
-`<div class="chips"><span class="chip">All · 3</span><span class="chip on">Owes you · 2</span><span class="chip">Top spenders</span></div>
-<div class="box" style="display:flex;justify-content:space-between"><span>Owes you</span><b class="owe">$146.50</b></div>
-<div class="list"><div class="li">${av('R','b')}<span class="t">Ravi Kumar · ravi.arc<small>Paid 9 times · credit $92.00</small></span><span class="owe">$92.00</span></div><div class="li">${av('M','s')}<span class="t">meera.arc<small>1 unpaid bill</small></span><span class="owe">$54.50</span></div></div>
-<div class="methods" style="margin-top:10px;grid-template-columns:repeat(2,minmax(0,1fr))"><span class="mt" style="color:var(--red)">Gave credit</span><span class="mt" style="color:var(--green)">Got paid</span></div>
-<p class="note" style="margin:0 4px">Same buttons as the Credit book today, on every customer.</p>`+tabs('Customers');
 document.getElementById('payBefore').innerHTML=top('Collect → Bill')+
 `<div class="box"><b>Items</b><br>Coffee · 2 × $3.50<br>Rice · 1 × $1.49<br><span style="color:var(--mut)">Tax 5% · Due in 7 days</span></div><div class="btn">Send bill · $8.98</div>
 <p style="margin:16px 4px 8px;font-weight:700;font-size:14px">New sale <span style="color:var(--mut);font-weight:500">(another builder)</span></p>
 <div class="methods"><span class="mt on">Cash</span><span class="mt">Card</span><span class="mt">USDC</span><span class="mt">Credit</span><span class="mt">Split</span></div>`;
-document.getElementById('payAfter').innerHTML=top('New sale · Payment')+
-`<div class="total"><small style="color:var(--mut)">Total · meera.arc</small><b>$8.98</b></div>
-<div class="methods"><span class="mt">Cash</span><span class="mt">Card</span><span class="mt">USDC</span><span class="mt">Credit</span><span class="mt">Split</span><span class="mt on new">Bill · pay later</span></div>
-<div class="box">Tax <b>5%</b> · Due <b>in 7 days</b><br><span style="color:var(--mut)">Sent to meera.arc in chat, or by WhatsApp link to someone not on MeshPort.</span></div><div class="btn">Send bill · $8.98</div>`;
 }
 </script>
 </body>
