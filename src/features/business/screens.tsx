@@ -317,7 +317,8 @@ export function ReceiveScreen({ open, onBack, storeName, shopQr, onChanged, stor
   const allTabs: { id: CollectTab; label: string }[] = [
     ...(shopQr ? [{ id: 'qr' as const, label: 'Shop QR' }] : []),
     { id: 'charge', label: 'Charge' },
-    ...(canBill ? [{ id: 'bill' as const, label: 'Bill' }] : []),
+    // Bills are made in New sale (19 Dec); the Bill tab is only for staff, opened from their Bill tile.
+    ...(canBill && only === 'bill' ? [{ id: 'bill' as const, label: 'Bill' }] : []),
   ]
   const tabs = only ? allTabs.filter(x => x.id === only) : allTabs
   const outlet = shopQr?.outlet ?? null

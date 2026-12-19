@@ -11,7 +11,7 @@
 //     amount; the sale is recorded once it's paid), Credit (into the credit
 //     book), Split across them, or Bill · pay later (a MeshPort bill with the
 //     items, discount and store tax, paid in USDC by link - it replaces the
-//     separate Bill screen, 19 Dec). Recording the sale takes the items out
+//     separate Bill screen, 19 Dec; with no customer it's a link to share). Recording the sale takes the items out
 //     of stock; a bill doesn't (nothing has been recorded as sold yet).
 import { useEffect, useMemo, useState } from 'react'
 import { UserPlus, Footprints, ChevronRight, ScanBarcode, Plus, Trash2, Banknote, CreditCard, QrCode, BookOpen, Split, CheckCircle2, Share2, MessageCircle, Search, FileText } from 'lucide-react'
@@ -144,25 +144,25 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
   }
   // Bill · pay later: a MeshPort bill (items, discount, store tax) paid by link.
   const tax = storeTax?.enabled && storeTax.rate > 0 ? storeTax : null
+  // No customer (walk-in): a bill link anyone can pay, to share.
   const sendBill = async () => {
-    if (!customer) return
     setBusy(true)
     try {
-      const username = customer.username?.replace(/\.arc$/i, '') || null
+      const username = customer?.username?.replace(/\.arc$/i, '') || null
       const i = await createPaymentRequest({ amount: due, items: lines.map(l => ({ name: l.name, qty: l.qty, price: l.price })), storeId,
         discountType: discount?.type ?? null, discountValue: discount?.value,
         ...(tax ? { taxPercent: tax.rate, taxName: tax.name, taxInclusive: tax.inclusive } : {}),
         note: `Bill · ${storeName}`, customer: username ?? undefined,
-        billToName: username ? null : customer.name, billToContact: username ? null : customer.contact,
+        billToName: username || !customer ? null : customer.name, billToContact: username || !customer ? null : customer.contact,
         dueDate: billDue || null, expiresInMinutes: billDue ? null : 7 * 24 * 60 })
       setBill(i); setStep('billsent'); onBillSent?.()
     } catch (e) { toast(errorText(e, 'Could not send the bill'), 'error') } finally { setBusy(false) }
   }
   const shareBill = async (whatsapp: boolean) => {
-    if (!bill || !customer) return
+    if (!bill) return
     const url = paymentLink(bill.code)
-    const text = `Hi ${customer.name}, your bill from ${storeName}: ${usd(bill.amount)}${bill.dueDate ? ` · pay by ${new Date(bill.dueDate).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}` : ''}. Pay in USDC:`
-    if (whatsapp) { window.open(`https://wa.me/${contactOf(customer.contact).phone ?? ''}?text=${encodeURIComponent(`${text} ${url}`)}`, '_blank'); return }
+    const text = `${customer ? `Hi ${customer.name}, your` : 'Your'} bill from ${storeName}: ${usd(bill.amount)}${bill.dueDate ? ` · pay by ${new Date(bill.dueDate).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}` : ''}. Pay in USDC:`
+    if (whatsapp) { window.open(`https://wa.me/${contactOf(customer?.contact).phone ?? ''}?text=${encodeURIComponent(`${text} ${url}`)}`, '_blank'); return }
     if (navigator.share) { try { await navigator.share({ text, url }); return } catch (e: any) { if (e?.name === 'AbortError') return } }
     try { await navigator.clipboard.writeText(`${text} ${url}`); toast('Pay link copied', 'success') } catch { toast('Could not copy', 'error') }
   }
@@ -219,7 +219,7 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
     if (step === 'usdc') return cancelUsdc()
   }
   const who = customer ? customer.name : 'Walk-in'
-  const title = step === 'done' ? 'Sale recorded' : step === 'billsent' ? 'Bill sent' : step === 'newcustomer' ? 'New customer' : step === 'custom' ? 'Add an item' : step === 'usdc' ? 'Pay with USDC' : 'New sale'
+  const title = step === 'done' ? 'Sale recorded' : step === 'billsent' ? (customer ? 'Bill sent' : 'Bill link') : step === 'newcustomer' ? 'New customer' : step === 'custom' ? 'Add an item' : step === 'usdc' ? 'Pay with USDC' : 'New sale'
 
   const methodChips: { id: Method; label: string; icon: React.ElementType }[] = [
     { id: 'cash', label: 'Cash', icon: Banknote }, { id: 'card', label: 'Card', icon: CreditCard }, { id: 'usdc', label: 'USDC', icon: QrCode },
@@ -243,7 +243,7 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
       : method === 'card' ? <Primary busy={busy} busyText="Recording…" onClick={take}>Card payment {usd(due)} received</Primary>
       : method === 'usdc' ? <Primary busy={busy} busyText="Making the QR…" onClick={take}>Show QR for {usd(due)}</Primary>
       : method === 'credit' ? <Primary tone="credit" busy={busy} busyText="Recording…" disabled={!customer} onClick={take}>{customer ? `Put ${usd(due)} on credit` : 'Pick a customer first'}</Primary>
-      : method === 'bill' ? <Primary busy={busy} busyText="Sending…" disabled={!customer} onClick={() => void sendBill()}>{customer ? `Send bill to ${customer.name}` : 'Pick a customer first'}</Primary>
+      : method === 'bill' ? <Primary busy={busy} busyText="Making the bill…" onClick={() => void sendBill()}>{customer ? `Send bill to ${customer.name}` : `Make bill link · ${usd(due)}`}</Primary>
       : <Primary busy={busy} busyText="Recording…" disabled={!!splitIssue} onClick={take}>{splitIssue ?? (splitT.usdc > 0 ? `Show QR for ${usd(splitT.usdc)}` : `Take ${usd(due)}`)}</Primary>
     )
     : step === 'usdc' ? <Primary tone="quiet" onClick={cancelUsdc}>Cancel</Primary>
@@ -458,7 +458,14 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
                 <input type="date" className={input} value={billDue} min={new Date().toLocaleDateString('en-CA')} aria-label="Pay by" onChange={e => setBillDue(e.target.value)} /></div>
               <p className="text-[12px] text-text-muted">{customer.username ? 'Shows under Owes you until it\'s paid. ' : 'Track it in Payments → Orders until it\'s paid. '}Stock isn't changed by a bill.</p>
             </div>
-          ) : <p className={`${card} px-4 py-3.5 text-[14px] text-text-secondary`}>A bill needs a name. <button type="button" className="font-bold text-brand-text" onClick={() => setStep('customer')}>Pick a customer</button></p>)}
+          ) : (
+            <div className={`${card} px-4 py-3.5 flex flex-col gap-3`}>
+              <p className="text-[14px] text-text-secondary">A bill link anyone can pay in USDC - share it by WhatsApp, message or email.{tax ? ` ${tax.name} ${tax.rate}% is ${tax.inclusive ? 'included in the prices' : 'added to the total'}.` : ''} <button type="button" className="font-bold text-brand-text" onClick={() => setStep('customer')}>Add a name</button></p>
+              <div><span className={fieldLabel}>Pay by <span className="font-normal text-text-muted">(optional - otherwise open for 7 days)</span></span>
+                <input type="date" className={input} value={billDue} min={new Date().toLocaleDateString('en-CA')} aria-label="Pay by" onChange={e => setBillDue(e.target.value)} /></div>
+              <p className="text-[12px] text-text-muted">Track it in Payments → Orders until it's paid. Stock isn't changed by a bill.</p>
+            </div>
+          ))}
 
           {method === 'split' && (
             <div className={`${card} px-4 py-3.5 flex flex-col gap-2.5`}>
@@ -508,10 +515,10 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
         <div className="px-5 pt-2 pb-6 flex flex-col gap-3">
           <div className="flex flex-col items-center text-center gap-1 py-2">
             <CheckCircle2 className="size-14" style={{ color: GREEN }} />
-            <p className="text-[20px] font-extrabold">Bill sent</p>
-            <p className="text-[13px] text-text-muted">{usd(bill.amount)} · {customer?.name}{bill.dueDate ? ` · pay by ${new Date(bill.dueDate).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}` : ''}</p>
+            <p className="text-[20px] font-extrabold">{customer ? 'Bill sent' : 'Bill link ready'}</p>
+            <p className="text-[13px] text-text-muted">{usd(bill.amount)} · {customer?.name ?? 'Anyone with the link'}{bill.dueDate ? ` · pay by ${new Date(bill.dueDate).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}` : ''}</p>
           </div>
-          <p className={`${card} px-4 py-3 text-[13px] text-text-secondary`}>{customer?.username ? 'It is in their MeshPort notifications. ' : ''}Send the pay link too - it's counted as a sale when they pay.</p>
+          <p className={`${card} px-4 py-3 text-[13px] text-text-secondary`}>{customer ? `${customer.username ? 'It is in their MeshPort notifications. ' : ''}Send the pay link too` : 'Share the link with whoever pays'} - it's counted as a sale when it's paid.</p>
           <div className="grid grid-cols-2 gap-2.5">
             <button type="button" onClick={() => void shareBill(false)} className="h-11 rounded-2xl border border-border bg-card text-[14px] font-bold inline-flex items-center justify-center gap-1.5"><Share2 className="size-4" /> Share link</button>
             <button type="button" onClick={() => void shareBill(true)} className="h-11 rounded-2xl border border-border bg-card text-[14px] font-bold inline-flex items-center justify-center gap-1.5"><MessageCircle className="size-4" style={{ color: GREEN }} /> WhatsApp</button>
