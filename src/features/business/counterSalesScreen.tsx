@@ -3,11 +3,12 @@
 // how customers paid, and every sale with its receipt (void one rung up by
 // mistake: items go back into stock and its credit comes out).
 import { useMemo, useState } from 'react'
-import { ReceiptText, BookOpen, Plus, Share2, Ban, ChevronRight } from 'lucide-react'
+import { ReceiptText, BookOpen, Plus, Share2, Ban, ChevronRight, ShoppingBag, QrCode } from 'lucide-react'
+import { salesTimeline, timelineTotal, type TimelineFilter, type TimelinePayment } from '@/lib/salesTimeline'
 import { useUIStore } from '@/store'
 import { errorText } from '@/lib/errorText'
 import { ledgerBalance, type LedgerCustomer, type LedgerEntry } from '@/lib/businessLedger'
-import { counterSummary, voidSale, receiptText, usd, TENDERS, type Sale } from '@/lib/counterSales'
+import { counterSummary, voidSale, receiptText, usd, cents, TENDERS, type Sale } from '@/lib/counterSales'
 import { makePeriod, type PeriodId } from './period'
 import { BusinessScreen, ListSkeleton } from './ui'
 import { ReceiptView } from './checkoutScreen'
@@ -15,7 +16,9 @@ import { card, RED, GREEN, Chips, Primary, Empty } from './counterUi'
 
 const BAR: Record<string, string> = { cash: 'var(--brand)', card: '#5b7cfa', usdc: '#2775ca', other: '#8a8f98', credit: 'var(--danger)' }
 
-export function CounterSalesScreen({ open, onBack, sales, entries, customers, loading, storeName, onNewSale, onCreditBook, onChanged, billsOwed = 0 }: {
+export function CounterSalesScreen({ open, onBack, sales, entries, customers, loading, storeName, onNewSale, onCreditBook, onChanged, billsOwed = 0, payments = [], orders = [], onPayment }: {
+  /** USDC payments and bills (19 Dec): the list is one timeline of counter sales and USDC payments. */
+  payments?: TimelinePayment[]; orders?: { id: string; code: string }[]; onPayment?: (id: string) => void
   /** Unpaid bills, so Owed to you matches Home and Customers. */
   billsOwed?: number
   open: boolean; onBack: () => void
@@ -29,7 +32,10 @@ export function CounterSalesScreen({ open, onBack, sales, entries, customers, lo
   const period = useMemo(() => makePeriod(pid), [pid])
   const s = useMemo(() => counterSummary(sales, entries, period.from, period.to), [sales, entries, period])
   const owed = useMemo(() => billsOwed + customers.reduce((t, c) => t + Math.max(0, ledgerBalance(entries, c.id)), 0), [customers, entries, billsOwed])
-  const list = useMemo(() => sales.filter(x => { const t = Date.parse(x.createdAt); return t >= period.from.getTime() && t < period.to.getTime() }), [sales, period])
+  const [show, setShow] = useState<TimelineFilter>('all')
+  const rows = useMemo(() => salesTimeline({ sales, payments, orders, from: period.from, to: period.to, filter: show }), [sales, payments, orders, period, show])
+  const allTotal = useMemo(() => timelineTotal(salesTimeline({ sales, payments, orders, from: period.from, to: period.to })), [sales, payments, orders, period])
+  const usdcIn = cents(allTotal - s.sales)
   const sale = openSale ? sales.find(x => x.id === openSale) ?? null : null
 
   const doVoid = async (x: Sale) => {
@@ -48,7 +54,7 @@ export function CounterSalesScreen({ open, onBack, sales, entries, customers, lo
   const tile = 'rounded-[18px] bg-card border border-card-border px-4 py-3'
   const paidTotal = TENDERS.reduce((t, x) => t + s.byMethod[x.id], 0)
   return (
-    <BusinessScreen open={open} title={sale ? `Sale #${sale.saleNo}` : 'Counter'} onBack={() => sale ? setOpenSale(null) : onBack()} step={sale ? 'sale' : ''}
+    <BusinessScreen open={open} title={sale ? `Sale #${sale.saleNo}` : 'Sales'} onBack={() => sale ? setOpenSale(null) : onBack()} step={sale ? 'sale' : ''}
       footer={sale ? (sale.status === 'completed' ? <div className="grid grid-cols-2 gap-2.5">
           <Primary tone="quiet" onClick={() => void share(sale)}><span className="inline-flex items-center gap-1.5"><Share2 className="size-4" /> Share</span></Primary>
           <Primary tone="credit" busy={busy} busyText="Voiding…" onClick={() => void doVoid(sale)}><span className="inline-flex items-center gap-1.5"><Ban className="size-4" /> Void</span></Primary>
@@ -61,9 +67,9 @@ export function CounterSalesScreen({ open, onBack, sales, entries, customers, lo
         <div className="px-5 pt-1 pb-6 flex flex-col gap-3">
           <Chips<Exclude<PeriodId, 'custom'>> size="sm" value={pid} onPick={setPid} options={[{ id: 'today', label: 'Today' }, { id: 'yesterday', label: 'Yesterday' }, { id: 'week', label: '7 days' }, { id: 'month', label: 'Month' }]} />
           <div className="rounded-[22px] px-5 py-4 text-white" style={{ background: 'var(--brand)' }}>
-            <p className="text-[13px] opacity-85">Total sales · {period.label}</p>
-            <p className="text-[32px] font-extrabold tabular-nums leading-tight">{usd(s.sales)}</p>
-            <p className="text-[12px] opacity-85">{s.count} sale{s.count === 1 ? '' : 's'}{s.count ? ` · avg ${usd(s.avg)}` : ''}{s.discounts > 0 ? ` · ${usd(s.discounts)} discounts` : ''}</p>
+            <p className="text-[13px] opacity-85">All sales · {period.label}</p>
+            <p className="text-[32px] font-extrabold tabular-nums leading-tight">{usd(allTotal)}</p>
+            <p className="text-[12px] opacity-85">Counter {usd(s.sales)} ({s.count}){usdcIn > 0 ? ` · USDC payments ${usd(usdcIn)}` : ''}{s.discounts > 0 ? ` · ${usd(s.discounts)} discounts` : ''}</p>
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             <div className={tile}><p className="text-[12px] text-text-muted">Total profit</p><p className="text-[20px] font-extrabold tabular-nums" style={{ color: s.profit >= 0 ? GREEN : RED }}>{usd(s.profit)}</p>
@@ -91,21 +97,40 @@ export function CounterSalesScreen({ open, onBack, sales, entries, customers, lo
             {s.recovered > 0 && <p className="text-[12px] text-text-muted">Credit recovered: {(['cash', 'card', 'usdc', 'other'] as const).filter(k => s.recoveredByMethod[k] > 0).map(k => `${k === 'usdc' ? 'USDC' : k[0].toUpperCase() + k.slice(1)} ${usd(s.recoveredByMethod[k])}`).join(' · ')}</p>}
           </div>
 
-          <p className="text-[13px] font-semibold text-text-secondary px-0.5">Sales · {period.label}</p>
-          {loading && !sales.length ? <ListSkeleton rows={3} /> : list.length === 0 ? (
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <p className="text-[13px] font-semibold text-text-secondary">Timeline · {period.label}</p>
+            {payments.length > 0 && <Chips<TimelineFilter> size="sm" value={show} onPick={setShow} options={[{ id: 'all', label: 'All' }, { id: 'counter', label: 'Counter' }, { id: 'usdc', label: 'USDC' }]} />}
+          </div>
+          {loading && !sales.length ? <ListSkeleton rows={3} /> : rows.length === 0 ? (
             <Empty icon={<ReceiptText className="size-5" />} title="No sales yet" hint="Tap New sale to ring one up" />
           ) : (
             <div className={`${card} overflow-hidden divide-y divide-border`}>
-              {list.map(x => (
-                <button key={x.id} type="button" onClick={() => setOpenSale(x.id)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20">
-                  <span className="flex-1 min-w-0">
-                    <span className={`block text-[15px] font-semibold truncate ${x.status === 'voided' ? 'line-through text-text-muted' : ''}`}>#{x.saleNo} · {x.customerName ?? 'Walk-in'}</span>
-                    <span className="block text-[12px] text-text-muted truncate">{new Date(x.createdAt).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {x.status === 'voided' ? 'Voided' : TENDERS.filter(t => x.paid[t.id] > 0).map(t => t.label).join(' + ')}</span>
-                  </span>
-                  <span className="text-[15px] font-extrabold tabular-nums" style={{ color: x.status === 'voided' ? 'var(--text-muted)' : x.paid.credit > 0 ? RED : undefined }}>{usd(x.total)}</span>
-                  <ChevronRight className="size-4 text-text-muted shrink-0" />
-                </button>
-              ))}
+              {rows.map(r => {
+                const time = new Date(r.at).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+                if (r.kind === 'usdc') return (
+                  <button key={r.payment.id} type="button" onClick={() => onPayment?.(r.payment.id)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20">
+                    <span className="size-9 rounded-xl grid place-items-center shrink-0" style={{ background: 'color-mix(in srgb, #2775ca 14%, transparent)', color: '#2775ca' }}><QrCode className="size-4" /></span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[15px] font-semibold truncate">{r.payment.customerUsername ? `${r.payment.customerUsername}.arc` : `${r.payment.from.slice(0, 6)}…${r.payment.from.slice(-4)}`}</span>
+                      <span className="block text-[12px] text-text-muted truncate">{time} · USDC payment</span>
+                    </span>
+                    <span className="text-[15px] font-extrabold tabular-nums" style={{ color: GREEN }}>+{usd(r.amount)}</span>
+                    <ChevronRight className="size-4 text-text-muted shrink-0" />
+                  </button>
+                )
+                const x = r.sale
+                return (
+                  <button key={x.id} type="button" onClick={() => setOpenSale(x.id)} className="w-full flex items-center gap-3 px-4 py-3 text-left active:bg-border/20">
+                    <span className="size-9 rounded-xl grid place-items-center shrink-0 bg-surface border border-border text-text-secondary"><ShoppingBag className="size-4" /></span>
+                    <span className="flex-1 min-w-0">
+                      <span className={`block text-[15px] font-semibold truncate ${x.status === 'voided' ? 'line-through text-text-muted' : ''}`}>#{x.saleNo} · {x.customerName ?? 'Walk-in'}</span>
+                      <span className="block text-[12px] text-text-muted truncate">{time} · {x.status === 'voided' ? 'Voided' : `${x.items.length} item${x.items.length === 1 ? '' : 's'} · ${TENDERS.filter(t => x.paid[t.id] > 0).map(t => t.label).join(' + ')}`}</span>
+                    </span>
+                    <span className="text-[15px] font-extrabold tabular-nums" style={{ color: x.status === 'voided' ? 'var(--text-muted)' : x.paid.credit > 0 ? RED : undefined }}>{usd(x.total)}</span>
+                    <ChevronRight className="size-4 text-text-muted shrink-0" />
+                  </button>
+                )
+              })}
             </div>
           )}
         </div>

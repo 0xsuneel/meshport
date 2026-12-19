@@ -1685,8 +1685,9 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
           sales={counterSales.filter(x => saleInStore(x))} entries={ledger.entries} usdc={netOf(storeRaw).map(x => ({ amount: x.amount, createdAt: x.createdAt }))} />
       ))}
       {level('counter', (
-        <CounterSalesScreen open={stack.includes('counter')} onBack={back} sales={counterSales} entries={ledger.entries} customers={ledger.customers}
-          loading={!salesLoaded} storeName={storeName} onNewSale={() => child('checkout')} billsOwed={pendingCredit} onCreditBook={openOwed} onChanged={() => { reloadSales(); reloadItems(); reloadLedger() }} />
+        <CounterSalesScreen open={stack.includes('counter')} onBack={back} sales={counterSales.filter(x => saleInStore(x))} entries={ledger.entries} customers={ledger.customers}
+          loading={!salesLoaded} storeName={storeName} onNewSale={() => child('checkout')} billsOwed={pendingCredit} onCreditBook={openOwed} onChanged={() => { reloadSales(); reloadItems(); reloadLedger() }}
+          payments={netOf(storeRaw)} orders={intents ?? []} onPayment={id => { const p = raw.find(x => x.id === id); if (p) setDetail(toRow(p)) }} />
       ))}
       {level('checkqr', (
         <CheckQrScreen open={stack.includes('checkqr')} onBack={back} me={{ username: handle, wallet: walletAddress }} counters={counters} storeName={storeName} onPrint={() => { back(); open('qr')() }} />
