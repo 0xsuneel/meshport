@@ -9,7 +9,7 @@ import React from 'react'
 import { Copy, Check } from 'lucide-react'
 import { copyToClipboard } from '@/lib/utils'
 import { useUIStore } from '@/store'
-import { ChevronDown, CreditCard, QrCode, BadgeDollarSign, ReceiptText, Link2, ShoppingBag, Users, ChevronRight, ArrowDownToLine, MapPin } from 'lucide-react'
+import { ChevronDown, CreditCard, QrCode, BadgeDollarSign, ReceiptText, Link2, ShoppingBag, Users, ChevronRight, ArrowDownToLine, MapPin, Package, CalendarCheck } from 'lucide-react'
 import type { Payment, ReactNode } from './types'
 import { Skeleton } from './primitives'
 import { PaymentRow } from './OverviewView'
@@ -65,6 +65,8 @@ export interface BizHomeViewProps {
   onCashOut?: () => void
   onPayStaff?: () => void
   attention: BizHomeAttention[]
+  /** Getting started (new businesses): a checklist card under the sales card. */
+  setup?: ReactNode
   recent: Payment[]
   onSeeAll: () => void
   onPayment: (p: Payment) => void
@@ -233,6 +235,8 @@ export function BizHomeView(p: BizHomeViewProps) {
       </div>
 
       {/* Ways to get paid */}
+      {p.setup}
+
       {p.sections && p.sections.map(sec => (
         <section key={sec.id} aria-label={sec.title} className="mx-5" style={{ ...LIST_CARD, padding: '16px 12px 14px' }}>
           <div className="flex items-center justify-between" style={{ margin: '0 6px 14px' }}>
@@ -298,7 +302,7 @@ export function BizHomeView(p: BizHomeViewProps) {
               <button key={a.id} type="button" onClick={a.onClick}
                 className={`${card} shrink-0 flex items-center gap-2 px-3 py-2 text-[13px] font-semibold active:scale-[0.97] transition-transform`}
                 style={{ color: a.tone === 'warning' ? 'var(--warning-text)' : 'var(--text-primary)' }}>
-                {a.id === 'orders' ? <ShoppingBag className="size-4" /> : a.id === 'location' ? <MapPin className="size-4" /> : a.id === 'arriving' ? <ArrowDownToLine className="size-4" /> : <Users className="size-4" />}
+                {a.id === 'orders' ? <ShoppingBag className="size-4" /> : a.id === 'location' ? <MapPin className="size-4" /> : a.id === 'arriving' ? <ArrowDownToLine className="size-4" /> : a.id === 'stock' ? <Package className="size-4" /> : a.id === 'close' ? <CalendarCheck className="size-4" /> : <Users className="size-4" />}
                 {a.label}
                 <ChevronRight className="size-3.5 opacity-60" />
               </button>

@@ -27,7 +27,7 @@ import { getUserByUsername, getOrCreateConversation } from '@/lib/supabase'
 import { ArrowLeft } from 'lucide-react'
 import { copyToClipboard } from '@/lib/utils'
 import { useArcAssets } from './useArcAssets'
-import { QrCode, BadgeDollarSign, ReceiptText, Link2, Store as StoreIcon, Users, BarChart2, Banknote, Send, ArrowLeftRight, Undo2, ScanLine, UserRound, ChevronRight, X, BadgeCheck, Globe, ShoppingCart, Package, Star } from 'lucide-react'
+import { QrCode, BadgeDollarSign, ReceiptText, Link2, Store as StoreIcon, Users, BarChart2, Banknote, Send, ArrowLeftRight, Undo2, ScanLine, UserRound, ChevronRight, X, BadgeCheck, Globe, ShoppingCart, Package, Star, UtensilsCrossed, Scissors, FileText, BedDouble, Repeat, CalendarCheck } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { ActionSheet } from '@/components/ui/ActionSheet'
 import type { PaymentVia } from './ui/types'
@@ -45,6 +45,9 @@ import { CountersScreen, PayLinksScreen } from './countersLinks'
 import { CheckQrScreen, LimitsScreen } from './creditStaff'
 import { ledgerOwedTotal } from './ledgerPanel'
 import { ProductsScreen } from './productsScreen'
+import { CloseDayScreen } from './closeDayScreen'
+import { SetupChecklist } from './setupChecklist'
+import { useBusinessModel, type BusinessModel } from '@/lib/businessModels'
 import { CheckoutScreen } from './checkoutScreen'
 import { CounterSalesScreen, SalesReportCard } from './counterSalesScreen'
 import { listItems, isLowStock, type SavedItem } from '@/lib/businessItems'
@@ -93,9 +96,9 @@ import { markBalanceRead, useStaleBalanceLabel } from '@/lib/balanceFreshness'
 import { appLocale } from '@/lib/appLocale'
 import { BUSINESS_ROWS_CAP } from '@/lib/pageAll'
 
-type ScreenId = 'checkout' | 'products' | 'counter' | 'reviews' | 'offers' | 'qr' | 'receive' | 'customers' | 'reports' | 'profile' | 'receipt' | 'help' | 'cashout' | 'team' | 'payouts' | 'tools' | 'activity' | 'counters' | 'links' | 'checkqr' | 'attendance' | 'limits' | 'appsettings' | 'paysettings'
+type ScreenId = 'checkout' | 'products' | 'closeday' | 'counter' | 'reviews' | 'offers' | 'qr' | 'receive' | 'customers' | 'reports' | 'profile' | 'receipt' | 'help' | 'cashout' | 'team' | 'payouts' | 'tools' | 'activity' | 'counters' | 'links' | 'checkqr' | 'attendance' | 'limits' | 'appsettings' | 'paysettings'
 /** Screens a link (?screen=) can open - all but a payment's receipt. */
-const LINKABLE: ScreenId[] = ['checkout', 'products', 'counter', 'reviews', 'offers', 'qr', 'receive', 'customers', 'reports', 'profile', 'help', 'cashout', 'team', 'payouts', 'tools', 'activity', 'counters', 'links', 'checkqr', 'attendance', 'limits', 'appsettings', 'paysettings']
+const LINKABLE: ScreenId[] = ['checkout', 'products', 'closeday', 'counter', 'reviews', 'offers', 'qr', 'receive', 'customers', 'reports', 'profile', 'help', 'cashout', 'team', 'payouts', 'tools', 'activity', 'counters', 'links', 'checkqr', 'attendance', 'limits', 'appsettings', 'paysettings']
 const linkedScreenOf = (q: URLSearchParams): ScreenId | null => {
   const v = q.get('screen') as ScreenId | null
   return v && LINKABLE.includes(v) ? v : null
@@ -321,6 +324,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   }, [])
   // Home's sales total counts counter sales too.
   useEffect(() => { if (isMerchant && (root === 'home' || root === 'customers')) reloadSales() }, [isMerchant, root, reloadSales])
+  useEffect(() => { if (isMerchant && root === 'home') reloadItems() }, [isMerchant, root, reloadItems])
   // MeshPort users who paid you or got a bill are saved customers (19 Dec):
   // saved once the payments, bills and saved list have loaded. Tried once per
   // set of names, so a failure doesn't retry in a loop.
@@ -649,7 +653,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     if (screen === 'customers') { reloadLedger(); reloadSales() }
     if (screen === 'checkout') { reloadItems(); reloadLedger() }
     if (screen === 'products') reloadItems()
-    if (screen === 'counter' || screen === 'reports') { reloadSales(); reloadLedger() }
+    if (screen === 'counter' || screen === 'reports' || screen === 'closeday') { reloadSales(); reloadLedger() }
     if (screen === 'attendance') { reloadShifts(); reloadStaff() }
     if (screen === 'limits' && handle) getShopLimits(handle.replace(/\.arc$/i, '')).then(setShopLimitsState).catch(() => {}).finally(() => setLimitsLoaded(true))
   // eslint-disable-next-line react-hooks/exhaustive-deps -- when the screen changes
@@ -674,6 +678,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
 
   // Labels follow the business's category (a café has guests, a freelancer invoices).
   const terms = useBizTerms()
+  // How this business sells (19 Dec): its Home, catalogue and sell action follow its category.
+  const model = useBusinessModel()
   useEffect(() => {
     if (!locked) return
     if (tab !== 'overview' && root !== 'payments') setTab('overview')
@@ -1084,6 +1090,22 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
   const bars = useMemo(() => trendBars(trendRange, trendSales), [trendRange, trendSales])
   // eslint-disable-next-line react-hooks/exhaustive-deps -- toRow reads the same inputs as the payment rows
   const mix = useMemo(() => paymentMix(netOf(periodRaw).map(p => ({ tag: toRow(p).via?.tag ?? 'Other', amount: p.amount }))), [periodRaw, netOf, payments])
+  // Per business model (19 Dec): the catalogue's icon, low stock, and Close
+  // the day in the evening for counters that take cash.
+  const CatalogueIcon = ({ shop: Package, food: UtensilsCrossed, appointments: Scissors, invoices: FileText, bookings: BedDouble, recurring: Repeat } satisfies Record<BusinessModel, typeof Package>)[model.id]
+  const lowItems = shopItems.filter(isLowStock)
+  const cashCounter = model.id === 'shop' || model.id === 'food'
+  const startOfToday = new Date().setHours(0, 0, 0, 0)
+  const soldToday = counterSales.some(x => x.status === 'completed' && Date.parse(x.createdAt) >= startOfToday && saleInStore(x))
+  const closeNudge = cashCounter && soldToday && new Date().getHours() >= 18
+  const stockNudge = lowItems.length > 0 ? { id: 'stock', label: `${lowItems.length} ${lowItems.length === 1 ? model.item : `${model.catalogue.toLowerCase()}`} low on stock`, onClick: open('products') } : null
+  const setupSteps = [
+    { id: 'item', label: `Add your first ${model.item}`, hint: 'Name and price - its icon is picked for you', done: shopItems.length > 0, onClick: open('products') },
+    { id: 'paid', label: 'Take your first payment', hint: 'Show your QR or charge an amount', done: raw.length > 0 || counterSales.length > 0, onClick: () => { setCollectStart('qr'); open('receive')() } },
+    { id: 'customer', label: `Save a ${terms.customer.toLowerCase()}`, hint: 'For credit, bills and reminders', done: ledger.customers.length > 0, onClick: () => navigate('/biz/customers') },
+    { id: 'goal', label: 'Set a daily sales goal', hint: 'See how today is going', done: !!knownGoal, onClick: () => setGoalOpen(true) },
+  ]
+  const setupReady = loaded && itemsLoaded && ledgerLoaded && salesLoaded && knownGoal !== undefined
   const attention = [
     ...(pending && pending.count > 0 ? [{ id: 'orders', label: `${pending.count} ${(pending.count === 1 ? terms.order : terms.orders).toLowerCase()} waiting to be paid`,
       hint: `${money(pending.due)} due · remind or check them`, tone: 'warn' as const, onClick: openOrders }] : []),
@@ -1091,6 +1113,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       onClick: () => navigate('/biz/balance') }] : []),
     ...(owedTotal > 0 ? [{ id: 'credit', label: `${money(owedTotal)} owed to you`, hint: `Unpaid bills and credit · see who owes`,
       tone: 'warn' as const, onClick: openOwed }] : []),
+    ...(stockNudge ? [{ ...stockNudge, hint: lowItems.slice(0, 3).map(i => i.name).join(', '), tone: 'warn' as const }] : []),
+    ...(closeNudge ? [{ id: 'close', label: 'Close the day', hint: 'Count the cash drawer and share the summary', onClick: open('closeday') }] : []),
     ...(pinNudge ? [pinNudge] : []),
   ]
   // The right column, by page (desktop).
@@ -1212,18 +1236,22 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               sections={[
                 // One way to do each thing (19 Dec): New sale covers bills; Show QR
                 // leads to counter QRs and Check a QR; Customers holds the credit book.
+                // The first action in the business's words (19 Dec): New sale,
+                // New order, Charge, Invoice, Book or Bill.
                 { id: 'accept', title: 'Get paid', items: [
-                  { id: 'sale', icon: ShoppingCart, label: 'New sale', tint: 'peach', onClick: open('checkout') },
+                  { id: 'sale', icon: model.invoices ? FileText : model.id === 'food' ? UtensilsCrossed : model.bookings && model.capacity ? BedDouble : model.id === 'appointments' ? Scissors : ShoppingCart, label: model.sell, tint: 'peach', onClick: open('checkout') },
                   { id: 'qr', icon: QrCode, label: 'Show QR', tint: 'mint', onClick: () => { setCollectStart('qr'); open('receive')() } },
-                  { id: 'charge', icon: BadgeDollarSign, label: 'Charge', tint: 'butter', onClick: () => { setCollectStart('charge'); open('receive')() } },
+                  { id: 'charge', icon: BadgeDollarSign, label: model.sell === 'Charge' ? 'Quick charge' : 'Charge', tint: 'butter', onClick: () => { setCollectStart('charge'); open('receive')() } },
                   { id: 'link', icon: Link2, label: 'Pay links', tint: 'sky', onClick: open('links') },
                 ] },
-                { id: 'manage', title: 'Your shop', items: [
+                { id: 'manage', title: model.id === 'shop' ? 'Your shop' : 'Your business', items: [
                   // Nothing that's already a tab below (Customers, Balance) - 28 Nov.
-                  { id: 'products', icon: Package, label: 'Products', tint: 'butter', onClick: open('products') },
+                  // Counters that take cash get Close the day; Reviews stays in Account.
+                  { id: 'products', icon: CatalogueIcon, label: model.catalogue, tint: 'butter', onClick: open('products') },
+                  ...(cashCounter ? [{ id: 'closeday', icon: CalendarCheck, label: 'Close day', tint: 'sky' as const, onClick: open('closeday') }] : []),
                   { id: 'staff', icon: Users, label: `${terms.stores} & staff`, tint: 'mint', onClick: open('team') },
                   { id: 'reports', icon: BarChart2, label: 'Reports', tint: 'peach', onClick: open('reports') },
-                  { id: 'reviews', icon: Star, label: 'Reviews', tint: 'sky', onClick: open('reviews') },
+                  ...(cashCounter ? [] : [{ id: 'reviews', icon: Star, label: 'Reviews', tint: 'sky' as const, onClick: open('reviews') }]),
                 ] },
                 { id: 'money', title: 'Money', items: [
                   // One Pay (one person, a QR, or staff & suppliers at once) and Refund (28 Nov).
@@ -1244,8 +1272,11 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               onCashOut={open('cashout')} onPayStaff={open('payouts')}
               attention={[
                 ...(settle.total > 0 ? [{ id: 'arriving', label: `${money(settle.total)} on other networks · Settle`, tone: 'brand' as const, onClick: () => beginSettle() }] : []),
+                ...(stockNudge ? [{ ...stockNudge, tone: 'warning' as const }] : []),
+                ...(closeNudge ? [{ id: 'close', label: 'Close the day', onClick: open('closeday') }] : []),
                 ...(pinNudge ? [{ id: pinNudge.id, label: pinNudge.label, onClick: pinNudge.onClick }] : []),
               ]}
+              setup={setupReady ? <SetupChecklist steps={setupSteps} /> : undefined}
               recent={payments.slice(0, 5)} onSeeAll={() => navigate('/biz/payments')} onPayment={setDetail} hideRecent={isDesktop} />
   )
   const hubTop = <>
@@ -1504,12 +1535,13 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
             { title: 'My business', rows: [
               { id: 'profile', label: 'Business details', hint: `${headerStatus === 'verified' ? 'Verified' : 'Complete your application'} · name, logo, tax ID` },
               { id: 'team', label: `${terms.stores} & staff`, hint: stores.length ? `${stores.length} ${stores.length === 1 ? 'store' : 'stores'} · staff and attendance` : 'Add outlets, invite cashiers' },
-              { id: 'products', label: 'Products & stock', hint: shopItems.some(isLowStock) ? `${shopItems.filter(isLowStock).length} low on stock` : 'Prices, purchase prices and stock' },
+              { id: 'products', label: model.stock ? `${model.catalogue} & stock` : model.catalogue, hint: shopItems.some(isLowStock) ? `${shopItems.filter(isLowStock).length} low on stock` : 'Prices, purchase prices and stock' },
               { id: 'links', label: 'Payment links', hint: payLinks.length ? `${payLinks.filter(l => l.active).length} active` : 'Sell a product or a fixed price by link' },
               { id: 'counters', label: 'Counter QRs', hint: counters.length ? `${counters.length} counter${counters.length === 1 ? '' : 's'} · check a QR` : 'A QR for each till · check a QR' },
               { id: 'reviews', label: 'Reviews', hint: 'What customers say · reply to them' },
               { id: 'offers', label: 'Offers & notices', hint: 'On your shop page and pay screen' },
               { id: 'reports', label: 'Reports', hint: 'All sales, profit, cash in drawer · statement, CSV and PDF' },
+              { id: 'closeday', label: 'Close the day', hint: 'Count the cash drawer · share the day\'s summary' },
               { id: 'activity', label: 'Activity log', hint: 'Who billed, refunded, settled · you and staff' },
             ] },
             { title: 'Money', rows: [
@@ -1647,6 +1679,10 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       ))}
       {level('products', (
         <ProductsScreen open={stack.includes('products')} onBack={back} items={shopItems} loading={!itemsLoaded} onChanged={reloadItems} />
+      ))}
+      {level('closeday', (
+        <CloseDayScreen open={stack.includes('closeday')} onBack={back} business={storeName} storeId={activeStore?.id ?? null}
+          sales={counterSales.filter(x => saleInStore(x))} entries={ledger.entries} usdc={netOf(storeRaw).map(x => ({ amount: x.amount, createdAt: x.createdAt }))} />
       ))}
       {level('counter', (
         <CounterSalesScreen open={stack.includes('counter')} onBack={back} sales={counterSales} entries={ledger.entries} customers={ledger.customers}
