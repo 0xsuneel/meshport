@@ -2,10 +2,12 @@
 // and what they paid back). Part of their customer page - there is no
 // separate Credit book screen any more (19 Dec).
 import { useEffect, useState } from 'react'
-import { MessageCircle, Link2, FileText, Trash2 } from 'lucide-react'
-import { useUIStore } from '@/store'
+import { MessageCircle, Link2, FileText, Trash2, X } from 'lucide-react'
+import { useUIStore, useAuthStore } from '@/store'
+import { searchPeopleDb, searchUsersDb, type DbUser } from '@/lib/supabase'
+import { arcHandle, bareHandle, isFullUsername } from '@/lib/userSearch'
 import { errorText } from '@/lib/errorText'
-import { addLedgerEntry, deleteLedgerCustomer, deleteLedgerEntry, ledgerBalance, saveLedgerCustomer, type LedgerCustomer, type LedgerEntry, type PayMethod } from '@/lib/businessLedger'
+import { addLedgerEntry, deleteLedgerCustomer, deleteLedgerEntry, ledgerBalance, saveLedgerCustomer, DuplicateCustomerError, type LedgerCustomer, type LedgerEntry, type PayMethod } from '@/lib/businessLedger'
 import { createPaymentRequest, paymentLink } from '@/lib/merchantPay'
 import { contactOf } from '@/lib/shareLinks'
 import { card, input, fieldLabel, RED, GREEN, Primary, MoneyField } from './counterUi'
@@ -161,25 +163,78 @@ export function LedgerPanel({ customer, create, entries, storeName, onChanged, o
 }
 
 /** Add someone who isn't on MeshPort (they buy on credit, pay later). */
-export function AddCustomerForm({ onAdded, onCancel }: { onAdded: (c: LedgerCustomer) => void; onCancel: () => void }) {
+/** Add a customer: type a name. MeshPort people who match show below it
+ *  (2+ letters, or an exact name.arc); tap one to save them with their
+ *  MeshPort name, or just save the typed name for someone not on MeshPort. */
+export function AddCustomerForm({ onAdded, onCancel, initial = '', word = 'customer' }: {
+  onAdded: (c: LedgerCustomer) => void; onCancel: () => void; initial?: string; word?: string
+}) {
   const toast = useUIStore(s => s.showToastMessage)
-  const [name, setName] = useState('')
+  const me = useAuthStore(s => s.user?.id)
+  const [name, setName] = useState(isFullUsername(initial) ? '' : initial)
+  const [find, setFind] = useState(initial)
   const [contact, setContact] = useState('')
+  const [picked, setPicked] = useState<DbUser | null>(null)
+  const [found, setFound] = useState<DbUser[]>([])
+  const [searching, setSearching] = useState(false)
   const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    const t = find.trim()
+    const full = isFullUsername(t)
+    if (picked || (!full && bareHandle(t).length < 2)) { setFound([]); setSearching(false); return }
+    setSearching(true)
+    const h = setTimeout(() => {
+      (full ? searchUsersDb(t, me) : searchPeopleDb(t)).then(r => setFound(r.filter(u => u.id !== me).slice(0, 5)))
+        .catch(() => setFound([])).finally(() => setSearching(false))
+    }, 250)
+    return () => clearTimeout(h)
+  }, [find, picked, me])
+  const pick = (u: DbUser) => { setPicked(u); setName(u.display_name || arcHandle(u.username)); setFound([]) }
   const add = async () => {
     setBusy(true)
-    try { onAdded(await saveLedgerCustomer({ name, contact })) }
-    catch (e) { toast(errorText(e, 'Could not add them'), 'error') } finally { setBusy(false) }
+    try { onAdded(await saveLedgerCustomer({ name, contact, ...(picked ? { username: picked.username, wallet: picked.wallet_address || null } : {}) })) }
+    catch (e) { toast(e instanceof DuplicateCustomerError ? `${picked ? arcHandle(picked.username) : 'They'} are already in your list` : errorText(e, 'Could not add them'), 'error') }
+    finally { setBusy(false) }
   }
   return (
     <div className={`${card} p-4 flex flex-col gap-3`}>
-      <div><span className={fieldLabel}>Name</span><input autoFocus className={input} value={name} maxLength={80} placeholder="e.g. Ravi Kumar" aria-label="Name" onChange={e => setName(e.target.value)} /></div>
+      {picked ? (
+        <div className="flex items-center gap-3 rounded-xl bg-brand/10 px-3 py-2.5">
+          <PersonDot u={picked} />
+          <span className="flex-1 min-w-0"><span className="block text-[14px] font-semibold truncate">{picked.display_name || arcHandle(picked.username)}</span>
+            <span className="block text-[12px] text-brand-text truncate">{arcHandle(picked.username)} · on MeshPort</span></span>
+          <button type="button" aria-label="Not this person" onClick={() => { setPicked(null); setFind('') }} className="text-text-muted"><X className="size-4" /></button>
+        </div>
+      ) : (
+        <div><span className={fieldLabel}>Find on MeshPort <span className="font-normal text-text-muted">(optional)</span></span>
+          <input autoFocus className={input} value={find} maxLength={60} placeholder="Name or ravi.arc" aria-label="Find on MeshPort" autoCapitalize="none" onChange={e => setFind(e.target.value)} />
+          {(found.length > 0 || searching || isFullUsername(find)) && (
+            <div className="mt-1.5 rounded-xl border border-border overflow-hidden">
+              {found.map((u, i) => (
+                <button key={u.id} type="button" onClick={() => pick(u)} className={`w-full flex items-center gap-3 px-3 py-2.5 text-left active:bg-border/20 ${i ? 'border-t border-border' : ''}`}>
+                  <PersonDot u={u} />
+                  <span className="flex-1 min-w-0"><span className="block text-[14px] font-semibold truncate">{u.display_name || arcHandle(u.username)}</span>
+                    <span className="block text-[12px] text-text-muted truncate">{arcHandle(u.username)}</span></span>
+                </button>
+              ))}
+              {searching && !found.length && <p className="px-3 py-2.5 text-[12px] text-text-muted">Searching…</p>}
+              {!searching && !found.length && <p className="px-3 py-2.5 text-[12px] text-text-muted">No one on MeshPort is called {find.trim()}. Add them by name below.</p>}
+            </div>
+          )}</div>
+      )}
+      <div><span className={fieldLabel}>Name</span><input className={input} value={name} maxLength={80} placeholder="e.g. Ravi Kumar" aria-label="Name" onChange={e => setName(e.target.value)} /></div>
       <div><span className={fieldLabel}>Phone or email <span className="font-normal text-text-muted">(for reminders)</span></span>
         <input className={input} value={contact} maxLength={120} inputMode="email" placeholder="Phone (with country code) or email" aria-label="Phone or email" onChange={e => setContact(e.target.value)} /></div>
       <div className="grid grid-cols-2 gap-2.5">
         <Primary tone="quiet" onClick={onCancel}>Cancel</Primary>
-        <Primary busy={busy} disabled={!name.trim()} onClick={() => void add()}>Add customer</Primary>
+        <Primary busy={busy} disabled={!name.trim()} onClick={() => void add()}>Add {word}</Primary>
       </div>
     </div>
   )
+}
+
+function PersonDot({ u }: { u: DbUser }) {
+  return u.avatar_url
+    ? <img src={u.avatar_url} alt="" className="size-9 rounded-full object-cover shrink-0" />
+    : <span className="size-9 rounded-full bg-brand/15 text-brand-text grid place-items-center text-[14px] font-bold shrink-0">{(u.display_name || u.username || '?')[0].toUpperCase()}</span>
 }

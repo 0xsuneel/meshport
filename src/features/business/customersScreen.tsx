@@ -172,7 +172,7 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState<false | string>(false)
   const [editing, setEditing] = useState(false)
   const [naming, setNaming] = useState<string | null>(null)
   const [hidden, setHidden] = useState(readHidden)
@@ -307,12 +307,12 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
     <>
       <div className="flex items-center gap-2">
         <div className="flex-1 min-w-0"><SearchField value={query} onChange={setQuery} ariaLabel={`Search ${t.customers.toLowerCase()}`} placeholder={['Search name, phone or MeshPort name', 'Search']} /></div>
-        {onLedgerChanged && !adding && (
-          <button type="button" onClick={() => setAdding(true)} aria-label={`Add ${t.customer.toLowerCase()}`}
+        {onLedgerChanged && adding === false && (
+          <button type="button" onClick={() => setAdding('')} aria-label={`Add ${t.customer.toLowerCase()}`}
             className="shrink-0 inline-flex items-center gap-1.5 h-11 px-3.5 rounded-full bg-brand text-white text-[13px] font-semibold active:opacity-90"><Plus className="size-4" /> Add</button>
         )}
       </div>
-      {adding && <AddCustomerForm onCancel={() => setAdding(false)} onAdded={c => { setAdding(false); follow(c.id) }} />}
+      {adding !== false && <AddCustomerForm key={adding} initial={adding} word={t.customer.toLowerCase()} onCancel={() => setAdding(false)} onAdded={c => { setAdding(false); setQuery(''); follow(c.id) }} />}
       <div className="flex items-center gap-2 flex-wrap" role="radiogroup" aria-label="Show">
         {SAVED_FILTERS.map(f => chip(filter === f.id, `${f.label} · ${savedCount[f.id]}`, () => setFilter(f.id)))}
       </div>
@@ -321,7 +321,13 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
           className="text-[12px] text-text-muted">Sort: <b className="text-text-primary">{SAVED_SORTS.find(s => s.id === sort)!.label}</b></button>
       </div>
       {loading && rows.length === 0 ? <ListSkeleton rows={5} /> : savedRows.length === 0
-        ? empty(q ? `No ${t.customer.toLowerCase()} matches` : `No ${t.customers.toLowerCase()} yet`, q ? 'Try a name, phone or MeshPort name.' : 'People who pay you with MeshPort are saved here. Tap Add for anyone else.')
+        ? q && onLedgerChanged && adding === false
+          ? <div className="flex flex-col items-center text-center py-10 gap-3">
+              <p className="text-sm font-medium text-text-secondary">No {t.customer.toLowerCase()} in your list matches</p>
+              <p className="text-xs text-text-muted max-w-[280px]">Your list has people who paid you or you saved. Look for {query.trim()} on MeshPort to add them.</p>
+              <button type="button" onClick={() => setAdding(query.trim())} className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-brand text-white text-[13px] font-semibold"><Plus className="size-4" /> Find on MeshPort</button>
+            </div>
+          : empty(q ? `No ${t.customer.toLowerCase()} matches` : `No ${t.customers.toLowerCase()} yet`, q ? 'Try a name, phone or MeshPort name.' : 'People who pay you with MeshPort are saved here. Tap Add for anyone else.')
         : (
           <div className="rounded-2xl bg-surface soft-card overflow-hidden">
             {savedRows.map((r, i) => {
@@ -443,7 +449,14 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
       `${e.kind === 'credit' ? '+' : '−'}${money(e.amount)}`, e.kind === 'credit' ? RED : GREEN,
       !e.fromPayLink && !e.saleId ? <button type="button" aria-label="Delete entry" onClick={() => void deleteLedgerEntry(e.id).then(onLedgerChanged).catch(err => toast(errorText(err, 'Could not delete'), 'error'))} className="text-text-muted"><Trash2 className="size-4" /></button> : undefined)
   }
-  const canRemove = !!current?.saved && !current.username && current.owed === 0 && current.book === 0 && current.khata.open === 0
+  const canRemove = !!current?.saved && !current.username
+  const removeGuest = async () => {
+    if (!current?.saved) return
+    const due = Math.max(current.owed, current.book)
+    if (!window.confirm(due > 0 ? `${current.name} still owes ${money(due)}. Removing them also deletes their credit book. Past sales stay in reports. Remove?` : `Remove ${current.name}? Past sales stay in reports.`)) return
+    try { await deleteLedgerCustomer(current.saved.id); onLedgerChanged?.(); setSelected(null); toast(`${current.name} removed`, 'success') }
+    catch (err) { toast(errorText(err, 'Could not remove'), 'error') }
+  }
   const detailView = current ? (
     <div className="flex flex-col gap-5 px-5 pt-2 pb-6">
       <div className="rounded-2xl bg-surface soft-card p-4">
@@ -533,10 +546,9 @@ export function CustomersScreen({ open, onBack, payments, refundedIds, onPayment
       {!current.bridge && current.wallet && !onNewSale && <GhostBtn onClick={() => { void copy(current.wallet!); toast('Address copied', 'success') }}>Copy wallet address</GhostBtn>}
       {current.username && !onNewSale && <PrimaryBtn onClick={() => onChat(current.username!)}>Chat with {current.name}</PrimaryBtn>}
       {canRemove && (
-        <button type="button" onClick={() => void deleteLedgerCustomer(current.saved!.id).then(() => { onLedgerChanged?.(); setSelected(null) }).catch(err => toast(errorText(err, 'Could not remove'), 'error'))}
+        <button type="button" onClick={() => void removeGuest()}
           className="self-start inline-flex items-center gap-1.5 text-[14px] font-semibold text-danger"><Trash2 className="size-4" /> Remove {current.name}</button>
       )}
-      {current.saved && !current.username && !canRemove && current.owed > 0 && <p className="text-[12px] text-text-muted px-0.5">A customer can be removed once they owe nothing. Their past sales stay in reports.</p>}
     </div>
   ) : null
 
