@@ -88,6 +88,18 @@ p{margin:0 0 12px;max-width:68ch}
 .h4{font-weight:800;font-size:14px;margin:10px 4px 6px}
 .field{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 11px;font-size:14px;margin-bottom:8px}
 .field small{display:block;color:var(--mut);font-size:11px;font-weight:700}
+/* kinds */
+.kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:16px}
+.kind{background:var(--card);border-radius:20px;padding:16px 18px}
+.kind h3{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.kr{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.kr span:first-child{color:var(--mut);font-size:14px}
+.link{display:flex;flex-wrap:wrap;align-items:stretch;gap:10px;margin-top:16px}
+.lk{flex:1 1 200px;background:var(--card);border-radius:16px;padding:12px 14px;font-size:15px}
+.lk small{display:block;color:var(--mut);font-size:13px}.lk b{display:block;font-size:17px}.lk span{color:var(--mut);font-size:14px}
+.lk.on{border:2px solid var(--green)}
+.plus{display:flex;align-items:center;font-weight:800;font-size:22px;color:var(--mut)}
+@media(max-width:600px){.plus{width:100%;justify-content:center;height:12px}}
 /* flow + rules */
 .flow{display:grid;gap:10px;margin-top:16px}
 .fr{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);gap:10px;align-items:center}
@@ -117,7 +129,7 @@ p{margin:0 0 12px;max-width:68ch}
 
 <section class="band hero"><div class="wrap">
 <h1>Customers get their own saved list, and every sale, bill and credit links to it.</h1>
-<p class="lead">Today the Customers tab is one mixed list: MeshPort payers, raw wallet addresses, credit book names and bill names together. New sale and bills can't pick someone who only paid in USDC, and a customer's page leaves out their cash and card sales. The plan: one saved record per customer, three clear lists, and one page with everything about that person.</p>
+<p class="lead">Today the Customers tab is one mixed list: MeshPort payers, raw wallet addresses, credit book names and bill names together. New sale and bills can't pick someone who only paid in USDC, and a customer's page leaves out their cash and card sales. The plan: one saved record per customer, with or without a MeshPort name; three clear lists; and one page with everything about that person.</p>
 <div class="nums">
 <div class="num"><b>3</b><span>lists: Saved, Owes you, New payers</span></div>
 <div class="num"><b>1</b><span>record per customer, used everywhere</span></div>
@@ -127,7 +139,7 @@ p{margin:0 0 12px;max-width:68ch}
 </div></section>
 
 <nav class="scroll" aria-label="Sections">
-<a href="#gaps">Today's gaps</a><a href="#lists">Three lists</a><a href="#page">Customer page</a><a href="#saving">How a customer is saved</a><a href="#data">Behind the screens</a><a href="#plan">Build plan</a>
+<a href="#gaps">Today's gaps</a><a href="#kinds">Two kinds, one record</a><a href="#lists">Three lists</a><a href="#page">Customer page</a><a href="#saving">How a customer is saved</a><a href="#data">Behind the screens</a><a href="#plan">Build plan</a>
 </nav>
 
 <section class="band" id="gaps"><div class="wrap">
@@ -136,16 +148,33 @@ p{margin:0 0 12px;max-width:68ch}
 <div class="gaps" id="gapList"></div>
 </div></section>
 
+<section class="band" id="kinds"><div class="wrap">
+<h2>Two kinds of customer, one saved record</h2>
+<p>Some customers are on MeshPort (a MeshPort name like meera.arc); others are a name and phone you type in. Both are saved the same way. A MeshPort name is an optional part of the record, so when one person is both, everything adds up on one page.</p>
+<div class="kinds">
+ <div class="kind"><h3><span class="av s">M</span>On MeshPort</h3><div id="kOn"></div></div>
+ <div class="kind"><h3><span class="av b">R</span>Not on MeshPort</h3><div id="kOff"></div></div>
+</div>
+<div class="link">
+ <div class="lk"><small>Saved last month</small><b>Ravi Kumar</b><span>+971 50 222 1188 · credit $92.00</span></div>
+ <div class="plus">+</div>
+ <div class="lk"><small>Pays by QR today</small><b>ravi.arc</b><span>$12.00 USDC</span></div>
+ <div class="plus">=</div>
+ <div class="lk on"><small>One customer</small><b>Ravi Kumar <span class="badge">ravi.arc</span></b><span>Spent $242.00 · owes $92.00 · one history</span></div>
+</div>
+<p class="note">Linking happens when you add a MeshPort name in Edit, or MeshPort suggests it when a new MeshPort payer has the same phone number as a saved customer. Two separate lists would split Ravi in two with two balances, the problem the Credit book merge just fixed.</p>
+</div></section>
+
 <section class="band" id="lists"><div class="wrap">
 <h2>The Customers tab gets three separate lists</h2>
-<p><b>Saved</b> is your customer list, A to Z, and the only list New sale, bills and credit pick from. <b>Owes you</b> is who has to pay you. <b>New payers</b> is people who paid but aren't saved yet, each with a Save button, so wallet addresses and one-off payers stop cluttering your list.</p>
+<p><b>Saved</b> is your customer list, A to Z, and the only list New sale, bills and credit pick from. <b>Owes you</b> is who has to pay you. <b>New payers</b> holds only the unknowns: wallet addresses and bridge payments with no name. MeshPort users who pay you are saved automatically, with a MeshPort badge. Chips on Saved show <b>All</b>, <b>On MeshPort</b> or <b>Not on MeshPort</b>.</p>
 <p class="note">"Now" is a screenshot from the app in test mode. The other phones are mock-ups. All names and amounts are sample data.</p>
 <div class="compare four">
  <div><p class="cap">Now <span class="tag bad">1 mixed list</span></p>
   <div class="shot"><img src="customers-plan/now.jpg" alt="Today's Customers tab: search, totals Paid $63.79, Repeat 0 of 7, Owes you $146.50, sort chips, and one list mixing Ravi Kumar from the credit book and meera.arc who paid in USDC." loading="lazy"></div></div>
  <div><p class="cap">Saved <span class="tag good">your list, A–Z</span></p><div class="phone" id="pMine"></div></div>
  <div><p class="cap">Owes you <span class="tag good">bills + credit</span></p><div class="phone" id="pOwes"></div></div>
- <div><p class="cap">New payers <span class="tag good">save or ignore</span></p><div class="phone" id="pNew"></div></div>
+ <div><p class="cap">New payers <span class="tag good">unknown wallets only</span></p><div class="phone" id="pNew"></div></div>
 </div>
 </div></section>
 
@@ -180,6 +209,9 @@ p{margin:0 0 12px;max-width:68ch}
 
 <script>
 {
+const kind=(rows)=>rows.map(r=>`<div class="kr"><span>${r[0]}</span><span>${r[1]}</span></div>`).join('');
+document.getElementById('kOn').innerHTML=kind([['Known by','MeshPort name, e.g. meera.arc'],['Pays','USDC from the app: QR, pay link or bill'],['Bills, reminders','In their MeshPort notifications'],['Chat','Yes'],['Gets saved','Automatically, the first time they pay or you bill them']]);
+document.getElementById('kOff').innerHTML=kind([['Known by','Name and phone, e.g. Ravi Kumar'],['Pays','Cash, card, credit, or USDC by pay link'],['Bills, reminders','Pay link by WhatsApp, SMS or email'],['Chat','No'],['Gets saved','When you add them: New sale, bill, credit or Add']]);
 const gaps=[
  ['One mixed list','MeshPort payers, raw wallet addresses (0x…), bridge payments and typed-in credit names all sit in the same list, sorted together.'],
  ['New sale can\'t find USDC payers','New sale, bills and credit pick only from typed-in names. Someone who paid by QR has to be added again by hand.'],
@@ -193,20 +225,21 @@ const T=['b','s','p','m'];
 const av=(n,i)=>`<span class="av ${T[i%4]}">${n[0].toUpperCase()}</span>`;
 const seg=(on,n)=>`<div class="seg">${[['mine',`Saved · ${n[0]}`],['owes',`Owes you · ${n[1]}`],['new',`New payers · ${n[2]}`]].map(([k,l])=>`<span class="${k===on?'on':''}">${l}</span>`).join('')}</div>`;
 const top=(t,x)=>`<div class="ph-top"><span>${t}</span>${x?`<small>${x}</small>`:''}</div>`;
-const N=[9,3,4];
-const row=(c,i,right)=>`<div class="li">${av(c.n,i)}<span class="t">${c.n}${c.u?'<span class="badge">MeshPort</span>':''}<small>${c.s}</small></span>${right}</div>`;
+const N=[9,3,3];
+const row=(c,i,right)=>`<div class="li">${av(c.n,i)}<span class="t">${c.n}${c.u?`<span class="badge">${c.u===1?'MeshPort':c.u}</span>`:''}<small>${c.s}</small></span>${right}</div>`;
 
 const mine=[
  {l:'A',c:[{n:'arjun.arc',u:1,s:'6 visits · last 2 days ago',sp:'$184.00'}]},
  {l:'D',c:[{n:'Dana Lee',s:'+1 415 555 0182 · 3 visits',sp:'$41.50'}]},
  {l:'K',c:[{n:'kiran.arc',u:1,s:'11 visits · today',sp:'$312.40'}]},
  {l:'M',c:[{n:'meera.arc',u:1,s:'4 visits · 1 unpaid bill',sp:'$96.20',due:'$54.50'}]},
- {l:'R',c:[{n:'Ravi Kumar',s:'+971 50 222 1188 · credit',sp:'$230.00',due:'$92.00'},{n:'riya.arc',u:1,s:'2 visits · yesterday',sp:'$25.00'}]}
+ {l:'R',c:[{n:'Ravi Kumar',u:'ravi.arc',s:'+971 50 222 1188 · credit',sp:'$242.00',due:'$92.00'},{n:'riya.arc',u:1,s:'2 visits · yesterday',sp:'$25.00'}]}
 ];
 let k=0;
 document.getElementById('pMine').innerHTML=top('Customers','Chats')+seg('mine',N)+
  `<div class="search"><span>Search name or phone</span><b>+ Add</b></div>`+
- `<div class="chips"><span class="chip on">A–Z</span><span class="chip">Top spent</span><span class="chip">Recent</span></div>`+
+ `<div class="chips"><span class="chip on">All · 9</span><span class="chip">On MeshPort · 6</span><span class="chip">Not on MeshPort · 3</span></div>`+
+ `<p style="font-size:12px;color:var(--mut);margin:-4px 4px 4px;text-align:right">Sort: <b style="color:var(--ink)">A–Z</b></p>`+
  mine.map(g=>`<div class="letter">${g.l}</div><div class="list">${g.c.map(c=>row(c,k++,`<span class="amt">${c.sp}${c.due?`<small class="due">${c.due} due</small>`:''}</span>`)).join('')}</div>`).join('');
 
 const owes=[
@@ -220,13 +253,12 @@ document.getElementById('pOwes').innerHTML=top('Customers','Chats')+seg('owes',N
  `<div class="btn" style="margin-top:10px">Remind all 3 on WhatsApp or MeshPort</div>`;
 
 const fresh=[
- {n:'leo.arc',u:1,s:'Paid $12.50 by QR · today'},
  {n:'0x8f3a…91c2',s:'Paid $40.00 from a wallet · Mon'},
- {n:'nina.arc',u:1,s:'Paid $6.80 by pay link · Sun'},
+ {n:'0x51d0…e7a4',s:'Paid $9.50 from a wallet · Sat'},
  {n:'Bridge payment',s:'Paid $25.00 from another network'}
 ];
 document.getElementById('pNew').innerHTML=top('Customers','Chats')+seg('new',N)+
- `<p style="font-size:13px;color:var(--mut);margin:0 4px 10px">Paid you, not saved yet. Save the ones you know; the rest stay in Payments.</p>`+
+ `<p style="font-size:13px;color:var(--mut);margin:0 4px 10px">Paid you with no name. Name the ones you know to save them; the rest stay in Payments. MeshPort users are saved for you.</p>`+
  `<div class="list">${fresh.map((c,i)=>row(c,i+1,`<span class="save">${c.n.startsWith('0x')?'Name & save':c.n.startsWith('Bridge')?'Hide':'Save'}</span>`)).join('')}</div>`;
 
 const hist=[
@@ -253,8 +285,9 @@ const flow=[
  ['New sale with a customer picked or added','Already happens','Saved',1],
  ['Bill sent to a name or MeshPort user','Today: name kept on the bill only','Saved, bill linked to them',1],
  ['Gave credit to someone new','Already happens','Saved',1],
- ['A MeshPort user pays your QR or pay link','Shows in New payers','Saved when you tap Save, or automatically once you bill them or give credit',1],
+ ['A MeshPort user pays your QR or pay link','Today: in the mixed list','Saved automatically, with a MeshPort badge',1],
  ['A wallet with no MeshPort name pays','Shows in New payers as 0x…','Saved only if you add a name',1],
+ ['A MeshPort user with the same phone as a saved customer','Today: two separate entries','MeshPort suggests linking them into one',1],
  ['Walk-in sale with no name','No customer','Counts in your sales totals only',0]
 ];
 document.getElementById('flow').innerHTML=flow.map(f=>`<div class="fr"><div>${f[0]}<small>${f[1]}</small></div><div class="arrow">→</div><div class="to${f[3]?'':' no'}">${f[2]}</div></div>`).join('');
@@ -275,7 +308,7 @@ const db=[
 document.getElementById('dbList').innerHTML=db.map(d=>`<div class="dbrow"><b>${d[0]}</b><span>${d[1]}</span></div>`).join('');
 
 const steps=[
- ['Three lists','Saved A–Z with Add, Owes you with Remind all, New payers with Save. New sale\'s picker searches the same saved list.','Screens only'],
+ ['Three lists','Saved A–Z with All / On MeshPort / Not on MeshPort chips and Add; Owes you with Remind all; New payers for unknown wallets. MeshPort payers are saved automatically, and New sale\'s picker searches the same saved list.','Screens + auto-save'],
  ['One customer page','Edit name, phone, MeshPort name and note. Actions row. One history with counter sales, USDC payments, bills and credit. Spent includes cash and card.','+ note field'],
  ['Link every bill to a customer','Bills from New sale and chat store the saved customer, so every unpaid bill counts in Owes you, including people not on MeshPort.','+ bill link'],
  ['No duplicates','One saved customer per MeshPort name, merge suggestions by phone, and a Merge button that moves sales, bills and credit.','+ unique rule']
