@@ -27,7 +27,7 @@ import { getUserByUsername, getOrCreateConversation } from '@/lib/supabase'
 import { ArrowLeft } from 'lucide-react'
 import { copyToClipboard } from '@/lib/utils'
 import { useArcAssets } from './useArcAssets'
-import { QrCode, BadgeDollarSign, ReceiptText, Link2, Store as StoreIcon, Users, BarChart2, Banknote, Send, ArrowLeftRight, Undo2, ScanLine, UserRound, ChevronRight, X, BadgeCheck, Globe, ShoppingCart, Package } from 'lucide-react'
+import { QrCode, BadgeDollarSign, ReceiptText, Link2, Store as StoreIcon, Users, BarChart2, Banknote, Send, ArrowLeftRight, Undo2, ScanLine, UserRound, ChevronRight, X, BadgeCheck, Globe, ShoppingCart, Package, Star } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { ActionSheet } from '@/components/ui/ActionSheet'
 import type { PaymentVia } from './ui/types'
@@ -1193,21 +1193,20 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               address={walletAddress}
               third={{ value: stores.length > 1 ? money(today.onArc) : money(arcBalance), label: 'Ready to cash out', onClick: () => navigate('/biz/balance') }}
               sections={[
-                { id: 'accept', title: 'Accept payments', items: [
+                // One way to do each thing (19 Dec): New sale covers bills; Show QR
+                // leads to counter QRs and Check a QR; Customers holds the credit book.
+                { id: 'accept', title: 'Get paid', items: [
+                  { id: 'sale', icon: ShoppingCart, label: 'New sale', tint: 'peach', onClick: open('checkout') },
                   { id: 'qr', icon: QrCode, label: 'Show QR', tint: 'mint', onClick: () => { setCollectStart('qr'); open('receive')() } },
                   { id: 'charge', icon: BadgeDollarSign, label: 'Charge', tint: 'butter', onClick: () => { setCollectStart('charge'); open('receive')() } },
                   { id: 'link', icon: Link2, label: 'Pay links', tint: 'sky', onClick: open('links') },
                 ] },
-                // The shop counter (19 Dec): ring up a sale, the day's numbers, stock, who owes.
-                { id: 'shop', title: 'Shop counter', items: [
-                  { id: 'sale', icon: ShoppingCart, label: 'New sale', tint: 'peach', onClick: open('checkout') },
-                  { id: 'products', icon: Package, label: 'Products', tint: 'butter', onClick: open('products') },
-                ] },
-                { id: 'manage', title: 'Manage business', items: [
+                { id: 'manage', title: 'Your shop', items: [
                   // Nothing that's already a tab below (Customers, Balance) - 28 Nov.
-                  { id: 'counters', icon: StoreIcon, label: 'Counters', tint: 'mint', onClick: open('counters') },
-                  { id: 'staff', icon: Users, label: 'Staff', tint: 'butter', onClick: open('team') },
+                  { id: 'products', icon: Package, label: 'Products', tint: 'butter', onClick: open('products') },
+                  { id: 'staff', icon: Users, label: `${terms.stores} & staff`, tint: 'mint', onClick: open('team') },
                   { id: 'reports', icon: BarChart2, label: 'Reports', tint: 'peach', onClick: open('reports') },
+                  { id: 'reviews', icon: Star, label: 'Reviews', tint: 'sky', onClick: open('reviews') },
                 ] },
                 { id: 'money', title: 'Money', items: [
                   // One Pay (one person, a QR, or staff & suppliers at once) and Refund (28 Nov).
@@ -1483,45 +1482,28 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               <ChevronRight className="size-4 text-text-muted shrink-0" />
             </button>
           ) : undefined}
-          groups={rootScreen === 'tools' ? [
+          groups={[
+            // One menu for the Account tab and the header's Business tools (19 Dec).
             { title: 'My business', rows: [
               { id: 'profile', label: 'Business details', hint: `${headerStatus === 'verified' ? 'Verified' : 'Complete your application'} · name, logo, tax ID` },
               { id: 'team', label: `${terms.stores} & staff`, hint: stores.length ? `${stores.length} ${stores.length === 1 ? 'store' : 'stores'} · staff and attendance` : 'Add outlets, invite cashiers' },
-              { id: 'counters', label: 'Counters & QR', hint: counters.length ? `${counters.length} counter${counters.length === 1 ? '' : 's'} · check a QR` : 'A QR for each till · check a QR' },
-              { id: 'links', label: 'Payment links', hint: payLinks.length ? `${payLinks.filter(l => l.active).length} active` : 'Sell a product or a fixed price by link' },
-              { id: 'reviews', label: 'Reviews', hint: 'What customers say · reply to them' },
-              { id: 'offers', label: 'Offers & notices', hint: 'On your shop page and pay screen' },
-              { id: 'checkout', label: 'New sale', hint: 'Ring up a sale · cash, card, USDC, credit or split' },
               { id: 'products', label: 'Products & stock', hint: shopItems.some(isLowStock) ? `${shopItems.filter(isLowStock).length} low on stock` : 'Prices, purchase prices and stock' },
-              { id: 'reports', label: 'Reports', hint: 'All sales, profit, cash in drawer · statement, CSV and PDF' },
-              { id: 'activity', label: 'Activity log', hint: 'Who billed, refunded, settled' },
-              { id: 'limits', label: 'Limits & charges', hint: 'What MeshPort charges · payment limits' },
-              { id: 'paysettings', label: 'Payment settings', hint: directToArc === false ? 'Receive straight on Arc · off' : 'Receive straight on Arc · on' },
-            ] },
-            { title: 'Money', rows: [
-              { id: 'cashout', label: 'Cash out', hint: 'To your bank, in your currency' },
-              { id: 'payouts', label: 'Pay staff & suppliers', hint: 'Everyone in one payment' },
-            ] },
-            { title: 'My app', rows: [
-              { id: 'appsettings', label: 'App settings', hint: 'Alerts, security, country, log out' },
-              { id: 'help', label: 'Help & disputes', hint: 'Customer says they paid' },
-            ] },
-          ] : [
-            { title: 'Business', rows: [
-              { id: 'team', label: `${terms.stores} & staff`, hint: stores.length ? `${stores.length} store${stores.length === 1 ? '' : 's'} · cashiers and managers` : 'Add outlets, invite cashiers' },
-              { id: 'customers', label: terms.customers, hint: owedTotal > 0 ? `${money(owedTotal)} owed to you · credit, history and reminders` : 'Everyone who paid, with their history' },
+              { id: 'links', label: 'Payment links', hint: payLinks.length ? `${payLinks.filter(l => l.active).length} active` : 'Sell a product or a fixed price by link' },
+              { id: 'counters', label: 'Counter QRs', hint: counters.length ? `${counters.length} counter${counters.length === 1 ? '' : 's'} · check a QR` : 'A QR for each till · check a QR' },
               { id: 'reviews', label: 'Reviews', hint: 'What customers say · reply to them' },
               { id: 'offers', label: 'Offers & notices', hint: 'On your shop page and pay screen' },
-              { id: 'reports', label: 'Reports', hint: 'Insights and statement · CSV and PDF' },
-              { id: 'activity', label: 'Activity log', hint: `Who billed, refunded, settled · you and staff` },
+              { id: 'reports', label: 'Reports', hint: 'All sales, profit, cash in drawer · statement, CSV and PDF' },
+              { id: 'activity', label: 'Activity log', hint: 'Who billed, refunded, settled · you and staff' },
             ] },
             { title: 'Money', rows: [
-              { id: 'payouts', label: 'Pay staff', hint: 'Salary and suppliers · everyone in one payment' },
               { id: 'cashout', label: 'Cash out', hint: 'To your bank, in your currency' },
+              { id: 'payouts', label: 'Pay staff & suppliers', hint: 'Salary and suppliers · everyone in one payment' },
             ] },
             { title: 'Settings', rows: [
-              { id: 'profile', label: 'Business profile', hint: `${headerStatus === 'verified' ? 'Verified' : 'Complete your application'} · name, logo, limits` },
               { id: 'voice', label: 'Payment alerts', hint: voice.enabled ? `Voice on${voice.minAmount ? ` · above $${voice.minAmount}` : ''}` : 'Voice off' },
+              { id: 'paysettings', label: 'Payment settings', hint: directToArc === false ? 'Receive straight on Arc · off' : 'Receive straight on Arc · on' },
+              { id: 'limits', label: 'Limits & charges', hint: 'What MeshPort charges · payment limits' },
+              { id: 'appsettings', label: 'App settings', hint: 'Alerts, security, country, log out' },
               { id: 'help', label: 'Help & disputes', hint: 'Customer says they paid' },
             ] },
           ]} />
@@ -1554,7 +1536,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
         <ShopQrScreen open={stack.includes('qr')} onBack={back} storeName={storeName} outlet={stores.length > 1 ? qrStore?.publicName : null} handle={handle} storePick={screenStorePick} avatar={qrStore?.publicLogoUrl ?? userAvatar} />
       ))}
       {level('receive', (
-        <ReceiveScreen key={collectStart ?? 'qr'} only={collectStart} storeTax={(qrStore ?? stores.find(st => st.isDefault))?.tax ?? null} open={stack.includes('receive')} onBack={() => { back(); reloadIntents(); setCollectStart(undefined) }} onChanged={reloadIntents} storeName={storeName}
+        <ReceiveScreen key={collectStart ?? 'qr'} only={collectStart} qrLinks={{ onCounters: () => child('counters'), onCheck: () => child('checkqr') }} storeTax={(qrStore ?? stores.find(st => st.isDefault))?.tax ?? null} open={stack.includes('receive')} onBack={() => { back(); reloadIntents(); setCollectStart(undefined) }} onChanged={reloadIntents} storeName={storeName}
           shopQr={{ handle, outlet: stores.length > 1 ? qrStore?.publicName : null }} storePick={screenStorePick} avatar={qrStore?.publicLogoUrl ?? userAvatar} />
       ))}
       {level('customers', (

@@ -209,8 +209,10 @@ const cleanUsername = (v: string) => v.trim().replace(/^@/, '').replace(/\.arc$/
  *  composer (BillComposer), so they look and work the same; the order they
  *  make then shows here as a counter QR and a link, live until it's paid.
  *  Without `shopQr` (staff mode) only Request (and Bill for managers). */
-export function ReceiveScreen({ open, onBack, storeName, shopQr, onChanged, storePick, avatar, startTab, only, storeTax }: {
+export function ReceiveScreen({ open, onBack, storeName, shopQr, onChanged, storePick, avatar, startTab, only, storeTax, qrLinks }: {
   open: boolean; onBack: () => void; storeName: string
+  /** Under the Shop QR: the counters' own QRs and Check a QR (one place for QR codes, 19 Dec). */
+  qrLinks?: { onCounters: () => void; onCheck: () => void }
   /** Opened on this part (Home's Charge / Bill shortcuts); default the Shop QR. */
   startTab?: CollectTab
   /** Its own page (business app): just this part - Shop QR, Charge or Bill - no tabs. */
@@ -366,6 +368,12 @@ export function ReceiveScreen({ open, onBack, storeName, shopQr, onChanged, stor
         <div className="px-5 flex-shrink-0" style={{ paddingTop: isDesktop ? 20 : 4 }}>{head(false)}</div>
         <div className="flex-1 min-h-0 overflow-y-auto" data-no-drag>
           <ShopQrBody active={open} storeName={storeName} outlet={outlet} handle={shopQr.handle} />
+          {qrLinks && (
+            <div className="grid grid-cols-2 gap-2.5 px-5 pb-6">
+              <button type="button" onClick={qrLinks.onCounters} className="h-12 rounded-2xl bg-surface border border-border text-[14px] font-semibold text-text-primary active:bg-border/30">Counter QRs</button>
+              <button type="button" onClick={qrLinks.onCheck} className="h-12 rounded-2xl bg-surface border border-border text-[14px] font-semibold text-text-primary active:bg-border/30">Check a QR</button>
+            </div>
+          )}
         </div>
       </div>
     )
