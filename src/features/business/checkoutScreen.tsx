@@ -9,15 +9,18 @@
 //   * Payment: Cash (tap the notes and coins received; the change and which
 //     notes to give back are worked out), Card, USDC (a QR for the exact
 //     amount; the sale is recorded once it's paid), Credit (into the credit
-//     book), or Split across them. Recording the sale takes the items out of
-//     stock.
+//     book), Split across them, or Bill · pay later (a MeshPort bill with the
+//     items, discount and store tax, paid in USDC by link - it replaces the
+//     separate Bill screen, 19 Dec). Recording the sale takes the items out
+//     of stock; a bill doesn't (nothing has been recorded as sold yet).
 import { useEffect, useMemo, useState } from 'react'
-import { UserPlus, Footprints, ChevronRight, ScanBarcode, Plus, Trash2, Banknote, CreditCard, QrCode, BookOpen, Split, CheckCircle2, Share2, MessageCircle, Search } from 'lucide-react'
+import { UserPlus, Footprints, ChevronRight, ScanBarcode, Plus, Trash2, Banknote, CreditCard, QrCode, BookOpen, Split, CheckCircle2, Share2, MessageCircle, Search, FileText } from 'lucide-react'
 import { useUIStore } from '@/store'
 import { errorText } from '@/lib/errorText'
 import { isOutOfStock, saveBarcodeItem, type SavedItem } from '@/lib/businessItems'
 import { ledgerBalance, saveLedgerCustomer, type LedgerCustomer, type LedgerEntry } from '@/lib/businessLedger'
-import { createPaymentRequest, cancelPayment, paymentLink } from '@/lib/merchantPay'
+import { createPaymentRequest, cancelPayment, paymentLink, type MerchantIntent } from '@/lib/merchantPay'
+import type { StoreTax } from '@/lib/businessTeam'
 import { contactOf } from '@/lib/shareLinks'
 import {
   saleTotals, changeFor, shortBy, changeBreakdown, tappedTotal, fillRest, splitProblem, tendersLeft, recordSale, receiptText, usd, qtyText, cents,
@@ -29,9 +32,9 @@ import { BusinessScreen, QrCard } from './ui'
 import { StockBadge } from './productsScreen'
 import { card, input, fieldLabel, tint, RED, GREEN, Primary, Chips, MoneyField, Stepper, Empty, decimalText, num } from './counterUi'
 
-type Step = 'customer' | 'newcustomer' | 'products' | 'custom' | 'review' | 'pay' | 'usdc' | 'done'
+type Step = 'customer' | 'newcustomer' | 'products' | 'custom' | 'review' | 'pay' | 'usdc' | 'done' | 'billsent'
 type Line = CartLine & { key: string; unit: string }
-type Method = 'cash' | 'card' | 'usdc' | 'credit' | 'split'
+type Method = 'cash' | 'card' | 'usdc' | 'credit' | 'split' | 'bill'
 const STEPS: Step[] = ['customer', 'products', 'review', 'pay']
 const stepNo = (s: Step) => s === 'newcustomer' ? 1 : s === 'custom' ? 2 : s === 'usdc' ? 4 : STEPS.indexOf(s) + 1
 
@@ -49,8 +52,12 @@ function Progress({ step }: { step: Step }) {
   )
 }
 
-export function CheckoutScreen({ open, onBack, items, customers, entries, storeName, storeId, onItemsChanged, onLedgerChanged, onRecorded }: {
+export function CheckoutScreen({ open, onBack, items, customers, entries, storeName, storeId, onItemsChanged, onLedgerChanged, onRecorded, storeTax = null, onBillSent }: {
   open: boolean; onBack: () => void
+  /** The store's tax, put on a bill (Bill · pay later). */
+  storeTax?: StoreTax | null
+  /** A bill was sent (refresh the orders). */
+  onBillSent?: () => void
   items: SavedItem[]; customers: LedgerCustomer[]; entries: LedgerEntry[]
   storeName: string; storeId: string | null
   onItemsChanged: () => void; onLedgerChanged: () => void
@@ -74,14 +81,16 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
   const [scan, setScan] = useState(false)
   const [busy, setBusy] = useState(false)
   const [sale, setSale] = useState<Sale | null>(null)
+  const [billDue, setBillDue] = useState('')
+  const [bill, setBill] = useState<MerchantIntent | null>(null)
 
   const reset = () => {
     setStep('customer'); setCustomer(null); setLines([]); setFind(''); setNewCust({ name: '', contact: '' }); setCustom({ name: '', price: '', qty: '1' })
     setDiscType('amount'); setDiscValue(''); setMethod('cash'); setTapped({}); setTypedCash(''); setSplit({ cash: '', card: '', usdc: '', other: '', credit: '' })
-    setUsdcCode(null); setPendingTenders(null); setSale(null)
+    setUsdcCode(null); setPendingTenders(null); setSale(null); setBillDue(''); setBill(null)
   }
   // A finished sale doesn't greet the next one.
-  useEffect(() => { if (open && step === 'done') reset() }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open && (step === 'done' || step === 'billsent')) reset() }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const discount = num(discValue) > 0 ? { type: discType, value: num(discValue) } : null
   const totals = saleTotals(lines, discount)
@@ -133,6 +142,30 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
       setUsdcCode(i.code); setPendingTenders(paid); setStep('usdc')
     } catch (e) { toast(errorText(e, 'Could not make the QR'), 'error') } finally { setBusy(false) }
   }
+  // Bill · pay later: a MeshPort bill (items, discount, store tax) paid by link.
+  const tax = storeTax?.enabled && storeTax.rate > 0 ? storeTax : null
+  const sendBill = async () => {
+    if (!customer) return
+    setBusy(true)
+    try {
+      const username = customer.username?.replace(/\.arc$/i, '') || null
+      const i = await createPaymentRequest({ amount: due, items: lines.map(l => ({ name: l.name, qty: l.qty, price: l.price })), storeId,
+        discountType: discount?.type ?? null, discountValue: discount?.value,
+        ...(tax ? { taxPercent: tax.rate, taxName: tax.name, taxInclusive: tax.inclusive } : {}),
+        note: `Bill · ${storeName}`, customer: username ?? undefined,
+        billToName: username ? null : customer.name, billToContact: username ? null : customer.contact,
+        dueDate: billDue || null, expiresInMinutes: billDue ? null : 7 * 24 * 60 })
+      setBill(i); setStep('billsent'); onBillSent?.()
+    } catch (e) { toast(errorText(e, 'Could not send the bill'), 'error') } finally { setBusy(false) }
+  }
+  const shareBill = async (whatsapp: boolean) => {
+    if (!bill || !customer) return
+    const url = paymentLink(bill.code)
+    const text = `Hi ${customer.name}, your bill from ${storeName}: ${usd(bill.amount)}${bill.dueDate ? ` · pay by ${new Date(bill.dueDate).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}` : ''}. Pay in USDC:`
+    if (whatsapp) { window.open(`https://wa.me/${contactOf(customer.contact).phone ?? ''}?text=${encodeURIComponent(`${text} ${url}`)}`, '_blank'); return }
+    if (navigator.share) { try { await navigator.share({ text, url }); return } catch (e: any) { if (e?.name === 'AbortError') return } }
+    try { await navigator.clipboard.writeText(`${text} ${url}`); toast('Pay link copied', 'success') } catch { toast('Could not copy', 'error') }
+  }
   const take = () => {
     if (method === 'cash') return void finish({ ...NO_TENDERS, cash: due }, { cashReceived: received > 0 ? received : due })
     if (method === 'card') return void finish({ ...NO_TENDERS, card: due })
@@ -154,7 +187,10 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
 
   const addCustomer = async () => {
     setBusy(true)
-    try { const c = await saveLedgerCustomer({ name: newCust.name, contact: newCust.contact }); onLedgerChanged(); setCustomer(c); setFind(''); setStep('products') }
+    // "meera.arc" or "@meera": a MeshPort customer (a bill reaches them in the app).
+    const handle = /^@?([a-z0-9_]{3,30})(\.arc)?$/i.exec(newCust.name.trim())
+    const username = handle && (newCust.name.trim().startsWith('@') || handle[2]) ? handle[1].toLowerCase() : null
+    try { const c = await saveLedgerCustomer({ name: username ? `${username}.arc` : newCust.name, contact: newCust.contact, username }); onLedgerChanged(); setCustomer(c); setFind(''); setStep('products') }
     catch (e) { toast(errorText(e, 'Could not add them'), 'error') } finally { setBusy(false) }
   }
   const addCustom = () => {
@@ -174,7 +210,7 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
   }
 
   const back = () => {
-    if (step === 'customer' || step === 'done') { if (step === 'done') reset(); onBack(); return }
+    if (step === 'customer' || step === 'done' || step === 'billsent') { if (step !== 'customer') reset(); onBack(); return }
     if (step === 'newcustomer') return setStep('customer')
     if (step === 'products') { setFind(''); return setStep('customer') }
     if (step === 'custom') return setStep('products')
@@ -183,11 +219,11 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
     if (step === 'usdc') return cancelUsdc()
   }
   const who = customer ? customer.name : 'Walk-in'
-  const title = step === 'done' ? 'Sale recorded' : step === 'newcustomer' ? 'New customer' : step === 'custom' ? 'Add an item' : step === 'usdc' ? 'Pay with USDC' : 'New sale'
+  const title = step === 'done' ? 'Sale recorded' : step === 'billsent' ? 'Bill sent' : step === 'newcustomer' ? 'New customer' : step === 'custom' ? 'Add an item' : step === 'usdc' ? 'Pay with USDC' : 'New sale'
 
   const methodChips: { id: Method; label: string; icon: React.ElementType }[] = [
     { id: 'cash', label: 'Cash', icon: Banknote }, { id: 'card', label: 'Card', icon: CreditCard }, { id: 'usdc', label: 'USDC', icon: QrCode },
-    { id: 'credit', label: 'Credit', icon: BookOpen }, { id: 'split', label: 'Split', icon: Split },
+    { id: 'credit', label: 'Credit', icon: BookOpen }, { id: 'split', label: 'Split', icon: Split }, { id: 'bill', label: 'Bill · later', icon: FileText },
   ]
 
   const footer = step === 'newcustomer' ? <Primary busy={busy} disabled={!newCust.name.trim()} onClick={() => void addCustomer()}>Add and continue</Primary>
@@ -207,15 +243,16 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
       : method === 'card' ? <Primary busy={busy} busyText="Recording…" onClick={take}>Card payment {usd(due)} received</Primary>
       : method === 'usdc' ? <Primary busy={busy} busyText="Making the QR…" onClick={take}>Show QR for {usd(due)}</Primary>
       : method === 'credit' ? <Primary tone="credit" busy={busy} busyText="Recording…" disabled={!customer} onClick={take}>{customer ? `Put ${usd(due)} on credit` : 'Pick a customer first'}</Primary>
+      : method === 'bill' ? <Primary busy={busy} busyText="Sending…" disabled={!customer} onClick={() => void sendBill()}>{customer ? `Send bill to ${customer.name}` : 'Pick a customer first'}</Primary>
       : <Primary busy={busy} busyText="Recording…" disabled={!!splitIssue} onClick={take}>{splitIssue ?? (splitT.usdc > 0 ? `Show QR for ${usd(splitT.usdc)}` : `Take ${usd(due)}`)}</Primary>
     )
     : step === 'usdc' ? <Primary tone="quiet" onClick={cancelUsdc}>Cancel</Primary>
-    : step === 'done' ? <div className="grid grid-cols-2 gap-2.5"><Primary tone="quiet" onClick={() => { reset(); onBack() }}>Done</Primary><Primary onClick={reset}>New sale</Primary></div>
+    : step === 'done' || step === 'billsent' ? <div className="grid grid-cols-2 gap-2.5"><Primary tone="quiet" onClick={() => { reset(); onBack() }}>Done</Primary><Primary onClick={reset}>New sale</Primary></div>
     : undefined
 
   return (
     <BusinessScreen open={open} title={title} onBack={back} step={step === 'customer' ? '' : step} footer={footer}>
-      {step !== 'done' && step !== 'usdc' && <Progress step={step} />}
+      {step !== 'done' && step !== 'usdc' && step !== 'billsent' && <Progress step={step} />}
 
       {step === 'customer' && (
         <div className="px-5 pb-6 flex flex-col gap-3">
@@ -254,7 +291,7 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
 
       {step === 'newcustomer' && (
         <div className="px-5 pb-6 flex flex-col gap-4">
-          <div><span className={fieldLabel}>Name</span><input autoFocus className={input} value={newCust.name} maxLength={80} placeholder="e.g. Sam Carter" aria-label="Name" onChange={e => setNewCust({ ...newCust, name: e.target.value })} /></div>
+          <div><span className={fieldLabel}>Name</span><input autoFocus className={input} value={newCust.name} maxLength={80} placeholder="e.g. Sam Carter, or meera.arc if they're on MeshPort" aria-label="Name" onChange={e => setNewCust({ ...newCust, name: e.target.value })} /></div>
           <div><span className={fieldLabel}>WhatsApp or phone <span className="font-normal text-text-muted">(for receipts and reminders)</span></span>
             <input className={input} value={newCust.contact} maxLength={120} inputMode="tel" placeholder="With country code" aria-label="Phone" onChange={e => setNewCust({ ...newCust, contact: e.target.value })} /></div>
         </div>
@@ -354,10 +391,10 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
             <p className="text-[12px] text-text-muted">{lines.length} item{lines.length === 1 ? '' : 's'}</p>
           </div>
           <p className="text-[13px] font-semibold text-text-secondary px-0.5">How did they pay?</p>
-          <div className="grid grid-cols-5 gap-1.5">
+          <div className="grid grid-cols-3 gap-1.5">
             {methodChips.map(m => (
               <button key={m.id} type="button" onClick={() => setMethod(m.id)} aria-pressed={method === m.id}
-                className={`h-16 rounded-2xl border flex flex-col items-center justify-center gap-1 text-[12px] font-bold ${method === m.id ? 'border-brand bg-brand/10 text-brand-text' : 'border-border bg-card text-text-secondary'}`}>
+                className={`h-14 rounded-2xl border flex flex-col items-center justify-center gap-1 text-[12px] font-bold ${method === m.id ? 'border-brand bg-brand/10 text-brand-text' : 'border-border bg-card text-text-secondary'}`}>
                 <m.icon className="size-5" />{m.label}
               </button>
             ))}
@@ -412,6 +449,17 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
             </div>
           ) : <p className={`${card} px-4 py-3.5 text-[14px] text-text-secondary`}>A walk-in can't buy on credit. <button type="button" className="font-bold text-brand-text" onClick={() => setStep('customer')}>Pick a customer</button></p>)}
 
+          {method === 'bill' && (customer ? (
+            <div className={`${card} px-4 py-3.5 flex flex-col gap-3`}>
+              <p className="text-[14px] text-text-secondary">{customer.username
+                ? <><b>{customer.name}</b> gets the bill in MeshPort and pays it in USDC.</>
+                : <><b>{customer.name}</b> gets a pay link - any wallet, no app needed.</>}{tax ? ` ${tax.name} ${tax.rate}% is ${tax.inclusive ? 'included in the prices' : 'added to the total'}.` : ''}</p>
+              <div><span className={fieldLabel}>Pay by <span className="font-normal text-text-muted">(optional - otherwise open for 7 days)</span></span>
+                <input type="date" className={input} value={billDue} min={new Date().toLocaleDateString('en-CA')} aria-label="Pay by" onChange={e => setBillDue(e.target.value)} /></div>
+              <p className="text-[12px] text-text-muted">{customer.username ? 'Shows under Owes you until it\'s paid. ' : 'Track it in Payments → Orders until it\'s paid. '}Stock isn't changed by a bill.</p>
+            </div>
+          ) : <p className={`${card} px-4 py-3.5 text-[14px] text-text-secondary`}>A bill needs a name. <button type="button" className="font-bold text-brand-text" onClick={() => setStep('customer')}>Pick a customer</button></p>)}
+
           {method === 'split' && (
             <div className={`${card} px-4 py-3.5 flex flex-col gap-2.5`}>
               <p className="text-[13px] text-text-muted">Type what came each way. <b>Rest</b> puts whatever is left on that line.</p>
@@ -452,6 +500,21 @@ export function CheckoutScreen({ open, onBack, items, customers, entries, storeN
           <div className="grid grid-cols-2 gap-2.5">
             <button type="button" onClick={() => void shareReceipt(false)} className="h-11 rounded-2xl border border-border bg-card text-[14px] font-bold inline-flex items-center justify-center gap-1.5"><Share2 className="size-4" /> Share</button>
             <button type="button" onClick={() => void shareReceipt(true)} className="h-11 rounded-2xl border border-border bg-card text-[14px] font-bold inline-flex items-center justify-center gap-1.5"><MessageCircle className="size-4" style={{ color: GREEN }} /> WhatsApp</button>
+          </div>
+        </div>
+      )}
+
+      {step === 'billsent' && bill && (
+        <div className="px-5 pt-2 pb-6 flex flex-col gap-3">
+          <div className="flex flex-col items-center text-center gap-1 py-2">
+            <CheckCircle2 className="size-14" style={{ color: GREEN }} />
+            <p className="text-[20px] font-extrabold">Bill sent</p>
+            <p className="text-[13px] text-text-muted">{usd(bill.amount)} · {customer?.name}{bill.dueDate ? ` · pay by ${new Date(bill.dueDate).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}` : ''}</p>
+          </div>
+          <p className={`${card} px-4 py-3 text-[13px] text-text-secondary`}>{customer?.username ? 'It is in their MeshPort notifications. ' : ''}Send the pay link too - it's counted as a sale when they pay.</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button type="button" onClick={() => void shareBill(false)} className="h-11 rounded-2xl border border-border bg-card text-[14px] font-bold inline-flex items-center justify-center gap-1.5"><Share2 className="size-4" /> Share link</button>
+            <button type="button" onClick={() => void shareBill(true)} className="h-11 rounded-2xl border border-border bg-card text-[14px] font-bold inline-flex items-center justify-center gap-1.5"><MessageCircle className="size-4" style={{ color: GREEN }} /> WhatsApp</button>
           </div>
         </div>
       )}

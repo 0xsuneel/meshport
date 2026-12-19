@@ -1196,7 +1196,6 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
                 { id: 'accept', title: 'Accept payments', items: [
                   { id: 'qr', icon: QrCode, label: 'Show QR', tint: 'mint', onClick: () => { setCollectStart('qr'); open('receive')() } },
                   { id: 'charge', icon: BadgeDollarSign, label: 'Charge', tint: 'butter', onClick: () => { setCollectStart('charge'); open('receive')() } },
-                  { id: 'bill', icon: ReceiptText, label: 'Bill', tint: 'peach', onClick: () => { setCollectStart('bill'); open('receive')() } },
                   { id: 'link', icon: Link2, label: 'Pay links', tint: 'sky', onClick: open('links') },
                 ] },
                 // The shop counter (19 Dec): ring up a sale, the day's numbers, stock, who owes.
@@ -1221,7 +1220,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
               onOpenOrders={openOrders}
               onQr={() => { setCollectStart('qr'); open('receive')() }}
               onCharge={() => { setCollectStart('charge'); open('receive')() }}
-              onBill={() => { setCollectStart('bill'); open('receive')() }}
+              onBill={open('checkout')}
               onPayLink={sharePayLink}
               available={stores.length > 1 ? money(today.onArc) : money(arcBalance)} availableLabel={stores.length > 1 ? 'On Arc' : undefined}
               arriving={settle.total > 0 ? money(settle.total) : null} arrivingBusy={scanning && settle.total <= 0}
@@ -1643,7 +1642,8 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
       ))}
       {level('checkout', (
         <CheckoutScreen open={stack.includes('checkout')} onBack={back} items={shopItems} customers={ledger.customers} entries={ledger.entries}
-          storeName={storeName} storeId={activeStore?.id ?? null} onItemsChanged={reloadItems} onLedgerChanged={reloadLedger} onRecorded={() => reloadSales()} />
+          storeName={storeName} storeId={activeStore?.id ?? null} onItemsChanged={reloadItems} onLedgerChanged={reloadLedger} onRecorded={() => reloadSales()}
+          storeTax={(activeStore ?? stores.find(st => st.isDefault))?.tax ?? null} onBillSent={reloadIntents} />
       ))}
       {level('products', (
         <ProductsScreen open={stack.includes('products')} onBack={back} items={shopItems} loading={!itemsLoaded} onChanged={reloadItems} />
