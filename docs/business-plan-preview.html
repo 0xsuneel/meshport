@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MeshPort Business: how I would build it</title>
+<meta name="claude:search" content="An opinionated product and build plan for MeshPort Business, the shop side of the MeshPort payments app: rules every feature follows, one money ledger behind sales, bills and credit, a five-tab app map that merges today's overlapping screens, phone mock-ups of a new Home, a Sales timeline, a Close the day cash count and a setup checklist, business-type templates, staff roles, a definition of done, and a phased roadmap. Also called a product strategy, information architecture or roadmap.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F4F6F9,#000);--card:light-dark(#fff,#1C1C1E);--ink:light-dark(#1B1D1F,#fff);--mut:light-dark(#5C6064,#9a9a9a);
+--line:light-dark(#E3E7EE,#2c2c2e);--brand:light-dark(#303D50,#33445A);--btext:light-dark(#303D50,#A8B9D0);
+--red:light-dark(#C41C29,#FF6B70);--redbg:light-dark(#FBE3E4,#3a1517);--green:light-dark(#1d8b6f,#4fd1a5);--greenbg:light-dark(#DDF3EC,#123329);
+--warn:light-dark(#9a5b10,#f0b35a);
+--peach:light-dark(#F8E7DB,#2B1C14);--peachi:light-dark(#A4532A,#F0A57C);--sky:light-dark(#E1ECF8,#14243A);--skyi:light-dark(#2F5E93,#8DB8EA);
+--mint:light-dark(#E6EAF1,#262D37);--minti:light-dark(#303D50,#A8B9D0);--butter:light-dark(#F8EDC9,#2A2210);--buti:light-dark(#8A6510,#E9BC4C)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+html{scroll-padding-top:72px}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 14px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 10px;font-weight:800;letter-spacing:-.01em}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.hero{background:var(--brand);color:#fff}.hero p{color:#dfe6ef}
+.lead{font-size:18px}
+.nums{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0 4px}
+.num{background:rgba(255,255,255,.1);border-radius:18px;padding:14px 18px;min-width:150px;flex:1}
+.num b{display:block;font-size:34px;line-height:1.1}.num span{font-size:14px;color:#cfd8e4}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding:12px max(5vw,16px);background:var(--card);border-bottom:1px solid var(--line)}
+.scroll a{flex:none;color:var(--btext);font-weight:600;font-size:14px;text-decoration:none;padding:8px 12px;border-radius:999px;background:var(--mint)}
+.scroll a:focus-visible{outline:3px solid var(--skyi);outline-offset:2px}
+@media(min-width:900px){.scroll{position:sticky;top:0;z-index:2}}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+/* gaps */
+.gaps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,196px),1fr));gap:12px;margin-top:16px}
+.gap{background:var(--card);border-radius:18px;padding:16px}
+.gap b{display:block;font-size:17px;margin-bottom:4px}.gap span{color:var(--mut);font-size:14px}
+.gap i{font-style:normal;display:inline-flex;width:28px;height:28px;border-radius:50%;align-items:center;justify-content:center;background:var(--redbg);color:var(--red);font-weight:800;font-size:14px;margin-bottom:8px}
+/* phones */
+.compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:28px;align-items:start;margin-top:18px}
+.four{grid-template-columns:minmax(0,1fr)}@media(min-width:700px){.four{grid-template-columns:repeat(2,minmax(0,340px));justify-content:start;column-gap:48px}}
+.cap{font-weight:700;margin:0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag{font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px}
+.tag.bad{background:var(--redbg);color:var(--red)}.tag.good{background:var(--greenbg);color:var(--green)}
+.phone,.shot{width:100%;max-width:340px;background:var(--bg);border:10px solid light-dark(#1b1d1f,#3a3a3c);border-radius:42px;box-shadow:0 18px 40px rgba(20,30,50,.18)}
+.phone{padding:14px 12px 16px}
+.shot{overflow:hidden;display:block}.shot img{display:block;width:100%;height:auto;aspect-ratio:400/860}
+.ph-top{display:flex;justify-content:space-between;align-items:center;padding:0 4px 10px;font-weight:800;font-size:17px}
+.ph-top small{font-size:12px;font-weight:700;color:var(--btext);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:14px;padding:3px;margin-bottom:10px}
+.seg span{text-align:center;font-size:12px;font-weight:700;color:var(--mut);padding:7px 2px;border-radius:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg .on{background:var(--brand);color:#fff}
+.search{display:flex;gap:6px;margin-bottom:10px}
+.search span{flex:1;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:13px;color:var(--mut)}
+.search b{white-space:nowrap;background:var(--brand);color:#fff;border-radius:999px;padding:8px 12px;font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.chip{font-size:12px;font-weight:700;border-radius:999px;padding:5px 10px;background:var(--card);border:1px solid var(--line)}
+.chip.on{background:var(--mint);border-color:var(--btext)}
+.letter{font-size:12px;font-weight:800;color:var(--mut);margin:8px 6px 4px}
+.list{background:var(--card);border-radius:16px;overflow:hidden}
+.li{display:flex;align-items:center;gap:10px;padding:9px 11px;border-top:1px solid var(--line);font-size:14px}
+.li:first-child{border-top:0}
+.av{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none;font-size:14px}
+.li .t{flex:1;font-weight:600}.li .t small{display:block;color:var(--mut);font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.amt{text-align:right;font-weight:800;font-size:14px;flex:none}.amt small{display:block;font-size:12px;font-weight:700}
+.due{color:var(--warn)}.red{color:var(--red)}.grn{color:var(--green)}
+.save{flex:none;font-size:12px;font-weight:800;color:var(--btext);border:1px solid var(--line);border-radius:999px;padding:5px 10px}
+.badge{font-size:11px;font-weight:800;border-radius:999px;padding:1px 7px;background:var(--sky);color:var(--skyi);margin-left:4px;vertical-align:1px}
+.box{background:var(--card);border-radius:16px;padding:12px;font-size:14px;margin-bottom:10px}
+.sum{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;margin-bottom:10px;background:var(--card);border-radius:16px;padding:12px}
+.sum b{font-size:22px}
+.btn{background:var(--brand);color:#fff;text-align:center;border-radius:14px;padding:11px;font-weight:700;font-size:14px}
+.p{background:var(--peach);color:var(--peachi)}.s{background:var(--sky);color:var(--skyi)}.m{background:var(--mint);color:var(--minti)}.b{background:var(--butter);color:var(--buti)}
+.head{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:16px;padding:12px;margin-bottom:10px}
+.head .av{width:46px;height:46px;font-size:18px}
+.head .t{flex:1;font-weight:800;font-size:16px}.head .t small{display:block;font-weight:500;font-size:12px;color:var(--mut)}
+.edit{font-size:12px;font-weight:800;color:var(--btext)}
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.acts span{background:var(--card);border-radius:14px;padding:9px 2px;text-align:center;font-size:12px;font-weight:700}
+.acts i{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:10px;margin:0 auto 4px}.acts svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.owes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.owes div{background:var(--card);border-radius:14px;padding:8px 10px;font-size:12px;color:var(--mut)}
+.owes b{display:block;font-size:15px;color:var(--ink)}
+.h4{font-weight:800;font-size:14px;margin:10px 4px 6px}
+.field{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 11px;font-size:14px;margin-bottom:8px}
+.field small{display:block;color:var(--mut);font-size:11px;font-weight:700}
+/* kinds */
+.kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:16px}
+.kind{background:var(--card);border-radius:20px;padding:16px 18px}
+.kind h3{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.kr{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.kr span:first-child{color:var(--mut);font-size:14px}
+.link{display:flex;flex-wrap:wrap;align-items:stretch;gap:10px;margin-top:16px}
+.lk{flex:1 1 200px;background:var(--card);border-radius:16px;padding:12px 14px;font-size:15px}
+.lk small{display:block;color:var(--mut);font-size:13px}.lk b{display:block;font-size:17px}.lk span{color:var(--mut);font-size:14px}
+.lk.on{border:2px solid var(--green)}
+.plus{display:flex;align-items:center;font-weight:800;font-size:22px;color:var(--mut)}
+@media(max-width:600px){.plus{width:100%;justify-content:center;height:12px}}
+/* flow + rules */
+.flow{display:grid;gap:10px;margin-top:16px}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1fr);gap:10px;align-items:center}
+.fr div{background:var(--card);border-radius:16px;padding:12px 14px;font-size:15px}
+.fr div small{display:block;color:var(--mut);font-size:13px}
+.fr .arrow{background:none;padding:0;text-align:center;color:var(--mut);font-weight:800}
+.fr .to{border-left:4px solid var(--green)}
+.fr .to.no{border-left-color:var(--line)}
+@media(max-width:600px){.fr{grid-template-columns:minmax(0,1fr)}.fr .arrow{display:none}}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:16px}
+.rule{background:var(--card);border-radius:18px;padding:16px}
+.rule b{display:block;margin-bottom:4px}.rule span{font-size:14px;color:var(--mut)}
+.db{background:var(--mint)}
+.dbrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;background:var(--card);border-radius:16px;padding:14px 16px;margin-top:10px;font-size:15px}
+.dbrow code{font-size:13px;color:var(--btext);overflow-wrap:anywhere}
+@media(max-width:600px){.dbrow{grid-template-columns:minmax(0,1fr);gap:4px}}
+.ask{background:var(--brand);color:#fff}.ask p{color:#dfe6ef}
+.steps{display:grid;gap:10px;margin-top:14px}
+.st{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:rgba(255,255,255,.08);border-radius:16px;padding:14px 16px}
+.st i{font-style:normal;width:36px;height:36px;border-radius:50%;background:#fff;color:var(--brand);display:flex;align-items:center;justify-content:center;font-weight:800}
+.st b{display:block}.st span{font-size:14px;color:#cfd8e4}
+.st em{font-style:normal;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:rgba(255,255,255,.14);color:#fff;white-space:nowrap}
+@media(max-width:600px){.st{grid-template-columns:36px minmax(0,1fr)}.st em{grid-column:2;justify-self:start}}
+
+/* this page */
+.rules6{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:16px}
+.r6{background:var(--card);border-radius:18px;padding:16px 18px}
+.r6 i{font-style:normal;display:inline-flex;width:30px;height:30px;border-radius:10px;align-items:center;justify-content:center;font-weight:800;margin-bottom:8px}
+.r6 b{display:block;font-size:17px;margin-bottom:4px}.r6 span{color:var(--mut);font-size:14px}
+.model{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1.1fr) 40px minmax(0,1fr);gap:10px;align-items:center;margin-top:18px}
+.col{display:grid;gap:10px}
+.mb{background:var(--card);border-radius:16px;padding:12px 14px;font-size:14px}
+.mb b{display:block;font-size:16px}.mb small{color:var(--mut)}
+.mb.core{background:var(--brand);color:#fff;text-align:center;padding:22px 14px}.mb.core small{color:#cfd8e4}
+.mb.core b{font-size:20px}
+.arr{text-align:center;font-weight:800;color:var(--mut);font-size:22px}
+@media(max-width:760px){.model{grid-template-columns:minmax(0,1fr)}.arr{transform:rotate(90deg)}}
+.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;margin-top:16px}
+.tab{background:var(--card);border-radius:18px;padding:16px}
+.tab h3{display:flex;gap:8px;align-items:center}
+.tab h3 i{font-style:normal;width:28px;height:28px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-size:14px}
+.tab ul{margin:6px 0 0;padding-left:18px;font-size:14px}.tab li{margin:3px 0}
+.tab .q{font-size:13px;color:var(--mut);margin-bottom:6px}
+.tbl{width:100%;border-collapse:collapse;margin-top:14px;background:var(--card);border-radius:16px;overflow:hidden;font-size:14px}
+.tbl th,.tbl td{text-align:left;padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+.tbl th{background:var(--mint);font-size:13px;border-top:0}
+.tblwrap{overflow-x:auto}
+.k{font-size:12px;font-weight:800;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.k.keep{background:var(--greenbg);color:var(--green)}.k.merge{background:var(--sky);color:var(--skyi)}.k.move{background:var(--butter);color:var(--buti)}.k.new{background:var(--peach);color:var(--peachi)}
+.big{font-size:28px;font-weight:800;line-height:1.1}
+.dark{background:var(--brand);color:#fff;border-radius:18px;padding:14px;margin-bottom:10px}
+.dark small{color:#cfd8e4;font-size:12px}
+.dark .row{display:flex;justify-content:space-between;font-size:12px;color:#cfd8e4;margin-top:10px;border-top:1px solid rgba(255,255,255,.15);padding-top:8px}
+.dark .row b{display:block;color:#fff;font-size:15px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:var(--card);border-radius:16px;padding:10px 6px;margin-bottom:10px}
+.grid4 span{text-align:center;font-size:11px;font-weight:700}
+.grid4 i{display:flex;width:34px;height:34px;border-radius:12px;margin:0 auto 4px;align-items:center;justify-content:center}
+.grid4 svg,.ico svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.alert{display:flex;gap:8px;align-items:center;background:var(--card);border-radius:14px;padding:9px 11px;font-size:13px;margin-bottom:6px}
+.alert b{flex:1;font-weight:600}.alert em{font-style:normal;font-weight:800;font-size:12px;color:var(--btext)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:12px;background:var(--card);border-radius:16px;padding:8px 2px}
+.nav span{text-align:center;font-size:10px;font-weight:700;color:var(--mut)}.nav span.on{color:var(--btext)}
+.nav i{display:block;width:18px;height:18px;border-radius:6px;margin:0 auto 3px;background:var(--mint)}.nav span.on i{background:var(--brand)}
+.prog{height:6px;background:var(--mint);border-radius:9px;margin:4px 0 12px;overflow:hidden}.prog b{display:block;height:100%;width:60%;background:var(--green)}
+.chk{display:flex;gap:10px;align-items:center;background:var(--card);border-radius:14px;padding:10px 12px;font-size:14px;margin-bottom:6px}
+.chk i{font-style:normal;width:22px;height:22px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;border:2px solid var(--line)}
+.chk.d i{background:var(--green);border-color:var(--green);color:#fff}.chk.d{color:var(--mut)}.chk.d b{text-decoration:line-through}
+.chk b{flex:1;font-weight:600}.chk small{display:block;font-size:12px;color:var(--mut);font-weight:500;text-decoration:none}
+.chk em{font-style:normal;font-size:12px;font-weight:800;color:var(--btext)}
+.cnt{background:var(--card);border-radius:16px;padding:12px;margin-bottom:10px;font-size:14px}
+.cnt .ln{display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid var(--line)}.cnt .ln:first-of-type{border-top:0}
+.cnt .ln span{color:var(--mut)}
+.inp{display:flex;justify-content:space-between;align-items:center;border:2px solid var(--btext);border-radius:12px;padding:8px 11px;margin:6px 0;font-weight:800}
+.inp small{font-weight:600;color:var(--mut);font-size:12px}
+.ok{background:var(--butter);color:var(--buti);border-radius:12px;padding:8px 11px;font-size:13px;font-weight:700;margin-bottom:10px}
+.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin-top:16px}
+.ty{background:var(--card);border-radius:18px;padding:16px}
+.ty b{font-size:17px;display:block;margin-bottom:6px}
+.ty .on,.ty .off{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.ty .on span,.ty .off span{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px}
+.ty .on span{background:var(--greenbg);color:var(--green)}.ty .off span{background:var(--mint);color:var(--mut)}
+.ty small{display:block;font-size:12px;color:var(--mut);margin-top:8px;font-weight:700}
+.dod{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px;margin-top:16px}
+.dd{display:flex;gap:10px;background:var(--card);border-radius:16px;padding:12px 14px;font-size:14px}
+.dd i{font-style:normal;flex:none;width:24px;height:24px;border-radius:50%;background:var(--greenbg);color:var(--green);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+.dd b{display:block}.dd span{color:var(--mut);font-size:13px}
+.phase{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;background:rgba(255,255,255,.08);border-radius:16px;padding:14px 16px}
+.phase i{font-style:normal;width:36px;height:36px;border-radius:50%;background:#fff;color:var(--brand);display:flex;align-items:center;justify-content:center;font-weight:800}
+.phase b{display:block}.phase span{font-size:14px;color:#cfd8e4;display:block}
+.phase .pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.phase .pills em{font-style:normal;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;background:rgba(255,255,255,.14)}
+.phase .pills em.done{background:#1d8b6f}
+</style>
+</head>
+<body>
+<header class="band hero"><div class="wrap">
+<h1>MeshPort Business: how I would build it</h1>
+<p class="lead">If I were building it myself, I'd aim for one thing: a shop owner runs the whole day from four buttons, never has to think about crypto, and every number matches everywhere it shows up. This is the plan, with previews of the screens it leads to.</p>
+<div class="nums">
+<div class="num"><b>5</b><span>tabs, each answers one question</span></div>
+<div class="num"><b>4</b><span>buttons for the whole day</span></div>
+<div class="num"><b>1</b><span>money record behind every number</span></div>
+<div class="num"><b>5 min</b><span>from sign-up to first sale</span></div>
+</div>
+</div></header>
+<nav class="scroll" aria-label="Sections"><a href="#rules">The rules</a><a href="#model">One money record</a><a href="#map">App map</a><a href="#preview">Preview</a><a href="#types">Business types</a><a href="#roles">Roles</a><a href="#done">Definition of done</a><a href="#roadmap">Roadmap</a></nav>
+
+<section class="band" id="rules"><div class="wrap">
+<h2>Six rules every feature follows</h2>
+<p>Most of the confusion we cleaned up this week (two credit books, three places to bill, totals that didn't match) came from breaking one of these. I'd write them down and check every new screen against them.</p>
+<div class="rules6">
+<div class="r6"><i class="p">$</i><b>Dollars, not crypto</b><span>USDC is one way to pay, like card or cash. Owners see dollars, "Paid by QR", "Paid from another network". Chains and gas stay out of sight unless they ask.</span></div>
+<div class="r6"><i class="s">1</i><b>One record per thing</b><span>One customer, one product, one sale, one money record. A screen shows a record; it never keeps its own copy.</span></div>
+<div class="r6"><i class="m">=</i><b>Same number everywhere</b><span>Home, Sales, Reports, the statement and the customer page add up the same way, from the same function, checked by tests.</span></div>
+<div class="r6"><i class="b">3</i><b>Three taps for daily work</b><span>A sale, a QR, a bill, a reminder: three taps or less, one thumb, readable in sunlight, fine on a cheap phone and a slow network.</span></div>
+<div class="r6"><i class="p">↓</i><b>Show it when it's needed</b><span>Stores appear after the second store, Staff after the first invite, Tax when it's turned on. A new shop sees a small, calm app.</span></div>
+<div class="r6"><i class="s">✓</i><b>Every mistake can be undone</b><span>Void a sale, refund, edit a customer, merge duplicates, restore stock. An owner should never be afraid to tap.</span></div>
+</div>
+</div></section>
+
+<section class="band db" id="model"><div class="wrap">
+<h2>One money record behind everything</h2>
+<p>Today USDC payments, counter sales, bills and credit live in separate places, and every total has to stitch them together. I'd make each of them write one entry to a single money record, so a total is one sum, not four.</p>
+<div class="model">
+<div class="col">
+<div class="mb"><b>Sale</b><small>paid now: cash, card, USDC, split</small></div>
+<div class="mb"><b>Bill</b><small>paid later, by link or in the app</small></div>
+<div class="mb"><b>Credit</b><small>on the customer's account</small></div>
+</div>
+<div class="arr">→</div>
+<div class="mb core"><b>Money record</b><small>one entry per dollar in or out:<br>when, how, which customer, which store, which staff</small></div>
+<div class="arr">→</div>
+<div class="col">
+<div class="mb"><b>Home and Close the day</b><small>today's sums</small></div>
+<div class="mb"><b>Sales and Reports</b><small>any period, any store</small></div>
+<div class="mb"><b>Customer page, statement</b><small>one person, one export</small></div>
+</div>
+</div>
+<p class="note">Money going out (refunds, cash out, staff and supplier payouts, fees) uses the same record with the sign flipped. The records we have now stay as they are; the money record is built from them, then replaces the separate sums one screen at a time.</p>
+</div></section>
+
+<section class="band" id="map"><div class="wrap">
+<h2>Five tabs, one question each</h2>
+<p>Today's features all stay; they just move to the one place an owner would look for them.</p>
+<div class="map">
+<div class="tab"><h3><i class="p">⌂</i>Home</h3><p class="q">What's happening today?</p><ul><li>Money in today and the goal</li><li>New sale · Show QR · Ask to pay · Close day</li><li>"Needs you": overdue bills, low stock, money to move</li><li>Setup checklist until it's done</li></ul></div>
+<div class="tab"><h3><i class="s">≡</i>Sales</h3><p class="q">What came in, and what's still owed?</p><ul><li>One timeline: sales, USDC, bills, refunds</li><li>Filters: paid, unpaid, refunds, store, staff</li><li>Summary: reports, profit, statement</li></ul></div>
+<div class="tab"><h3><i class="m">☺</i>Customers</h3><p class="q">Who buys from me, and who owes me?</p><ul><li>Saved · Owes you · New payers</li><li>Customer page, credit, history</li><li>Reviews</li></ul></div>
+<div class="tab"><h3><i class="b">▦</i>Products</h3><p class="q">What do I sell, and what's running out?</p><ul><li>Items, prices, stock, barcode</li><li>Add stock from a delivery</li><li>Offers and discounts</li></ul></div>
+<div class="tab"><h3><i class="p">◎</i>Money</h3><p class="q">Where is my money, and how do I move it?</p><ul><li>Balance by where it sits</li><li>Cash out, swap, settle</li><li>Pay staff and suppliers</li></ul></div>
+</div>
+<p class="note">Settings move behind the shop logo at the top: profile, stores, staff and roles, counter QRs, tax, receipts, alerts, limits, help.</p>
+<div class="tblwrap"><table class="tbl"><thead><tr><th>Today</th><th>Goes to</th><th></th><th>Why</th></tr></thead><tbody><tr><td>New sale (counter checkout)</td><td>Home</td><td><span class="k keep">Keep</span></td><td>Daily action #1</td></tr><tr><td>Show QR</td><td>Home</td><td><span class="k keep">Keep</span></td><td>Daily action #2</td></tr><tr><td>Charge + Pay links + Bill · later</td><td>Home → Ask to pay</td><td><span class="k merge">Merge</span></td><td>One form: amount or items; once or reusable link; send to a customer or share</td></tr><tr><td>Payments tab + Counter sales + Orders</td><td>Sales tab</td><td><span class="k merge">Merge</span></td><td>One timeline of everything paid, unpaid and refunded</td></tr><tr><td>Reports + Insights + Statement</td><td>Sales → Summary</td><td><span class="k merge">Merge</span></td><td>Same numbers as the timeline</td></tr><tr><td>Refund</td><td>On a sale in Sales</td><td><span class="k move">Move</span></td><td>Refund what you're looking at, not from a menu</td></tr><tr><td>Customers, Owes you, credit book</td><td>Customers tab</td><td><span class="k keep">Keep</span></td><td>Built today</td></tr><tr><td>Products, stock, offers</td><td>Products tab</td><td><span class="k merge">Merge</span></td><td>Offers live with the products they discount</td></tr><tr><td>Balance, Cash out, Swap, Settle all, Pay staff & suppliers</td><td>Money tab</td><td><span class="k merge">Merge</span></td><td>Everything about money going out or moving</td></tr><tr><td>Stores, staff, roles, attendance, counter QRs</td><td>Shop (tap your logo)</td><td><span class="k move">Move</span></td><td>Set up once, rarely changed</td></tr><tr><td>Profile, tax, receipts, voice alerts, limits, help</td><td>Shop (tap your logo)</td><td><span class="k move">Move</span></td><td>Settings in one place</td></tr><tr><td>Reviews</td><td>Customers + Shop profile</td><td><span class="k move">Move</span></td><td>Reviews are about customers</td></tr><tr><td>Close the day</td><td>Home</td><td><span class="k new">New</span></td><td>Cash count, day summary, WhatsApp</td></tr><tr><td>Setup checklist + business templates</td><td>Home (until done)</td><td><span class="k new">New</span></td><td>First day in 5 minutes</td></tr></tbody></table></div>
+</div></section>
+
+<section class="band db" id="preview"><div class="wrap">
+<h2>Preview</h2>
+<p>Mock-ups in the app's current style, in US dollars. These four screens are where the plan shows most.</p>
+<div class="compare four">
+<div><p class="cap">Home <span class="tag good">4 buttons + what needs you</span></p><div class="phone"><div class="ph-top">Sharma Store <small>Today ▾</small></div>
+<div class="dark"><small>Money in today</small><div class="big">$412.60</div><small>↑ 12% vs last Tuesday · goal $500</small>
+<div class="row"><span><b>$198.40</b>Cash</span><span><b>$121.70</b>Card</span><span><b>$92.50</b>USDC</span></div></div>
+<div class="grid4"><span><i class="p"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h11L21 7H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg></i>New sale</span><span><i class="s"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></i>Show QR</span><span><i class="m"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></i>Ask to pay</span><span><i class="b"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></i>Close day</span></div>
+<div class="h4">Needs you</div>
+<div class="alert"><span class="dot" style="background:var(--red)"></span><b>3 bills overdue · $146.50</b><em>Remind</em></div>
+<div class="alert"><span class="dot" style="background:var(--warn)"></span><b>Farm Eggs: 3 left</b><em>Add stock</em></div>
+<div class="alert"><span class="dot" style="background:var(--skyi)"></span><b>$40.00 USDC on Base to move</b><em>Settle</em></div>
+<div class="nav"><span class="on"><i></i>Home</span><span class=""><i></i>Sales</span><span class=""><i></i>Customers</span><span class=""><i></i>Products</span><span class=""><i></i>Money</span></div></div></div>
+<div><p class="cap">Sales <span class="tag good">one timeline</span></p><div class="phone"><div class="ph-top">Sales <small>Summary</small></div>
+<div class="chips"><span class="chip on">All</span><span class="chip">Paid</span><span class="chip">Unpaid</span><span class="chip">Refunds</span></div>
+<div class="letter">TODAY · $412.60</div>
+<div class="list">
+<div class="li"><span class="t">Sale #42 · Rice, Milk<small>6:41 PM · Cash · Ravi Kumar</small></span><span class="amt ">$8.20</span></div>
+<div class="li"><span class="t">USDC payment<small>6:12 PM · Shop QR · meera.arc</small></span><span class="amt grn">+$12.29</span></div>
+<div class="li"><span class="t">Sale #41 · 3 items<small>5:50 PM · Card + Cash</small></span><span class="amt ">$21.40</span></div>
+<div class="li"><span class="t">Bill · Catering order<small>4:05 PM · due 24 Dec · Dana Lee</small></span><span class="amt ">$120.00<small class="due">unpaid</small></span></div>
+<div class="li"><span class="t">Refund · Sale #38<small>2:10 PM · Card</small></span><span class="amt red">−$4.50</span></div>
+</div>
+<div class="letter">YESTERDAY · $388.15</div>
+<div class="list"><div class="li"><span class="t">Sale #37 · Coffee x2<small>8:02 PM · Credit · Sam Carter</small></span><span class="amt ">$5.00<small class="due">on credit</small></span></div></div>
+<p class="note" style="margin:10px 4px 0">One list for every way money comes in. Tap any row: receipt, refund, resend.</p>
+<div class="nav"><span class=""><i></i>Home</span><span class="on"><i></i>Sales</span><span class=""><i></i>Customers</span><span class=""><i></i>Products</span><span class=""><i></i>Money</span></div></div></div>
+<div><p class="cap">Close the day <span class="tag good">new</span></p><div class="phone"><div class="ph-top">Close the day <small>Tue 22 Dec</small></div>
+<div class="cnt"><div class="ln"><span>Sales</span><b>42 · $412.60</b></div><div class="ln"><span>Card</span><b>$121.70</b></div><div class="ln"><span>USDC</span><b>$92.50</b></div><div class="ln"><span>Credit given · recovered</span><b>$5.00 · $30.00</b></div></div>
+<div class="cnt"><b>Cash in the drawer</b>
+<div class="ln"><span>Opening float</span><b>$50.00</b></div><div class="ln"><span>Cash sales + credit paid in cash</span><b>$228.40</b></div><div class="ln"><span>Expected</span><b>$278.40</b></div>
+<div class="inp"><span>Counted</span><span>$277.90 <small>−$0.50</small></span></div></div>
+<div class="ok">Short by $0.50 · add a note (optional)</div>
+<div class="btn">Close day and send summary</div>
+<p class="note" style="margin:8px 4px 0;text-align:center">Summary goes to your WhatsApp and to Reports.</p>
+<div class="nav"><span class="on"><i></i>Home</span><span class=""><i></i>Sales</span><span class=""><i></i>Customers</span><span class=""><i></i>Products</span><span class=""><i></i>Money</span></div></div></div>
+<div><p class="cap">First day <span class="tag good">new</span></p><div class="phone"><div class="ph-top">Set up your shop <small>3 of 5</small></div>
+<div class="prog"><b></b></div>
+<div class="chk d"><i>✓</i><b>Shop name and type<small>Grocery store</small></b></div>
+<div class="chk d"><i>✓</i><b>Tax<small>VAT 5%, included in prices</small></b></div>
+<div class="chk d"><i>✓</i><b>Print your QR<small>Customers scan and pay</small></b></div>
+<div class="chk"><i>4</i><b>Add 5 products<small>Or start from the grocery list</small></b><em>Add</em></div>
+<div class="chk"><i>5</i><b>Make a test sale<small>$1 to yourself, then refund it</small></b><em>Try</em></div>
+<div class="box" style="margin-top:10px"><b>Skip for now?</b><br><span style="color:var(--mut)">You can take payments already. These come back on Home until done.</span></div>
+<div class="nav"><span class="on"><i></i>Home</span><span class=""><i></i>Sales</span><span class=""><i></i>Customers</span><span class=""><i></i>Products</span><span class=""><i></i>Money</span></div></div></div>
+</div>
+</div></section>
+
+<section class="band" id="types"><div class="wrap">
+<h2>Start from the kind of business</h2>
+<p>At sign-up the owner picks what they run. That only sets defaults: what's switched on, the units, sample products. Anything can be turned on later.</p>
+<div class="types">
+<div class="ty"><b>Grocery and general store</b><div class="on"><span>Stock</span><span>kg, L, dozen</span><span>Credit</span><span>Barcode</span><span>Close day</span></div><div class="off"><span>Bills with due dates</span></div><small>Starts with 40 common items</small></div>
+<div class="ty"><b>Café and restaurant</b><div class="on"><span>Quick items</span><span>Tips</span><span>Split payment</span><span>Close day</span></div><div class="off"><span>Credit</span><span>Stock by unit</span></div><small>Starts with a menu template</small></div>
+<div class="ty"><b>Salon and services</b><div class="on"><span>Services, no stock</span><span>Bills</span><span>Repeat customers</span><span>Staff earnings</span></div><div class="off"><span>Barcode</span></div><small>Starts with service list and durations</small></div>
+<div class="ty"><b>Wholesale and B2B</b><div class="on"><span>Bills with due dates</span><span>Credit limits</span><span>Statements</span><span>Auto reminders</span></div><div class="off"><span>Shop QR</span></div><small>Starts with customer import</small></div>
+</div>
+</div></section>
+
+<section class="band db" id="roles"><div class="wrap">
+<h2>Three roles, three different apps</h2>
+<p>Staff mode already exists. I'd make the role decide what the app shows, so a cashier never sees Cash out and a manager never has to ask the owner for small things.</p>
+<div class="tblwrap"><table class="tbl"><thead><tr><th></th><th>Owner</th><th>Manager</th><th>Cashier</th></tr></thead><tbody>
+<tr><td>New sale, Show QR, Ask to pay</td><td>✓</td><td>✓</td><td>✓</td></tr>
+<tr><td>Refund</td><td>✓</td><td>✓ up to a limit</td><td>Asks the manager</td></tr>
+<tr><td>Sales and reports</td><td>All stores</td><td>Their store</td><td>Their own sales today</td></tr>
+<tr><td>Customers and credit</td><td>✓</td><td>✓</td><td>Pick and add only</td></tr>
+<tr><td>Products and stock</td><td>✓</td><td>✓</td><td>See stock</td></tr>
+<tr><td>Close the day</td><td>✓</td><td>✓</td><td>Count their drawer</td></tr>
+<tr><td>Cash out, payouts, settings</td><td>✓</td><td>—</td><td>—</td></tr>
+<tr><td>Check in and out</td><td>—</td><td>✓</td><td>✓</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="done"><div class="wrap">
+<h2>Definition of done</h2>
+<p>This is the "no owner gets stuck" bar. A feature isn't finished until all eight are true; I'd check it on every change.</p>
+<div class="dod">
+<div class="dd"><i>1</i><div><b>The empty screen teaches</b><span>No "No data". It says what will show up here and has one button to start.</span></div></div>
+<div class="dd"><i>2</i><div><b>Errors say what to do</b><span>"No internet, the sale is saved and will send", not a code.</span></div></div>
+<div class="dd"><i>3</i><div><b>Numbers reconcile</b><span>A test checks the new number against Home, Sales and the statement.</span></div></div>
+<div class="dd"><i>4</i><div><b>Works on a small, slow phone</b><span>360 px wide, a slow network, and the counter keeps working offline.</span></div></div>
+<div class="dd"><i>5</i><div><b>One journey test</b><span>An end-to-end test walks the owner's path, tap by tap.</span></div></div>
+<div class="dd"><i>6</i><div><b>Roles are checked</b><span>A cashier can't see or call what they shouldn't, enforced by the database.</span></div></div>
+<div class="dd"><i>7</i><div><b>Undo exists</b><span>Every write can be voided, edited or reversed.</span></div></div>
+<div class="dd"><i>8</i><div><b>Three real shops tried it</b><span>Watched, not asked. Where they hesitate is the next fix.</span></div></div>
+</div>
+</div></section>
+
+<section class="band ask" id="roadmap"><div class="wrap">
+<h2>Roadmap</h2>
+<p>In this order, because each phase makes the next one simpler. Green pills are already done.</p>
+<div class="steps">
+<div class="phase"><i>0</i><div><b>Foundation</b><span>The money record, a test that Home, Sales and Reports agree, shared parts (money field, customer picker, product picker, receipt, share), on/off switches by business type and role.</span><div class="pills"><em class="done">Dollars only</em><em class="done">Duplicates merged</em><em>Money record</em><em>Reconcile test</em></div></div></div>
+<div class="phase"><i>1</i><div><b>The counter</b><span>New sale, Show QR, Ask to pay as one form, receipts, Close the day, sales that save offline and send later.</span><div class="pills"><em class="done">New sale</em><em class="done">Bill · later</em><em>Ask to pay</em><em>Close the day</em><em>Offline sales</em></div></div></div>
+<div class="phase"><i>2</i><div><b>Customers and credit</b><span>One saved record, Owes you, credit book, reminders that send themselves on the due date.</span><div class="pills"><em class="done">Saved · Owes you · New payers</em><em class="done">Merge</em><em>Auto reminders for credit</em></div></div></div>
+<div class="phase"><i>3</i><div><b>Sales tab</b><span>Payments, counter sales and bills in one timeline; Reports become its Summary; refund from the sale.</span><div class="pills"><em>One timeline</em><em>Summary</em><em>Refund on the sale</em></div></div></div>
+<div class="phase"><i>4</i><div><b>Products and stock</b><span>Deliveries from suppliers, purchase cost, low-stock alerts on Home, offers with the products.</span><div class="pills"><em class="done">Stock and units</em><em>Suppliers</em><em>Low-stock alerts</em></div></div></div>
+<div class="phase"><i>5</i><div><b>Team and stores</b><span>Roles decide the app, per-store reports, staff earnings and payouts.</span><div class="pills"><em class="done">Staff mode</em><em>Roles</em><em>Per-store Close day</em></div></div></div>
+<div class="phase"><i>6</i><div><b>First day and growth</b><span>Setup checklist with business templates, a shareable catalogue link, loyalty for repeat customers.</span><div class="pills"><em>Setup checklist</em><em>Templates</em><em>Catalogue link</em><em>Loyalty</em></div></div></div>
+</div>
+<p style="margin-top:18px">If I started tomorrow: <b>Close the day</b> first (owners feel it every evening), then <b>one Sales timeline</b>, then <b>Ask to pay</b> to replace Charge, Pay links and Bill.</p>
+</div></section>
+</body>
+</html>
