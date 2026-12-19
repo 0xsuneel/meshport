@@ -3922,17 +3922,39 @@ export function ChatConversationPage() {
 
   const recipientClean = (otherUser?.username || '').replace(/\.arc$/, '')
 
+  // Payments in this chat, one per transaction, each marked sent or received.
+  // A payment to me arrives live as my own 'payment_received' row (sender_id
+  // is me by convention); the payer's 'payment_sent' row only comes with a
+  // full load. Counting just the payer's rows left a payment received while
+  // the chat was open out of "Total received" and the history until reopening.
+  const chatPayments = useMemo(() => {
+    const me = user?.id
+    const selfChat = !!(me && otherUser?.id === me)
+    const out: Array<any & { _sent: boolean }> = []
+    const seen = new Set<string>()
+    const add = (m: any, sent: boolean) => {
+      const k = m.payment_tx_hash ? String(m.payment_tx_hash).toLowerCase() : `id:${m.id}`
+      if (seen.has(k)) return
+      seen.add(k)
+      out.push({ ...m, _sent: sent })
+    }
+    for (const m of messages) {
+      if (m.type === 'payment_sent') add(m, m.sender_id === me)
+      else if (m.type === 'payment_received' && !selfChat && m.sender_id === me) add(m, false)
+    }
+    return out.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+  }, [messages, user?.id, otherUser?.id])
   // Shown as "… USDC", so only USDC payments add up here: 0.001 cirBTC or
   // 5 EURC used to be summed in as if they were dollars.
-  const isUsdcPayment = (m: any) => m.type === 'payment_sent' && (m.token_symbol || 'USDC') === 'USDC'
-  const totalSent = messages
-    .filter(m => isUsdcPayment(m) && m.sender_id === user?.id)
+  const isUsdc = (m: any) => (m.token_symbol || 'USDC') === 'USDC'
+  const totalSent = chatPayments
+    .filter(m => isUsdc(m) && m._sent)
     .reduce((s, m) => s + (Number(m.payment_amount) || 0), 0)
-  const totalReceived = messages
-    .filter(m => isUsdcPayment(m) && m.sender_id !== user?.id)
+  const totalReceived = chatPayments
+    .filter(m => isUsdc(m) && !m._sent)
     .reduce((s, m) => s + (Number(m.payment_amount) || 0), 0)
 
-  const paymentHistory = messages.filter(m => m.type === 'payment_sent').slice().reverse()
+  const paymentHistory = chatPayments
   const [historyReceipt, setHistoryReceipt] = useState<any | null>(null)
   const [showHistory, setShowHistory] = useState(false)
   // Transaction History is a page too (over the chat, or over Contact info);
@@ -5602,7 +5624,7 @@ export function ChatConversationPage() {
 
       <AnimatePresence>
         {historyReceipt && (
-          <ChatPaymentReceipt key="history-receipt" msg={historyReceipt} sent={historyReceipt.sender_id === user?.id}
+          <ChatPaymentReceipt key="history-receipt" msg={historyReceipt} sent={historyReceipt._sent ?? historyReceipt.sender_id === user?.id}
             peer={`${recipientClean}.arc`} onClose={() => setHistoryReceipt(null)} />
         )}
       </AnimatePresence>
@@ -5636,7 +5658,7 @@ export function ChatConversationPage() {
                 {paymentHistory.length === 0 ? (
                   <div className="text-center py-12"><p className="text-sm text-text-secondary">No payments yet with {recipientClean}.arc</p></div>
                 ) : paymentHistory.map(p => {
-                  const sent = p.sender_id === user?.id
+                  const sent = p._sent
                   return (
                     <div key={p.id} role="button" onClick={() => setHistoryReceipt(p)} className="flex items-center gap-3 bg-surface rounded-2xl p-3 cursor-pointer">
                       <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${sent ? 'bg-brand/20' : 'bg-success/20'}`}>
