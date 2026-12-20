@@ -637,7 +637,10 @@ async function recordPayment(req: Request | null, i: any, chainId: string, txHas
 // Arc: native USDC Transfer logs come from the EIP-7708 system emitter
 // (18 decimals) - https://docs.arc.io/integrate/exchanges/deposits
 // World Chain's and Monad's public RPCs only answer eth_getLogs for 100 blocks.
-const SCAN_RANGE: Record<string, number> = { Arc_Testnet: 3000, World_Chain_Sepolia: 100, Monad_Testnet: 100 }
+// HyperEVM: its RPC refuses log ranges over 100 blocks. The Transfer read
+// already fell back to 100 blocks after the refusal, but the CCTP burn read
+// beside it has no fallback, so it failed (and logged) on every run.
+const SCAN_RANGE: Record<string, number> = { Arc_Testnet: 3000, World_Chain_Sepolia: 100, Monad_Testnet: 100, HyperEVM_Testnet: 100 }
 const DEFAULT_RANGE = 1000
 const START_LOOKBACK = 300
 // Fallbacks when a node refuses a log query (see scanLogs).
@@ -1039,9 +1042,17 @@ async function watchDeposits(pick?: (chainId: string) => boolean, mem?: WatchCur
           }
           // CCTP burns into Arc from this chain (best effort: a failed read
           // only skips them, the payer's app still reports its own).
+          // "beyond current head": a load-balanced node behind the one that
+          // gave the head. Not logged here; retried once below, after
+          // hasBlock has seen toBlock, and logged only if that fails too.
+          let burnsBehindHead = false
           const burnsIn = (f: number, t: number) => chain.route !== 'ub' ? Promise.resolve(null)
             : rpc([url], 'eth_getLogs', [{ address: BURN_MESSENGERS, topics: [DEPOSIT_FOR_BURN_TOPIC, pad(chain.usdc)], fromBlock: hex(f), toBlock: hex(t) }], WATCH_RPC_TIMEOUT_MS)
-              .then((l: any) => (Array.isArray(l) ? l : null), (e: unknown) => { console.warn('[merchant-pay/watch] burns', chainId, errText(e)); return null })
+              .then((l: any) => (Array.isArray(l) ? l : null), (e: unknown) => {
+                const msg = errText(e)
+                if (!burnsBehindHead && /beyond current head/i.test(msg)) { burnsBehindHead = true; return null }
+                console.warn('[merchant-pay/watch] burns', chainId, msg); return null
+              })
           const [read, , burnsFull] = await Promise.all([
             scanLogs([url], {
               address: isArc ? ARC_NATIVE_EMITTER : chain.usdc,
@@ -1053,7 +1064,9 @@ async function watchDeposits(pick?: (chainId: string) => boolean, mem?: WatchCur
           // A pruned-history skip can read past toBlock: check that end too.
           if (read.toBlock > toBlock) await hasBlock(read.toBlock)
           // The Transfer read may have covered a different range: burns for that one.
-          const burns = read.fromBlock === fromBlock && read.toBlock === toBlock ? burnsFull : await burnsIn(read.fromBlock, read.toBlock)
+          const burns = read.fromBlock === fromBlock && read.toBlock === toBlock
+            ? (burnsFull === null && burnsBehindHead ? await burnsIn(fromBlock, toBlock) : burnsFull)
+            : await burnsIn(read.fromBlock, read.toBlock)
           return [chainId, { ...read, burns }]
         } catch (e) {
           lastErr = e

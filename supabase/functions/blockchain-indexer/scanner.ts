@@ -153,6 +153,26 @@ export async function fetchLogsAdaptive(
 }
 
 /**
+ * Collects the per-sub-range failures of one fetchLogsAdaptive call and logs
+ * them as ONE line when the call is done. A dead endpoint (e.g. a 403) fails
+ * every 100-block sub-range, so logging each one wrote ~30 identical lines per
+ * chain per pass - thousands a day of log volume for a single fault. Logging
+ * only: the segments, and so the cursor, are untouched.
+ */
+function failureLog(label: string) {
+  let count = 0, first = 0, last = 0, firstErr = ''
+  return {
+    onFailure: (f: number, end: number, e: unknown) => {
+      if (count === 0) { first = f; firstErr = e instanceof Error ? e.message : String(e) }
+      count++; last = end
+    },
+    flush: () => {
+      if (count > 0) console.error(`${label} fromBlock=${first} toBlock=${last} (${count} sub-range${count === 1 ? '' : 's'} failed):`, firstErr)
+    },
+  }
+}
+
+/**
  * Floor for fetchLogsAdaptive's bisection. Small enough to isolate a genuine
  * per-range fault from a volume-driven one within a couple of halvings even
  * at Arc's measured throughput; large enough that a fully-healthy pass still
@@ -451,6 +471,7 @@ export async function scanRange(
   const nativeLogContract = chain.nativeTransferLogContract
 
   if (nativeLogContract && nativeSafe >= fromBlock) {
+    const nativeFail = failureLog(`[blockchain-indexer] native-usdc-log scan failed: chain=${chain.id} contract=${nativeLogContract}`)
     const { logs, segments } = await fetchLogsAdaptive(
       async (f, end) => {
         const result = await rpcCallRace(chain.rpcs, 'eth_getLogs', [{
@@ -462,12 +483,9 @@ export async function scanRange(
         return Array.isArray(result) ? result : []
       },
       fromBlock, nativeSafe, MIN_LOG_CHUNK_SIZE,
-      (f, end, e) => console.error(
-        `[blockchain-indexer] native-usdc-log scan failed: chain=${chain.id} ` +
-        `contract=${nativeLogContract} fromBlock=${f} toBlock=${end}:`,
-        e instanceof Error ? e.message : String(e),
-      ),
+      nativeFail.onFailure,
     )
+    nativeFail.flush()
     nativeLogResults.push(...segments)
     for (const log of logs) {
         // Identical acceptance rules to the native branch, so the two paths
@@ -513,6 +531,7 @@ export async function scanRange(
   const logResults: Array<{ chunk: [number, number]; ok: boolean }> = []
 
   for (const token of chain.tokens) {
+    const tokenFail = failureLog(`[blockchain-indexer] erc20-log scan failed: chain=${chain.id} token=${token.symbol} contract=${token.contract}`)
     const { logs, segments } = await fetchLogsAdaptive(
       async (f, end) => {
         const filter = {
@@ -525,12 +544,9 @@ export async function scanRange(
         return Array.isArray(result) ? result : []
       },
       fromBlock, toBlock, MIN_LOG_CHUNK_SIZE,
-      (f, end, e) => console.error(
-        `[blockchain-indexer] erc20-log scan failed: chain=${chain.id} ` +
-        `token=${token.symbol} contract=${token.contract} fromBlock=${f} toBlock=${end}:`,
-        e instanceof Error ? e.message : String(e),
-      ),
+      tokenFail.onFailure,
     )
+    tokenFail.flush()
     logResults.push(...segments)
     // Filters mirror deposit-scan-all's log path exactly - same reason as
     // the native branch above.
