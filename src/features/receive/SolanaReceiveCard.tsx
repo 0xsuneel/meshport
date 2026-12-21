@@ -1,13 +1,12 @@
 // Receive → Solana: this account's Solana (devnet) address as a QR, in the
 // same card as My QR (QrCard), with its USDC balance (docs/SOLANA.md). The QR
-// is a Solana Pay request for USDC, so Phantom / Solflare / Backpack fill in
-// the address and the token. Nothing renders until the Solana wallet is open.
+// is just the address (solana:<address>), so it's no denser than the Arc QR;
+// Phantom / Solflare / Backpack open a send to it. Nothing renders until the Solana wallet is open.
 
 import { useEffect, useRef, useState } from 'react'
 import { Copy, Check, Share2, ExternalLink } from 'lucide-react'
 import { copyToClipboard } from '@/lib/utils'
 import { solanaExplorerUrl } from '@/lib/solana'
-import { solanaPayUri } from '@/lib/solanaPay'
 import { drawMeshportQr } from '@/lib/qrLogo'
 import { QrCard, QrInfoBox } from '@/features/business/ui/QrCard'
 import { useUIStore } from '@/store'
@@ -25,7 +24,7 @@ export function SolanaReceiveCard({ title }: { title?: string }) {
   useEffect(() => {
     if (!address || !canvasRef.current) return
     setReady(false)
-    drawMeshportQr(canvasRef.current, solanaPayUri({ to: address }), 232)
+    drawMeshportQr(canvasRef.current, `solana:${address}`, 232)
       .then(() => setReady(true))
       .catch(() => {})
   }, [address])
