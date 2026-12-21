@@ -30,6 +30,8 @@ export interface QrCardProps {
   children?: React.ReactNode
   /** Over the QR in place of the name (Receive: username and address to copy). */
   top?: React.ReactNode
+  /** The wallets line under the caption (default: the EVM wallets). */
+  wallets?: string
 }
 
 const TEAL = '#303D50'
@@ -70,7 +72,7 @@ function Badge() {
   return <canvas ref={ref} width={22} height={22} aria-hidden style={{ width: 22, height: 22, flexShrink: 0 }} />
 }
 
-export function QrCard({ dataUrl, title, subtitle, caption = 'Scan to pay with MeshPort or any wallet', tag = 'USDC · any network', paid = false, children, top }: QrCardProps) {
+export function QrCard({ dataUrl, title, subtitle, caption = 'Scan to pay with MeshPort or any wallet', tag = 'USDC · any network', paid = false, children, top, wallets = QR_WALLETS }: QrCardProps) {
   return (
     <div className="w-full max-w-[340px] mx-auto rounded-3xl overflow-hidden bg-surface soft-card" style={{ boxShadow: 'var(--shadow-1)' }}>
       {/* Header */}
@@ -130,7 +132,7 @@ export function QrCard({ dataUrl, title, subtitle, caption = 'Scan to pay with M
         </div>
 
         {!paid && caption && <p className="text-[13px] font-semibold text-text-primary text-center">{caption}</p>}
-        {!paid && <p className="text-[12px] text-text-muted text-center">{QR_WALLETS}</p>}
+        {!paid && wallets && <p className="text-[12px] text-text-muted text-center">{wallets}</p>}
       </div>
     </div>
   )

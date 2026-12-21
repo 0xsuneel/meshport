@@ -14,6 +14,7 @@ import { RequestQrPanel } from './RequestQrPanel'
 import { useAuthStore, useUIStore } from '@/store'
 import { shortenAddress, copyToClipboard, formatAmount } from '@/lib/utils'
 import { SolanaReceiveCard } from './SolanaReceiveCard'
+import { useSolanaWallet } from '@/wallet/useSolanaWallet'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { drawMeshportQr } from '@/lib/qrLogo'
 import { QrCard, QrInfoBox } from '@/features/business/ui/QrCard'
@@ -63,6 +64,12 @@ export function ReceivePage() {
   const store = stores.find(s => s.id === qrPick) ?? null
   // No stores yet: the business itself is the one shop.
   const shopQr = business && qrPick !== 'personal'
+  // My QR → Arc | Solana: the Solana card (its own address and QR) in place
+  // of the Arc QR. Only once the Solana wallet is open, never for a shop QR.
+  const solanaAddress = useSolanaWallet().address
+  const [net, setNet] = useState<'arc' | 'solana'>('arc')
+  const showNet = !!solanaAddress && !shopQr
+  const onSolana = showNet && net === 'solana'
   // Which QR (Switch store): Personal first, then each store (main first).
   const qrOptions: PickerStore[] = business ? [
     { id: 'personal', name: 'Personal', personal: true },
@@ -115,7 +122,7 @@ export function ReceivePage() {
       .catch(() => setQrError(true))
     // Redraw when My QR comes back into view (after Request payment) - the
     // canvas is a fresh, empty element then.
-  }, [qrData, requesting, qrAttempt])
+  }, [qrData, requesting, qrAttempt, onSolana])
 
   // After every hook: returning before one changed the hook order when the
   // user signed in / out with this page open (React then throws).
@@ -281,6 +288,25 @@ export function ReceivePage() {
     </button>
   )
 
+  // Arc | Solana, over the QR card (only when there's a Solana wallet).
+  const solanaTitle = user.displayName || (displayUsername ? `${displayUsername}.arc` : undefined)
+  const netSwitch = showNet ? (
+    <div className="mx-auto w-full flex p-1 rounded-2xl" role="tablist" aria-label="Network"
+      style={{ maxWidth: 340, background: 'var(--bg)', border: '1px solid var(--border)' }}>
+      {([['arc', 'Arc'], ['solana', 'Solana']] as const).map(([id, label]) => (
+        <button key={id} type="button" role="tab" aria-selected={net === id} onClick={() => setNet(id)}
+          className={`relative flex-1 rounded-xl text-[13px] font-semibold transition-colors ${net === id ? 'text-text-primary' : 'text-text-muted'}`}
+          style={{ height: 32 }}>
+          {net === id && <motion.span layoutId="receive-net-pill" className="absolute inset-0 rounded-xl bg-surface shadow-sm" transition={springs.snappy} />}
+          <span className="relative inline-flex items-center gap-1.5">
+            <img src={id === 'arc' ? '/logos/chains/arc.svg' : '/logos/chains/solana.svg'} alt="" width={14} height={14} onError={e => { e.currentTarget.style.display = 'none' }} />
+            {label}
+          </span>
+        </button>
+      ))}
+    </div>
+  ) : null
+
   const flow = (
     <div className={`flex flex-col h-full bg-bg overflow-hidden ${isDesktop ? '' : 'lg:max-w-[720px]'}`}>
 
@@ -334,18 +360,22 @@ export function ReceivePage() {
         // the flow column (it used to float alone in a second column).
         <div className="flex-1 min-h-0 overflow-y-auto" style={{ padding: '16px 16px 24px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
-            {qrCardSection}
-            {shareButtonSection && <div style={{ width: '100%', maxWidth: 340 }}>{shareButtonSection}</div>}
-            {!shopQr && <SolanaReceiveCard />}
+            {netSwitch}
+            {onSolana ? <SolanaReceiveCard title={solanaTitle} /> : <>
+              {qrCardSection}
+              {shareButtonSection && <div style={{ width: '100%', maxWidth: 340 }}>{shareButtonSection}</div>}
+            </>}
           </div>
         </div>
       ) : (
         <div className="flex-1 overflow-y-auto">
           <div className="px-4 space-y-4 pb-8">
-            {qrCardSection}
-            {copyFieldsSection}
-            {shareButtonSection}
-            {!shopQr && <div className="flex justify-center"><SolanaReceiveCard /></div>}
+            {netSwitch}
+            {onSolana ? <SolanaReceiveCard title={solanaTitle} /> : <>
+              {qrCardSection}
+              {copyFieldsSection}
+              {shareButtonSection}
+            </>}
           </div>
         </div>
       )}
