@@ -834,6 +834,39 @@ export async function ensureChain(w: BrowserWallet, chain: PayChain) {
   if (!(await onChain())) throw new Error(`Switch your wallet to ${chain.label} to pay.`)
 }
 
+/** A wallet error from its network connection (not the person saying no, not a revert). */
+export function isWalletRpcError(e: any): boolean {
+  if (e?.code === 4001) return false
+  const msg = String(e?.message ?? e ?? '')
+  if (/reject|denied|cancel|revert/i.test(msg)) return false
+  return e?.code === -32603 || e?.code === -32002 || e?.code === -32005
+    || /rpc|network|fetch|timeout|timed out|unavailable|could not connect|failed to (?:get|send)|503|502|429/i.test(msg)
+}
+
+/**
+ * eth_sendTransaction, retried once after re-adding the network when the
+ * wallet's own connection to it fails. A wallet that saved a network earlier
+ * keeps that RPC (for Arc Testnet often the retired rpc.testnet.arc.network),
+ * and switching to the network never replaces it - so the send fails or never
+ * opens. wallet_addEthereumChain offers the wallet the current RPC; wallets
+ * that already have it do nothing.
+ */
+export async function sendFromWallet(w: BrowserWallet, chain: { id: string; chainId: number }, tx: Record<string, string>): Promise<string> {
+  try {
+    return await w.provider.request({ method: 'eth_sendTransaction', params: [tx] })
+  } catch (e: any) {
+    const add = ADD_CHAIN[chain.id]
+    if (!add || !isWalletRpcError(e)) throw e
+    try {
+      await w.provider.request({ method: 'wallet_addEthereumChain', params: [{ chainId: `0x${chain.chainId.toString(16)}`, ...add }] })
+    } catch (e2: any) {
+      if (e2?.code === 4001) throw e2
+      throw e
+    }
+    return await w.provider.request({ method: 'eth_sendTransaction', params: [tx] })
+  }
+}
+
 /** Arc Testnet as a pay chain (USDC is the native coin). */
 export { ARC_PAY_CHAIN } from './merchantPayBasics'
 import { ARC_PAY_CHAIN, intoArcFrom } from './merchantPayBasics'
@@ -862,7 +895,7 @@ export async function payArcFromBrowserWallet(w: BrowserWallet, to: string, amou
   if (memo && checkout) {
     const value = parseUnits(amount.toFixed(6), 18)
     try {
-      return await w.provider.request({ method: 'eth_sendTransaction', params: [{ from, to: checkout, value: `0x${value.toString(16)}`, data: checkoutPayData(to, memo) }] })
+      return await sendFromWallet(w, ARC_PAY_CHAIN, { from, to: checkout, value: `0x${value.toString(16)}`, data: checkoutPayData(to, memo) })
     } catch (e: any) {
       if (e?.code === 4001 || /reject|denied|cancel/i.test(String(e?.message ?? ''))) throw e
       // A wallet that can't make the call still pays with a plain send below.
@@ -872,14 +905,14 @@ export async function payArcFromBrowserWallet(w: BrowserWallet, to: string, amou
     // The order rides along on-chain (Arc Memo contract), so the payment is
     // matched to it even if this page closes before it reports back.
     try {
-      return await w.provider.request({ method: 'eth_sendTransaction', params: [{ from, to: ARC_MEMO_CONTRACT, data: memoTransferData(to, amount, memo) }] })
+      return await sendFromWallet(w, ARC_PAY_CHAIN, { from, to: ARC_MEMO_CONTRACT, data: memoTransferData(to, amount, memo) })
     } catch (e: any) {
       if (e?.code === 4001 || /reject|denied|cancel/i.test(String(e?.message ?? ''))) throw e
       // A wallet that can't run the memo call still pays with a plain send.
     }
   }
   const value = parseUnits(amount.toFixed(6), 18)
-  return await w.provider.request({ method: 'eth_sendTransaction', params: [{ from, to, value: `0x${value.toString(16)}` }] })
+  return await sendFromWallet(w, ARC_PAY_CHAIN, { from, to, value: `0x${value.toString(16)}` })
 }
 
 /**
@@ -925,7 +958,7 @@ export async function payWithBrowserWallet(w: BrowserWallet, chain: PayChain, me
   const from = await connectWallet(w)
   await ensureChain(w, chain)
   const data = encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [merchantWallet as Hex, parseUnits(amount.toFixed(6), 6)] })
-  const hash: string = await w.provider.request({ method: 'eth_sendTransaction', params: [{ from, to: chain.usdc, data }] })
+  const hash: string = await sendFromWallet(w, chain, { from, to: chain.usdc, data })
   return hash
 }
 
@@ -1029,7 +1062,7 @@ export async function payDirectToArcFromBrowserWallet(w: BrowserWallet, chain: P
   const allowance = BigInt(raw && raw !== '0x' ? raw : '0x0')
   if (allowance < q.totalUnits) {
     const approve = encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [TOKEN_MESSENGER_V2, q.totalUnits] })
-    const ah: string = await w.provider.request({ method: 'eth_sendTransaction', params: [{ from, to: chain.usdc, data: approve }] })
+    const ah: string = await sendFromWallet(w, chain, { from, to: chain.usdc, data: approve })
     await waitForReceipt(w.provider, ah)
   }
   const hook = (orderCode ? concat([FORWARD_HOOK, orderMemoIdOf(orderCode)]) : FORWARD_HOOK) as Hex
@@ -1037,7 +1070,7 @@ export async function payDirectToArcFromBrowserWallet(w: BrowserWallet, chain: P
     abi: BURN_WITH_HOOK_ABI, functionName: 'depositForBurnWithHook',
     args: [q.totalUnits, ARC_DOMAIN, pad(recipient, { size: 32 }), chain.usdc as Hex, pad('0x0', { size: 32 }), q.maxFee, q.fast === false ? STANDARD_FINALITY : FAST_FINALITY, hook],
   })
-  const hash: string = await w.provider.request({ method: 'eth_sendTransaction', params: [{ from, to: TOKEN_MESSENGER_V2, data }] })
+  const hash: string = await sendFromWallet(w, chain, { from, to: TOKEN_MESSENGER_V2, data })
   return hash
 }
 
