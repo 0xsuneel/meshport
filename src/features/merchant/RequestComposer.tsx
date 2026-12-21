@@ -25,7 +25,7 @@ export function cleanRequestAmount(raw: string, places = 6): string {
 }
 
 export function RequestAmountForm({ open, isDesktop, header, hint, verb = 'Request', busyText = 'Requesting…', places = 6,
-  ariaLabel = 'Amount to request in USDC', options, onCancel, onSubmit, recentNotes }: {
+  ariaLabel = 'Amount to request in USDC', options, inline, label, onCancel, onSubmit, recentNotes }: {
   /** Reset to a blank form whenever this turns true. */
   open: boolean
   isDesktop: boolean
@@ -42,6 +42,12 @@ export function RequestAmountForm({ open, isDesktop, header, hint, verb = 'Reque
   /** Extra settings behind one row under the note: `summary` on the row,
    *  `panel` in place of the keypad while open. */
   options?: { summary: ReactNode; panel: ReactNode }
+  /** Settings shown right under the note, always open (Receive → Request,
+   *  Business → Charge); used in place of `options`. */
+  inline?: ReactNode
+  /** The button as "<label> · $12.50" (e.g. "Create pay link") in place of
+   *  "<verb> $12.50". */
+  label?: string
   /** A Cancel button beside the main one (left out when the header has ✕). */
   onCancel?: () => void
   /** Creates the request; throws with a message to show. */
@@ -92,9 +98,10 @@ export function RequestAmountForm({ open, isDesktop, header, hint, verb = 'Reque
         invalid={tooBig}
         ariaLabel={ariaLabel}
         token={{ label: 'USDC', logo: '/logos/tokens/usdc.png' }}
-        quick={compact ? [] : QUICK.map(v => ({ label: `$${v}`, onClick: () => set(v) }))}
+        // The inline layout has its settings in place of the quick amounts.
+        quick={compact || inline ? [] : QUICK.map(v => ({ label: `$${v}`, onClick: () => set(v) }))}
       />
-      {!compact && (
+      {!compact && (hint || tooBig) && (
         <p className="text-[13px] mt-2" style={{ color: tooBig ? 'var(--danger-text)' : 'var(--text-secondary)', fontWeight: tooBig ? 600 : 500 }}>
           {tooBig ? `Up to $${formatAmount(MAX_REQUEST)} per request` : hint}
         </p>
@@ -111,7 +118,7 @@ export function RequestAmountForm({ open, isDesktop, header, hint, verb = 'Reque
       // Any text box focused = the phone keyboard is up.
       onFocus={e => { if ((e.target as HTMLElement).tagName === 'INPUT') setTyping(true) }}
       onBlur={e => { if ((e.target as HTMLElement).tagName === 'INPUT') setTyping(false) }}>
-      <div className="px-5 flex-shrink-0" style={{ paddingTop: isDesktop ? 20 : 6, paddingBottom: 12 }}>
+      <div className="px-5 flex-shrink-0" style={{ paddingTop: isDesktop ? 20 : 6, paddingBottom: inline && !isDesktop ? 8 : 12 }}>
         {header(compact)}
       </div>
 
@@ -133,7 +140,9 @@ export function RequestAmountForm({ open, isDesktop, header, hint, verb = 'Reque
           </div>
         )}
 
-        {options && (!compact || more) && (
+        {inline && !compact && <div className="flex flex-col gap-2.5">{inline}</div>}
+
+        {options && !inline && (!compact || more) && (
           <button type="button" onClick={() => setMore(m => !m)} aria-expanded={more}
             className="w-full flex items-center justify-between gap-2 rounded-[14px] px-3.5 text-[14px] text-text-secondary text-left flex-shrink-0"
             style={{ minHeight: 44, background: 'var(--bg)', border: '1px solid var(--border)', cursor: 'pointer' }}>
@@ -141,7 +150,7 @@ export function RequestAmountForm({ open, isDesktop, header, hint, verb = 'Reque
             <ChevronDown className={`size-4 flex-shrink-0 text-text-muted transition-transform ${more ? 'rotate-180' : ''}`} />
           </button>
         )}
-        {options && more && <div className="flex flex-col gap-3">{options.panel}</div>}
+        {options && !inline && more && <div className="flex flex-col gap-3">{options.panel}</div>}
 
       </div>
 
@@ -168,7 +177,7 @@ export function RequestAmountForm({ open, isDesktop, header, hint, verb = 'Reque
             onMouseDown={e => e.preventDefault()}
             className="flex-1 py-3.5 rounded-2xl text-[15px] font-bold disabled:opacity-40 active:scale-95 transition-transform"
             style={{ background: 'var(--brand)', color: '#fff' }}>
-            {busy ? busyText : valid ? `${verb} $${amtLabel}` : verb}
+            {busy ? busyText : label ? (valid ? `${label} · $${amtLabel}` : label) : valid ? `${verb} $${amtLabel}` : verb}
           </button>
         </div>
       </div>

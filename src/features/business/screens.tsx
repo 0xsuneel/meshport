@@ -38,6 +38,7 @@ import { getShopLimits, setShopLimits } from '@/lib/shop'
 import { SearchField } from '@/components/ui/SearchField'
 import { ActionSheet, SheetPerson, SheetLabel, SheetChips } from '@/components/ui/ActionSheet'
 import { RequestAmountForm } from '@/features/merchant/RequestComposer'
+import { RequestRoute, type RequestRouteMode } from '@/features/merchant/RequestRoute'
 import { StorePicker, BusinessTitle, type PickerStore } from '@/features/merchant/StorePicker'
 import { RequestResult, money, OPEN, VALID_FOR, useQr, useShare, LinkShare, useLiveRequest, type ValidFor } from '@/features/merchant/RequestResult'
 import { BillComposer } from '@/features/merchant/InvoiceComposer'
@@ -244,6 +245,8 @@ export function ReceiveScreen({ open, onBack, storeName, shopQr, onChanged, stor
   // With a named customer the order's card is posted into your chat with them.
   const sender = useChatCardSender()
   const [expiry, setExpiry] = useState<ValidFor>('15')
+  // Charge: a pay link anyone can open, or a named customer.
+  const [chargeMode, setChargeMode] = useState<RequestRouteMode>('link')
   // The owner's saved items (products and prices), tapped into a bill.
   const [catalog, setCatalog] = useState<SavedItem[]>([])
   useEffect(() => { if (open && savedItems && canBill) listItems().then(setCatalog).catch(() => {}) }, [open, savedItems, canBill])
@@ -264,7 +267,7 @@ export function ReceiveScreen({ open, onBack, storeName, shopQr, onChanged, stor
 
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   useEffect(() => { if (paid && !owner) speakPayment(view!.received) }, [paid])
-  const reset = () => { setTab(only ?? (shopQr ? 'qr' : 'charge')); setCustomerQuery(''); setPicked(null); setOutsider(null); setExpiry('15'); setIntent(null); sender.reset() }
+  const reset = () => { setTab(only ?? (shopQr ? 'qr' : 'charge')); setCustomerQuery(''); setPicked(null); setOutsider(null); setExpiry('15'); setChargeMode('link'); setIntent(null); sender.reset() }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately re-runs only on the listed values
   useEffect(() => { if (!open) reset() }, [open])
   const newPayment = () => { setIntent(null); sender.reset() }
@@ -286,7 +289,8 @@ export function ReceiveScreen({ open, onBack, storeName, shopQr, onChanged, stor
   /** Makes the order (a failure shows in the form), shows its QR and, with a
    *  customer, posts its card into your chat with them in the background. */
   const create = async (p: RequestInput, kind: 'charge' | 'bill') => {
-    const person = resolveCustomer()
+    if (kind === 'charge' && canBill && chargeMode === 'user' && !picked && !customerQuery.trim()) throw new Error(`Pick the ${t.customer.toLowerCase()}`)
+    const person = kind === 'charge' && chargeMode === 'link' ? null : resolveCustomer()
     if (kind === 'bill' && outsider && !outsider.name.trim()) throw new Error('Add their name')
     const it = await make({ ...p, customer: person ? cleanUsername(person.username) : undefined,
       ...(kind === 'bill' && outsider ? { billToName: outsider.name.trim(), billToContact: outsider.contact.trim() || null } : {}) })
@@ -418,16 +422,14 @@ export function ReceiveScreen({ open, onBack, storeName, shopQr, onChanged, stor
   } else {
     body = (
       <RequestAmountForm open={open} isDesktop={isDesktop} header={head} verb="Charge" busyText="Creating…" places={2}
-        ariaLabel="Amount to request in USDC" hint={`${t.customer} scans the QR or opens the link`}
-        options={{
-          summary: <>Valid for <b className="font-semibold text-text-primary">{validLabel}</b>{canBill && (who
-            ? <> · for <b className="font-semibold text-text-primary">{who}.arc</b></>
-            : <> · any {t.customer.toLowerCase()}</>)}</>,
-          panel: <>
-            <div><SheetLabel>Valid for</SheetLabel><SheetChips<ValidFor> label="Valid for" options={validFor} value={expiry} onChange={setExpiry} /></div>
-            {canBill && customerInput(`${t.customer} (optional)`, chat ? 'A MeshPort user - the request goes into your chat with them.' : 'A MeshPort user - they get it in their notifications.')}
-          </>,
-        }}
+        ariaLabel="Amount to request in USDC" hint="" label={canBill && chargeMode === 'user' ? 'Send charge' : 'Create pay link'}
+        inline={canBill
+          ? <RequestRoute<ValidFor> mode={chargeMode} onMode={setChargeMode}
+              linkSub={`${t.customer} scans the QR or opens the link`} userTitle={t.customer}
+              userSub={chat ? 'The request goes into your chat with them' : 'They get it in their notifications'}
+              user={customerInput(t.customer)}
+              validFor={validFor} valid={expiry} onValid={setExpiry} />
+          : <div><SheetLabel>Valid for</SheetLabel><SheetChips<ValidFor> label="Valid for" options={validFor} value={expiry} onChange={setExpiry} /></div>}
         recentNotes={open ? recentPurposes() : undefined}
         onSubmit={async (amount, note) => { await create({ amount, note: note || undefined, expiresInMinutes: Number(expiry) || null }, 'charge'); rememberPurpose(note) }} />
     )

@@ -9,11 +9,12 @@ import { useNavigate } from 'react-router-dom'
 import { useAuthStore } from '@/store'
 import { formatAmount } from '@/lib/utils'
 import { createPaymentRequest, cancelPayment, paymentRequestMessage, shopFrom, type MerchantIntent } from '@/lib/merchantPay'
-import { SheetPerson, SheetLabel, SheetChips } from '@/components/ui/ActionSheet'
+import { SheetPerson } from '@/components/ui/ActionSheet'
 import { UserPicker, exactPick, pickerProblem, type PickedUser } from '@/components/ui/UserPicker'
 import { useChatCardSender } from '@/hooks/useChatCardSender'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { RequestAmountForm } from '@/features/merchant/RequestComposer'
+import { RequestRoute, type RequestRouteMode } from '@/features/merchant/RequestRoute'
 import { StorePicker, type PickerStore } from '@/features/merchant/StorePicker'
 import { RequestResult, OPEN, VALID_FOR, useLiveRequest, type ValidFor } from '@/features/merchant/RequestResult'
 import type { DbUser } from '@/lib/supabase'
@@ -57,6 +58,8 @@ export function RequestQrPanel({ initialCustomer, initialOrder, onClose, onNewRe
   const [intent, setIntent] = useState<MerchantIntent | null>(initialOrder ?? null)
   const view = useLiveRequest(intent?.code ?? null)
   const [expiry, setExpiry] = useState<ValidFor>('60')
+  // Pay link (anyone with the QR / link) or a MeshPort user (into your chat).
+  const [mode, setMode] = useState<RequestRouteMode>(initialCustomer ? 'user' : 'link')
   const [customerQuery, setCustomerQuery] = useState(() => initialCustomer ? cleanUsername(initialCustomer) : '')
   const [picked, setPicked] = useState<PickedUser | null>(null)
   const [found, setFound] = useState<{ results: DbUser[]; searching: boolean }>({ results: [], searching: false })
@@ -66,12 +69,12 @@ export function RequestQrPanel({ initialCustomer, initialOrder, onClose, onNewRe
   const name = view?.merchantName || user?.displayName || (handle ? `${handle}.arc` : 'You')
   const store = stores?.find(s => s.id === storeId) ?? stores?.[0] ?? null
   const validLabel = VALID_FOR.find(v => v.id === expiry)?.label ?? '1 hour'
-  const who = picked ? cleanUsername(picked.username) : cleanUsername(customerQuery)
 
   /** The person: the one picked, or the exact username typed. */
   const resolveCustomer = (): PickedUser | null => {
+    if (mode !== 'user') return null
     if (picked) return picked
-    if (!customerQuery.trim()) return null
+    if (!customerQuery.trim()) throw new Error('Pick who the request is for')
     const exact = exactPick(customerQuery, found.results)
     if (exact) { const u = { id: exact.id, username: cleanUsername(exact.username), display_name: exact.display_name, avatar_url: exact.avatar_url }; setPicked(u); setCustomerQuery(''); return u }
     if (found.searching) throw new Error('Still looking up that username - try again')
@@ -105,22 +108,20 @@ export function RequestQrPanel({ initialCustomer, initialOrder, onClose, onNewRe
   }
   return (
     <RequestAmountForm open={!intent} isDesktop={isDesktop} verb="Request" busyText="Creating…" places={2}
-      ariaLabel="Amount to request in USDC" hint="They scan the QR or open the link"
+      ariaLabel="Amount to request in USDC" hint=""
+      label={mode === 'user' ? 'Send request' : 'Create pay link'}
       // Several stores: one row - who's paid and the store, with Switch (two
       // rows left the keypad no room on a phone).
       header={compact => !compact && stores && stores.length > 1 && onStore && store
         ? <StorePicker stores={stores} value={store.id} onChange={onStore} label={`Paid to ${name} · store`} />
-        : <SheetPerson label="Paid to" name={name} username={handle} avatar={user?.avatar} compact={compact} onClose={isDesktop ? onClose : undefined} />}
-      options={{
-        summary: <>Valid for <b className="font-semibold text-text-primary">{validLabel}</b>{who
-          ? <> · from <b className="font-semibold text-text-primary">{who}.arc</b></>
-          : <> · anyone</>}{store && stores && stores.length > 1 ? <> · {store.name}</> : null}</>,
-        panel: <>
-          <div><SheetLabel>Valid for</SheetLabel><SheetChips<ValidFor> label="Valid for" options={VALID_FOR} value={expiry} onChange={setExpiry} /></div>
-          <UserPicker label="Request from (optional)" hint="A MeshPort user - the request goes into your chat with them." query={customerQuery} onQuery={setCustomerQuery}
-            picked={picked} onPick={setPicked} onResults={(results, searching) => setFound({ results, searching })} />
-        </>,
-      }}
+        : <SheetPerson label="Paid to" name={name} username={handle} avatar={user?.avatar} compact={compact || !isDesktop} onClose={isDesktop ? onClose : undefined} />}
+      inline={<>
+        <RequestRoute<ValidFor> mode={mode} onMode={setMode}
+          linkSub="They scan the QR or open the link" userSub="The request goes into your chat with them"
+          user={<UserPicker label="Request from" query={customerQuery} onQuery={setCustomerQuery}
+            picked={picked} onPick={setPicked} onResults={(results, searching) => setFound({ results, searching })} />}
+          validFor={VALID_FOR} valid={expiry} onValid={setExpiry} />
+      </>}
       onSubmit={create} />
   )
 }
