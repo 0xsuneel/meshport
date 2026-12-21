@@ -1647,8 +1647,14 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
       // CCTP takes its protocol + forwarding fee from the burned amount when
       // it mints (and refunds what's left of maxFee); Arc gas and a custom
       // fee are paid from the wallet on top of the amount.
-      const receiverGets = Math.max(0, numAmount - bridgeFee - forwarderFee)
-      const onTop = networkFee + kitFee
+      // Solana: Circle's forwarder mints there (MeshPort's relayer can't), and
+      // its fee came out of the amount - the receiver got less than typed
+      // (21 Dec). Like every other chain now, the fees are paid on top: the
+      // burn is the amount plus Circle's fee (handleConfirm), the receiver
+      // gets the amount typed.
+      const feesOnTop = chain.sdk === 'Solana_Devnet'
+      const receiverGets = feesOnTop ? numAmount : Math.max(0, numAmount - bridgeFee - forwarderFee)
+      const onTop = networkFee + kitFee + (feesOnTop ? bridgeFee + forwarderFee : 0)
 
       const fresh: FeeEstimate = { bridgeFee, kitFee, networkFee, forwarderFee, totalFee, onTop, spendOverhead: 0, receiverGets, loading: false, error: '' }
       notifyIfFeeChanged(fresh, silent)
@@ -3012,6 +3018,18 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
       // does: its spend requires the account to exist and the SDK doesn't
       // create it (Arc docs: unified-balance / estimate-spend-fees).
 
+      // Solana: the amount plus Circle's live fee (provider + forwarder) is
+      // burned, so the receiver gets the amount typed - Review showed these
+      // fees on top. maxFee (padded) still caps what Circle may take.
+      const solanaFee = chain.sdk === 'Solana_Devnet' && estimate
+        ? (estimate.fees ?? []).filter((f: any) => (f.type === 'provider' || f.type === 'forwarder') && f.amount != null)
+            .reduce((t: number, f: any) => t + (parseFloat(f.amount) || 0), 0)
+        : 0
+      const burnAmount = Number((numAmount + solanaFee).toFixed(6))
+      if (solanaFee > 0 && balance < burnAmount) {
+        throw new Error(`Not enough USDC: sending $${trimTrailingZeros(numAmount.toFixed(2))} to Solana needs ${trimTrailingZeros(burnAmount.toFixed(4))} USDC with Circle's fee. Nothing was sent.`)
+      }
+
       let result = await Promise.race([
         useFastCctp
           // Circle's CCTP contracts called directly, each step sent the way
@@ -3031,7 +3049,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
           : kit.bridge({
               from: { adapter, chain: ARC_CHAIN_KEY },
               to: destTarget,
-              amount: numAmount.toFixed(6),
+              amount: burnAmount.toFixed(6),
               token: 'USDC',
               config: { transferSpeed, maxFee, batchTransactions: false },
             }),
@@ -4322,6 +4340,8 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
                     ...((!loading && feeEstimate.kitFee > 0) ? [['Service Fee', `${trimTrailingZeros(feeEstimate.kitFee.toFixed(4))} USDC`, 'var(--warning)'] as [string, string | null, string]] : []),
                     ...(forwarderRow ? [['Forwarder Fee', loading ? null : usd(feeEstimate.forwarderFee), feeEstimate.forwarderFee > 0 ? 'var(--warning)' : 'var(--success)'] as [string, string | null, string]] : []),
                     ['Network Gas', loading ? null : feeEstimate.networkFee > 0 ? `${trimTrailingZeros(feeEstimate.networkFee.toFixed(4))} USDC` : '~$0.01', 'var(--success)'],
+                    // Solana: Circle's fees are paid on top (the receiver gets the amount): what leaves the wallet.
+                    ...(chain.sdk === 'Solana_Devnet' && !isTokenRoute ? [['You Pay', loading ? null : `${trimTrailingZeros((numAmount + feeEstimate.onTop).toFixed(4))} USDC`, 'var(--text-primary)'] as [string, string | null, string]] : []),
                     ['Est. Time', effectiveUb ? '~60s' : '20–90s', 'var(--accent)'],
                   ]
                   return (
