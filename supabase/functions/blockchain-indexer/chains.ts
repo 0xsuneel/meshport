@@ -147,7 +147,7 @@ export const INDEXED_CHAINS: IndexedChain[] = [
   },
   {
     id: 'avalanche-fuji', name: 'Avalanche Fuji',
-    rpcs: ['https://api.avax-test.network/ext/bc/C/rpc', 'https://avalanche-fuji-c-chain-rpc.publicnode.com'],
+    rpcs: [alchemy('avax-fuji'), 'https://api.avax-test.network/ext/bc/C/rpc', 'https://avalanche-fuji-c-chain-rpc.publicnode.com'].filter(Boolean),
     confirmationDepth: 1, maxBlocksPerPass: 3000, logChunkSize: 2048,
     enabled: true, nativeAsset: null, nativeTransferLogContract: null,
     tokens: [{ symbol: 'USDC', contract: '0x5425890298aed601595a70AB815c96711a31Bc65', decimals: 6 }],
@@ -160,52 +160,54 @@ export const INDEXED_CHAINS: IndexedChain[] = [
     // dRPC (keyed) is added first; public dRPC (100-block ranges) and
     // thirdweb (rate-limited) can't serve 1000-block log chunks, so they're
     // not listed. maxLagBlocks stops a stale cursor retrying forever.
+    // Dec 21 2026: dRPC answers 403 for this network (every other dRPC
+    // network still works), so it is replaced by Alchemy (ALCHEMY_KEY).
     rpcs: [
-      ...(DRPC_KEY ? [`https://lb.drpc.live/hyperliquid-testnet/${DRPC_KEY}`] : []),
+      alchemy('hyperliquid-testnet'),
       'https://rpc.hyperliquid-testnet.xyz/evm', 'https://rpcs.chain.link/hyperevm/testnet',
-    ],
+    ].filter(Boolean),
     confirmationDepth: 5, maxBlocksPerPass: 3000, logChunkSize: 1000, maxLagBlocks: 50_000,
     enabled: true, nativeAsset: null, nativeTransferLogContract: null,
     tokens: [{ symbol: 'USDC', contract: '0x2B3370eE501B4a559b57D449569354196457D8Ab', decimals: 6 }],
   },
   {
     id: 'sei-testnet', name: 'Sei Testnet',
-    rpcs: ['https://evm-rpc-testnet.sei-apis.com'],
+    rpcs: [alchemy('sei-testnet'), 'https://evm-rpc-testnet.sei-apis.com'].filter(Boolean),
     confirmationDepth: 1, maxBlocksPerPass: 3000, logChunkSize: 1000,
     enabled: true, nativeAsset: null, nativeTransferLogContract: null,
     tokens: [{ symbol: 'USDC', contract: '0x4fCF1784B31630811181f670Aea7A7bEF803eaED', decimals: 6 }],
   },
   {
     id: 'sonic-testnet', name: 'Sonic Testnet',
-    rpcs: ['https://rpc.testnet.soniclabs.com', 'https://sonic-testnet.rpc.thirdweb.com'],
+    rpcs: [alchemy('sonic-testnet'), 'https://rpc.testnet.soniclabs.com', 'https://sonic-testnet.rpc.thirdweb.com'].filter(Boolean),
     confirmationDepth: 1, maxBlocksPerPass: 3000, logChunkSize: 1000,
     enabled: true, nativeAsset: null, nativeTransferLogContract: null,
     tokens: [{ symbol: 'USDC', contract: '0x0BA304580ee7c9a980CF72e55f5Ed2E9fd30Bc51', decimals: 6 }],
   },
   {
     id: 'unichain-sepolia', name: 'Unichain Sepolia',
-    rpcs: ['https://sepolia.unichain.org'],
+    rpcs: [alchemy('unichain-sepolia'), 'https://sepolia.unichain.org'].filter(Boolean),
     confirmationDepth: 20, maxBlocksPerPass: 3000, logChunkSize: 1000,
     enabled: true, nativeAsset: null, nativeTransferLogContract: null,
     tokens: [{ symbol: 'USDC', contract: '0x31d0220469e10c4E71834a79b1f276d740d3768F', decimals: 6 }],
   },
   {
     id: 'world-chain-sepolia', name: 'World Chain Sepolia',
-    rpcs: ['https://worldchain-sepolia.g.alchemy.com/public', 'https://worldchain-sepolia.rpc.thirdweb.com'],
+    rpcs: [alchemy('worldchain-sepolia'), 'https://worldchain-sepolia.g.alchemy.com/public', 'https://worldchain-sepolia.rpc.thirdweb.com'].filter(Boolean),
     confirmationDepth: 20, maxBlocksPerPass: 3000, logChunkSize: 1000,
     enabled: true, nativeAsset: null, nativeTransferLogContract: null,
     tokens: [{ symbol: 'USDC', contract: '0x66145f38cBAC35Ca6F1Dfb4914dF98F1614aeA88', decimals: 6 }],
   },
   {
     id: 'linea-sepolia', name: 'Linea Sepolia',
-    rpcs: ['https://rpc.sepolia.linea.build'],
+    rpcs: [alchemy('linea-sepolia'), 'https://rpc.sepolia.linea.build'].filter(Boolean),
     confirmationDepth: 20, maxBlocksPerPass: 3000, logChunkSize: 1000,
     enabled: true, nativeAsset: null, nativeTransferLogContract: null,
     tokens: [{ symbol: 'USDC', contract: '0xFEce4462D57bD51A6A552365A011b95f0E16d9B7', decimals: 6 }],
   },
   {
     id: 'ink-testnet', name: 'Ink Testnet',
-    rpcs: ['https://rpc-gel-sepolia.inkonchain.com', 'https://rpc-qnd-sepolia.inkonchain.com'],
+    rpcs: [alchemy('ink-sepolia'), 'https://rpc-gel-sepolia.inkonchain.com', 'https://rpc-qnd-sepolia.inkonchain.com'].filter(Boolean),
     confirmationDepth: 20, maxBlocksPerPass: 3000, logChunkSize: 1000,
     enabled: true, nativeAsset: null, nativeTransferLogContract: null,
     tokens: [{ symbol: 'USDC', contract: '0xFabab97dCE620294D2B0b0e46C68964e326300Ac', decimals: 6 }],

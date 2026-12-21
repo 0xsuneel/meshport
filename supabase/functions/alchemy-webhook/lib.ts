@@ -34,6 +34,9 @@ export const ALCHEMY_NETWORKS: Record<string, string> = {
   LINEA_SEPOLIA: 'linea-sepolia',
   INK_SEPOLIA: 'ink-testnet',
   MONAD_TESTNET: 'monad-testnet',
+  HYPERLIQUID_TESTNET: 'hyperevm-testnet',
+  SEI_TESTNET: 'sei-testnet',
+  SONIC_TESTNET: 'sonic-testnet',
 }
 
 const ZERO = '0x0000000000000000000000000000000000000000'
