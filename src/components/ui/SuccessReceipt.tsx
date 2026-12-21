@@ -105,7 +105,8 @@ const BAND_CHECK = 58
 
 /** The success card's amount: the figure, then its token smaller. */
 export function ReceiptAmount({ value, unit }: { value: string; unit?: string }) {
-  return <>{value}{unit && <span style={{ fontSize: 17, fontWeight: 700, opacity: 0.6, marginLeft: 7, letterSpacing: 0 }}>{unit}</span>}</>
+  // The unit never splits ("cirBT / C"): it moves to the next line whole.
+  return <>{value}{unit && <span style={{ fontSize: 17, fontWeight: 700, opacity: 0.6, marginLeft: 7, letterSpacing: 0, whiteSpace: 'nowrap', display: 'inline-block' }}>{unit}</span>}</>
 }
 const statusColorOf = (s: 'success' | 'pending' | 'failed') => s === 'failed' ? 'var(--danger-text)' : s === 'pending' ? 'var(--warning-text)' : 'var(--success-text)'
 const shortHash = (h: string) => `${h.slice(0, 6)}…${h.slice(-4)}`

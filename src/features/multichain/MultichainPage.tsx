@@ -1377,7 +1377,10 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
               </div>
             )}>
             {sheetClaimChain && (
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+              // minHeight 0: capped to the page (like the tracking page's), so the
+              // success receipt's Done stays pinned on screen instead of the
+              // whole receipt growing past the bottom edge.
+              <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
                 <Suspense fallback={<InlineSpinner />}>
                   <ClaimSheetBody key={sheetClaimChain} embedded pushScreens initialChain={sheetClaimChain}
                     initialBalance={bringRows.find(c => c.id === sheetClaimChain)?.balance}
@@ -1398,7 +1401,7 @@ export function MultichainPage({ mode = 'hub' }: { mode?: 'hub' | 'chains' } = {
           )}>
           {/* The same Bring screens as USDC, for the token. */}
           {sheetTokenBring && bringToken !== 'USDC' && (
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+            <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
               <Suspense fallback={<InlineSpinner />}>
                 <ClaimSheetBody key={`${bringToken}-${sheetTokenBring.chainId}`} embedded pushScreens
                   initialChain={sheetTokenBring.chainId} initialBalance={sheetTokenBring.balance}
