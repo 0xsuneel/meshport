@@ -45,16 +45,20 @@ Shareable links (`meshport.xyz/paylink/you?amount=10`) with rich previews,
 QR payments, business bills, bulk payouts, swaps (USDC · EURC · cirBTC) and P2P
 trading with on-chain escrow.
 
-## Self-custody at a glance
+## Who holds the key
 
 ```
-create / import wallet ─► key kept on your device ─► passcode (+ optional biometric)
+sign in with Google ─► Circle user-controlled wallet (key split: your device + Circle)
+                   ─► every payment confirmed with your passcode (or Face ID / fingerprint)
 ```
+
+No recovery phrase: signing in with the same Google account on a new device
+brings the same wallet back. → [Details](docs/WALLET.md)
 
 | MeshPort stores | MeshPort never stores |
 |---|---|
-| Wallet address, username, profile | Private keys or seed phrases |
-| Public account data | Your passcode or the key it unlocks |
+| Wallet address, username, profile | Private keys or any part of them |
+| Public account data | Your passcode |
 
 ## Build
 
