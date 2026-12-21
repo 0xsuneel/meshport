@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { useAuthStore, useWalletStore } from '@/store'
@@ -10,7 +10,7 @@ import { formatAmount } from '@/lib/utils'
 import { getReadySigner } from '@/lib/paymentReadiness'
 import { loadAssetSlot, saveAssetSlot } from '@/lib/assetSlot'
 import { readArcBalanceOrThrow } from '@/blockchain/BlockchainManager'
-import { earnDeposit, earnErrorText, earnWithdraw, getPositions, listVaults, type EarnPosition, type EarnVault } from '@/lib/earn'
+import { earnDeposit, earnErrorText, earnWithdraw, getPositions, listVaults, loadEarnCache, saveEarnCache, type EarnPosition, type EarnVault } from '@/lib/earn'
 
 // Earn (15 Dec 2026): Circle's App Kit vaults on Arc that pay an APY.
 // Deposit USDC into a DeFi lending vault, withdraw any time.
@@ -60,18 +60,33 @@ export function SavePage() {
     return () => { live = false }
   }, [walletAddress, move])
 
-  const [vaults, setVaults] = useState<EarnVault[] | null>(null)
-  const [positions, setPositions] = useState<EarnPosition[]>([])
+  // Last known vaults and positions first (no "$0.00" flash for money that is
+  // in a vault), then fresh ones. The total waits for positions, not just vaults.
+  const [cached] = useState(() => loadEarnCache(walletAddress))
+  const [vaults, setVaults] = useState<EarnVault[] | null>(cached?.vaults ?? null)
+  const [positions, setPositions] = useState<EarnPosition[]>(cached?.positions ?? [])
+  const [posReady, setPosReady] = useState(!!cached)
+  // Fresh positions read this visit: Withdraw waits for them (a saved balance can be out of date).
+  const [fresh, setFresh] = useState(false)
   const [error, setError] = useState('')
+  const positionsRef = useRef(positions)
+  positionsRef.current = positions
 
   const load = useCallback(async () => {
+    // The signer is ready while the vault list loads, not after it.
+    const signerP = getReadySigner(undefined, { silent: true }).catch(() => null)
     try {
       const v = await listVaults()
       setVaults(v); setError('')
-      const signer = await getReadySigner(undefined, { silent: true }).catch(() => null)
-      if (signer && v.length) setPositions(await getPositions(signer, v))
+      const signer = await signerP
+      if (signer && v.length) {
+        const p = await getPositions(signer, v, positionsRef.current)
+        setPositions(p)
+        saveEarnCache(walletAddress, { vaults: v, positions: p })
+      }
     } catch (e) { setError(earnErrorText(e)); setVaults(v => v ?? []) }
-  }, [])
+    finally { setPosReady(true); setFresh(true) }
+  }, [walletAddress])
   useEffect(() => { void load() }, [load])
 
   // Dollar figures add USDC positions only: €100 in an EURC vault is not $100.
@@ -104,9 +119,9 @@ export function SavePage() {
             <span style={{ fontSize: 13, fontWeight: 600, opacity: .8 }}>Earning</span>
             {total > 0 && <span style={{ fontSize: 12, fontWeight: 700, padding: '5px 10px', borderRadius: 99, background: 'rgba(255,255,255,.14)' }}>{pct(avgApy)} avg APY</span>}
           </div>
-          <div style={{ fontSize: 32, fontWeight: 800, margin: '6px 0 4px', fontVariantNumeric: 'tabular-nums' }}>{vaults == null ? '…' : money(total)}</div>
+          <div style={{ fontSize: 32, fontWeight: 800, margin: '6px 0 4px', fontVariantNumeric: 'tabular-nums' }}>{vaults == null || !posReady ? '…' : money(total)}</div>
           <div style={{ fontSize: 13, opacity: .85 }}>
-            {positions.length > 0 ? `In ${positions.length} vault${positions.length === 1 ? '' : 's'} on Arc` : 'Put USDC to work in a vault on Arc'}
+            {!posReady ? 'Checking your vaults…' : positions.length > 0 ? `In ${positions.length} vault${positions.length === 1 ? '' : 's'} on Arc` : 'Put USDC to work in a vault on Arc'}
             {eurTotal > 0 ? ` · plus €${formatAmount(eurTotal)} in EURC` : ''}
           </div>
           <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,.16)', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr' }}>
@@ -145,7 +160,7 @@ export function SavePage() {
                 <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
                   {/* A vault no longer open for deposits: Withdraw only. */}
                   {v.active && <button style={btn(true)} onClick={() => setMove({ kind: 'in', vault: v })}>Deposit</button>}
-                  <button style={btn(false)} onClick={() => setMove({ kind: 'out', vault: v, position: p })}>Withdraw</button>
+                  <button style={{ ...btn(false), opacity: fresh ? 1 : 0.6 }} disabled={!fresh} onClick={() => setMove({ kind: 'out', vault: v, position: p })}>Withdraw</button>
                 </div>
               )}
             </div>
@@ -153,7 +168,7 @@ export function SavePage() {
         })}
 
         {!(error && vaults?.length === 0) && <SectionTitle>{positions.length ? 'MORE VAULTS' : 'VAULTS ON ARC'}</SectionTitle>}
-        {vaults == null
+        {vaults == null || !posReady
           ? [0, 1].map(i => <div key={i} className="mp-skel" style={{ ...card, height: 74, marginBottom: 12 }} />)
           : vaults.filter(v => v.active && !positions.some(p => p.vaultAddress === v.address)).map(v => (
             <button key={v.address} onClick={() => setMove({ kind: 'in', vault: v })}

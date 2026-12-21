@@ -73,7 +73,26 @@ async function adapterFor(signer: WalletAccount) {
   return createWalletAdapter({ account: signer, getProvider: async () => getArcProvider() })
 }
 
-export async function getPositions(signer: WalletAccount, vaults: EarnVault[]): Promise<EarnPosition[]> {
+// Last vaults and positions per wallet, shown at once on the next visit
+// while fresh ones load (the page used to open on "$0.00" and an empty list
+// until every vault had answered). Testnet balances only - nothing sensitive.
+export type EarnCache = { vaults: EarnVault[]; positions: EarnPosition[] }
+const earnCacheKey = (addr: string) => `meshport_earn_${addr.toLowerCase()}`
+export function loadEarnCache(addr: string | null | undefined): EarnCache | null {
+  if (!addr) return null
+  try {
+    const v = JSON.parse(localStorage.getItem(earnCacheKey(addr)) || 'null')
+    return v && Array.isArray(v.vaults) && Array.isArray(v.positions) ? { vaults: v.vaults, positions: v.positions } : null
+  } catch { return null }
+}
+export function saveEarnCache(addr: string | null | undefined, c: EarnCache) {
+  if (!addr) return
+  try { localStorage.setItem(earnCacheKey(addr), JSON.stringify(c)) } catch { /* storage unavailable */ }
+}
+
+/** `previous`: positions already known - a vault whose read fails keeps its
+ *  last one instead of disappearing. */
+export async function getPositions(signer: WalletAccount, vaults: EarnVault[], previous: EarnPosition[] = []): Promise<EarnPosition[]> {
   const k = await kit()
   const adapter = await adapterFor(signer)
   const out = await Promise.all(vaults.map(async v => {
@@ -86,7 +105,7 @@ export async function getPositions(signer: WalletAccount, vaults: EarnVault[]): 
         apy: Number(p.currentApy ?? v.apy),
         earned: p.pnl?.status === 'available' ? amt(p.pnl.totalYieldEarned) : null,
       } as EarnPosition
-    } catch { return null }
+    } catch { return previous.find(x => x.vaultAddress === v.address) ?? null }
   }))
   return out.filter((p): p is EarnPosition => !!p)
 }
