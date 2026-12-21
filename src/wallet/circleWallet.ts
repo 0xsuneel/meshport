@@ -103,6 +103,7 @@ export function installCircleWallet() {
 /** Sign-out: forget the Circle session and this device's chat key. */
 export async function signOutCircleWallet() {
   forgetChatKeys()
-  const { clearCircleSession } = await import('./circleSession')
+  const [{ clearCircleSession }, { setSolanaWallet }] = await Promise.all([import('./circleSession'), import('./solana')])
   clearCircleSession()
+  setSolanaWallet(null)
 }

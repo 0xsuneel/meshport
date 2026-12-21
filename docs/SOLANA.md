@@ -7,7 +7,16 @@ fees (option A), so nobody needs SOL.
 
 | Account | Solana wallet |
 |---|---|
-| Any | supplied by the wallet provider (`setSolanaWallet` in `src/wallet/solana.ts`). None yet - the built-in wallet that derived it was removed on 8 Dec 2026 - so Solana is hidden until a provider supplies one |
+| Circle (Google sign-in) | a second Circle user-controlled wallet on `SOL-DEVNET` (its own address), created the first time the wallet opens (`setup-solana` in `api/_lib/circleUser.ts`), kept with the session and handed to `setSolanaWallet` (`connectCircleSolana` in `src/wallet/circle.ts`) |
+
+## Signing with the Circle Solana wallet
+
+Like every Circle signature: the signing gate (a tap or the passcode just
+before), then a Circle challenge (`sign-transaction` with a base64
+`rawTransaction`). Circle is sent a copy with every signature blanked; only
+its signature is taken back, checked (same message, valid ed25519 signature
+by the account) and put into the original (`src/wallet/solanaWire.ts`). So a
+CCTP event account's signature stays, and MeshPort's fee payer signs after.
 
 ## Moves
 

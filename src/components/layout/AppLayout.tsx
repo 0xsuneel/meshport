@@ -24,6 +24,7 @@ import { notifyPaymentReceived, notifyPaymentReceivedFromAddress } from '@/lib/n
 import { shadowEventBus, syncCoordinator } from '@/blockchain/shadowEventBus'
 import { startExternalLiveWatch } from '@/blockchain/externalLiveWatch'
 import { useSettingsStore } from '@/store/settingsStore'
+import { useSolanaWalletStore } from '@/wallet/solana'
 import { arcDepositWatcher } from '@/lib/arcDepositWatcher'
 import { startP2PNotifications } from '@/lib/p2pNotifications'
 import { whenIdle } from '@/lib/idle'
@@ -501,10 +502,13 @@ export function AppLayout() {
 
   // Its Solana address on the users row, so payment links / request QRs can
   // offer Solana (wallet/solana.ts). Needs the wallet open (frame-derived key).
+  // The Circle Solana wallet connects a moment after the wallet opens
+  // (circle.ts): published when it does.
+  const solanaAddress = useSolanaWalletStore(s => s.wallet?.address ?? null)
   useEffect(() => {
     if (!walletAddress || !chatUserId || !walletUnlocked) return
     import('@/wallet/solana').then(({ publishSolanaAddress }) => publishSolanaAddress(chatUserId)).catch(() => { /* retried next unlock */ })
-  }, [walletAddress, chatUserId, boundTick, walletUnlocked])
+  }, [walletAddress, chatUserId, boundTick, walletUnlocked, solanaAddress])
 
   // Messages this user sent before the recipient had a chat key are sealed
   // for the sender only (e2e:q2). Hand them over as soon as the recipient

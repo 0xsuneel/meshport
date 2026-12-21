@@ -95,4 +95,45 @@ describe('/api/circle-wallet', () => {
     expect(r).toEqual({ status: 200, json: { pong: true } })
     expect((globalThis.fetch as any)?.mock?.calls?.length ?? 0).toBe(before)
   })
+
+  describe('Solana wallet', () => {
+    const SOL_ID = '9a1b2c3d-0000-4000-8000-000000000001'
+    const SOL_ADDR = 'HbUo2iE6nFYcGsuvBpPwJCzwrZxPcsXyptdk9b6yoULQ'
+    it('setup-solana: a user without one gets the SOL-DEVNET challenge', async () => {
+      reply = p => (p === '/wallets'
+        ? { status: 200, json: { data: { wallets: [{ id: WALLET_ID, address: '0xabcd000000000000000000000000000000000001', blockchain: 'EVM-TESTNET', state: 'LIVE' }] } } }
+        : { status: 200, json: { data: { challengeId: 'ch-sol' } } })
+      const r: any = await runCircleAction({ action: 'setup-solana', userToken: 'ut' })
+      expect(r.json).toEqual({ wallet: null, challengeId: 'ch-sol' })
+      expect(reqs[1]).toMatchObject({ path: '/user/wallets', userToken: 'ut', body: { blockchains: ['SOL-DEVNET'], accountType: 'EOA' } })
+    })
+    it('setup-solana: the existing one, address case kept', async () => {
+      reply = () => ({ status: 200, json: { data: { wallets: [
+        { id: WALLET_ID, address: '0xabcd000000000000000000000000000000000001', blockchain: 'EVM-TESTNET', state: 'LIVE' },
+        { id: SOL_ID, address: SOL_ADDR, blockchain: 'SOL-DEVNET', state: 'LIVE' },
+      ] } } })
+      const r: any = await runCircleAction({ action: 'setup-solana', userToken: 'ut' })
+      expect(r.json.wallet).toEqual({ id: SOL_ID, address: SOL_ADDR, blockchain: 'SOL-DEVNET', state: 'LIVE' })
+      expect(reqs).toHaveLength(1)
+    })
+    it('setup-solana: refused before the main wallet exists', async () => {
+      reply = () => ({ status: 200, json: { data: { wallets: [] } } })
+      const r = await runCircleAction({ action: 'setup-solana', userToken: 'ut' })
+      expect(r.status).toBe(400)
+      expect(reqs).toHaveLength(1)
+    })
+    it('sign-transaction passes a base64 rawTransaction', async () => {
+      reply = () => ({ status: 200, json: { data: { challengeId: 'ch-sol-tx' } } })
+      const r = await runCircleAction({ action: 'sign-transaction', userToken: 'ut', walletId: SOL_ID, rawTransaction: 'AQID' })
+      expect(r.json).toEqual({ challengeId: 'ch-sol-tx' })
+      expect(reqs[0]).toMatchObject({ path: '/user/sign/transaction', body: { walletId: SOL_ID, rawTransaction: 'AQID' } })
+      expect(reqs[0].body.transaction).toBeUndefined()
+    })
+    it('sign-transaction refuses both or bad base64', async () => {
+      reply = () => ({ status: 200, json: { data: { challengeId: 'x' } } })
+      expect((await runCircleAction({ action: 'sign-transaction', userToken: 'ut', walletId: SOL_ID, rawTransaction: 'AQID', transaction: '{}' })).status).toBe(400)
+      expect((await runCircleAction({ action: 'sign-transaction', userToken: 'ut', walletId: SOL_ID, rawTransaction: 'not base64!' })).status).toBe(400)
+      expect(reqs).toHaveLength(0)
+    })
+  })
 })

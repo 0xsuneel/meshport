@@ -43,6 +43,7 @@ import {
 } from './circleSession'
 
 const WALLET_CHAIN = 'EVM-TESTNET'
+const SOLANA_WALLET_CHAIN = 'SOL-DEVNET'
 const API = '/api/circle-wallet'
 
 export class CircleSessionExpiredError extends Error {
@@ -222,6 +223,7 @@ export async function finishGoogleLogin(): Promise<{ address: string; account: W
     refreshToken: r.refreshToken ?? null, issuedAt: Date.now(), ...wallet,
   }
   saveCircleSession(session)
+  void connectCircleSolana(session.address)
   return { address: session.address, account: circleAccount(session.address) }
 }
 
@@ -401,7 +403,69 @@ export function openCircleWallet(address: string): WalletAccount | null {
   if (!s || s.address !== address.toLowerCase() || sessionExpired(s)) return null
   warmCircle()
   warmCircleSigning() // wakes /api/circle-wallet too (once per 30 s)
+  void connectCircleSolana(s.address)
   return circleAccount(s.address)
+}
+
+// ── The Solana wallet (docs/SOLANA.md) ──────────────────────────────────────
+// A second Circle wallet on SOL-DEVNET (its own address), created once and
+// kept with the session. Handed to wallet/solana.ts, which turns on every
+// Solana screen (Transfer to Solana, Bring from Solana, Solana receive, pay
+// links). Signing goes through sign() like any other: the signing gate, then
+// a Circle challenge. Circle signs a copy with no signatures on it and only
+// its checked signature is put into the transaction (solanaWire.ts).
+let solanaConnecting: Promise<void> | null = null
+/** Hand this account's Circle Solana wallet to the app, creating it the first time. Never throws. */
+export function connectCircleSolana(address: string): Promise<void> {
+  if (!solanaConnecting) {
+    solanaConnecting = connectSolana(address.toLowerCase())
+      .catch(() => { /* tried again next time the wallet opens */ })
+      .finally(() => { solanaConnecting = null })
+  }
+  return solanaConnecting
+}
+
+async function connectSolana(address: string): Promise<void> {
+  const s = loadCircleSession()
+  if (!s || s.address !== address || sessionExpired(s)) return
+  const { setSolanaWallet } = await import('./solana')
+  if (s.solana) { setSolanaWallet(circleSolanaWallet(address, s.solana)); return }
+  const found = await setUpSolanaWallet(s)
+  if (!found) return
+  const now = loadCircleSession()
+  if (!now || now.address !== address) return // signed out meanwhile
+  saveCircleSession({ ...now, solana: found })
+  setSolanaWallet(circleSolanaWallet(address, found))
+}
+
+async function setUpSolanaWallet(auth: { userToken: string; encryptionKey: string }): Promise<{ address: string; walletId: string } | null> {
+  const r = await api<{ wallet: CircleWallet | null; challengeId?: string | null }>({ action: 'setup-solana', userToken: auth.userToken })
+  if (r.wallet) return { address: r.wallet.address, walletId: r.wallet.id }
+  if (!r.challengeId) return null
+  await runChallenge(auth, r.challengeId)
+  for (let i = 0; i < 15; i++) {
+    await new Promise(res => setTimeout(res, WALLET_POLL_WAITS_MS[Math.min(i, WALLET_POLL_WAITS_MS.length - 1)]))
+    const { wallets } = await api<{ wallets: CircleWallet[] }>({ action: 'wallets', userToken: auth.userToken })
+    const w = wallets.find(x => x.blockchain === SOLANA_WALLET_CHAIN)
+    if (w) return { address: w.address, walletId: w.id }
+  }
+  return null
+}
+
+/** The Circle Solana wallet as wallet/solana.ts wants it. Exported for tests. */
+export function circleSolanaWallet(evmAddress: string, sol: { address: string; walletId: string }) {
+  return {
+    address: sol.address,
+    async signTransaction(wire: Uint8Array): Promise<Uint8Array> {
+      const { withoutSignatures, mergeOwnerSignature, withSignature, toBase64, fromBase64, base58Decode } = await import('./solanaWire')
+      const r = await sign(evmAddress, 'sign-transaction', { rawTransaction: toBase64(withoutSignatures(wire)), walletId: sol.walletId })
+      const signedTx = r?.data?.signedTransaction
+      if (typeof signedTx === 'string' && signedTx) return mergeOwnerSignature(wire, fromBase64(signedTx), sol.address)
+      const signature = r?.data?.signature
+      if (typeof signature === 'string' && signature) return withSignature(wire, sol.address, base58Decode(signature))
+      throw new Error('Circle returned no signed Solana transaction')
+    },
+  }
 }
 
 /**

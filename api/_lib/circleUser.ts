@@ -24,6 +24,8 @@ const CIRCLE_API = 'https://api.circle.com/v1/w3s'
 export const WALLET_CHAIN = 'EVM-TESTNET'
 /** Used only if Circle refuses EVM-TESTNET when a user is first set up. */
 export const FALLBACK_CHAIN = 'ARC-TESTNET'
+/** The account's Solana wallet (docs/SOLANA.md): a second Circle wallet with its own address (testnet, like WALLET_CHAIN). */
+export const SOLANA_WALLET_CHAIN = 'SOL-DEVNET'
 
 export class CircleError extends Error {
   constructor(message: string, readonly status: number, readonly code?: number) { super(message) }
@@ -60,10 +62,14 @@ export function originAllowed(origin: string | undefined): boolean {
 }
 
 interface Wallet { id: string; address: string; blockchain: string; state?: string }
+const SOLANA_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
+const isSolanaChain = (b: unknown) => b === 'SOL' || b === 'SOL-DEVNET'
 function walletsOf(d: any): Wallet[] {
   return (Array.isArray(d?.wallets) ? d.wallets : [])
-    .filter((w: any) => w && typeof w.id === 'string' && /^0x[0-9a-fA-F]{40}$/.test(w.address) && w.state !== 'FROZEN')
-    .map((w: any) => ({ id: w.id, address: w.address.toLowerCase(), blockchain: String(w.blockchain), state: w.state }))
+    .filter((w: any) => w && typeof w.id === 'string' && w.state !== 'FROZEN'
+      && (/^0x[0-9a-fA-F]{40}$/.test(w.address) || (isSolanaChain(w.blockchain) && SOLANA_ADDRESS.test(w.address))))
+    // EVM addresses lowercased; Solana addresses are case-sensitive and kept as they are.
+    .map((w: any) => ({ id: w.id, address: isSolanaChain(w.blockchain) ? w.address : w.address.toLowerCase(), blockchain: String(w.blockchain), state: w.state }))
 }
 
 /** The request's action, run. Exported for tests. */
@@ -114,6 +120,16 @@ export async function runCircleAction(body: any): Promise<{ status: number; json
         return ok({ wallets: [], challengeId: d?.challengeId ?? null })
       }
     }
+    // The account's Solana wallet: the one it has, or the challenge that creates it.
+    case 'setup-solana': {
+      if (!userToken) return bad('userToken is required')
+      const wallets = walletsOf(await circle('/wallets', { userToken }))
+      const sol = wallets.find(w => w.blockchain === SOLANA_WALLET_CHAIN)
+      if (sol) return ok({ wallet: sol })
+      if (!wallets.some(w => w.blockchain === WALLET_CHAIN || w.blockchain === FALLBACK_CHAIN)) return bad('Set up the main wallet first')
+      const d = await circle('/user/wallets', { userToken, body: { idempotencyKey: randomUUID(), blockchains: [SOLANA_WALLET_CHAIN], accountType: 'EOA' } })
+      return ok({ wallet: null, challengeId: d?.challengeId ?? null })
+    }
     case 'wallets': {
       if (!userToken) return bad('userToken is required')
       return ok({ wallets: walletsOf(await circle('/wallets', { userToken })) })
@@ -121,8 +137,15 @@ export async function runCircleAction(body: any): Promise<{ status: number; json
     // Signing: each returns a challengeId the browser runs.
     case 'sign-transaction': {
       const walletId = str(body?.walletId, 64), transaction = str(body?.transaction, 200_000)
-      if (!userToken || !walletId || !UUID.test(walletId) || !transaction) return bad('userToken, walletId and transaction are required')
-      try { JSON.parse(transaction) } catch { return bad('transaction must be JSON') }
+      // Solana: the transaction's wire bytes, base64 (Circle's rawTransaction).
+      const rawTransaction = str(body?.rawTransaction, 4_000)
+      if (!userToken || !walletId || !UUID.test(walletId) || (!transaction === !rawTransaction)) return bad('userToken, walletId and transaction (or rawTransaction) are required')
+      if (rawTransaction) {
+        if (!/^[A-Za-z0-9+/]+={0,2}$/.test(rawTransaction)) return bad('rawTransaction must be base64')
+        const d = await circle('/user/sign/transaction', { userToken, body: { walletId, rawTransaction } })
+        return ok({ challengeId: d?.challengeId ?? null })
+      }
+      try { JSON.parse(transaction!) } catch { return bad('transaction must be JSON') }
       const d = await circle('/user/sign/transaction', { userToken, body: { walletId, transaction } })
       return ok({ challengeId: d?.challengeId ?? null })
     }

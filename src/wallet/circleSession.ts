@@ -18,6 +18,8 @@ export interface CircleSession {
   issuedAt: number
   address: string
   walletId: string
+  /** The account's Circle Solana wallet (SOL-DEVNET), once created. */
+  solana?: { address: string; walletId: string }
 }
 
 /** Kept only until Google sends the person back (see circle.ts). */
