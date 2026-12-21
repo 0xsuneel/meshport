@@ -4,7 +4,7 @@
 // the note, optional extra options (Business: valid for, customer), keypad
 // (phone), then the button. Typing in a text box hides the keypad, so the
 // amount, the box and the button stay above the phone keyboard.
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { AmountField } from '@/components/ui/AmountField'
 import { AmountKeypad } from '@/components/ui/AmountKeypad'
@@ -62,9 +62,16 @@ export function RequestAmountForm({ open, isDesktop, header, hint, verb = 'Reque
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const noteRef = useRef<HTMLInputElement>(null)
+  // The inline layout on a phone too short for the settings and the keypad
+  // together ("tight"): the keypad is up for the amount, Next puts it away so
+  // the settings have the room, and tapping the amount brings it back.
+  const [keys, setKeys] = useState(true)
+  const [tight, setTight] = useState(false)
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const settingsTapped = useRef(false)
 
   // A fresh form every time it opens.
-  useEffect(() => { if (open) { setAmount(''); setNote(''); setError(''); setBusy(false); setTyping(false); setMore(false) } }, [open])
+  useEffect(() => { if (open) { setAmount(''); setNote(''); setError(''); setBusy(false); setTyping(false); setMore(false); setKeys(true); setTight(false) } }, [open])
 
   const n = parseFloat(amount) || 0
   const tooBig = n > MAX_REQUEST
@@ -84,6 +91,21 @@ export function RequestAmountForm({ open, isDesktop, header, hint, verb = 'Reque
   }
 
   const compact = !isDesktop && typing
+  const showKeys = !isDesktop && !compact && !more && (!tight || keys)
+  // Measured while the keypad is up: does everything above it fit? After
+  // every render (a card or the search box changes the height); it only sets
+  // state when the answer changes, so it settles at once.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- re-measures on every render by design
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!inline || isDesktop || !el || !showKeys) return
+    const over = el.scrollHeight - el.clientHeight > 4
+    if (over !== tight) setTight(over)
+  })
+  // A card tapped that made the form taller than the screen (Username's
+  // search box): the keypad goes, so the new box is in view.
+  useEffect(() => { if (tight && settingsTapped.current) setKeys(false) }, [tight])
+  const nextStep = tight && showKeys
   // Same amount field as Pay / ChatPay: typed on desktop; on the phone the
   // keypad below is always up, so the field shows as being filled in.
   const amountBox = (
@@ -91,10 +113,11 @@ export function RequestAmountForm({ open, isDesktop, header, hint, verb = 'Reque
       <AmountField
         value={amount}
         onChange={set}
-        onTap={isDesktop ? undefined : () => setMore(false)}
-        editing={!isDesktop && !typing && !more}
+        onTap={isDesktop ? undefined : () => { setMore(false); setKeys(true); settingsTapped.current = false }}
+        editing={showKeys}
         onEnter={() => void submit()}
-        compact={compact}
+        // Keypad put away on a short phone: a slimmer box gives the settings room.
+        compact={compact || (tight && !showKeys)}
         invalid={tooBig}
         ariaLabel={ariaLabel}
         token={{ label: 'USDC', logo: '/logos/tokens/usdc.png' }}
@@ -122,7 +145,7 @@ export function RequestAmountForm({ open, isDesktop, header, hint, verb = 'Reque
         {header(compact)}
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-5 flex flex-col gap-3" data-no-drag>
+      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-5 flex flex-col gap-3" data-no-drag>
         {amountBox}
 
         <input ref={noteRef} value={note} maxLength={140} placeholder="What's it for? (optional)" aria-label="Note for the request"
@@ -140,7 +163,12 @@ export function RequestAmountForm({ open, isDesktop, header, hint, verb = 'Reque
           </div>
         )}
 
-        {inline && !compact && <div className="flex flex-col gap-2.5">{inline}</div>}
+        {inline && (
+          <div className="flex flex-col gap-2"
+            onClickCapture={() => { settingsTapped.current = true; if (tight) setKeys(false) }}>
+            {inline}
+          </div>
+        )}
 
         {options && !inline && (!compact || more) && (
           <button type="button" onClick={() => setMore(m => !m)} aria-expanded={more}
@@ -157,7 +185,7 @@ export function RequestAmountForm({ open, isDesktop, header, hint, verb = 'Reque
       {/* Keypad and button stay on screen; the amount, note and options above
           scroll if a phone is too short for all of it. */}
       <div className="px-5 flex-shrink-0" style={{ paddingTop: 10, paddingBottom: compact ? 12 : 'calc(var(--safe-bottom) + 16px)' }}>
-        {!isDesktop && !compact && !more && (
+        {showKeys && (
           // The app's amount keypad, right in the form (same decimals cap as
           // typing; keys past the per-request limit are ignored).
           <AmountKeypad variant="inline" open value={amount} onChange={set} decimals={places} maxValue={MAX_REQUEST} showMax={false} />
@@ -171,13 +199,13 @@ export function RequestAmountForm({ open, isDesktop, header, hint, verb = 'Reque
               Cancel
             </button>
           )}
-          <button type="button" onClick={submit} disabled={!valid || busy}
+          <button type="button" onClick={nextStep ? () => { setKeys(false); scrollRef.current?.scrollTo({ top: 0 }) } : submit} disabled={!valid || busy}
             // Keep the keyboard up while tapping the button (the text box blur
             // would otherwise move it before the tap lands).
             onMouseDown={e => e.preventDefault()}
             className="flex-1 py-3.5 rounded-2xl text-[15px] font-bold disabled:opacity-40 active:scale-95 transition-transform"
             style={{ background: 'var(--brand)', color: '#fff' }}>
-            {busy ? busyText : label ? (valid ? `${label} · $${amtLabel}` : label) : valid ? `${verb} $${amtLabel}` : verb}
+            {nextStep ? 'Next' : busy ? busyText : label ? (valid ? `${label} · $${amtLabel}` : label) : valid ? `${verb} $${amtLabel}` : verb}
           </button>
         </div>
       </div>

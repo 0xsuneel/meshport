@@ -1,9 +1,10 @@
 // "How to receive" + "Valid for", shown right in the form (Receive → Request
 // and Business → Charge): two cards - a pay link anyone can open, or a
-// MeshPort user it goes to - then the expiry chips.
+// MeshPort user it goes to - then the expiry chips, then (for a user) the
+// username box.
 import type { ReactNode } from 'react'
 import { Check, Link2, AtSign } from 'lucide-react'
-import { SheetLabel, SheetChips } from '@/components/ui/ActionSheet'
+import { SheetLabel } from '@/components/ui/ActionSheet'
 
 export type RequestRouteMode = 'link' | 'user'
 
@@ -16,14 +17,10 @@ function Card({ on, icon, title, sub, onClick }: { on: boolean; icon: ReactNode;
       <span className="flex items-center gap-2">
         <span className="flex items-center justify-center rounded-full flex-shrink-0"
           style={{ width: 24, height: 24, background: on ? 'var(--brand)' : 'color-mix(in srgb, var(--text-primary) 7%, transparent)', color: on ? '#fff' : 'var(--text-secondary)' }}>
-          {icon}
+          {/* Picked: a tick in its place (room for the title on small phones). */}
+          {on ? <Check className="size-3.5" strokeWidth={3} /> : icon}
         </span>
         <span className="flex-1 min-w-0 truncate text-[14px] font-bold text-text-primary">{title}</span>
-        {on && (
-          <span className="flex items-center justify-center rounded-full flex-shrink-0" style={{ width: 18, height: 18, background: 'var(--brand)', color: '#fff' }}>
-            <Check className="size-3" strokeWidth={3} />
-          </span>
-        )}
       </span>
       <span className="block text-[12px] leading-snug text-text-secondary mt-1">{sub}</span>
     </button>
@@ -52,8 +49,25 @@ export function RequestRoute<V extends string>({ mode, onMode, linkSub, userTitl
           <Card on={mode === 'user'} icon={<AtSign className="size-3.5" />} title={userTitle} sub={userSub} onClick={() => onMode('user')} />
         </div>
       </div>
+      <div>
+        <SheetLabel>Valid for</SheetLabel>
+        {/* One row (the sheet's chips wrap); scrolls sideways on narrow phones. */}
+        <div role="radiogroup" aria-label="Valid for" className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-5 px-5">
+          {validFor.map(d => {
+            const on = valid === d.id
+            return (
+              <button key={d.id} type="button" role="radio" aria-checked={on} onClick={() => onValid(d.id)}
+                className="shrink-0 px-3 rounded-full text-[13px] font-semibold whitespace-nowrap"
+                style={{ height: 32, border: `1px solid ${on ? 'var(--brand-text)' : 'var(--border)'}`, cursor: 'pointer',
+                  background: on ? 'color-mix(in srgb, var(--brand) 12%, transparent)' : 'var(--bg)', color: on ? 'var(--brand-text)' : 'var(--text-secondary)' }}>
+                {d.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+      {/* Last, so the chips stay in view and its search results open below it. */}
       {mode === 'user' && user}
-      <div><SheetLabel>Valid for</SheetLabel><SheetChips<V> label="Valid for" options={validFor} value={valid} onChange={onValid} /></div>
     </>
   )
 }
