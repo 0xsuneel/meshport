@@ -75,7 +75,7 @@ export function SolanaReceiveCard({ title }: { title?: string }) {
       </div>
 
       <div className="w-full text-center space-y-1" style={{ maxWidth: 340 }}>
-        <p className="text-xs text-text-secondary">Only send USDC on Solana devnet to this address. Other networks use your Arc QR.</p>
+        <p className="text-xs text-text-secondary">Only send USDC on Solana devnet to this address. For Arc and other EVM networks, use the Arc + EVM QR.</p>
         <a href={solanaExplorerUrl('address', address)} target="_blank" rel="noopener noreferrer"
           className="inline-flex items-center gap-1 text-xs text-accent-text">
           View on Solana Explorer <ExternalLink className="w-3 h-3" />

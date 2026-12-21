@@ -291,19 +291,36 @@ export function ReceivePage() {
   // Arc | Solana, over the QR card (only when there's a Solana wallet).
   const solanaTitle = user.displayName || (displayUsername ? `${displayUsername}.arc` : undefined)
   const netSwitch = showNet ? (
-    <div className="mx-auto w-full flex p-1 rounded-2xl" role="tablist" aria-label="Network"
-      style={{ maxWidth: 340, background: 'var(--bg)', border: '1px solid var(--border)' }}>
-      {([['arc', 'Arc'], ['solana', 'Solana']] as const).map(([id, label]) => (
-        <button key={id} type="button" role="tab" aria-selected={net === id} onClick={() => setNet(id)}
-          className={`relative flex-1 rounded-xl text-[13px] font-semibold transition-colors ${net === id ? 'text-text-primary' : 'text-text-muted'}`}
-          style={{ height: 32 }}>
-          {net === id && <motion.span layoutId="receive-net-pill" className="absolute inset-0 rounded-xl bg-surface shadow-sm" transition={springs.snappy} />}
-          <span className="relative inline-flex items-center gap-1.5">
-            <img src={id === 'arc' ? '/logos/chains/arc.svg' : '/logos/chains/solana.svg'} alt="" width={14} height={14} onError={e => { e.currentTarget.style.display = 'none' }} />
-            {label}
-          </span>
-        </button>
-      ))}
+    <div className="mx-auto w-full flex gap-2" role="tablist" aria-label="Network" style={{ maxWidth: 340 }}>
+      {([
+        ['arc', 'Arc + EVM', 'All EVM chains', ['arc', 'ethereum']],
+        ['solana', 'Solana', 'Devnet', ['solana']],
+      ] as const).map(([id, label, sub, logos]) => {
+        const on = net === id
+        return (
+          <button key={id} type="button" role="tab" aria-selected={on} onClick={() => setNet(id)}
+            className="flex-1 min-w-0 flex items-center gap-2 rounded-2xl px-2.5 text-left transition-colors active:scale-[0.98]"
+            style={{
+              height: 56,
+              background: on ? 'var(--surface)' : 'transparent',
+              border: `1.5px solid ${on ? 'var(--text-primary)' : 'var(--border)'}`,
+              opacity: on ? 1 : 0.7,
+            }}>
+            {/* The networks this QR takes, overlapped like a token stack. */}
+            <span className="flex flex-shrink-0">
+              {logos.map((l, i) => (
+                <img key={l} src={`/logos/chains/${l}.svg`} alt="" width={20} height={20}
+                  className="rounded-full bg-white"
+                  style={{ position: 'relative', marginLeft: i ? -7 : 0, border: '2px solid var(--surface)', boxSizing: 'content-box', zIndex: logos.length - i }} />
+              ))}
+            </span>
+            <span className="min-w-0">
+              <span className={`block text-[14px] font-semibold truncate ${on ? 'text-text-primary' : 'text-text-secondary'}`}>{label}</span>
+              <span className="block text-[11.5px] text-text-muted truncate">{sub}</span>
+            </span>
+          </button>
+        )
+      })}
     </div>
   ) : null
 
