@@ -6,7 +6,6 @@ import { ActionSheet } from '@/components/ui/ActionSheet'
 import { AmountField, quickAmounts } from '@/components/ui/AmountField'
 import { Button } from '@/components/ui/Button'
 import { AmountKeypad } from '@/components/ui/AmountKeypad'
-import { usePasscodeGate } from '@/features/business/passcodeGate'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { formatAmount } from '@/lib/utils'
 import { getReadySigner } from '@/lib/paymentReadiness'
@@ -210,9 +209,6 @@ function MoveSheetView({ move, balance, eurcBalance, isDesktop, onClose, onDone,
   // left 0.004567 behind that Max could never reach (it showed 0.00).
   const [maxPicked, setMaxPicked] = useState(false)
   useEffect(() => { setValue(''); setError(''); setBusy(false); setMaxPicked(false) }, [move])
-  // Money moves ask for the app passcode first, like Pay, Transfer and
-  // Business (runs at once when no passcode is set).
-  const gate = usePasscodeGate()
 
   const info = useMemo(() => {
     if (!move) return null
@@ -227,14 +223,8 @@ function MoveSheetView({ move, balance, eurcBalance, isDesktop, onClose, onDone,
   const over = Number.isFinite(info.max) && n > info.max + 1e-9
   const ok = (n > 0 || (move.kind === 'out' && maxPicked && info.max > 0)) && !over && !busy
 
-  const submit = () => {
+  const submit = async () => {
     if (!ok) return
-    const shown = move.kind === 'out' && maxPicked && info.max > 0 ? info.max : n
-    gate.ask(move.kind === 'in' ? 'Confirm deposit' : 'Confirm withdrawal',
-      `${move.kind === 'in' ? 'Deposit' : 'Withdraw'} ${sym}${formatAmount(shown)} ${move.kind === 'in' ? 'to' : 'from'} ${move.vault.name}`,
-      () => { void run() })
-  }
-  const run = async () => {
     setBusy(true); setError('')
     try {
       if (!walletAddress) throw new Error('Open your wallet first.')
@@ -284,7 +274,6 @@ function MoveSheetView({ move, balance, eurcBalance, isDesktop, onClose, onDone,
         </Button>
         <p style={{ fontSize: 12, color: 'var(--text-secondary)', textAlign: 'center', margin: '10px 0 0' }}>{info.note}</p>
       </div>
-      {gate.sheet}
     </ActionSheet>
   )
 }
