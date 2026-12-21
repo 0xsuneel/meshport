@@ -195,14 +195,15 @@ export const useAuthStore = create<AuthStore>()(
       logout: () => {
         const currentAddr = get().walletAddress
         import('@/lib/security').then(({ forgetVerifiedPasscodes }) => forgetVerifiedPasscodes()).catch(() => {})
-        // This device's chat key (see chatCrypto.ts) goes with the session -
-        // the tab copy and the device-sealed copy alike.
+        // Old copies of the chat seed (before the Circle wallet) go. The Circle
+        // wallet's chat key (meshport_chatkey_v1_) stays: the chats kept on this
+        // phone are sealed for it, and signing in again would make a new one.
         for (const st of [() => sessionStorage, () => localStorage]) {
           try {
             const store = st()
             for (let i = store.length - 1; i >= 0; i--) {
               const k = store.key(i)
-              if (k?.startsWith('meshport_chat_seed_') || k?.startsWith('meshport_chatkey_v1_')) store.removeItem(k)
+              if (k?.startsWith('meshport_chat_seed_')) store.removeItem(k)
             }
           } catch { /* storage blocked */ }
         }

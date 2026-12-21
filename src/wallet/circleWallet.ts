@@ -20,7 +20,11 @@ export const CIRCLE_SOURCE = 'circle' as const
 // ── Chat identity ───────────────────────────────────────────────────────────
 // The wallet keeps its key, so the chat key comes from a signature over a
 // fixed message, made once per device and kept here. (Signed silently: it
-// moves no money.)
+// moves no money.) Circle's signatures differ every time, so signing again
+// makes a DIFFERENT key - and the chats kept on this phone (lib/localChat.ts,
+// sealed for the old key) would no longer open. So the key stays on this
+// device after sign-out, like the chats themselves: signing back in to the
+// same wallet picks the same key up again.
 const CHAT_KEY_PREFIX = 'meshport_chatkey_v1_'
 
 export function chatKeyMessage(address: string): string {
@@ -45,7 +49,7 @@ function readSeed(address: string): Uint8Array | null {
 function writeSeed(address: string, seed: Uint8Array) {
   try { localStorage.setItem(CHAT_KEY_PREFIX + address.toLowerCase(), Array.from(seed, b => b.toString(16).padStart(2, '0')).join('')) } catch { /* storage blocked */ }
 }
-/** Forget this device's chat key (sign-out). */
+/** Forget this device's chat keys. Not done at sign-out: see above. */
 export function forgetChatKeys() {
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -100,9 +104,8 @@ export function installCircleWallet() {
   void import('@/lib/chatCrypto').then(m => m.setChatIdentitySource(chatIdentity)).catch(() => {})
 }
 
-/** Sign-out: forget the Circle session and this device's chat key. */
+/** Sign-out: forget the Circle session (the chat key stays: see above). */
 export async function signOutCircleWallet() {
-  forgetChatKeys()
   const [{ clearCircleSession }, { setSolanaWallet }] = await Promise.all([import('./circleSession'), import('./solana')])
   clearCircleSession()
   setSolanaWallet(null)

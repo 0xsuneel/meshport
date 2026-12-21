@@ -11,8 +11,10 @@ vi.stubGlobal('localStorage', {
   get length() { return mem.size },
 })
 vi.mock('@/lib/restoreWallet', () => ({ setWalletOpener: () => {} }))
+vi.mock('./circleSession', () => ({ clearCircleSession: () => {} }))
+vi.mock('./solana', () => ({ setSolanaWallet: () => {} }))
 
-import { chatSeedFor, chatKeyMessage, forgetChatKeys } from './circleWallet'
+import { chatSeedFor, chatKeyMessage, forgetChatKeys, signOutCircleWallet } from './circleWallet'
 
 const key = privateKeyToAccount(('0x' + '42'.repeat(32)) as Hex)
 function wallet() {
@@ -45,9 +47,17 @@ describe('chat key of the Circle wallet', () => {
     expect(w.signMessage).toHaveBeenCalledTimes(2)
   })
 
-  it('sign-out forgets it', async () => {
+  it('sign-out keeps it: signing in again opens the chats kept on this phone', async () => {
+    const before = await chatSeedFor(wallet())
+    await signOutCircleWallet()
+    const w = wallet()
+    const after = await chatSeedFor(w)
+    expect(Buffer.from(after!).equals(Buffer.from(before!))).toBe(true)
+    expect(w.signMessage).not.toHaveBeenCalled()
+  })
+
+  it('forgetChatKeys still clears them when asked', async () => {
     await chatSeedFor(wallet())
-    expect(mem.size).toBe(1)
     forgetChatKeys()
     expect(mem.size).toBe(0)
   })
