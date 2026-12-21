@@ -53,6 +53,8 @@ export interface TxDetail {
   status: 'success' | 'pending' | 'failed'
   amountLabel: string
   amount: string
+  /** Money came to this account (the badge's arrow points in). Without it, a "+" on the amount says so. */
+  received?: boolean
   unit?: string
   note?: string
   /** The band's tag. A kind of record: the app's own icon for it and its
@@ -305,7 +307,7 @@ export function TxDetailPage({ detail, onClose }: { detail: TxDetail; onClose: (
                   background: `color-mix(in srgb, ${statusTone} 22%, var(--hero-fill))`, boxShadow: '0 0 0 3px var(--hero-fill)', color: statusTone }}>
                   {d.status === 'pending' ? <Clock size={12} strokeWidth={2.6} />
                     : d.status === 'failed' ? <X size={12} strokeWidth={3} />
-                    : <ArrowDown size={13} strokeWidth={2.8} style={{ transform: incoming ? 'rotate(45deg)' : 'rotate(-135deg)' }} />}
+                    : <ArrowDown size={13} strokeWidth={2.8} style={{ transform: (d.received ?? incoming) ? 'rotate(45deg)' : 'rotate(-135deg)' }} />}
                 </span>
               )}
             </div>

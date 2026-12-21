@@ -1257,7 +1257,7 @@ export function DetailSheet({ record, onClose }: { record: ActivityRecord; onClo
       ],
     }
     txDetail = {
-      title: 'Payment details', status: receiptStatus, amountLabel: 'Amount', amount: amtOf(amount, tokenSymbol), unit: tokenSymbol || 'USDC',
+      title: 'Payment details', status: receiptStatus, amountLabel: 'Amount', amount: amtOf(amount, tokenSymbol), received: type === 'receive', unit: tokenSymbol || 'USDC',
       note: noteText || undefined, pill: shop ? { icon: type === 'receive' ? 'receive' : 'qr', text: type === 'receive' ? 'Received' : (biz?.category ? categoryLabel(biz.category) : '') || 'Shop payment' } : merchantOrderDetail ? { icon: 'list', text: orderWord }
         : viaChat ? { icon: 'chat', text: type === 'send' ? 'Paid' : 'Received' }
         : type === 'send' ? { icon: 'pay', text: 'Paid' } : { icon: 'receive', text: 'Received' },
