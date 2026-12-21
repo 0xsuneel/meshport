@@ -539,6 +539,9 @@ const initialsOf = (s: string) => {
 // Activity row (14 Dec 2026): who it was with (photo, initials or the
 // chain's logo) with a small direction badge; the name in bold and
 // "Received · Today, 11:34 AM" under it; the amount with its token below.
+/** History rows and day headings, 7% smaller than first made (21 Dec 2026). */
+export const ROW_SCALE = 0.93
+
 export function ActivityRow({ record, onSelect, flash, inPanel, isFirst, textScale = 1, timeOnly = false }: {
   record: ActivityRecord; isFirst: boolean; isLast: boolean; onSelect: () => void
   /** The row whose details were just closed - flashes once. */
@@ -560,7 +563,9 @@ export function ActivityRow({ record, onSelect, flash, inPanel, isFirst, textSca
   } = deriveActivityRow(record)
   const rowIcon = activityRowIcon(record)
   const oneLine: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }
-  const fs = (n: number) => n * textScale
+  // Everything 7% smaller than it was (21 Dec 2026): sizes go through z().
+  const z = (n: number) => Math.round(n * ROW_SCALE * 10) / 10
+  const fs = (n: number) => z(n) * textScale
 
   const incoming = isClaim || isReceive || isBulkReceived || isP2PCredit
   const settled = isClaim && /^Settl/.test(title)
@@ -604,35 +609,35 @@ export function ActivityRow({ record, onSelect, flash, inPanel, isFirst, textSca
   const prefix = swapIn ? '+' : amountPrefix === '-' ? '−' : amountPrefix
   const color = swapIn ? 'var(--success-text)' : amountColor
 
-  const circle: React.CSSProperties = { width: 46, height: 46, borderRadius: '50%', display: 'grid', placeItems: 'center', position: 'relative', overflow: 'hidden', boxSizing: 'border-box' }
+  const circle: React.CSSProperties = { width: z(46), height: z(46), borderRadius: '50%', display: 'grid', placeItems: 'center', position: 'relative', overflow: 'hidden', boxSizing: 'border-box' }
 
   return (
     <div {...pressable(onSelect)} data-activity-id={record.id} className={flash ? 'mp-last-opened' : undefined} style={{
-      position: 'relative', display: 'flex', alignItems: 'center', gap: 14, padding: inPanel ? '14px 16px' : '14px 4px', cursor: 'pointer',
+      position: 'relative', display: 'flex', alignItems: 'center', gap: z(14), padding: inPanel ? `${z(14)}px 16px` : `${z(14)}px 4px`, cursor: 'pointer',
     }}>
       {!isFirst && <span aria-hidden style={{ position: 'absolute', top: 0, left: inPanel ? 16 : 4, right: inPanel ? 16 : 4, height: 1, background: 'var(--border)' }} />}
 
-      <div style={{ position: 'relative', width: 46, height: 46, flexShrink: 0 }}>
+      <div style={{ position: 'relative', width: z(46), height: z(46), flexShrink: 0 }}>
         {person ? (
-          <span style={{ ...circle, background: tint, color: iconColor, fontSize: 16, fontWeight: 700 }}>
+          <span style={{ ...circle, background: tint, color: iconColor, fontSize: z(16), fontWeight: 700 }}>
             {initialsOf(name)}
             <UserPhoto name={user} />
           </span>
         ) : chainLogo ? (
           <span style={{ ...circle, background: 'var(--surface)', border: '1px solid var(--border)' }}>
-            <img src={chainLogo} alt="" width={34} height={34} decoding="async" />
+            <img src={chainLogo} alt="" width={z(34)} height={z(34)} decoding="async" />
           </span>
         ) : (
           <span style={{ ...circle, background: tint }}>
-            {isPending ? <ActionIcon name="clock" size={20} color="var(--warning-text)" />
+            {isPending ? <ActionIcon name="clock" size={z(20)} color="var(--warning-text)" />
               : isFailed && !isRecovery ? (
-                <svg width="18" height="18" viewBox="0 0 16 16" fill="none" aria-label="Failed">
+                <svg width={z(18)} height={z(18)} viewBox="0 0 16 16" fill="none" aria-label="Failed">
                   <circle cx="8" cy="8" r="6.2" stroke="var(--danger-text)" strokeWidth="1.4"/>
                   <path d="M6.2 6.2l3.6 3.6M9.8 6.2l-3.6 3.6" stroke="var(--danger-text)" strokeWidth="1.4" strokeLinecap="round"/>
                 </svg>
-              ) : rowIcon ? <ActionIcon name={rowIcon} size={20} color={iconColor} />
+              ) : rowIcon ? <ActionIcon name={rowIcon} size={z(20)} color={iconColor} />
               : (
-                <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
+                <svg width={z(18)} height={z(18)} viewBox="0 0 16 16" fill="none">
                   <path d="M2 8h12M10 5l3 3-3 3" stroke={iconColor} strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
               )}
@@ -640,14 +645,14 @@ export function ActivityRow({ record, onSelect, flash, inPanel, isFirst, textSca
         )}
         {(person || chainLogo) && (
           <span aria-hidden style={{
-            position: 'absolute', right: -3, bottom: -3, width: 20, height: 20, borderRadius: '50%', display: 'grid', placeItems: 'center',
+            position: 'absolute', right: -3, bottom: -3, width: z(20), height: z(20), borderRadius: '50%', display: 'grid', placeItems: 'center',
             background: `color-mix(in srgb, ${badgeColor} 18%, var(--surface))`, boxShadow: '0 0 0 2px var(--surface)',
           }}>
-            {isPending ? <ActionIcon name="clock" size={12} color={badgeColor} />
+            {isPending ? <ActionIcon name="clock" size={z(12)} color={badgeColor} />
               : isFailed && !isRecovery ? (
-                <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke={badgeColor} strokeWidth="1.8" strokeLinecap="round"/></svg>
+                <svg width={z(10)} height={z(10)} viewBox="0 0 10 10" fill="none"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" stroke={badgeColor} strokeWidth="1.8" strokeLinecap="round"/></svg>
               ) : (
-                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" style={{ transform: incoming ? undefined : 'rotate(180deg)' }}>
+                <svg width={z(11)} height={z(11)} viewBox="0 0 12 12" fill="none" style={{ transform: incoming ? undefined : 'rotate(180deg)' }}>
                   <path d="M9.5 2.5 3 9M3 4.2V9h4.8" stroke={badgeColor} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
               )}
@@ -657,7 +662,7 @@ export function ActivityRow({ record, onSelect, flash, inPanel, isFirst, textSca
 
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: fs(16), fontWeight: 650, letterSpacing: '-0.2px', color: 'var(--text-primary)', ...oneLine }}>{name}</div>
-        <div style={{ marginTop: 3, fontSize: fs(13.5), color: 'var(--text-secondary)', ...oneLine }}>
+        <div style={{ marginTop: z(3), fontSize: fs(13.5), color: 'var(--text-secondary)', ...oneLine }}>
           {notDone && <span style={{ color: statusColor, fontWeight: 600 }}>{statusLabel} · </span>}
           {kind ? `${kind} · ` : ''}{timeOnly ? rowWhen(createdAt).replace(/^(Today|Yesterday), /, '') : rowWhen(createdAt)}
         </div>
@@ -674,7 +679,7 @@ export function ActivityRow({ record, onSelect, flash, inPanel, isFirst, textSca
           textDecoration: isFailed && !isRecovery ? 'line-through' : undefined }}>
           {prefix}{money.sign}{money.text}
         </div>
-        <div style={{ marginTop: 3, fontSize: fs(13.5), color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{token}</div>
+        <div style={{ marginTop: z(3), fontSize: fs(13.5), color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{token}</div>
       </div>
     </div>
   )
@@ -687,9 +692,10 @@ export const HISTORY_CARD: React.CSSProperties = {
   boxShadow: '0 1px 2px rgba(0,0,0,0.04), 0 6px 18px -10px rgba(0,0,0,0.18)', padding: '4px 0',
 }
 export function HistoryDay({ label, children }: { label: string; children: React.ReactNode }) {
+  const z = (n: number) => Math.round(n * ROW_SCALE * 10) / 10
   return (
     <section style={{ marginTop: 18 }}>
-      <h3 data-stagger style={{ margin: '0 4px 10px', fontSize: 15, fontWeight: 700, letterSpacing: '-0.2px', color: 'var(--text-primary)' }}>{label}</h3>
+      <h3 data-stagger style={{ margin: `0 4px ${z(10)}px`, fontSize: z(15), fontWeight: 700, letterSpacing: '-0.2px', color: 'var(--text-primary)' }}>{label}</h3>
       <div style={HISTORY_CARD}>{children}</div>
     </section>
   )
