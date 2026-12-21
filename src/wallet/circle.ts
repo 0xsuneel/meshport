@@ -418,31 +418,43 @@ let solanaConnecting: Promise<void> | null = null
 /** Hand this account's Circle Solana wallet to the app, creating it the first time. Never throws. */
 export function connectCircleSolana(address: string): Promise<void> {
   if (!solanaConnecting) {
-    solanaConnecting = connectSolana(address.toLowerCase())
-      .catch(() => { /* tried again next time the wallet opens */ })
+    const steps = { at: 'start' }
+    const started = performance.now()
+    const log = (ok: boolean, error?: string) => void import('@/lib/walletEvents')
+      .then(m => m.logWalletEvent({ event: 'solana', ok, ms: performance.now() - started, detail: steps.at, ...(error ? { error: error.slice(0, 300) } : {}) }))
+      .catch(() => {})
+    solanaConnecting = connectSolana(address.toLowerCase(), steps)
+      .then(connected => { if (steps.at !== 'kept') log(connected) })
+      .catch(e => { log(false, e instanceof Error ? e.message : String(e)) /* tried again next time the wallet opens */ })
       .finally(() => { solanaConnecting = null })
   }
   return solanaConnecting
 }
 
-async function connectSolana(address: string): Promise<void> {
+/** `steps.at`: how far it got (reported with the outcome, wallet_events). */
+async function connectSolana(address: string, steps: { at: string }): Promise<boolean> {
   const s = loadCircleSession()
-  if (!s || s.address !== address || sessionExpired(s)) return
+  if (!s || s.address !== address || sessionExpired(s)) { steps.at = 'no-session'; return false }
   const { setSolanaWallet } = await import('./solana')
-  if (s.solana) { setSolanaWallet(circleSolanaWallet(address, s.solana)); return }
-  const found = await setUpSolanaWallet(s)
-  if (!found) return
+  if (s.solana) { steps.at = 'kept'; setSolanaWallet(circleSolanaWallet(address, s.solana)); return true }
+  const found = await setUpSolanaWallet(s, steps)
+  if (!found) return false
   const now = loadCircleSession()
-  if (!now || now.address !== address) return // signed out meanwhile
+  if (!now || now.address !== address) { steps.at = 'signed-out'; return false }
   saveCircleSession({ ...now, solana: found })
   setSolanaWallet(circleSolanaWallet(address, found))
+  steps.at = 'connected'
+  return true
 }
 
-async function setUpSolanaWallet(auth: { userToken: string; encryptionKey: string }): Promise<{ address: string; walletId: string } | null> {
+async function setUpSolanaWallet(auth: { userToken: string; encryptionKey: string }, steps: { at: string } = { at: '' }): Promise<{ address: string; walletId: string } | null> {
+  steps.at = 'setup'
   const r = await api<{ wallet: CircleWallet | null; challengeId?: string | null }>({ action: 'setup-solana', userToken: auth.userToken })
   if (r.wallet) return { address: r.wallet.address, walletId: r.wallet.id }
-  if (!r.challengeId) return null
+  if (!r.challengeId) { steps.at = 'no-challenge'; return null }
+  steps.at = 'challenge'
   await runChallenge(auth, r.challengeId)
+  steps.at = 'poll'
   for (let i = 0; i < 15; i++) {
     await new Promise(res => setTimeout(res, WALLET_POLL_WAITS_MS[Math.min(i, WALLET_POLL_WAITS_MS.length - 1)]))
     const { wallets } = await api<{ wallets: CircleWallet[] }>({ action: 'wallets', userToken: auth.userToken })

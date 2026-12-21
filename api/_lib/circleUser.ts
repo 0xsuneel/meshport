@@ -224,9 +224,12 @@ export async function handleCircleWallet(req: VercelRequest, res: VercelResponse
   try {
     const r = await runCircleAction(body)
     if (shared.v === false) return tooMany() // over the limit everywhere: drop the answer
+    if (r.status >= 400) console.warn(`[circle-wallet] ${action} refused: ${JSON.stringify(r.json).slice(0, 200)}`)
     return res.status(r.status).json(r.json)
   } catch (e: any) {
     if (shared.v === false) return tooMany()
+    // Circle's answer only (never tokens or the request): what failed and why.
+    console.warn(`[circle-wallet] ${action} failed: ${e instanceof CircleError ? `${e.status} ${e.code ?? ''} ` : ''}${String(e?.message ?? e).slice(0, 300)}`)
     const status = e instanceof CircleError ? (e.status >= 400 && e.status < 600 ? e.status : 502) : 500
     return res.status(status).json({ error: e?.message || 'Circle request failed', code: e?.code ?? null })
   }

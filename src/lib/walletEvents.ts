@@ -10,6 +10,7 @@
 //                open           opening the wallet (unlock / restore): ms, ok, error
 //                resume         back from the background → signing again
 //                sign           one signature: detail = signTypedData / signTransaction / signMessage
+//                solana         connecting the Circle Solana wallet: ok, the step reached (detail), Circle's error
 //                nonce          a transaction number from Circle's SDK that the chain could not run, corrected before signing (wallet/account usableNonce)
 //
 // Never blocks or fails anything: fire-and-forget, dropped when offline or
@@ -17,7 +18,7 @@
 // amounts or passcodes.
 
 export type WalletEvent =
-  | 'startup' | 'open' | 'resume' | 'sign' | 'nonce'
+  | 'startup' | 'open' | 'resume' | 'sign' | 'nonce' | 'solana'
 
 export interface WalletEventInput {
   event: WalletEvent

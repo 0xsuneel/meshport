@@ -3595,7 +3595,7 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
         <textarea id="mt-recipient" ref={recipientRef} rows={1}
           className="flex-1 bg-transparent text-text-primary text-[15px] focus:outline-none placeholder-text-secondary"
           style={{ minWidth: 0, padding: '9px 0', lineHeight: '22px', resize: 'none', overflow: 'hidden', wordBreak: 'break-all', display: 'block', fontFamily: address ? 'ui-monospace, SFMono-Regular, Menlo, monospace' : 'inherit' }}
-          placeholder={`0x… address on ${chain.name}`}
+          placeholder={chain.sdk === 'Solana_Devnet' ? 'Solana address' : `0x… address on ${chain.name}`}
           value={address} onChange={e => handleAddressChange(e.target.value.replace(/\s+/g, ''))}
           onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }}
           spellCheck={false} autoComplete="off" autoCapitalize="off" autoCorrect="off" enterKeyHint="done"
