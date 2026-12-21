@@ -3599,7 +3599,12 @@ export function MultichainTransferPage({ embedded = false, onClose, onFocusChang
       {/* "Send to" with Use my address beside it (small phones: one row less). */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8, minHeight: 28 }}>
         <label htmlFor="mt-recipient" style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-secondary)' }}>Send to</label>
-        {(() => { const mine = chain.sdk === 'Solana_Devnet' ? mySolanaAddress : senderAddress; return !!mine && address !== mine && address.toLowerCase() !== (chain.sdk === 'Solana_Devnet' ? '' : mine.toLowerCase()) })() && (
+        {(() => {
+          // Solana addresses are case-sensitive (base58); EVM ones aren't.
+          const sol = chain.sdk === 'Solana_Devnet'
+          const mine = sol ? mySolanaAddress : senderAddress
+          return !!mine && (sol ? address !== mine : address.toLowerCase() !== mine.toLowerCase())
+        })() && (
           <button onClick={() => handleAddressChange((chain.sdk === 'Solana_Devnet' ? mySolanaAddress : senderAddress)!)} style={{ height: 28, flexShrink: 0, background: 'color-mix(in srgb, var(--brand) 10%, transparent)', border: 'none', borderRadius: 999, padding: '0 12px', cursor: 'pointer', fontSize: 13, fontWeight: 650, color: 'var(--brand-text)' }}>
             Use my address
           </button>
