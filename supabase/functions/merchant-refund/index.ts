@@ -17,9 +17,14 @@
 //     payer as the customer and a refund reference of this payment:
 //     keccak256(id) for the 1st refund, keccak256(`${id}:${n}`) for the
 //     n-th (n >= 2) - see refundRef.
+//     No longer sent by the app (22 Dec 2026); still accepted so a refund
+//     already sent through the contract can be recorded.
 //   route 'chain': from the merchant's USDC on the chain the customer paid
 //     on (the money is still there) - a USDC Transfer on that chain from the
-//     merchant to the payer, sent by MeshPort's relayer (EIP-3009).
+//     merchant to the payer, sent by MeshPort's relayer (EIP-3009). For an
+//     Arc payment (22 Dec 2026, in place of the refunds contract): a plain
+//     USDC send on Arc from the merchant's wallet to the payer, read from its
+//     native Transfer log (EIP-7708 system emitter, 18 decimals).
 //   route 'cctp': from the merchant's Arc balance to the payer's wallet on the
 //     chain they paid from, over Circle CCTP (16 Dec) - for a payment that
 //     came in over CCTP straight to Arc, or was settled to Arc. The merchant
@@ -57,6 +62,9 @@ const jsonFor = (req: Request, body: unknown, status = 200) =>
 
 // MeshPortRefunds, deployed with Arc Studio (override with MESHPORT_REFUNDS_CONTRACT).
 const REFUNDS_CONTRACT = (Deno.env.get('MESHPORT_REFUNDS_CONTRACT') || '0x53e5c71290dc5147089b7b40679f3d6a164c8c2b').toLowerCase()
+// Arc: every USDC movement emits a standard Transfer log from this system
+// emitter, in 18 decimals - https://docs.arc.io/arc/references/usdc-system-events
+const ARC_NATIVE_EMITTER = '0xfffffffffffffffffffffffffffffffffffffffe'
 
 const DRPC_KEY = Deno.env.get('DRPC_KEY') ?? ''
 // The customer's push ("Refund from …"), sent through the app's /api/push.
@@ -262,8 +270,8 @@ Deno.serve(async (req: Request) => {
   // USDC transfer on that chain, or from Arc to that chain over CCTP.
   const fromArc = target.chain === 'Arc_Testnet'
   if (route === 'contract' && !fromArc) return jsonFor(req, { error: 'This payment came in on another chain - refund it on that chain' }, 422)
-  if (route !== 'contract' && fromArc) return jsonFor(req, { error: 'This payment came in on Arc - refund it on Arc' }, 422)
-  if (route !== 'contract' && !CHAIN_RPCS[target.chain]) return jsonFor(req, { error: 'Refunds on this chain are not available' }, 422)
+  if (route === 'cctp' && fromArc) return jsonFor(req, { error: 'This payment came in on Arc - refund it on Arc' }, 422)
+  if (route !== 'contract' && !fromArc && !CHAIN_RPCS[target.chain]) return jsonFor(req, { error: 'Refunds on this chain are not available' }, 422)
   if (route === 'cctp' && CCTP_DOMAINS[target.chain] === undefined) return jsonFor(req, { error: 'Refunds from Arc to this chain are not available' }, 422)
 
   // Only a person's own wallet: a contract (exchange, bridge, smart account)
@@ -289,7 +297,7 @@ Deno.serve(async (req: Request) => {
   if (remaining + 1e-9 < MIN_REFUND) return jsonFor(req, { error: 'This payment is already fully refunded' }, 422)
 
   // Read the refund (on Arc - the contract or the CCTP burn - or on the payment's chain for route 'chain').
-  const txRpcs = route === 'chain' ? (CHAIN_RPCS[target.chain] ?? []) : ARC_RPCS
+  const txRpcs = route === 'chain' && !fromArc ? (CHAIN_RPCS[target.chain] ?? []) : ARC_RPCS
   let receipt: any = null
   for (let i = 0; i < 6 && !receipt; i++) {
     receipt = await rpc('eth_getTransactionReceipt', [txHash], txRpcs).catch(() => null)
@@ -321,7 +329,16 @@ Deno.serve(async (req: Request) => {
           found = { amount: Number(a.amount) / 1e18, reason: a.reason }
         }
       }
-      if (route === 'chain' && addr === CHAIN_USDC[target.chain] && log.topics?.[0] === TRANSFER_TOPIC) {
+      // A plain USDC send on Arc: its native Transfer log (USDC has 18 decimals there).
+      if (route === 'chain' && fromArc && addr === ARC_NATIVE_EMITTER && log.topics?.[0] === TRANSFER_TOPIC) {
+        const from = ('0x' + String(log.topics[1]).slice(-40)).toLowerCase()
+        const to = ('0x' + String(log.topics[2]).slice(-40)).toLowerCase()
+        if (from === merchantWallet && to === customerWallet && String(receipt.from).toLowerCase() === merchantWallet) {
+          if (found) return jsonFor(req, { error: 'This transaction holds more than one transfer to the customer - record a single refund transfer' }, 422)
+          found = { amount: Number(BigInt(log.data)) / 1e18, reason: String(b.reason ?? '').slice(0, 140) }
+        }
+      }
+      if (route === 'chain' && !fromArc && addr === CHAIN_USDC[target.chain] && log.topics?.[0] === TRANSFER_TOPIC) {
         const from = ('0x' + String(log.topics[1]).slice(-40)).toLowerCase()
         const to = ('0x' + String(log.topics[2]).slice(-40)).toLowerCase()
         if (from === merchantWallet && to === customerWallet) {
@@ -389,7 +406,7 @@ Deno.serve(async (req: Request) => {
       } else {
         await db.from('activity').upsert({
           wallet_address: wallet, user_id: target.customerUserId ?? undefined, tx_hash: recvHash, activity_type: 'receive', status: 'completed',
-          amount: found.amount, usd_value: found.amount, token_symbol: 'USDC', counterparty_address: REFUNDS_CONTRACT,
+          amount: found.amount, usd_value: found.amount, token_symbol: 'USDC', counterparty_address: route === 'contract' ? REFUNDS_CONTRACT : merchantWallet,
           explorer_url: `https://explorer.testnet.arc.io/tx/${txHash}`, metadata: { ...refundMeta, source: 'merchant-refund' },
         }, { onConflict: 'tx_hash,wallet_address', ignoreDuplicates: true })
       }
@@ -417,7 +434,7 @@ Deno.serve(async (req: Request) => {
     await db.from('notifications').insert({
       user_id: target.customerUserId, type: 'merchant_refund', read: false,
       title: `Refund from ${target.merchantName || 'a business'}`,
-      message: `${usd(found.amount)} USDC was refunded${target.orderNumber ? ` for ${orderDisplay(target.orderNumber)}` : ''}${route !== 'contract' ? ` on ${target.chain.replace(/_(Sepolia|Testnet|Fuji)$/, '').replace(/_/g, ' ')}` : ''}${found.reason ? ` · ${found.reason}` : ''}`,
+      message: `${usd(found.amount)} USDC was refunded${target.orderNumber ? ` for ${orderDisplay(target.orderNumber)}` : ''}${!fromArc ? ` on ${target.chain.replace(/_(Sepolia|Testnet|Fuji)$/, '').replace(/_/g, ' ')}` : ''}${found.reason ? ` · ${found.reason}` : ''}`,
     }).then(() => {}, () => {})
   }
   return jsonFor(req, { refund: row })

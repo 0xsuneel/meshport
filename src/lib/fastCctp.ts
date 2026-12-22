@@ -209,7 +209,14 @@ const ARC_CHAIN_ID = CIRCLE.arcChainId
 /** Gas the relayer's router call uses, at most (simulated 3 Nov: ~210k); the fee is this × today's gas price. */
 export const ROUTER_TRANSFER_GAS = 300_000n
 const ROUTER_AUTH_WINDOW_SEC = 60 * 60
+/**
+ * MeshPortRouter on Arc is no longer used (22 Dec 2026): Transfer out of Arc
+ * always takes the direct path (approve + depositForBurn signed on this
+ * device; Arc gas is USDC), with no MeshPort fee. VITE_ARC_ROUTER is ignored.
+ */
+export const ARC_ROUTER_ENABLED = false
 export function arcRouterAddress(): Hex | null {
+  if (!ARC_ROUTER_ENABLED) return null
   const r = String((import.meta.env.VITE_ARC_ROUTER as string | undefined) ?? '').trim()
   return /^0x[0-9a-fA-F]{40}$/.test(r) ? r as Hex : null
 }

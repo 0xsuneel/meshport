@@ -9,7 +9,7 @@ import { arcExplorerTxUrl } from '@/lib/chainExplorers'
 import { Info } from 'lucide-react'
 import { useAuthStore } from '@/store'
 import {
-  fetchUserPoints, claimPointsAsUSDC, fetchPendingClaim, fetchClaimsHistory, fetchPointHistory,
+  fetchUserPoints, claimPointsAsUSDC, REWARD_CLAIMS_ENABLED, fetchPendingClaim, fetchClaimsHistory, fetchPointHistory,
   fetchDailyClaimedPoints, getDailyClaimedOnChain, getDailyLimit, rewardsUserId, REWARD_TASKS, rewardTaskOf, pointsToUSDC, MIN_CLAIM_POINTS, MAX_DAILY_POINTS,
 } from '@/lib/rewards'
 import { timeAgo, formatAmount } from '@/lib/utils'
@@ -361,12 +361,12 @@ export function RewardsPage() {
 
   const dailyRemaining = Math.max(0, dailyLimit - dailyClaimedPoints)
   const maxClaimable = Math.min(totalPoints, dailyRemaining, dailyLimit)
-  const canOpenClaim = !!userId && !!walletAddress && maxClaimable >= MIN_CLAIM_POINTS && !loading && fresh
+  const canOpenClaim = REWARD_CLAIMS_ENABLED && !!userId && !!walletAddress && maxClaimable >= MIN_CLAIM_POINTS && !loading && fresh
   // The tile's Claim badge shows from the numbers on screen (cached ones
   // included), so it doesn't pop in once this visit's read lands (6 Dec
   // 2026: it flickered on every open). The sheet it opens still waits for
   // fresh numbers before a claim can start (canOpenClaim).
-  const showClaimBadge = !!userId && !!walletAddress && maxClaimable >= MIN_CLAIM_POINTS && !loading
+  const showClaimBadge = REWARD_CLAIMS_ENABLED && !!userId && !!walletAddress && maxClaimable >= MIN_CLAIM_POINTS && !loading
   const typedPoints = parseInt(claimInput || '0', 10) || 0
   const claimOk = typedPoints >= MIN_CLAIM_POINTS && typedPoints <= maxClaimable
 
@@ -475,7 +475,7 @@ export function RewardsPage() {
   // The old points card and daily-task list are gone (18 Nov 2026: the
   // scratch-card page above). What's left of them: a claim that didn't
   // finish holds its points - a note to finish it.
-  const hero = pendingClaim && !claiming ? (
+  const hero = pendingClaim && !claiming && REWARD_CLAIMS_ENABLED ? (
     <div role="status" style={{ margin: isDesktop ? 0 : '18px 14px 0', padding: '12px 14px', borderRadius: 18, background: 'var(--surface)', border: '1px solid var(--soft-edge)', boxShadow: 'var(--soft-card)', display: 'flex', alignItems: 'center', gap: 10 }}>
       <div style={{ flex: 1, minWidth: 0, fontSize: 13, lineHeight: 1.4, color: 'var(--text-secondary)' }}>
         A claim of <b style={{ color: 'var(--text-primary)' }}>${formatAmount(pointsToUSDC(pendingClaim.points))} USDC</b> didn't finish - it's safe. Finish it to get it in your wallet.
@@ -621,7 +621,7 @@ export function RewardsPage() {
     <AnimatePresence>
       {showUsdc && (
         <PointsConvertPage key="rw-usdc" usdcMicro={usdcMicro} lifetime={`${fmtUsdcMicro(usdcLifetime)} USDC`} totalPoints={usdcPts} maxClaimable={usdcMax} dailyRemaining={dailyRemaining}
-          canConvert={!!userId && !!walletAddress && fresh && usdcMax >= MIN_CLAIM_POINTS} claiming={claiming} loading={loading}
+          canConvert={REWARD_CLAIMS_ENABLED && !!userId && !!walletAddress && fresh && usdcMax >= MIN_CLAIM_POINTS} claiming={claiming} loading={loading}
           onConvert={() => claimUsdc(usdcClaimPoints(usdcMicro, dailyLimit))} dailyLimit={dailyLimit} onClose={() => setShowUsdc(false)}
           onHistory={() => navigate('/activity?filter=rewards&rewards=earned')}
           historyCount={usdcWins.length}

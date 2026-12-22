@@ -8,7 +8,7 @@ import { ArrowLeft, ChevronsRight, History, Info, Gift } from 'lucide-react'
 import { useBackLayer } from '@/lib/backLayers'
 import { PAGE_TRANSITION } from '@/lib/motion'
 import { formatAmount } from '@/lib/utils'
-import { pointsToUSDC, MIN_CLAIM_POINTS, MAX_DAILY_POINTS } from '@/lib/rewards'
+import { pointsToUSDC, MIN_CLAIM_POINTS, MAX_DAILY_POINTS, REWARD_CLAIMS_ENABLED, REWARD_CLAIMS_PAUSED_TEXT } from '@/lib/rewards'
 
 const GOLD = '#A87B17'
 
@@ -141,6 +141,10 @@ export function PointsConvertPage({
                     {U ? (usdcMicro! > 0 ? `Win ${usd(toFirst)} more to move it` : 'Scratch cards to win USDC') : `${toFirst} more points to convert`}
                   </div>
                 </div>
+              ) : !REWARD_CLAIMS_ENABLED ? (
+                <div style={{ padding: '18px 12px', borderRadius: 999, background: 'color-mix(in srgb, var(--text-primary) 6%, transparent)', fontSize: 14, fontWeight: 700, color: 'var(--text-secondary)' }}>
+                  {REWARD_CLAIMS_PAUSED_TEXT}
+                </div>
               ) : capHit ? (
                 <div style={{ padding: '18px 12px', borderRadius: 999, background: 'color-mix(in srgb, var(--text-primary) 6%, transparent)', fontSize: 14, fontWeight: 700, color: 'var(--text-secondary)' }}>
                   Today's limit reached - {U ? 'move it' : 'convert'} again after 00:00 UTC
@@ -149,7 +153,7 @@ export function PointsConvertPage({
                 <SlideToConfirm label={U ? 'Slide to move to your wallet' : 'Slide to convert to USDC'} disabled={!canConvert} busy={claiming} onConfirm={onConvert} />
               )}
             </div>
-            {toFirst === 0 && !capHit && (
+            {toFirst === 0 && !capHit && REWARD_CLAIMS_ENABLED && (
               <div style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 10 }}>
                 {U ? `Moves ${usd(maxClaimable)} USDC to your main balance · no passcode`
                   : `Converts ${maxClaimable.toLocaleString()} pts → ${usd(maxClaimable)} USDC to your wallet · no passcode`}

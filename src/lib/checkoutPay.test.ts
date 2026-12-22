@@ -1,29 +1,26 @@
 import { describe, it, expect, vi } from 'vitest'
-import { decodeFunctionData, encodeAbiParameters, pad, type Hex } from 'viem'
+import { encodeAbiParameters, pad, type Hex } from 'viem'
 
-// Order payments through MeshPortCheckout (contracts/MeshPortCheckout.sol):
-// the app sends the full price to the contract with the merchant and order
-// reference; merchant-pay reads the Paid event back (full price, real payer).
+// MeshPortCheckout is no longer used for new payments (22 Dec 2026): an order
+// goes through Arc's Memo contract even if a checkout address is still set.
+// merchant-pay still reads payments made through it before (Paid event).
 const CHECKOUT = '0x00000000000000000000000000000000000c0c0a'
 vi.stubEnv('VITE_MESHPORT_CHECKOUT', CHECKOUT)
 const { payTx } = await import('./arcService')
-const { orderMemoId } = await import('./arcMemo')
+const { orderMemoId, ARC_MEMO_CONTRACT, memoTransferData } = await import('./arcMemo')
 const { checkoutPaid, CHECKOUT_PAID_TOPIC } = await import('../../supabase/functions/merchant-pay/checkout')
 
 const MERCHANT = '0x1111111111111111111111111111111111111111' as Hex
 const PAYER = '0x2222222222222222222222222222222222222222' as Hex
-const ABI = [{ type: 'function', name: 'pay', stateMutability: 'payable', outputs: [], inputs: [{ name: 'merchant', type: 'address' }, { name: 'orderRef', type: 'bytes32' }] }] as const
 
-describe('order payment through MeshPortCheckout', () => {
-  it('an order: the full price to the contract, naming the merchant and the order; the intent names the contract', () => {
+describe('order payments after MeshPortCheckout', () => {
+  it('an order goes through Arc\'s Memo contract, not the checkout, and pays the merchant directly', () => {
     const tx = payTx('USDC', MERCHANT, 25, { code: 'ABC123', label: 'Order #7' }) as any
-    expect(tx.to).toBe(CHECKOUT)
-    expect(tx.value).toBe(25n * 10n ** 18n)
-    expect(tx.intentRecipient).toBe(CHECKOUT)
-    expect(tx.callTarget).toBeNull()
-    const { args } = decodeFunctionData({ abi: ABI, data: tx.data })
-    expect(String(args[0]).toLowerCase()).toBe(MERCHANT.toLowerCase())
-    expect(args[1]).toBe(orderMemoId('ABC123'))
+    expect(tx.to).toBe(ARC_MEMO_CONTRACT)
+    expect(tx.to).not.toBe(CHECKOUT)
+    expect(tx.value).toBeUndefined()
+    expect(tx.intentRecipient).toBeUndefined()
+    expect(tx.data).toBe(memoTransferData(MERCHANT, 25, { code: 'ABC123', label: 'Order #7' }))
   })
 
   it('no fee on plain Pay: without an order it is a normal send to the person', () => {

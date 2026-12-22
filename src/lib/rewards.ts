@@ -43,6 +43,13 @@ export const MAX_DAILY_TX        = 10
 // ever changed for real, change it on the contract FIRST (scheduleSetConversionRate,
 // then setConversionRate once the 2-day timelock has passed), then update this
 // constant - never the other way round.
+/**
+ * Claims through MeshPortRewards are off (22 Dec 2026): the contract is no
+ * longer used. Points and scratch-card USDC are still earned and kept in
+ * Supabase; only moving them to the wallet is paused.
+ */
+export const REWARD_CLAIMS_ENABLED = false
+export const REWARD_CLAIMS_PAUSED_TEXT = 'Claiming is paused for now - your balance is kept'
 export const USDC_PER_1000_PTS   = 0.5      // 0.5 USDC per 1000 points (matches contract)
 export const MIN_CLAIM_POINTS    = 100       // minimum points per claim
 // NEW (2026-09-17, explicit product requirement): maximum points redeemable
@@ -226,6 +233,7 @@ export async function claimPointsAsUSDC(params: {
   /** Progress for the claim screen: called as each real step finishes. */
   onStep?: (step: 'check' | 'approve' | 'send') => void
 }): Promise<{ txHash: string | null; usdcReceived: number; error: string | null }> {
+  if (!REWARD_CLAIMS_ENABLED) return { txHash: null, usdcReceived: 0, error: REWARD_CLAIMS_PAUSED_TEXT }
   const { userId, username, walletAddress, signer } = params
   const source = params.source === 'usdc' ? 'usdc' : 'points'
   let points = params.points

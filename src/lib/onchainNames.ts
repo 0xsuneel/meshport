@@ -1,6 +1,7 @@
 // src/lib/onchainNames.ts
 //
-// On-chain usernames (MeshPortNames on Arc testnet, foundry/src/MeshPortNames.sol).
+// On-chain usernames (MeshPortNames on Arc testnet, foundry/src/MeshPortNames.sol)
+// - turned off on 22 Dec 2026 (ONCHAIN_NAMES_ENABLED): usernames are Supabase-only.
 //
 // Sign-up starts with a choice - personal account or business - kept here
 // for the rest of the flow. After the username is saved in Supabase as before, the
@@ -60,6 +61,13 @@ export function clearAuthIntent() {
 
 const KIND_INDEX: Record<AccountKind, number> = { personal: 0, business: 1 }
 
+/**
+ * The on-chain copy of usernames (MeshPortNames) is off (22 Dec 2026):
+ * usernames live in Supabase only, which is where every lookup already reads
+ * them. Nothing is signed or sent; sign-up and Home skip this step.
+ */
+export const ONCHAIN_NAMES_ENABLED = false
+
 export type OnchainNameResult =
   | { status: 'registered' | 'pending'; txHash?: string }
   | { status: 'failed' | 'unavailable' | 'no-key'; error?: string }
@@ -74,6 +82,7 @@ export async function registerNameOnchain(p: {
   kind: AccountKind
   displayName?: string
 }): Promise<OnchainNameResult> {
+  if (!ONCHAIN_NAMES_ENABLED) return { status: 'unavailable' }
   const { useAuthStore } = await import('@/store')
   const account = useAuthStore.getState().signer
   if (!account) return { status: 'no-key' }
@@ -130,6 +139,7 @@ export async function onchainNameStatus(walletAddress: string): Promise<string> 
  *  predates registration): register it now, once per session, in the
  *  background. Needs the wallet key on this device - otherwise next time. */
 export async function ensureNameOnchain(walletAddress: string, name: string, kind: AccountKind): Promise<void> {
+  if (!ONCHAIN_NAMES_ENABLED) return
   const key = `meshport_name_onchain_tried:${walletAddress.toLowerCase()}`
   // A name confirmed on-chain stays there: once seen, never ask again (this
   // was a name-register call on every session of every user).

@@ -9,7 +9,7 @@ import type { WalletAccount } from '@/wallet'
 import { arcJsonTransport, arcRpcJson, directSendHedge, SEND_HEDGE_MS } from './arc'
 import { ARC, ARC_TOKENS, ARC_CHAIN_INLINE as REGISTRY_ARC_CHAIN_INLINE } from '@/blockchain/chains'
 import { isSlowNetwork } from './connectivity'
-import { ARC_MEMO_CONTRACT, memoTransferData, checkoutAddress, checkoutPayData, type OrderMemo } from './arcMemo'
+import { ARC_MEMO_CONTRACT, memoTransferData, type OrderMemo } from './arcMemo'
 
 // ─── Chain/token constants re-exported from the shared registry ─────────────
 // Definitions moved to src/blockchain/chains.ts (Phase 0 of
@@ -155,15 +155,9 @@ export function payTx(token: PayToken, destination: `0x${string}`, amount: numbe
     const amountAtomic = BigInt(Math.round(amount * 1_000_000)) * (10n ** 12n)
     // An order payment goes through Arc's Memo contract with the order attached
     // (the USDC still moves from the payer to `destination`).
+    // (MeshPortCheckout is no longer used, 22 Dec 2026: no merchant fee; the
+    // server still reads payments made through it before.)
     if (memo) {
-      // Through MeshPortCheckout when it's deployed: the full price is the
-      // transaction's value, sent to the contract, which pays the merchant
-      // (minus MeshPort's fee) in the same transaction. The pay-intent names
-      // the contract as the recipient - that is where the payer's USDC goes.
-      const checkout = checkoutAddress()
-      if (checkout) {
-        return { to: checkout, value: amountAtomic, data: checkoutPayData(destination, memo), amountAtomic, decimals: 18, isNative: true, tokenAddress: null, callTarget: null, intentRecipient: checkout as string }
-      }
       return { to: ARC_MEMO_CONTRACT as `0x${string}`, value: undefined, data: memoTransferData(destination, amount, memo), amountAtomic, decimals: 18, isNative: true, tokenAddress: null, callTarget: ARC_MEMO_CONTRACT as string }
     }
     return { to: destination, value: amountAtomic, data: undefined, amountAtomic, decimals: 18, isNative: true, tokenAddress: null, callTarget: null }
@@ -199,7 +193,7 @@ async function runPreflight(token: PayToken, sender: `0x${string}`, destination:
       isNative: tx.isNative,
       tokenAddress: tx.tokenAddress,
       tokenSymbol: token,
-      recipientAddress: ('intentRecipient' in tx && tx.intentRecipient) || destination,
+      recipientAddress: destination,
       recipientUsername: recipientUsername ?? null,
       callTarget: tx.callTarget,
     }),

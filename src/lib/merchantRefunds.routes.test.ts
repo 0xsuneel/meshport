@@ -57,3 +57,19 @@ describe('the Arc refund is the burn the server checks', () => {
     expect(server).toMatch(/Number\(a\.amount - a\.maxFee\) \/ 1e6/)
   })
 })
+
+describe('an Arc refund is a plain USDC send (no refunds contract)', () => {
+  const client = readFileSync(new URL('./merchantRefunds.ts', import.meta.url), 'utf8')
+  const server = readFileSync(new URL('../../supabase/functions/merchant-refund/index.ts', import.meta.url), 'utf8')
+  it('the app sends USDC straight to the payer and records it as route chain', () => {
+    expect(client).toContain("sendArcTx(account, p.customer as Hex, '0x', value")
+    expect(client).not.toMatch(/sendArcTx\(account, REFUNDS_CONTRACT/)
+  })
+  it('the server reads the native Transfer from this merchant to the payer, 18 decimals', () => {
+    expect(server).toMatch(/route === 'chain' && fromArc && addr === ARC_NATIVE_EMITTER/)
+    expect(server).toMatch(/from === merchantWallet && to === customerWallet && String\(receipt\.from\)\.toLowerCase\(\) === merchantWallet/)
+    expect(server).toMatch(/Number\(BigInt\(log\.data\)\) \/ 1e18/)
+    // CCTP is still never allowed for an Arc payment.
+    expect(server).toMatch(/route === 'cctp' && fromArc/)
+  })
+})

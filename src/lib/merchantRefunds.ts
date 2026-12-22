@@ -8,7 +8,9 @@
 //            the payer, signed here and submitted by MeshPort's relayer
 //            (/api/bridge-relay), so no gas token is needed. The relayer only
 //            sends it for a real, unrefunded payment from that wallet.
-//   'arc'    on Arc through the MeshPortRefunds contract (written, tested and
+//   'arc'    on Arc: a plain USDC send from the merchant's wallet to the payer
+//            (22 Dec 2026), recorded as route 'chain' on Arc. Before that:
+//            through the MeshPortRefunds contract (written, tested and
 //            deployed with Arc Studio): refund(paymentRef, customer, reason)
 //            with the USDC as the transaction value. The contract takes one
 //            refund per reference per merchant, so refund n of a payment uses
@@ -280,7 +282,6 @@ export async function refundPayment(p: {
   if (!offArc && (p.route === 'chain' || p.route === 'cctp')) throw new Error('This payment came in on Arc - refund it on Arc')
   if (p.route === 'cctp' && !canRefundFromArc(p.chain)) throw new Error(`Refunds from Arc to ${p.chain} aren't available - refund from your USDC there`)
   const target = p.paymentId.startsWith('rcpt_') ? { receiptId: p.paymentId.slice(5) } : { paymentId: p.paymentId }
-  const refId = target.receiptId ?? target.paymentId!
   const account = p.signer
   const publicClient = createPublicClient({ transport: arcTransport({ retryCount: 3, timeout: 30000 }), pollingInterval: 250 })
   const balance = await publicClient.getBalance({ address: account.address }) // 18 decimals
@@ -300,14 +301,15 @@ export async function refundPayment(p: {
 
   const value = BigInt(Math.round(p.amount * 1e6)) * 10n ** 12n // Arc native USDC has 18 decimals
   if (balance < value) throw new Error('Not enough USDC on Arc for this refund')
-  // The next unused reference for this payment on the contract (refund 1, 2, …).
-  const n = await nextRefundNo(publicClient, account.address, refId)
-  const data = encodeFunctionData({ abi: ABI, functionName: 'refund', args: [refundRef(refId, n), p.customer as Hex, reason] })
-  const keep = (h: string) => keepUnsaved({ key: target.paymentId ?? `rcpt_${target.receiptId}`, target, txHash: h, route: 'contract', reason, amount: p.amount, at: Date.now() })
-  const hash = await sendArcTx(account, REFUNDS_CONTRACT, data, value, h => { void recordSent(target, h, 'contract', reason, p.amount).catch(() => {}) }, keep).catch((e: Error) => {
-    throw new Error(/AlreadyRefunded/i.test(e.message) ? 'Another refund of this payment just went through - check it and try again' : /insufficient/i.test(e.message) ? 'Not enough USDC on Arc for this refund' : e.message)
+  // A plain USDC send on Arc from the merchant's wallet to the payer (22 Dec
+  // 2026, in place of the MeshPortRefunds contract). merchant-refund reads its
+  // Transfer log and records it as route 'chain' on Arc; the database and the
+  // server keep all refunds of a payment within the payment.
+  const keep = (h: string) => keepUnsaved({ key: target.paymentId ?? `rcpt_${target.receiptId}`, target, txHash: h, route: 'chain', reason, amount: p.amount, at: Date.now() })
+  const hash = await sendArcTx(account, p.customer as Hex, '0x', value, h => { void recordSent(target, h, 'chain', reason, p.amount).catch(() => {}) }, keep).catch((e: Error) => {
+    throw new Error(/insufficient/i.test(e.message) ? 'Not enough USDC on Arc for this refund' : e.message)
   })
-  return recordSent(target, hash, 'contract', reason, p.amount)
+  return recordSent(target, hash, 'chain', reason, p.amount)
 }
 
 // ── Who can be refunded ───────────────────────────────────────────────────
