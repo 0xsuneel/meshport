@@ -835,16 +835,15 @@ contract P2PMeshportEscrowV3 is ReentrancyGuard {
         RoleAction action;
         address target;
         uint256 signerIndex; // only meaningful for RotateSigner — which of the 3 fixed slots (0/1/2) to replace
-        uint256 confirmations;
+        uint256 confirmations; // as of the last confirmation; getRoleProposal() returns the live count
         bool executed;
         bool cancelled;
-        // 0 until 2-of-3 confirmations are reached; then set EXACTLY ONCE
-        // to (confirmation-time + TIMELOCK_DELAY) and never touched again
-        // by any function — not by a 3rd/4th confirmation, not by any
-        // other role manager action. This is what makes "no one can
-        // shorten or extend the delay" a structural fact rather than a
-        // convention: there is no code path that writes to this field a
-        // second time for the same proposal.
+        // 0 until 2-of-3 confirmations are reached; then set to
+        // (confirmation-time + TIMELOCK_DELAY). A 3rd confirmation never
+        // moves it, and nothing can shorten it. The one case where it is
+        // set again: a confirming signer was rotated out, which took the
+        // proposal back below 2 current confirmations, and a new
+        // confirmation then approved it afresh, so the full delay restarts.
         uint256 executableAfter;
     }
 
@@ -925,8 +924,12 @@ contract P2PMeshportEscrowV3 is ReentrancyGuard {
      * only succeed once TIMELOCK_DELAY has elapsed since this moment).
      * Extra confirmations beyond the threshold (a 3rd signer, etc.) are
      * harmless no-ops as far as the timelock goes — executableAfter is
-     * only ever set once, on the confirmation that FIRST reaches the
-     * threshold, and is never overwritten afterward.
+     * only set by a confirmation that REACHES the threshold.
+     *
+     * SECURITY FIX (stale confirmations): only CURRENT signers'
+     * confirmations count, here and again at execution. A confirmation from
+     * a signer who was rotated out used to keep counting, so a removed
+     * (e.g. compromised) signer's proposal needed only one more vote.
      */
     function confirmRoleChange(uint256 proposalId) external onlyRoleManagerSigner onlyExistingProposal(proposalId) {
         RoleProposal storage p = roleProposals[proposalId];
@@ -935,13 +938,29 @@ contract P2PMeshportEscrowV3 is ReentrancyGuard {
         _confirmRoleProposal(proposalId);
     }
 
+    /// How many of the 3 current signers are marked in `voted`.
+    function _countCurrentSigners(mapping(address => bool) storage voted) internal view returns (uint256 count) {
+        for (uint256 i = 0; i < 3; i++) {
+            if (voted[roleManagerSigners[i]]) count++;
+        }
+    }
+
+    /// When the proposal becomes executable, or 0 if it is not approved by 2 current signers.
+    function _approvedExecutableAfter(uint256 proposalId) internal view returns (uint256) {
+        if (_countCurrentSigners(roleProposalConfirmedBy[proposalId]) < ROLE_CONFIRMATIONS_REQUIRED) return 0;
+        return roleProposals[proposalId].executableAfter;
+    }
+
     function _confirmRoleProposal(uint256 proposalId) internal {
         RoleProposal storage p = roleProposals[proposalId];
         require(!roleProposalConfirmedBy[proposalId][msg.sender], "P2PEscrowV3: already confirmed by this signer");
         roleProposalConfirmedBy[proposalId][msg.sender] = true;
-        p.confirmations += 1;
-        emit RoleProposalConfirmed(proposalId, msg.sender, p.confirmations);
-        if (p.confirmations >= ROLE_CONFIRMATIONS_REQUIRED && p.executableAfter == 0) {
+        uint256 count = _countCurrentSigners(roleProposalConfirmedBy[proposalId]);
+        p.confirmations = count;
+        emit RoleProposalConfirmed(proposalId, msg.sender, count);
+        // `count == REQUIRED` means this confirmation crossed the threshold,
+        // including a re-approval after a rotation, which restarts the delay.
+        if (count >= ROLE_CONFIRMATIONS_REQUIRED && (p.executableAfter == 0 || count == ROLE_CONFIRMATIONS_REQUIRED)) {
             p.executableAfter = block.timestamp + TIMELOCK_DELAY;
             emit RoleProposalApproved(proposalId, p.executableAfter);
         }
@@ -957,16 +976,17 @@ contract P2PMeshportEscrowV3 is ReentrancyGuard {
      * only trigger the already-approved, already-timestamped change.
      *
      * A single role manager signer calling this alone is not a bypass of
-     * 2-of-3 — the 2-of-3 requirement was already satisfied back when
-     * executableAfter was set; this step only checks TIME has passed, not
-     * authorization again.
+     * 2-of-3 — 2 signers who are still signers now must have confirmed.
+     * If a confirmer was rotated out during the timelock, the proposal is
+     * no longer approved until another current signer confirms it.
      */
     function executeRoleProposal(uint256 proposalId) external onlyRoleManagerSigner onlyExistingProposal(proposalId) {
         RoleProposal storage p = roleProposals[proposalId];
         require(!p.executed, "P2PEscrowV3: proposal already executed");
         require(!p.cancelled, "P2PEscrowV3: proposal was cancelled");
-        require(p.executableAfter != 0, "P2PEscrowV3: proposal has not reached required confirmations yet");
-        require(block.timestamp >= p.executableAfter, "P2PEscrowV3: timelock has not elapsed yet");
+        uint256 executableAfter = _approvedExecutableAfter(proposalId);
+        require(executableAfter != 0, "P2PEscrowV3: proposal has not reached required confirmations yet");
+        require(block.timestamp >= executableAfter, "P2PEscrowV3: timelock has not elapsed yet");
         _executeRoleProposal(proposalId);
     }
 
@@ -991,15 +1011,12 @@ contract P2PMeshportEscrowV3 is ReentrancyGuard {
         RoleProposal storage p = roleProposals[proposalId];
         require(!p.executed, "P2PEscrowV3: proposal already executed");
         require(!p.cancelled, "P2PEscrowV3: already cancelled");
-        require(p.executableAfter == 0, "P2PEscrowV3: proposal already approved, cannot cancel");
+        require(_approvedExecutableAfter(proposalId) == 0, "P2PEscrowV3: proposal already approved, cannot cancel");
         require(!roleProposalConfirmedBy[proposalId][msg.sender], "P2PEscrowV3: confirmer cannot cancel their own confirmation");
         require(!roleProposalCancelVotedBy[proposalId][msg.sender], "P2PEscrowV3: already voted to cancel");
         roleProposalCancelVotedBy[proposalId][msg.sender] = true;
 
-        uint256 votes = 0;
-        for (uint256 i = 0; i < 3; i++) {
-            if (roleProposalCancelVotedBy[proposalId][roleManagerSigners[i]]) votes++;
-        }
+        uint256 votes = _countCurrentSigners(roleProposalCancelVotedBy[proposalId]);
         emit RoleProposalCancelVoted(proposalId, msg.sender, votes);
         if (votes >= ROLE_CANCEL_VOTES_REQUIRED) {
             p.cancelled = true;
@@ -1078,17 +1095,19 @@ contract P2PMeshportEscrowV3 is ReentrancyGuard {
         emit RoleProposalExecuted(proposalId);
     }
 
+    /// confirmations and executableAfter reflect CURRENT signers only: if a confirmer was rotated out and fewer than 2 remain, executableAfter reads 0 (pending again).
     function getRoleProposal(uint256 proposalId) external view returns (
         RoleAction action, address target, uint256 signerIndex, uint256 confirmations, bool executed, bool cancelled, uint256 executableAfter
     ) {
         RoleProposal storage p = roleProposals[proposalId];
-        return (p.action, p.target, p.signerIndex, p.confirmations, p.executed, p.cancelled, p.executableAfter);
+        return (p.action, p.target, p.signerIndex, _countCurrentSigners(roleProposalConfirmedBy[proposalId]), p.executed, p.cancelled, _approvedExecutableAfter(proposalId));
     }
 
     /// True only once 2-of-3 has been reached AND the 2-hour timelock has elapsed AND it hasn't already been executed or cancelled — i.e. exactly when executeRoleProposal() would succeed.
     function isRoleProposalExecutable(uint256 proposalId) external view returns (bool) {
         RoleProposal storage p = roleProposals[proposalId];
-        return !p.executed && !p.cancelled && p.executableAfter != 0 && block.timestamp >= p.executableAfter;
+        uint256 executableAfter = _approvedExecutableAfter(proposalId);
+        return !p.executed && !p.cancelled && executableAfter != 0 && block.timestamp >= executableAfter;
     }
 
     // ── Admin handover — the final acceptance step is unchanged: only the

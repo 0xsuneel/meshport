@@ -1131,6 +1131,87 @@ describe('P2PMeshportEscrowV3', function () {
       expect((await escrow.getRoleProposal(proposalId)).cancelled).to.equal(true)
     })
 
+    describe('confirmations from a rotated-out signer', function () {
+      const NOT_APPROVED = 'P2PEscrowV3: proposal has not reached required confirmations yet'
+      const lastId = async () => (await escrow.roleProposalCount()) - 1n
+      const passTimelock = async () => {
+        await ethers.provider.send('evm_increaseTime', [2 * 60 * 60 + 1])
+        await ethers.provider.send('evm_mine')
+      }
+      // roleManager1 + roleManager2 replace the signer in `slot`.
+      const rotate = async (slot, to) => {
+        await escrow.connect(roleManager1).proposeSignerRotation(slot, to)
+        const id = await lastId()
+        await escrow.connect(roleManager2).confirmRoleChange(id)
+        await passTimelock()
+        await escrow.connect(roleManager1).executeRoleProposal(id)
+      }
+
+      it('do not count towards approval', async function () {
+        await escrow.connect(roleManager3).proposeRoleChange(ROLE_ACTION.AddPauser, buyer.address)
+        const id = await lastId()
+        await rotate(2, seller.address)
+        expect((await escrow.getRoleProposal(id)).confirmations).to.equal(0n)
+
+        await escrow.connect(roleManager1).confirmRoleChange(id)
+        const p = await escrow.getRoleProposal(id)
+        expect(p.confirmations).to.equal(1n)
+        expect(p.executableAfter).to.equal(0n)
+        await passTimelock()
+        await expect(escrow.connect(roleManager1).executeRoleProposal(id)).to.be.revertedWith(NOT_APPROVED)
+
+        await escrow.connect(seller).confirmRoleChange(id)
+        await passTimelock()
+        await escrow.connect(roleManager1).executeRoleProposal(id)
+        expect(await escrow.isPauser(buyer.address)).to.equal(true)
+      })
+
+      it('stop an already-approved proposal; re-approval restarts the full timelock', async function () {
+        await escrow.connect(roleManager3).proposeRoleChange(ROLE_ACTION.AddPauser, buyer.address)
+        const id = await lastId()
+        await escrow.connect(roleManager1).confirmRoleChange(id)
+        await rotate(2, seller.address)
+
+        expect(await escrow.isRoleProposalExecutable(id)).to.equal(false)
+        expect((await escrow.getRoleProposal(id)).executableAfter).to.equal(0n)
+        await expect(escrow.connect(roleManager1).executeRoleProposal(id)).to.be.revertedWith(NOT_APPROVED)
+
+        await escrow.connect(roleManager2).confirmRoleChange(id)
+        await expect(escrow.connect(roleManager1).executeRoleProposal(id))
+          .to.be.revertedWith('P2PEscrowV3: timelock has not elapsed yet')
+        const { executableAfter } = await escrow.getRoleProposal(id)
+        await escrow.connect(seller).confirmRoleChange(id) // a 3rd confirmation does not extend it
+        expect((await escrow.getRoleProposal(id)).executableAfter).to.equal(executableAfter)
+        await passTimelock()
+        expect(await escrow.isRoleProposalExecutable(id)).to.equal(true)
+        await escrow.connect(roleManager1).executeRoleProposal(id)
+        expect(await escrow.isPauser(buyer.address)).to.equal(true)
+      })
+
+      it('let the other two signers cancel a proposal that lost its approval', async function () {
+        await escrow.connect(roleManager3).proposeRoleChange(ROLE_ACTION.AddPauser, buyer.address)
+        const id = await lastId()
+        await escrow.connect(roleManager1).confirmRoleChange(id)
+        await rotate(2, seller.address)
+        await escrow.connect(roleManager2).cancelRoleProposal(id)
+        await escrow.connect(seller).cancelRoleProposal(id)
+        expect((await escrow.getRoleProposal(id)).cancelled).to.equal(true)
+      })
+
+      it('a signer rotated out and back in cannot leave a proposal stuck without a timelock', async function () {
+        await escrow.connect(roleManager3).proposeRoleChange(ROLE_ACTION.AddPauser, buyer.address)
+        const id = await lastId()
+        await rotate(2, seller.address)
+        await escrow.connect(roleManager1).confirmRoleChange(id)
+        await rotate(2, roleManager3.address)
+        await expect(escrow.connect(roleManager1).executeRoleProposal(id)).to.be.revertedWith(NOT_APPROVED)
+        await escrow.connect(roleManager2).confirmRoleChange(id)
+        await passTimelock()
+        await escrow.connect(roleManager1).executeRoleProposal(id)
+        expect(await escrow.isPauser(buyer.address)).to.equal(true)
+      })
+    })
+
     it('a THIRD signer confirming an already-executed proposal is rejected', async function () {
       await grantRole('AddPauser', seller.address)
       const proposalId = (await escrow.roleProposalCount()) - 1n
