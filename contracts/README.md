@@ -14,6 +14,11 @@ set the dropdown by hand every time, for **both** contracts below:
 
 > Compiler tab → **EVM VERSION: paris** (not "default", not shanghai/cancun/prague)
 
+`MeshPortRouter` is the exception: the deployed router is a `shanghai` build
+(with `PUSH0`) and runs on Arc, so Arc now accepts the opcode. Its bytecode is
+fixed, because any change gives it a new address on every chain. The "paris"
+comment inside `MeshPortRouter.sol` is wrong but must stay for the same reason.
+
 If you ever see a deploy that fails instantly with no revert reason, or
 MetaMask shows the transaction failing during gas estimation, check this
 dropdown first before assuming the contract itself is broken.
