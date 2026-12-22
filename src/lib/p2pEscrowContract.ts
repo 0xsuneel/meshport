@@ -456,6 +456,11 @@ const ESCROW_ABI = [
     ],
   },
   {
+    type: 'event', name: 'RoleProposalCancelVoted', inputs: [
+      { name: 'proposalId', type: 'uint256', indexed: true }, { name: 'signer', type: 'address', indexed: true }, { name: 'votes', type: 'uint256', indexed: false },
+    ],
+  },
+  {
     type: 'event', name: 'RoleProposalCancelled', inputs: [
       { name: 'proposalId', type: 'uint256', indexed: true }, { name: 'by', type: 'address', indexed: true },
     ],
@@ -846,7 +851,7 @@ export async function proposeAdminRotationViaWallet(newAdmin: `0x${string}`): Pr
 export async function confirmAdminRotationViaWallet(proposalId: bigint): Promise<Hash> {
   return confirmRoleChangeViaWallet(proposalId)
 }
-/** Cancels a still-PENDING (not yet 2-of-3-confirmed) admin rotation proposal - before it ever executed. Any role manager signer who hasn't yet confirmed can call this. */
+/** Votes to cancel a still-PENDING (not yet 2-of-3-confirmed) admin rotation proposal. It is cancelled once 2 role manager signers who haven't confirmed have voted. */
 export async function cancelAdminRotationProposalViaWallet(proposalId: bigint): Promise<Hash> {
   return cancelRoleProposalViaWallet(proposalId)
 }
@@ -1435,7 +1440,7 @@ export type GovernanceEventName =
   | 'PauserAdded' | 'PauserRemoved' | 'InvestigatorAdded' | 'InvestigatorRemoved'
   | 'AdminTransferInitiated' | 'AdminTransferred' | 'SignerRotated'
   | 'RoleProposalCreated' | 'RoleProposalConfirmed' | 'RoleProposalApproved'
-  | 'RoleProposalCancelled' | 'RoleProposalExecuted'
+  | 'RoleProposalCancelVoted' | 'RoleProposalCancelled' | 'RoleProposalExecuted'
 
 export interface GovernanceEvent {
   name: GovernanceEventName
@@ -1450,7 +1455,7 @@ const GOVERNANCE_EVENT_NAMES: GovernanceEventName[] = [
   'PauserAdded', 'PauserRemoved', 'InvestigatorAdded', 'InvestigatorRemoved',
   'AdminTransferInitiated', 'AdminTransferred', 'SignerRotated',
   'RoleProposalCreated', 'RoleProposalConfirmed', 'RoleProposalApproved',
-  'RoleProposalCancelled', 'RoleProposalExecuted',
+  'RoleProposalCancelVoted', 'RoleProposalCancelled', 'RoleProposalExecuted',
 ]
 
 /**

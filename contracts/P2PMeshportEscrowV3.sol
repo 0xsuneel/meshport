@@ -302,6 +302,7 @@ contract P2PMeshportEscrowV3 is ReentrancyGuard {
     event RoleProposalCreated(uint256 indexed proposalId, RoleAction action, address target, address indexed proposer);
     event RoleProposalConfirmed(uint256 indexed proposalId, address indexed signer, uint256 confirmations);
     event RoleProposalApproved(uint256 indexed proposalId, uint256 executableAfter);
+    event RoleProposalCancelVoted(uint256 indexed proposalId, address indexed signer, uint256 votes);
     event RoleProposalCancelled(uint256 indexed proposalId, address indexed by);
     event RoleProposalExecuted(uint256 indexed proposalId);
     event SignerRotated(uint256 indexed signerIndex, address indexed oldSigner, address indexed newSigner);
@@ -851,11 +852,22 @@ contract P2PMeshportEscrowV3 is ReentrancyGuard {
     mapping(address => bool) public isRoleManagerSigner;
     mapping(uint256 => RoleProposal) public roleProposals;
     mapping(uint256 => mapping(address => bool)) public roleProposalConfirmedBy;
+    mapping(uint256 => mapping(address => bool)) public roleProposalCancelVotedBy;
     uint256 public roleProposalCount;
     uint256 public constant ROLE_CONFIRMATIONS_REQUIRED = 2;
+    uint256 public constant ROLE_CANCEL_VOTES_REQUIRED = 2;
 
     modifier onlyRoleManagerSigner() {
         require(isRoleManagerSigner[msg.sender], "P2PEscrowV3: caller is not a role manager signer");
+        _;
+    }
+
+    /// SECURITY FIX (phantom proposals): an id that was never created reads as
+    /// an all-zero struct, i.e. "AddPauser, target 0". Without this check a
+    /// signer could confirm ids that don't exist yet, which left them marked
+    /// as already confirmed when the real proposal later took that id.
+    modifier onlyExistingProposal(uint256 proposalId) {
+        require(proposalId < roleProposalCount, "P2PEscrowV3: proposal does not exist");
         _;
     }
 
@@ -916,7 +928,7 @@ contract P2PMeshportEscrowV3 is ReentrancyGuard {
      * only ever set once, on the confirmation that FIRST reaches the
      * threshold, and is never overwritten afterward.
      */
-    function confirmRoleChange(uint256 proposalId) external onlyRoleManagerSigner {
+    function confirmRoleChange(uint256 proposalId) external onlyRoleManagerSigner onlyExistingProposal(proposalId) {
         RoleProposal storage p = roleProposals[proposalId];
         require(!p.executed, "P2PEscrowV3: proposal already executed");
         require(!p.cancelled, "P2PEscrowV3: proposal was cancelled");
@@ -949,7 +961,7 @@ contract P2PMeshportEscrowV3 is ReentrancyGuard {
      * executableAfter was set; this step only checks TIME has passed, not
      * authorization again.
      */
-    function executeRoleProposal(uint256 proposalId) external onlyRoleManagerSigner {
+    function executeRoleProposal(uint256 proposalId) external onlyRoleManagerSigner onlyExistingProposal(proposalId) {
         RoleProposal storage p = roleProposals[proposalId];
         require(!p.executed, "P2PEscrowV3: proposal already executed");
         require(!p.cancelled, "P2PEscrowV3: proposal was cancelled");
@@ -958,35 +970,41 @@ contract P2PMeshportEscrowV3 is ReentrancyGuard {
         _executeRoleProposal(proposalId);
     }
 
-    /// Any signer who has NOT yet confirmed can cancel a still-pending proposal — e.g. a proposed target was a typo. Once executed, nothing can undo it here; a fresh opposing proposal must be raised instead.
-    ///
-    /// SECURITY FIX (cancel-before-execute griefing): disallow cancellation
-    /// once the 2-of-3 threshold has been reached and executableAfter has been
-    /// set. Before this fix, a signer who had ALREADY confirmed (voted yes)
-    /// could immediately cancel the same proposal, giving them a veto they
-    /// shouldn't have — they already cast their vote. More critically, a single
-    /// signer could indefinitely block any governance change by confirming (to
-    /// observe what gets approved) and then cancelling over and over, effectively
-    /// holding the entire role-management system hostage with no cost.
-    ///
-    /// After this fix: cancellation is only possible while the proposal is still
-    /// in the pending (pre-threshold) phase — once 2-of-3 have approved and the
-    /// timelock is running, cancellation is permanently closed. The only way to
-    /// undo an approved change is to execute it and then propose the inverse.
-    ///
-    /// SECURITY FIX (cancel by confirmer): additionally require the caller has
-    /// NOT already confirmed this proposal. A confirmer has already cast their
-    /// vote in favour; allowing them to also cancel defeats the purpose of the
-    /// 2-of-3 requirement. Only a signer who has NOT yet confirmed (and thus
-    /// would be objecting to the proposal) may cancel it.
-    function cancelRoleProposal(uint256 proposalId) external onlyRoleManagerSigner {
+    /**
+     * Votes to cancel a still-pending proposal. It is cancelled once
+     * ROLE_CANCEL_VOTES_REQUIRED (2) current signers have voted, so
+     * cancelling takes the same 2-of-3 agreement as approving.
+     *
+     * SECURITY FIX (single-signer veto): one non-confirming signer used to be
+     * able to cancel alone. A single compromised signer could therefore kill
+     * every proposal before its 2nd confirmation, including the RotateSigner
+     * proposal meant to remove them.
+     *
+     * - Only a signer who has NOT confirmed may vote: a confirmer has already
+     *   voted in favour. A signer who voted to cancel may still confirm.
+     * - Voting closes once 2-of-3 have approved and the timelock is running.
+     *   To undo an approved change, execute it and propose the inverse.
+     * - Votes are counted over the CURRENT signer slots, so a vote cast by a
+     *   signer who has since been rotated out no longer counts.
+     */
+    function cancelRoleProposal(uint256 proposalId) external onlyRoleManagerSigner onlyExistingProposal(proposalId) {
         RoleProposal storage p = roleProposals[proposalId];
         require(!p.executed, "P2PEscrowV3: proposal already executed");
         require(!p.cancelled, "P2PEscrowV3: already cancelled");
         require(p.executableAfter == 0, "P2PEscrowV3: proposal already approved, cannot cancel");
         require(!roleProposalConfirmedBy[proposalId][msg.sender], "P2PEscrowV3: confirmer cannot cancel their own confirmation");
-        p.cancelled = true;
-        emit RoleProposalCancelled(proposalId, msg.sender);
+        require(!roleProposalCancelVotedBy[proposalId][msg.sender], "P2PEscrowV3: already voted to cancel");
+        roleProposalCancelVotedBy[proposalId][msg.sender] = true;
+
+        uint256 votes = 0;
+        for (uint256 i = 0; i < 3; i++) {
+            if (roleProposalCancelVotedBy[proposalId][roleManagerSigners[i]]) votes++;
+        }
+        emit RoleProposalCancelVoted(proposalId, msg.sender, votes);
+        if (votes >= ROLE_CANCEL_VOTES_REQUIRED) {
+            p.cancelled = true;
+            emit RoleProposalCancelled(proposalId, msg.sender);
+        }
     }
 
     /**

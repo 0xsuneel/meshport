@@ -1064,10 +1064,71 @@ describe('P2PMeshportEscrowV3', function () {
       const tx = await escrow.connect(roleManager1).proposeRoleChange(ROLE_ACTION.AddPauser, seller.address)
       await tx.wait()
       const proposalId = (await escrow.roleProposalCount()) - 1n
+      await escrow.connect(roleManager2).cancelRoleProposal(proposalId)
       await escrow.connect(roleManager3).cancelRoleProposal(proposalId)
       await expect(escrow.connect(roleManager2).confirmRoleChange(proposalId))
         .to.be.revertedWith('P2PEscrowV3: proposal was cancelled')
       expect(await escrow.isPauser(seller.address)).to.equal(false)
+    })
+
+    it('a signer cannot pre-confirm the NEXT proposal id before it exists', async function () {
+      const nextId = await escrow.roleProposalCount()
+      await expect(escrow.connect(roleManager2).confirmRoleChange(nextId))
+        .to.be.revertedWith('P2PEscrowV3: proposal does not exist')
+      await grantRole('AddPauser', seller.address) // roleManager2 can still confirm the real one
+      expect(await escrow.isPauser(seller.address)).to.equal(true)
+    })
+
+    it('one signer alone cannot veto: a compromised signer cannot block their own rotation', async function () {
+      await escrow.connect(roleManager1).proposeSignerRotation(2, seller.address)
+      const proposalId = (await escrow.roleProposalCount()) - 1n
+      await expect(escrow.connect(roleManager3).cancelRoleProposal(proposalId))
+        .to.emit(escrow, 'RoleProposalCancelVoted').withArgs(proposalId, roleManager3.address, 1n)
+      await expect(escrow.connect(roleManager3).cancelRoleProposal(proposalId))
+        .to.be.revertedWith('P2PEscrowV3: already voted to cancel')
+      expect((await escrow.getRoleProposal(proposalId)).cancelled).to.equal(false)
+
+      await escrow.connect(roleManager2).confirmRoleChange(proposalId)
+      await ethers.provider.send('evm_increaseTime', [2 * 60 * 60 + 1])
+      await ethers.provider.send('evm_mine')
+      await escrow.connect(roleManager1).executeRoleProposal(proposalId)
+      expect(await escrow.isRoleManagerSigner(roleManager3.address)).to.equal(false)
+      expect(await escrow.isRoleManagerSigner(seller.address)).to.equal(true)
+    })
+
+    it('two non-confirming signers cancel together', async function () {
+      await escrow.connect(roleManager1).proposeRoleChange(ROLE_ACTION.AddPauser, seller.address)
+      const proposalId = (await escrow.roleProposalCount()) - 1n
+      await escrow.connect(roleManager2).cancelRoleProposal(proposalId)
+      await expect(escrow.connect(roleManager3).cancelRoleProposal(proposalId))
+        .to.emit(escrow, 'RoleProposalCancelled').withArgs(proposalId, roleManager3.address)
+      expect((await escrow.getRoleProposal(proposalId)).cancelled).to.equal(true)
+    })
+
+    it('a signer who voted to cancel can change their mind and confirm', async function () {
+      await escrow.connect(roleManager1).proposeRoleChange(ROLE_ACTION.AddPauser, seller.address)
+      const proposalId = (await escrow.roleProposalCount()) - 1n
+      await escrow.connect(roleManager2).cancelRoleProposal(proposalId)
+      await escrow.connect(roleManager2).confirmRoleChange(proposalId)
+      expect((await escrow.getRoleProposal(proposalId)).executableAfter).to.be.gt(0n)
+    })
+
+    it('a cancel vote from a signer who was rotated out no longer counts', async function () {
+      await escrow.connect(roleManager1).proposeRoleChange(ROLE_ACTION.AddPauser, buyer.address)
+      const proposalId = (await escrow.roleProposalCount()) - 1n
+      await escrow.connect(roleManager3).cancelRoleProposal(proposalId)
+
+      await escrow.connect(roleManager1).proposeSignerRotation(2, seller.address)
+      const rotationId = (await escrow.roleProposalCount()) - 1n
+      await escrow.connect(roleManager2).confirmRoleChange(rotationId)
+      await ethers.provider.send('evm_increaseTime', [2 * 60 * 60 + 1])
+      await ethers.provider.send('evm_mine')
+      await escrow.connect(roleManager1).executeRoleProposal(rotationId)
+
+      await escrow.connect(seller).cancelRoleProposal(proposalId)
+      expect((await escrow.getRoleProposal(proposalId)).cancelled).to.equal(false)
+      await escrow.connect(roleManager2).cancelRoleProposal(proposalId)
+      expect((await escrow.getRoleProposal(proposalId)).cancelled).to.equal(true)
     })
 
     it('a THIRD signer confirming an already-executed proposal is rejected', async function () {
@@ -1902,6 +1963,7 @@ describe('P2PMeshportEscrowV3', function () {
       const tx = await escrow.connect(roleManager1).proposeRoleChange(ROLE_ACTION.TransferAdmin, cleanAdmin.address)
       await tx.wait()
       const proposalId = (await escrow.roleProposalCount()) - 1n
+      await escrow.connect(roleManager2).cancelRoleProposal(proposalId)
       await escrow.connect(roleManager3).cancelRoleProposal(proposalId)
       await expect(escrow.connect(roleManager2).confirmRoleChange(proposalId))
         .to.be.revertedWith('P2PEscrowV3: proposal was cancelled')
@@ -1914,13 +1976,9 @@ describe('P2PMeshportEscrowV3', function () {
 
     it('a stale/invalid proposal id cannot execute (never existed)', async function () {
       const bogusId = 9999n
-      await expect(escrow.connect(roleManager1).confirmRoleChange(bogusId)).to.not.be.reverted // confirming a never-created proposal is a no-op-shaped confirm on default-valued storage...
-      await ethers.provider.send('evm_increaseTime', [2 * 60 * 60 + 1])
-      await ethers.provider.send('evm_mine')
-      // ...it can never reach 2 confirmations (only one signer ever
-      // confirmed it), so executableAfter was never set -- execute must revert.
-      await expect(escrow.connect(roleManager1).executeRoleProposal(bogusId))
-        .to.be.revertedWith('P2PEscrowV3: proposal has not reached required confirmations yet')
+      for (const fn of ['confirmRoleChange', 'cancelRoleProposal', 'executeRoleProposal']) {
+        await expect(escrow.connect(roleManager1)[fn](bogusId)).to.be.revertedWith('P2PEscrowV3: proposal does not exist')
+      }
       expect(await escrow.admin()).to.equal(admin.address)
     })
 
@@ -2096,8 +2154,9 @@ describe('P2PMeshportEscrowV3', function () {
       const proposalId = (await escrow.roleProposalCount()) - 1n
       // Cancellation is only permitted pre-threshold (SECURITY FIX: once 2-of-3
       // is reached and executableAfter is set, cancelRoleProposal reverts — see
-      // its own comment). Only the proposer has confirmed so far (1 of 2), so a
-      // non-confirming signer can still cancel here.
+      // its own comment). Only the proposer has confirmed so far (1 of 2), so the
+      // two non-confirming signers can still cancel together here.
+      await escrow.connect(roleManager2).cancelRoleProposal(proposalId)
       await escrow.connect(roleManager3).cancelRoleProposal(proposalId)
       // A cancelled proposal can no longer be confirmed either.
       await expect(escrow.connect(roleManager2).confirmRoleChange(proposalId))
@@ -2300,6 +2359,7 @@ describe('P2PMeshportEscrowV3', function () {
       expect(fragments).to.not.include('updateProposalTarget')
       // Confirm what a "changed mind" actually requires: cancel + fresh propose.
       await escrow.connect(roleManager2).cancelRoleProposal(proposalId)
+      await escrow.connect(roleManager3).cancelRoleProposal(proposalId)
       const freshTx = await escrow.connect(roleManager1).proposeRoleChange(ROLE_ACTION.AddPauser, seller2.address)
       await freshTx.wait()
       const freshId = (await escrow.roleProposalCount()) - 1n

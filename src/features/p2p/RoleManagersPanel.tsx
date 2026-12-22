@@ -39,6 +39,7 @@ const EVENT_META: Record<string, { label: string; color: keyof typeof COLORS }> 
   RoleProposalCreated: { label: 'Proposal Created', color: 'muted' },
   RoleProposalConfirmed: { label: 'Proposal Confirmed', color: 'muted' },
   RoleProposalApproved: { label: 'Timelock Started (2-of-3 reached)', color: 'warning' },
+  RoleProposalCancelVoted: { label: 'Cancel Vote', color: 'warning' },
   RoleProposalCancelled: { label: 'Proposal Cancelled', color: 'error' },
   RoleProposalExecuted: { label: 'Proposal Executed', color: 'success' },
 }
@@ -202,10 +203,10 @@ export function RoleManagersPanel() {
   // (including the proposer's own, since proposing counts as the first
   // one) - reuse the SAME events feed already fetched for Security
   // Notifications rather than adding a second RPC round-trip per proposal.
-  const confirmedByForProposal = useCallback((proposalId: bigint): string[] => {
+  const signersForProposal = useCallback((eventName: 'RoleProposalConfirmed' | 'RoleProposalCancelVoted', proposalId: bigint): string[] => {
     const seen = new Set<string>()
     for (const e of events) {
-      if (e.name !== 'RoleProposalConfirmed') continue
+      if (e.name !== eventName) continue
       const pid = e.args?.proposalId as string | number | bigint | undefined
       if (pid === undefined || BigInt(pid) !== proposalId) continue
       const signer = e.args?.signer as string | undefined
@@ -320,7 +321,8 @@ export function RoleManagersPanel() {
     setSubmitting(true)
     try {
       await cancelRoleProposalViaWallet(proposalId)
-      showToastMessage('Proposal cancelled.', 'success')
+      const updated = await getRoleProposalOnChain(proposalId)
+      showToastMessage(updated?.cancelled ? 'Proposal cancelled.' : 'Cancel vote recorded. It takes 2 signers to cancel.', 'success')
       await Promise.all([loadProposals(), loadEvents()])
     } catch (e: any) {
       showToastMessage(e?.shortMessage || e?.message || 'Could not cancel.', 'error')
@@ -658,7 +660,11 @@ export function RoleManagersPanel() {
               : `Pending Role Change - ${p.confirmations}/2 approvals`
             const statusColor = p.executed ? COLORS.success : p.cancelled ? COLORS.error
               : isReady ? COLORS.primary : COLORS.warning
-            const confirmedBy = confirmedByForProposal(p.id)
+            const confirmedBy = signersForProposal('RoleProposalConfirmed', p.id)
+            // Only current signers' votes count, same as the contract.
+            const cancelVotes = signersForProposal('RoleProposalCancelVoted', p.id)
+              .filter(a => signerAddresses.some(s => s.toLowerCase() === a))
+            const connectedVotedCancel = !!connectedWallet && cancelVotes.includes(connectedWallet.toLowerCase())
             const connectedAlreadyConfirmed = !!connectedWallet && confirmedBy.includes(connectedWallet.toLowerCase())
             return (
               <div key={String(p.id)} style={{ background: COLORS.surface, border: `1px solid ${COLORS.border}`, borderRadius: 12, padding: 12 }}>
@@ -712,18 +718,14 @@ export function RoleManagersPanel() {
                         Execute now
                       </button>
                     )}
-                    {/* SECURITY FIX mirror (P2PMeshportEscrowV3.sol cancelRoleProposal):
-                        cancellation is now only possible pre-threshold - once 2-of-3
-                        is reached (isTimelocked/isReady, executableAfter != 0), the
-                        contract permanently rejects cancellation, and a signer who
-                        already confirmed can never cancel their own confirmation
-                        even pre-threshold. Hide/disable here instead of letting the
-                        button always fail on-chain for those states. */}
+                    {/* Mirrors P2PMeshportEscrowV3.sol cancelRoleProposal:
+                        cancelling takes 2 votes from signers who have not
+                        confirmed, and closes once the proposal is approved. */}
                     {isPendingApproval && (
-                      <button onClick={() => handleCancel(p.id)} disabled={!connectedWallet || !isConnectedWalletASigner || submitting || connectedAlreadyConfirmed}
-                        title={connectedAlreadyConfirmed ? 'You already confirmed this proposal - a confirmer cannot cancel their own confirmation. A different, non-confirming signer must cancel it.' : !isConnectedWalletASigner ? 'Connected wallet is not one of the 3 role manager signers.' : undefined}
-                        style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, fontSize: 12, fontWeight: 700, color: COLORS.error, background: 'color-mix(in srgb, var(--danger) 10%, transparent)', border: 'none', borderRadius: 8, padding: '6px 0', cursor: 'pointer', opacity: (!isConnectedWalletASigner || connectedAlreadyConfirmed) ? 0.5 : 1 }}>
-                        <XCircle size={12} /> Cancel
+                      <button onClick={() => handleCancel(p.id)} disabled={!connectedWallet || !isConnectedWalletASigner || submitting || connectedAlreadyConfirmed || connectedVotedCancel}
+                        title={connectedAlreadyConfirmed ? 'You already confirmed this proposal. The other two signers can cancel it together.' : connectedVotedCancel ? 'You already voted to cancel. One more signer must vote too.' : !isConnectedWalletASigner ? 'Connected wallet is not one of the 3 role manager signers.' : undefined}
+                        style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, fontSize: 12, fontWeight: 700, color: COLORS.error, background: 'color-mix(in srgb, var(--danger) 10%, transparent)', border: 'none', borderRadius: 8, padding: '6px 0', cursor: 'pointer', opacity: (!isConnectedWalletASigner || connectedAlreadyConfirmed || connectedVotedCancel) ? 0.5 : 1 }}>
+                        <XCircle size={12} /> Vote to cancel ({cancelVotes.length}/2)
                       </button>
                     )}
                   </div>
