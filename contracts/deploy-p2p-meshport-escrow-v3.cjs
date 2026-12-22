@@ -105,12 +105,7 @@ async function main() {
     throw new Error('ROLE_MANAGER_1/2/3 must be three DISTINCT addresses — refusing to deploy a multisig where the same key can confirm its own proposal twice under a different label.')
   }
   if (signers.includes(deployer.address.toLowerCase())) {
-    console.log('WARNING: the deployer address is also one of the three role manager')
-    console.log('         signers. This is allowed (the contract does not forbid it),')
-    console.log('         but it means this deployment does NOT yet have three fully')
-    console.log('         independent role manager signers — replace this signer with')
-    console.log('         a genuinely separate address before relying on this for')
-    console.log('         real separation-of-duties guarantees.')
+    throw new Error('The deployer becomes Admin, and the contract refuses an Admin who is also a role manager signer. Use three addresses other than ' + deployer.address + '.')
   }
 
   const balance = await ethers.provider.getBalance(deployer.address)
@@ -143,6 +138,12 @@ async function main() {
   const initialPauser = process.env.INITIAL_PAUSER_ADDRESS || ''
   const initialInvestigator = process.env.INITIAL_INVESTIGATOR_ADDRESS || ''
 
+  // Pauser and Investigator are separate people in V3; the second grant would
+  // be approved but fail when executed.
+  if (initialPauser && initialPauser.toLowerCase() === initialInvestigator.toLowerCase()) {
+    throw new Error('INITIAL_PAUSER_ADDRESS and INITIAL_INVESTIGATOR_ADDRESS must be different addresses.')
+  }
+
   if (rm1Key && rm2Key && (initialPauser || initialInvestigator)) {
     const signer1 = new ethers.Wallet(rm1Key, ethers.provider)
     const signer2 = new ethers.Wallet(rm2Key, ethers.provider)
@@ -157,13 +158,13 @@ async function main() {
         console.log(`Confirming proposal #${proposalId} (signer 2)...`)
         const tx2 = await escrow.connect(signer2).confirmRoleChange(proposalId)
         await tx2.wait()
-        console.log(`${label} executed. tx: ${tx2.hash}`)
+        const p = await escrow.getRoleProposal(proposalId)
+        console.log(`${label} approved, NOT active yet. tx: ${tx2.hash}`)
+        console.log(`  -> After ${new Date(Number(p.executableAfter) * 1000).toISOString()} (2-hour timelock) a role manager`)
+        console.log(`     must call executeRoleProposal(${proposalId}) - or use the Role Managers admin panel.`)
       }
       if (initialPauser) await grantRole(0, initialPauser, 'AddPauser')
       if (initialInvestigator) {
-        if (initialInvestigator.toLowerCase() !== initialPauser.toLowerCase()) {
-          await grantRole(0, initialInvestigator, 'AddPauser (investigator prerequisite)')
-        }
         await grantRole(2, initialInvestigator, 'AddInvestigator')
       }
     }

@@ -191,16 +191,16 @@ Deno.test('5. tx_hash persistence: markSwapAttemptSubmitted transitions the atte
   const fetcher: NonceFetcher = { getPendingNonce: () => Promise.resolve(10) }
   const created = await createSwapIntent(repo, fetcher, REQ)
   if (created.outcome !== 'created') throw new Error('expected created')
-  const result = await markSwapAttemptSubmitted(repo, created.attemptId, '0xRealSwapTxHash')
+  const result = await markSwapAttemptSubmitted(repo, created.attemptId, '0x' + 'Ab'.repeat(32))
   assertEquals(result.outcome, 'updated')
   const attempt = attempts.find(a => a.id === created.attemptId)
-  assertEquals(attempt?.tx_hash, '0xrealswaptxhash')
+  assertEquals(attempt?.tx_hash, '0x' + 'ab'.repeat(32))
   assertEquals(attempt?.status, 'SUBMITTED')
 })
 
 Deno.test('invalid: malformed txHash rejected before any write', async () => {
   const { repo } = makeFakeRepo()
-  const result = await markSwapAttemptSubmitted(repo, 'attempt-1', 'not-a-hash')
+  const result = await markSwapAttemptSubmitted(repo, 'attempt-1', '0x1234')
   assertEquals(result.outcome, 'invalid_request')
 })
 

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { MOBILE_TAB_FADE_TRANSITION } from '@/lib/motion'
 import { X, Loader2 } from 'lucide-react'
-import { cachedMedia, loadMedia, metaOf, fmtBytes, extOf, mimeOf, saveNameFor } from './chatMediaStore'
+import { cachedMedia, loadMedia, metaOf, fmtBytes, extOf, mimeOf, opensInTab, saveNameFor } from './chatMediaStore'
 import { errorText } from '@/lib/errorText'
 import { appLocale } from '@/lib/appLocale'
 
@@ -167,8 +167,8 @@ export function ChatFile({ name, url, iv, convKey, isMine, upload, failed, onRet
   const open = () => {
     if (!ready) return
     if (isImg && onOpenImage) { onOpenImage(ready.url); return }
-    // PDFs, text, images open in a tab; everything else saves.
-    if (/^(application\/pdf|text\/|image\/)/.test(ready.blob.type || mimeOf(name))) {
+    // PDFs, plain text, photos open in a tab; everything else saves.
+    if (opensInTab(ready.blob.type)) {
       const w = window.open(ready.url, '_blank', 'noopener')
       if (w) return
     }

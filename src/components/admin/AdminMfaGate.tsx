@@ -5,9 +5,9 @@
 //   * 2FA not set up                        → set it up now (QR + code)
 //   * verified (aal2)                       → the console
 // The server enforces the same once ADMIN_REQUIRE_MFA=true is set on the
-// admin-api function. If the project can't enroll at all (MFA switched off
-// in Supabase), the error is shown and the admin can continue - the server
-// flag is what makes 2FA mandatory, so this never locks everyone out.
+// admin-api function. If 2FA can't be checked (offline, or MFA switched off in
+// Supabase), the error is shown with a retry; the console stays closed. MFA is
+// switched back on in the Supabase dashboard, which doesn't need this console.
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { ShieldCheck } from 'lucide-react'
 import { adminDb as supabase } from '@/lib/adminDb'
@@ -41,7 +41,10 @@ export function AdminMfaGate({ children }: { children: ReactNode }) {
     setState({ step: 'enroll', factorId: en.id, qr: en.totp.qr_code, secret: en.totp.secret })
   }, [])
 
-  useEffect(() => { void check().catch(e => setState({ step: 'unavailable', error: e instanceof Error ? e.message : String(e) })) }, [check])
+  const runCheck = useCallback(() => {
+    void check().catch(e => setState({ step: 'unavailable', error: e instanceof Error ? e.message : String(e) }))
+  }, [check])
+  useEffect(runCheck, [runCheck])
 
   const submit = async (factorId: string) => {
     setBusy(true); setErr('')
@@ -71,9 +74,9 @@ export function AdminMfaGate({ children }: { children: ReactNode }) {
     return box(<>
       <Notice tone="error">2FA isn't available right now: {state.error}</Notice>
       <div style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-        Turn on TOTP multi-factor authentication in Supabase (Authentication → Multi-Factor) and sign in again. You can continue for now.
+        Turn on TOTP multi-factor authentication in Supabase (Authentication → Multi-Factor), then try again.
       </div>
-      <ActionButton onClick={() => setState({ step: 'ok' })}>Continue without 2FA</ActionButton>
+      <ActionButton onClick={() => { setState({ step: 'loading' }); runCheck() }}>Try again</ActionButton>
     </>)
   }
 

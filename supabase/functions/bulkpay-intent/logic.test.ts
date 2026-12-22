@@ -180,22 +180,22 @@ Deno.test('7. persists a real tx_hash immediately, transitioning the attempt to 
   const created = await createBulkPayIntent(repo, fetcher, REQ)
   assertEquals(created.outcome, 'created')
   if (created.outcome !== 'created') return
-  const result = await markBulkPayAttemptSubmitted(repo, created.attemptId, '0xRealTxHash')
+  const result = await markBulkPayAttemptSubmitted(repo, created.attemptId, '0x' + 'Ab'.repeat(32))
   assertEquals(result.outcome, 'updated')
   const attempt = attempts.find(a => a.id === created.attemptId)
-  assertEquals(attempt?.tx_hash, '0xrealtxhash')
+  assertEquals(attempt?.tx_hash, '0x' + 'ab'.repeat(32))
   assertEquals(attempt?.status, 'SUBMITTED')
 })
 
 Deno.test('invalid: empty attemptId rejected before any write', async () => {
   const { repo, attempts } = makeFakeRepo()
-  const result = await markBulkPayAttemptSubmitted(repo, '', '0xRealTxHash')
+  const result = await markBulkPayAttemptSubmitted(repo, '', '0x' + 'Ab'.repeat(32))
   assertEquals(result.outcome, 'invalid_request')
   assertEquals(attempts.length, 0)
 })
 
 Deno.test('invalid: malformed txHash (no 0x prefix) rejected', async () => {
   const { repo } = makeFakeRepo()
-  const result = await markBulkPayAttemptSubmitted(repo, 'attempt-1', 'not-a-hash')
+  const result = await markBulkPayAttemptSubmitted(repo, 'attempt-1', '0x1234')
   assertEquals(result.outcome, 'invalid_request')
 })

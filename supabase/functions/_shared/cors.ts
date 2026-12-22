@@ -27,10 +27,14 @@ export function json(body: unknown, status = 200): Response {
 // '*', while still allowing localhost during local development. If
 // ALLOWED_ORIGIN isn't set, falls back to '*' to avoid breaking a fresh
 // deploy - set it before launch for anything security-sensitive.
+/** A page on this computer: the exact host, not a name that contains it. */
+export function isLocalOrigin(origin: string): boolean {
+  try { return ['localhost', '127.0.0.1'].includes(new URL(origin).hostname) } catch { return false }
+}
 export function corsHeadersFor(req: Request): Record<string, string> {
   const origin = req.headers.get('origin') || ''
   const allowed = (Deno.env.get('ALLOWED_ORIGIN') || '').trim()
-  const allowOrigin = allowed ? (origin.includes('localhost') ? origin : allowed) : '*'
+  const allowOrigin = allowed ? (isLocalOrigin(origin) ? origin : allowed) : '*'
   return {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',

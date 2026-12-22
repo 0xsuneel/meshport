@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { User } from '@/types'
 import type { WalletAccount } from '@/wallet'
+import { closeSigning } from '@/wallet/signingConsent'
+import { setSolanaWallet } from '@/wallet/solana'
 
 // ─── Storage key helpers ───────────────────────────────────────────────────────
 function walletKey(addr: string | null) {
@@ -194,6 +196,10 @@ export const useAuthStore = create<AuthStore>()(
 
       logout: () => {
         const currentAddr = get().walletAddress
+        // At once, not after a lazy import: nothing signs for this account any
+        // more, and its Solana wallet goes with it.
+        closeSigning()
+        setSolanaWallet(null)
         import('@/lib/security').then(({ forgetVerifiedPasscodes }) => forgetVerifiedPasscodes()).catch(() => {})
         // Old copies of the chat seed (before the Circle wallet) go. The Circle
         // wallet's chat key (meshport_chatkey_v1_) stays: the chats kept on this
@@ -295,7 +301,9 @@ export const useAuthStore = create<AuthStore>()(
           user: null, isAuthenticated: false, walletAddress: null,
           signer: null, username: null,
           loginType: null, backupEmail: null, isLocked: false, walletSource: null,
-          biometricEnabled: false,
+          // The passcode belongs to the account that signed out: the next
+          // sign-in on this device sets its own.
+          biometricEnabled: false, passcode: null,
         }))
       },
       // App lock only: the lock screen covers the app (AuthGuard / the
@@ -510,9 +518,7 @@ export const useNotificationStore = create<NotificationStore>()((set, get) => ({
       // itself no longer depends on local storage surviving.
       const userId = useAuthStore.getState().user?.id
       if (userId) {
-        import('@/lib/supabase').then(({ supabase, resetAnonSession, noteNotificationsCleared }) => {
-          // Logging in again without a reload must set up a new session.
-          resetAnonSession()
+        import('@/lib/supabase').then(({ supabase, noteNotificationsCleared }) => {
           const clearedIso = new Date().toISOString()
           noteNotificationsCleared(userId, clearedIso)
           supabase.from('users').update({ notifications_cleared_at: clearedIso }).eq('id', userId)

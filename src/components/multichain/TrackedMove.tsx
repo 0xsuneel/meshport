@@ -90,7 +90,8 @@ export function TrackedMove({ info, onClose, onViewHub, onArrived, backIcon = 'b
     let stop = false
     const load = async () => {
       try {
-        const r = await fetch(`/api/bridge-relay?ub_intent_status=${encodeURIComponent(info.ubIntentId!)}`, { credentials: 'include' })
+        const { authApiHeaders } = await import('@/lib/supabase')
+        const r = await fetch(`/api/bridge-relay?ub_intent_status=${encodeURIComponent(info.ubIntentId!)}`, { headers: await authApiHeaders() })
         const json = r.ok ? await r.json().catch(() => null) : null
         if (!stop && json?.status) setUbStatus(json.status as string)
         if (!stop && Number(json?.received) > 0) setUbReceived(Number(json.received))

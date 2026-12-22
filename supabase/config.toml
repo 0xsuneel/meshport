@@ -1,0 +1,94 @@
+project_id = "cvvpzfvzweszuuxvaayb"
+
+# verify_jwt per function, as deployed on 22 Dec 2026. Functions with false
+# check their caller themselves (signature, secret or session).
+
+[functions.activity-consumer]
+verify_jwt = true
+
+[functions.admin-api]
+verify_jwt = true
+
+[functions.alchemy-addresses]
+verify_jwt = true
+
+[functions.alchemy-webhook]
+verify_jwt = false
+
+[functions.bind-session]
+verify_jwt = true
+
+[functions.blockchain-indexer]
+verify_jwt = true
+
+[functions.bulkpay-intent]
+verify_jwt = true
+
+[functions.business-direct]
+verify_jwt = false
+
+[functions.cctp-recovery]
+verify_jwt = true
+
+[functions.chain-transfer-webhook]
+verify_jwt = false
+
+[functions.chat-expiry]
+verify_jwt = false
+
+[functions.claim-recovery-scan]
+verify_jwt = true
+
+[functions.claim-submit]
+verify_jwt = true
+
+[functions.claim-worker]
+verify_jwt = true
+
+[functions.deposit-scan-all]
+verify_jwt = true
+
+[functions.indexer-fast]
+verify_jwt = true
+
+[functions.ledger-interpret]
+verify_jwt = false
+
+[functions.merchant-pay]
+verify_jwt = false
+
+[functions.merchant-refund]
+verify_jwt = true
+
+[functions.multichain-reward]
+verify_jwt = true
+
+[functions.name-register]
+verify_jwt = false
+
+[functions.news-sync]
+verify_jwt = false
+
+[functions.p2p-release-reconcile]
+verify_jwt = true
+
+[functions.pay-intent]
+verify_jwt = true
+
+[functions.prove-wallet]
+verify_jwt = true
+
+[functions.rewards-claim-sign]
+verify_jwt = true
+
+[functions.swap-intent]
+verify_jwt = true
+
+[functions.transfer-worker]
+verify_jwt = true
+
+[functions.ub-claim-worker]
+verify_jwt = true
+
+[functions.wallet-login]
+verify_jwt = false

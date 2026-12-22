@@ -238,7 +238,7 @@ export async function markSwapAttemptSubmitted(
   txHash: string,
 ): Promise<MarkSubmittedOutcome> {
   if (!attemptId) return { outcome: 'invalid_request', reason: 'attemptId required' }
-  if (!txHash || !txHash.startsWith('0x')) return { outcome: 'invalid_request', reason: 'a valid txHash is required' }
+  if (!/^0x[0-9a-fA-F]{64}$/.test(txHash)) return { outcome: 'invalid_request', reason: 'a valid txHash is required' }
   await repo.markAttemptSubmitted(attemptId, txHash.toLowerCase())
   return { outcome: 'updated' }
 }

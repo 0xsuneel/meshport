@@ -1061,7 +1061,7 @@ Deno.serve(async (req: Request) => {
   // /api/bridge-relay kick_claim_worker after checking the claim is the
   // caller's): the public anon key would let anyone run the worker with the
   // service key for any claim (audit H11).
-  if (mode === 'single' && !isServerCaller(req)) {
+  if (mode === 'single' && !(await isServerCaller(req))) {
     return json({ success: false, error: 'Forbidden' }, 403)
   }
   if (mode === 'single' && body?.claimId) {

@@ -38,11 +38,14 @@ import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { keccak256, toBytes, decodeEventLog, type Hex } from 'npm:viem@2'
 
 // Same CORS behaviour as ../_shared/cors.ts (kept inline: one-file function).
+function isLocalOrigin(origin: string): boolean {
+  try { return ['localhost', '127.0.0.1'].includes(new URL(origin).hostname) } catch { return false }
+}
 function corsFor(req: Request): Record<string, string> {
   const origin = req.headers.get('origin') || ''
   const allowed = (Deno.env.get('ALLOWED_ORIGIN') || '').trim()
   return {
-    'Access-Control-Allow-Origin': allowed ? (origin.includes('localhost') ? origin : allowed) : '*',
+    'Access-Control-Allow-Origin': allowed ? (isLocalOrigin(origin) ? origin : allowed) : '*',
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Vary': 'Origin',

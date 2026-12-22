@@ -314,6 +314,21 @@ Deno.serve(async (req: Request) => {
     .order('occurred_at', { ascending: true })
   for (const c of claims ?? []) claimedAt.set(String(c.trade_id), String(c.occurred_at))
 
+  // The chain checks below take seconds; the app may finish or dispute the
+  // trade meanwhile. Write only while it is still the stuck row that was read,
+  // and free the offer only if this trade still holds it.
+  const settle = async (tradeId: string, patch: Record<string, unknown>): Promise<boolean> => {
+    const { data, error: e } = await supabase.from('p2p_trades').update(patch)
+      .eq('id', tradeId).eq('status', 'released').is('released_at', null).select('id')
+    if (e) console.error('[p2p-release-reconcile]', tradeId, 'update failed:', e.message)
+    return !e && data?.length === 1
+  }
+  const unlockOffer = async (offerId: string, tradeId: string) => {
+    const { error: e } = await supabase.from('p2p_offers').update({ locked_by_trade_id: null })
+      .eq('id', offerId).eq('locked_by_trade_id', tradeId)
+    if (e) console.error('[p2p-release-reconcile]', tradeId, 'offer unlock failed:', e.message)
+  }
+
   const outcomes: Array<Record<string, unknown>> = []
   const nowMs = Date.now()
 
@@ -356,21 +371,14 @@ Deno.serve(async (req: Request) => {
         // tx_hash is deliberately left alone: the release provably happened but
         // we do not know which transaction did it, and inventing one would be
         // worse than leaving it blank.
-        const { error: e1 } = await supabase.from('p2p_trades')
-          .update({ status: 'completed', released_at: now, completed_at: now }).eq('id', t.id)
-        applied = !e1
-        if (applied) await supabase.from('p2p_offers').update({ locked_by_trade_id: null }).eq('id', t.offer_id)
+        applied = await settle(t.id, { status: 'completed', released_at: now, completed_at: now })
+        if (applied) await unlockOffer(t.offer_id, t.id)
       } else if (verdict === 'restore') {
-        const { error: e2 } = await supabase.from('p2p_trades')
-          .update({ status: 'payment_sent' }).eq('id', t.id)
-        applied = !e2
+        applied = await settle(t.id, { status: 'payment_sent' })
         // Offer stays locked on purpose - the trade is live again.
       } else if (verdict === 'cancel') {
-        const { error: e3 } = await supabase.from('p2p_trades')
-          .update({ status: 'cancelled', cancel_reason: 'Escrow was never funded - release could not be completed' })
-          .eq('id', t.id)
-        applied = !e3
-        if (applied) await supabase.from('p2p_offers').update({ locked_by_trade_id: null }).eq('id', t.offer_id)
+        applied = await settle(t.id, { status: 'cancelled', cancel_reason: 'Escrow was never funded - release could not be completed' })
+        if (applied) await unlockOffer(t.offer_id, t.id)
       }
     }
 

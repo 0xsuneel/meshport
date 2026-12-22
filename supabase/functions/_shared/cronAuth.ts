@@ -54,14 +54,14 @@ export function isCronOrLegacyServiceCaller(req: Request): boolean {
 
 /**
  * True for MeshPort's own servers: cron (above), the function's own service
- * key, or a token whose role claim is service_role. Users (anon key or a
- * session, role anon / authenticated) are refused.
+ * key, or a legacy service_role token. Users (anon key or a session, role
+ * anon / authenticated) are refused.
  *
- * The role-claim check is safe ONLY for functions deployed with
- * verify_jwt=true: Supabase's gateway has then already checked the token's
- * signature, so the claim can't be forged. Use it only there.
+ * A token's role claim is only text until its signature is checked, so a
+ * token that says service_role and isn't one of the known keys is put to
+ * Supabase Auth, which checks both. This holds with verify_jwt on or off.
  */
-export function isServerCaller(req: Request): boolean {
+export async function isServerCaller(req: Request): Promise<boolean> {
   if (isCronOrLegacyServiceCaller(req)) return true
   const provided = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
   if (!provided) return false
@@ -69,11 +69,27 @@ export function isServerCaller(req: Request): boolean {
     const v = Deno.env.get(name) ?? ''
     if (v && timingSafeEqual(provided, v)) return true
   }
-  const parts = provided.split('.')
+  return claimsServiceRole(provided) && await isRealServiceToken(provided)
+}
+
+function claimsServiceRole(token: string): boolean {
+  const parts = token.split('.')
   if (parts.length !== 3) return false
   try {
     const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
-    const payload = JSON.parse(atob(b64 + '='.repeat((4 - b64.length % 4) % 4)))
-    return payload?.role === 'service_role'
+    return JSON.parse(atob(b64 + '='.repeat((4 - b64.length % 4) % 4)))?.role === 'service_role'
+  } catch { return false }
+}
+
+/** Auth's admin API answers only a validly signed service_role token. */
+async function isRealServiceToken(token: string): Promise<boolean> {
+  const url = Deno.env.get('SUPABASE_URL') ?? ''
+  if (!url) return false
+  try {
+    const r = await fetch(`${url}/auth/v1/admin/users?page=1&per_page=1`, {
+      headers: { apikey: token, Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5000),
+    })
+    await r.body?.cancel()
+    return r.status === 200
   } catch { return false }
 }

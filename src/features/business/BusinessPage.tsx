@@ -485,7 +485,7 @@ function OwnerBusinessPage({ root }: { root: BusinessRoot }) {
     // Payment charges in the period (less any given back on refunds): what the business keeps.
     const charges = t.reduce((s, p) => s + (p.fee ?? 0) - (p.fee ? feeReturns.get(p.id) ?? 0 : 0), 0)
     return { total, usdcTotal, count, average: count ? total / count : 0, customers: new Set(t.map(who)).size, onArc, charges }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- who reads the same payments
+     
   }, [periodRaw, netOf, feeReturns, counterIn])
   const trend = useMemo(() => periodTrend(today.total,
     netOf(storeRaw.filter(p => inPrevious(p.createdAt, period))).reduce((s, p) => s + p.amount, 0)

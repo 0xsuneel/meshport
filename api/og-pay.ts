@@ -103,7 +103,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Only our own hosts - a forged Host header must not decide where this
   // function fetches from or which origin the preview card points at.
   const rawHost = String(req.headers.host || '')
-  const host = /^(meshport\.xyz|www\.meshport\.xyz|[a-z0-9-]+\.vercel\.app|localhost(:\d+)?)$/i.test(rawHost) ? rawHost : 'meshport.xyz'
+  // On Vercel only this deployment's own addresses count: anyone can own a
+  // *.vercel.app name.
+  const ownHosts = ['meshport.xyz', 'www.meshport.xyz', process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]
+  const isOwn = ownHosts.some(h => h && h.toLowerCase() === rawHost.toLowerCase())
+    || (!process.env.VERCEL && /^localhost(:\d+)?$/i.test(rawHost))
+  const host = isOwn ? rawHost : 'meshport.xyz'
   const proto = /^localhost/i.test(host) ? 'http' : 'https'
   const appPath = code ? `/paylink/r/${code}` : `/paylink/${username}`
   const pageUrl = `${proto}://${host}${appPath}`

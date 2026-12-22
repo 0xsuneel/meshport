@@ -9,7 +9,8 @@ const files = process.argv.slice(2)
 const sources = Object.fromEntries(files.map(f => [`contracts/${f}`, { content: fs.readFileSync(path.join(__dirname, f), 'utf8') }]))
 const out = JSON.parse(solc.compile(JSON.stringify({
   language: 'Solidity', sources,
-  settings: { optimizer: { enabled: true, runs: 200 }, outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object', 'evm.deployedBytecode.object'] } } },
+  // Same as hardhat.config.cjs: Arc has no PUSH0, which solc 0.8.20 emits by default.
+  settings: { evmVersion: 'paris', optimizer: { enabled: true, runs: 200 }, outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object', 'evm.deployedBytecode.object'] } } },
 })))
 const errors = (out.errors || []).filter(e => e.severity === 'error')
 if (errors.length) { console.error(errors.map(e => e.formattedMessage).join('\n')); process.exit(1) }

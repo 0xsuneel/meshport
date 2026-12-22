@@ -49,7 +49,6 @@ const MAX_CLAIM_POINTS = 1000
 // points at the contract's rate: 1000 points = 0.5 USDC, so 1 point = 500
 // micro-USDC.
 const RESERVED = ['claim_reserved', 'claim_reserved_usdc']
-const MICRO_PER_POINT = 500
 const MAX_DAILY_SELECTOR = 'c0d0f1ad' // MAX_DAILY_POINTS()
 
 Deno.serve(async (req: Request) => {
@@ -88,13 +87,6 @@ Deno.serve(async (req: Request) => {
   if (!claimId) {
     return json({ success: false, error: 'claimId is required' }, 400)
   }
-  const limit = await dailyLimit()
-  if (!Number.isInteger(points) || points < MIN_CLAIM_POINTS || points > limit) {
-    return json({
-      success: false,
-      error: `points must be between ${MIN_CLAIM_POINTS} and ${limit}`,
-    }, 400)
-  }
   // claimId must be 0x + 64 hex chars (bytes32)
   if (!/^0x[0-9a-f]{64}$/.test(claimId)) {
     return json({ success: false, error: 'claimId must be a 0x-prefixed bytes32 hex string' }, 400)
@@ -114,6 +106,15 @@ Deno.serve(async (req: Request) => {
   const userId = me.id as string
   const walletAddress = String(me.wallet_address).toLowerCase()
 
+  // After the sign-in check: this one asks the chain.
+  const limit = await dailyLimit()
+  if (!Number.isInteger(points) || points < MIN_CLAIM_POINTS || points > limit) {
+    return json({
+      success: false,
+      error: `points must be between ${MIN_CLAIM_POINTS} and ${limit}`,
+    }, 400)
+  }
+
   // ── An unfinished claim comes first ──────────────────────────────────────
   // Points are reserved (deducted) when a voucher is signed. If sending it
   // then failed, those points are held for that voucher - and it is still
@@ -132,74 +133,26 @@ Deno.serve(async (req: Request) => {
     claimId = open.claimId
   }
 
-  // ── Same claimId again (a retry after a failed send): re-issue the same
-  // voucher. Points were already reserved for it, so nothing is deducted twice.
-  const { data: existing } = await supabase.from('point_transactions')
-    .select('points, user_id').in('reason', RESERVED).eq('tx_hash', claimId).maybeSingle()
-  if (existing) {
-    if (existing.user_id !== userId || -Number(existing.points) !== points) {
-      return json({ success: false, error: 'This claim id belongs to another claim' }, 409)
-    }
-  } else {
-    // Daily cap (the contract allows 1000 points per wallet per UTC day) -
-    // checked before reserving so a capped claim never burns points.
-    const dayStart = new Date(); dayStart.setUTCHours(0, 0, 0, 0)
-    const { data: today } = await supabase.from('point_transactions')
-      .select('points').eq('user_id', userId).in('reason', RESERVED).gte('created_at', dayStart.toISOString())
-    const usedToday = (today ?? []).reduce((n: number, r: any) => n + Math.abs(Number(r.points) || 0), 0)
-    if (usedToday + points > limit) {
-      return json({ success: false, error: `Daily limit reached - ${Math.max(0, limit - usedToday)} points left today` }, 400)
-    }
-
-    if (source === 'usdc') {
-      // USDC won on scratch cards: the voucher's points are its USDC value
-      // (1 point = 500 micro-USDC on the contract), reserved from reward_usdc
-      // the same way - compare-and-swap, then the reservation record.
-      const need = points * MICRO_PER_POINT
-      const { data: ub } = await supabase.from('reward_usdc').select('balance_micro').eq('user_id', userId).maybeSingle()
-      const micro = Number(ub?.balance_micro ?? 0)
-      if (micro < need) {
-        return json({ success: false, error: `Not enough USDC rewards: have $${(micro / 1e6).toFixed(2)}, need $${(need / 1e6).toFixed(2)}` }, 400)
-      }
-      const { data: took } = await supabase.from('reward_usdc')
-        .update({ balance_micro: micro - need, updated_at: new Date().toISOString() })
-        .eq('user_id', userId).eq('balance_micro', micro).select('user_id')
-      if (!took || took.length !== 1) {
-        return json({ success: false, error: 'Your USDC rewards changed - please try again' }, 409)
-      }
-      const { error: uErr } = await supabase.from('point_transactions').insert({
-        user_id: userId, wallet_address: walletAddress, points: -points, reason: 'claim_reserved_usdc', tx_hash: claimId,
-      })
-      if (uErr) {
-        await supabase.from('reward_usdc').update({ balance_micro: micro }).eq('user_id', userId).eq('balance_micro', micro - need)
-        console.error('[rewards-claim-sign] usdc reservation insert failed:', uErr.message)
-        return json({ success: false, error: 'Could not reserve your USDC - try again' }, 500)
-      }
-    } else {
-    // Reserve the points atomically (compare-and-swap on the balance), then
-    // record the reservation. Only then is a voucher signed.
-    const { data: bal } = await supabase.from('user_points').select('total_points').eq('user_id', userId).maybeSingle()
-    const available = Number(bal?.total_points ?? 0)
-    if (available < points) {
-      return json({ success: false, error: `Insufficient points: have ${available}, need ${points}` }, 400)
-    }
-    const { data: swapped } = await supabase.from('user_points')
-      .update({ total_points: available - points, updated_at: new Date().toISOString() })
-      .eq('user_id', userId).eq('total_points', available).select('user_id')
-    if (!swapped || swapped.length !== 1) {
-      return json({ success: false, error: 'Your points changed - please try again' }, 409)
-    }
-    const { error: resErr } = await supabase.from('point_transactions').insert({
-      user_id: userId, wallet_address: walletAddress, points: -points, reason: 'claim_reserved', tx_hash: claimId,
-    })
-    if (resErr) {
-      // Put the points back - no voucher without a reservation record.
-      await supabase.from('user_points').update({ total_points: available }).eq('user_id', userId).eq('total_points', available - points)
-      console.error('[rewards-claim-sign] reservation insert failed:', resErr.message)
-      return json({ success: false, error: 'Could not reserve points - try again' }, 500)
-    }
-    }
+  // ── Reserve it: daily limit, balance and reservation record in one database
+  // step (reserve_reward_claim). The same claimId again (a retry after a failed
+  // send) takes nothing more and gets the same voucher. No voucher without a
+  // confirmed reservation.
+  const { data: held, error: holdErr } = await supabase.rpc('reserve_reward_claim', {
+    p_user: userId, p_wallet: walletAddress, p_points: points, p_claim_id: claimId, p_source: source, p_daily_limit: limit,
+  })
+  if (holdErr || !held) {
+    console.error('[rewards-claim-sign] reservation failed:', holdErr?.message)
+    return json({ success: false, error: 'Could not reserve your rewards - try again' }, 500)
   }
+  if (held.error === 'other_claim') return json({ success: false, error: 'This claim id belongs to another claim' }, 409)
+  if (held.error === 'daily_limit') return json({ success: false, error: `Daily limit reached - ${held.left} points left today` }, 400)
+  if (held.error === 'balance') {
+    const usd = (micro: number) => `$${(micro / 1e6).toFixed(2)}`
+    return json({ success: false, error: source === 'usdc'
+      ? `Not enough USDC rewards: have ${usd(held.have)}, need ${usd(held.need)}`
+      : `Insufficient points: have ${held.have}, need ${held.need}` }, 400)
+  }
+  if (held.ok !== true) return json({ success: false, error: 'Could not reserve your rewards - try again' }, 500)
 
   // ── Build digest - must match MeshPortRewards.claimRewards exactly ────────
   // Solidity: keccak256(abi.encode(address(this), block.chainid, msg.sender, points, claimId))
@@ -273,12 +226,14 @@ async function claimUsed(claimId: string): Promise<boolean | null> {
  */
 async function openReservation(supabase: any, userId: string): Promise<{ points: number; claimId: string } | null | 'unknown'> {
   const since = new Date(Date.now() - 60 * 86400_000).toISOString()
-  const { data: reserved } = await supabase.from('point_transactions')
+  const { data: reserved, error: resErr } = await supabase.from('point_transactions')
     .select('points, tx_hash, created_at').eq('user_id', userId).in('reason', RESERVED)
     .gte('created_at', since).order('created_at', { ascending: true }).limit(50)
+  if (resErr) return 'unknown'
   const ids = (reserved ?? []).map((r: any) => String(r.tx_hash)).filter((x: string) => /^0x[0-9a-f]{64}$/.test(x))
   if (!ids.length) return null
-  const { data: done } = await supabase.from('reward_claims').select('claim_id_bytes32').in('claim_id_bytes32', ids).eq('status', 'completed')
+  const { data: done, error: doneErr } = await supabase.from('reward_claims').select('claim_id_bytes32').in('claim_id_bytes32', ids).eq('status', 'completed')
+  if (doneErr) return 'unknown'
   const finished = new Set((done ?? []).map((r: any) => String(r.claim_id_bytes32)))
   for (const r of reserved ?? []) {
     const id = String(r.tx_hash)

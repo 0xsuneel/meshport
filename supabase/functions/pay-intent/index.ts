@@ -82,6 +82,8 @@ function makeLiveIntentRepository(supabase: ReturnType<typeof createClient>): In
         .from('transaction_attempts')
         .update({ tx_hash: txHash, status: 'SUBMITTED', submitted_at: new Date().toISOString() })
         .eq('id', attemptId)
+        // Set once: a finished payment can't be reopened or pointed at another transaction.
+        .is('tx_hash', null)
       if (error) throw error
     },
     async transitionIntentToSubmitted(intentId) {

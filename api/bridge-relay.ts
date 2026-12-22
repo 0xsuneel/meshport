@@ -1926,11 +1926,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (req.query.ub_intent_status) {
         const intentId = String(req.query.ub_intent_status)
         if (!/^[0-9a-f-]{36}$/.test(intentId)) return res.status(400).json({ error: 'invalid id' })
+        // Only the signed-in account's own intents.
+        const wallet = await sessionWallet(req)
+        if (!wallet) return res.status(401).json({ error: 'Not signed in' })
+        res.setHeader('Cache-Control', 'no-store')
         const supabaseUrl = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim()
         const svcKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_KEY || '').trim()
         if (!supabaseUrl || !svcKey) return res.status(500).json({ error: 'server misconfigured' })
         const r = await fetch(
-          `${supabaseUrl}/rest/v1/ub_claim_intents?id=eq.${intentId}&select=status,send_amount&limit=1`,
+          `${supabaseUrl}/rest/v1/ub_claim_intents?id=eq.${intentId}&wallet_address=ilike.${encodeURIComponent(wallet)}&select=status,send_amount&limit=1`,
           { headers: { apikey: svcKey, Authorization: `Bearer ${svcKey}` } }
         )
         const rows = await r.json().catch(() => [])

@@ -76,11 +76,11 @@ export async function isAdminUser(userId: string): Promise<boolean> {
   return !!data
 }
 
-/** The admin's role; 'owner' while the role column doesn't exist yet. */
+/** The admin's role; the least powerful one when it can't be read. */
 export async function fetchAdminRole(userId: string): Promise<'owner' | 'operations' | 'support' | 'viewer'> {
   const { data, error } = await adminDb.from('admin_users').select('role').eq('id', userId).maybeSingle()
-  if (error || !data) return 'owner'
-  const r = String((data as { role?: string }).role ?? 'owner')
+  if (error || !data) return 'viewer'
+  const r = String((data as { role?: string }).role ?? 'viewer')
   return (['owner', 'operations', 'support', 'viewer'] as const).find(x => x === r) ?? 'viewer'
 }
 

@@ -796,7 +796,7 @@ Deno.serve(async (req: Request) => {
   // Servers only: /api/bridge-relay claim_recovery_scan checks the session and
   // passes the caller's own wallet. The public anon key must not start a
   // service-key scan for any wallet.
-  if (!isServerCaller(req)) return json({ success: false, error: 'Forbidden' }, 403)
+  if (!(await isServerCaller(req))) return json({ success: false, error: 'Forbidden' }, 403)
 
   let body: any = {}
   try { body = await req.json() } catch { /* ignore */ }

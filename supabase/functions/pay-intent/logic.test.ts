@@ -238,16 +238,16 @@ Deno.test('7. tx_hash persistence: markPayAttemptSubmitted transitions the attem
   const fetcher: NonceFetcher = { getPendingNonce: () => Promise.resolve(10) }
   const created = await createPayIntent(repo, fetcher, REQ)
   if (created.outcome !== 'created') throw new Error('expected created')
-  const result = await markPayAttemptSubmitted(repo, created.attemptId, '0xRealTxHash')
+  const result = await markPayAttemptSubmitted(repo, created.attemptId, '0x' + 'Ab'.repeat(32))
   assertEquals(result.outcome, 'updated')
   const attempt = attempts.find(a => a.id === created.attemptId)
-  assertEquals(attempt?.tx_hash, '0xrealtxhash')
+  assertEquals(attempt?.tx_hash, '0x' + 'ab'.repeat(32))
   assertEquals(attempt?.status, 'SUBMITTED')
 })
 
 Deno.test('invalid: malformed txHash rejected before any write', async () => {
   const { repo } = makeFakeRepo()
-  const result = await markPayAttemptSubmitted(repo, 'attempt-1', 'not-a-hash')
+  const result = await markPayAttemptSubmitted(repo, 'attempt-1', '0x1234')
   assertEquals(result.outcome, 'invalid_request')
 })
 

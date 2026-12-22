@@ -75,8 +75,8 @@ async function identify(req: Request): Promise<Admin | null> {
   if (!uid) return null
   const { data: a } = await db.from('admin_users').select('*').eq('id', uid).maybeSingle()
   if (!a) return null
-  // No role column yet (migration not applied) = today's all-powerful admin.
-  const role = a.role === undefined ? 'owner' : (ROLES as string[]).includes(String(a.role)) ? (a.role as Role) : 'viewer'
+  // A missing or unknown role gets the least power, never the most.
+  const role = (ROLES as string[]).includes(String(a.role)) ? (a.role as Role) : 'viewer'
   return {
     id: uid,
     email: (a.email as string | null) ?? data.user?.email ?? null,
@@ -412,7 +412,7 @@ async function adminsList() {
   for (const a of (data ?? []) as any[]) {
     const { data: u } = await db.auth.admin.getUserById(a.id)
     out.push({
-      id: a.id, email: a.email ?? u?.user?.email ?? null, role: a.role ?? 'owner',
+      id: a.id, email: a.email ?? u?.user?.email ?? null, role: a.role ?? 'viewer',
       lastSignInAt: u?.user?.last_sign_in_at ?? null,
       twoFactor: (u?.user?.factors ?? []).some((f: any) => f.status === 'verified'),
     })

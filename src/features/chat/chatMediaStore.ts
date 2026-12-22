@@ -52,6 +52,13 @@ const MIME: Record<string, string> = {
   mp4: 'video/mp4', mov: 'video/quicktime', mp3: 'audio/mpeg',
 }
 export const extOf = (name: string) => (name.split('.').pop() || '').toLowerCase()
+/**
+ * May this file open in a tab? A blob: URL runs with MeshPort's own origin, so
+ * only types that can't carry script do (never HTML, SVG or XML - or an unknown
+ * type, which the browser would guess). Everything else is saved instead.
+ */
+const OPENS_IN_TAB = new Set(['application/pdf', 'text/plain', 'text/csv', 'image/png', 'image/jpeg', 'image/gif', 'image/webp'])
+export const opensInTab = (type: string) => OPENS_IN_TAB.has(type.split(';')[0].trim().toLowerCase())
 export const mimeOf = (name: string) => MIME[extOf(name)] || 'application/octet-stream'
 
 /** "MeshPort_2026-09-26_1204.jpg" */
